@@ -28,6 +28,7 @@ The tests are small console programs under `tests/`. Most of them need the Relea
 | `BuiltInServers` | Registration, configs and start parameters of the built-in servers. Pass the standalone `DayZ.cs` path to compile the plugin too. |
 | `DayZConsole` | DayZ log output in the embedded console. Needs the standalone `DayZ.cs` path as argument. |
 | `SteamCredentials` | Encrypted Steam passwords and the helper script |
+| `SteamUpdate` | Detecting failed SteamCMD updates and repairing a stuck installation |
 | `SourceConsole` | Embedded console for Source servers |
 | `Minecraft` | Vanilla Minecraft versions, downloads and updates. Run with `dotnet run --project tests/Minecraft/MinecraftChecks.csproj` (.NET 10 SDK). |
 | `NeoForge` | NeoForge versions, Java selection, import and updates |

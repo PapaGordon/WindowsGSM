@@ -20,6 +20,7 @@ These guides cover what's different in our version of WindowsGSM. For download, 
 
 - [Workshop mods for DayZ and Arma 3](operations/workshop.md): keep a list of mods up to date automatically.
 - [Steam account and password](operations/steam-credentials.md): save the password encrypted and stop repeated Steam Guard prompts.
+- [Failed SteamCMD updates](operations/steam-updates.md): what the error means and how to repair a server that is stuck on an old build.
 - [Scheduled tasks with Crontab](operations/crontab.md): restarts, scripts and game commands at fixed times.
 - [Console for Source servers](operations/source-console.md): see the output of Garry's Mod and other Source servers in WindowsGSM.
 

@@ -32,6 +32,7 @@ using System.Windows.Media.Imaging;
 using WindowsGSM.DiscordBot;
 using WindowsGSM.Functions;
 using WindowsGSM.GameServer.Query;
+using WindowsGSM.Installer;
 using Label = System.Windows.Controls.Label;
 using MessageBox = System.Windows.MessageBox;
 using Orientation = System.Windows.Controls.Orientation;
@@ -2382,18 +2383,40 @@ namespace WindowsGSM
             Log(server.ID, "Action: Update" + notes);
             SetServerStatus(server, "Updating");
 
+            bool updated = false;
             var (p, remoteVersion, gameServer) = await Server_BeginUpdate(server, silenceCheck: validate, forceUpdate: true, validate: validate);
 
             if (p == null && string.IsNullOrEmpty(gameServer.Error)) // Update success (non-steamcmd server)
             {
                 remoteVersion = ServerUpdateVersion.InstalledOrReported(gameServer, remoteVersion);
                 Log(server.ID, $"Server: Updated {(validate ? "Validate " : string.Empty)}({remoteVersion})");
+                updated = true;
             }
             else if (p != null) // p stores process of steamcmd
             {
                 await Task.Run(() => { p.WaitForExit(); });
-                remoteVersion = ServerUpdateVersion.InstalledOrReported(gameServer, remoteVersion);
-                Log(server.ID, $"Server: Updated {(validate ? "Validate " : string.Empty)}({remoteVersion})");
+
+                var manifest = SteamAppManifest.For(server.ID, (object)gameServer);
+                if (validate && manifest != null && manifest.RetireIfStuck())
+                {
+                    Log(server.ID, "[NOTICE] Steam no longer provides the installed build. Checking all files against the current build.");
+                    (p, remoteVersion, gameServer) = await Server_BeginUpdate(server, silenceCheck: true, forceUpdate: true, validate: true);
+                    if (p != null) { await Task.Run(() => { p.WaitForExit(); }); }
+                    manifest.FinishRepair();
+                }
+
+                string updateError = p == null ? (string)gameServer.Error : manifest?.GetUpdateError();
+                if (string.IsNullOrEmpty(updateError))
+                {
+                    remoteVersion = ServerUpdateVersion.InstalledOrReported(gameServer, remoteVersion);
+                    Log(server.ID, $"Server: Updated {(validate ? "Validate " : string.Empty)}({remoteVersion})");
+                    updated = true;
+                }
+                else
+                {
+                    Log(server.ID, "Server: Fail to update");
+                    Log(server.ID, "[ERROR] " + updateError);
+                }
             }
             else
             {
@@ -2404,7 +2427,7 @@ namespace WindowsGSM
             _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Stopped;
             SetServerStatus(server, "Stopped");
 
-            return true;
+            return updated;
         }
 
         private async Task<bool> GameServer_Backup(ServerTable server, string notes = "")
@@ -2980,7 +3003,13 @@ namespace WindowsGSM
                         //Update the server
                         await ServerUpdateVersion.WaitForCompletion((Task)gameServer.Update());
 
-                        if (string.IsNullOrWhiteSpace(gameServer.Error))
+                        string updateError = gameServer.Error;
+                        if (string.IsNullOrWhiteSpace(updateError))
+                        {
+                            updateError = SteamAppManifest.For(server.ID, (object)gameServer)?.GetUpdateError();
+                        }
+
+                        if (string.IsNullOrWhiteSpace(updateError))
                         {
                             remoteVersion = ServerUpdateVersion.InstalledOrReported(gameServer, remoteVersion);
                             Log(server.ID, $"Server: Updated ({remoteVersion})");
@@ -2995,7 +3024,7 @@ namespace WindowsGSM
                         else
                         {
                             Log(server.ID, "Server: Fail to update");
-                            Log(server.ID, "[ERROR] " + gameServer.Error);
+                            Log(server.ID, "[ERROR] " + updateError);
                         }
 
                         //Start the server
@@ -4512,8 +4541,7 @@ namespace WindowsGSM
             if (server == null) { return false; }
 
             DiscordBotLog($"Discord: Receive UPDATE action | {adminName} ({adminID})");
-            await GameServer_Update(server);
-            return GetServerMetadata(server.ID).ServerStatus == ServerStatus.Stopped;
+            return await GameServer_Update(server);
         }
 
         private void Switch_DiscordBotAutoStart_Click(object sender, RoutedEventArgs e)

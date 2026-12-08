@@ -451,7 +451,7 @@ namespace WindowsGSM.Installer
             Regex regex = new Regex("\"public\"\r\n.{0,}{\r\n.{0,}\"buildid\".{1,}\"(.*?)\"");
             var matches = regex.Matches(output);
 
-            if (matches.Count < 1 || matches[1].Groups.Count < 2)
+            if (matches.Count < 1 || matches[0].Groups.Count < 2)
             {
                 Error = $"Fail to get remote build";
                 return string.Empty;
