@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.25.4.12 - 2026-12-08
+
+- A failed SteamCMD update is no longer logged as `Server: Updated`. WindowsGSM now checks whether Steam really finished it and otherwise logs `Server: Fail to update` with the installed and the available build. The Discord bot reports it the same way.
+- **Update Validate** repairs servers that are stuck on an old build because Steam no longer provides its file list. SteamCMD reports this as `No connection` or `state is 0x6 after update job`, and no update could succeed until now.
+
 ## 1.25.4.11 - 2026-11-23
 
 - The console of Source servers such as Garry's Mod stays hidden when Toggle Console is off. SRCDS shows its console again shortly after start, and when WindowsGSM had hidden it before that, the window stayed visible. WindowsGSM now keeps it in line with Toggle Console for as long as the server runs.
