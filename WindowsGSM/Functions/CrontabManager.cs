@@ -306,6 +306,8 @@ namespace WindowsGSM.Functions
                     //GameServer_Update only runs on a stopped server
                     _serverMetadata[int.Parse(Server.ID)].ServerStatus = ServerStatus.Stopped;
                     await Window.GameServer_Update(Server, " | Update on Start");
+                    _serverMetadata[int.Parse(Server.ID)].ServerStatus = ServerStatus.Restarting;
+                    Window.SetServerStatus(Server, "Restarting");
                 }
 
                 var gameServer = await Window.Server_BeginStart(Server);
