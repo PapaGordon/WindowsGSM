@@ -2349,6 +2349,8 @@ namespace WindowsGSM
 
             if (GetServerMetadata(server.ID).UpdateOnStart)
             {
+                //GameServer_Update only runs on a stopped server
+                _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Stopped;
                 await GameServer_Update(server, " | Update on Start");
             }
 

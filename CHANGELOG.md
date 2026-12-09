@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.25.4.13 - 2026-12-09
+
+- **Update on Start** now also works for restarts. Before, a restart with the Restart button or the restart crontab skipped the update silently, so a server could stay on an old build for days. Only the start after a stop or a crash updated it. WindowsGSM now checks for an update on every restart and logs `Action: Update | Update on Start`.
+
 ## 1.25.4.12 - 2026-12-08
 
 - A failed SteamCMD update is no longer logged as `Server: Updated`. WindowsGSM now checks whether Steam really finished it and otherwise logs `Server: Fail to update` with the installed and the available build. The Discord bot reports it the same way.

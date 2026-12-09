@@ -303,6 +303,8 @@ namespace WindowsGSM.Functions
 
                 if (Window.GetServerMetadata(Server.ID).UpdateOnStart)
                 {
+                    //GameServer_Update only runs on a stopped server
+                    _serverMetadata[int.Parse(Server.ID)].ServerStatus = ServerStatus.Stopped;
                     await Window.GameServer_Update(Server, " | Update on Start");
                 }
 
