@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.25.4.14 - 2026-12-19
+
+- The `console.log` of Garry's Mod and other Source servers with the embedded console gets a dated name such as `console-20261218-233005.log` before each start. Before, all runs went into one file that kept growing and could never expire by age. The file of a running server is locked and stays as it is.
+
 ## 1.25.4.13 - 2026-12-09
 
 - **Update on Start** now also works for restarts. Before, a restart with the Restart button or the restart crontab skipped the update silently, so a server could stay on an old build for days. Only the start after a stop or a crash updated it. WindowsGSM now checks for an update on every restart and logs `Action: Update | Update on Start`.

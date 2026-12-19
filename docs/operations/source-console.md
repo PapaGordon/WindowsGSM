@@ -8,7 +8,7 @@ Garry's Mod and other Source servers open their own console window. With **Embed
 2. Turn on **Embed Console** and start the server again.
 3. Watch the output in the WindowsGSM console pane. **Toggle Console** shows or hides the server's own window.
 
-WindowsGSM reads the output from the server's log file. To make that work, it starts the server with `-condebug` and follows `console.log` or `console.txt` in the game folder. Older lines already in the file are skipped.
+WindowsGSM reads the output from the server's log file. To make that work, it starts the server with `-condebug` and follows `console.log` or `console.txt` in the game folder. Older lines already in the file are skipped. Before each start, the previous `console.log` is renamed to `console-<date>-<time>.log`, so you can delete old logs by age.
 
 ## No output?
 
