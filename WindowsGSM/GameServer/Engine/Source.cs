@@ -59,6 +59,7 @@ namespace WindowsGSM.GameServer.Engine
             // Redirecting even stdout passes WGSM's input handle to SRCDS.
             // A GUI process has no console input buffer, so SRCDS fails after loading.
             string root = Functions.ServerPath.GetServersServerFiles(serverData.ServerID);
+            if (AllowsEmbedConsole) SourceConsoleLog.Rotate(Path.Combine(root, Game));
             var consoleLog = AllowsEmbedConsole ? new SourceConsoleLog(Path.Combine(root, Game)) : null;
             if (AllowsEmbedConsole) param += " -condebug";
             var p = new Process

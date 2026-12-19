@@ -13,6 +13,25 @@ namespace WindowsGSM.GameServer.Engine
     {
         private readonly LogFile[] files;
 
+        // Before each start the previous console.log gets its own dated name, so it can expire by age.
+        // SRCDS keeps the file locked while it runs; only a stopped server can hand it over.
+        internal static string Rotate(string directory)
+        {
+            string path = Path.Combine(directory, "console.log");
+            try
+            {
+                var info = new FileInfo(path);
+                if (!info.Exists || info.Length == 0) return null;
+                string stamp = info.LastWriteTime.ToString("yyyyMMdd-HHmmss");
+                string target = Path.Combine(directory, $"console-{stamp}.log");
+                for (int i = 2; File.Exists(target); i++) target = Path.Combine(directory, $"console-{stamp}-{i}.log");
+                File.Move(path, target);
+                return target;
+            }
+            catch (IOException) { return null; }
+            catch (UnauthorizedAccessException) { return null; }
+        }
+
         internal SourceConsoleLog(string directory)
         {
             files = new[] { "console.log", "console.txt" }.Select(name => new LogFile(Path.Combine(directory, name))).ToArray();

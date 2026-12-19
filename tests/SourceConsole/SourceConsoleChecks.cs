@@ -46,6 +46,30 @@ internal static class SourceConsoleChecks
     private static Task Follow(object log, Process process, ConcurrentQueue<string> output) =>
         (Task)LogType.GetMethod("Follow", Hidden).Invoke(log, new object[] { process, new Action<string>(output.Enqueue) });
 
+    private static string Rotate(string directory) => (string)LogType.GetMethod("Rotate", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, new object[] { directory });
+
+    private static void RotateChecks(string directory)
+    {
+        Directory.CreateDirectory(directory);
+        string path = Path.Combine(directory, "console.log");
+        Check(Rotate(directory) == null, "A missing console.log is left alone");
+        File.WriteAllText(path, "");
+        Check(Rotate(directory) == null && File.Exists(path), "An empty console.log keeps its name");
+        File.WriteAllText(path, "first run\r\n");
+        var written = new DateTime(2026, 12, 18, 23, 30, 5);
+        File.SetLastWriteTime(path, written);
+        string first = Rotate(directory);
+        Check(Path.GetFileName(first) == "console-20261218-233005.log" && !File.Exists(path) && File.ReadAllText(first) == "first run\r\n",
+            "The previous console.log gets a dated name before the start");
+        File.WriteAllText(path, "second run\r\n");
+        File.SetLastWriteTime(path, written);
+        Check(Path.GetFileName(Rotate(directory)) == "console-20261218-233005-2.log" && File.ReadAllText(first) == "first run\r\n",
+            "A second log with the same time never overwrites the first");
+        File.WriteAllText(path, "running\r\n");
+        using (new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.Read))
+            Check(Rotate(directory) == null && File.Exists(path), "A locked console.log of a running server stays in place");
+    }
+
     private static void LogChecks(string directory)
     {
         Directory.CreateDirectory(directory);
@@ -228,6 +252,7 @@ internal static class SourceConsoleChecks
             StartChecks(id);
             WindowChecks(windowId);
             LogChecks(Path.Combine(root, "log-check"));
+            RotateChecks(Path.Combine(root, "rotate-check"));
             report.AppendLine(passed + " Source console checks passed. No game server was started.");
         }
         catch (Exception e) { report.AppendLine("FAIL " + e); exit = 1; }
