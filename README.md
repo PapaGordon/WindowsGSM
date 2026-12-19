@@ -15,7 +15,7 @@ WindowsGSM installs, updates and runs dedicated game servers on Windows, all fro
 Download the ZIP for Windows x64 from the [latest release](https://github.com/PapaGordon/WindowsGSM/releases/latest). `WindowsGSM.exe` already contains the .NET runtime, so there's nothing else to install. The ZIP also includes the docs and the helper for saving your Steam password encrypted.
 
 - **New installation:** extract the ZIP into its own folder and start `WindowsGSM.exe`. Use **Install** for a new server or **Import** for one you already have.
-- **Update:** close WindowsGSM, keep a copy of the old `WindowsGSM.exe` and replace it with the new one. Your `servers`, `configs`, `plugins` and `bin` folders stay as they are. Running game servers keep running while WindowsGSM is closed.
+- **Update:** end `WindowsGSM.exe` in Task Manager (Details → End task, not End process tree), keep a copy of the old `WindowsGSM.exe` and replace it with the new one. Your `servers`, `configs`, `plugins` and `bin` folders stay as they are. Running game servers keep running and are picked up again on the next start; while WindowsGSM is closed there are no automatic restarts. Closing the window with **X** stops all running servers after a warning. Switch off **Auto Start** for servers that are stopped on purpose, or they start with WindowsGSM.
 
 ## What's different in our version
 
