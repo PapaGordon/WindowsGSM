@@ -129,7 +129,9 @@ namespace WindowsGSM.GameServer
                         ServerStop.RequestOrKill(p);
                 }
                 // WindowsGSM waits longer if needed. This also lets the server finish when it doesn't.
-                ServerStop.WaitForExit(p, 30000);
+                // Together with the time every server gets after this function, it stays within the time limit.
+                int limit = ServerStop.GetSeconds(_serverData.StopTimeout, this) * 1000 - ServerStop.MinimumAfterStopMs;
+                ServerStop.WaitForExit(p, Math.Min(30000, limit));
             });
         }
 

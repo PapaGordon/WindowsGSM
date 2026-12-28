@@ -11,7 +11,7 @@ namespace WindowsGSM.Functions
     public class ServerConfig
     {
         public string ServerID = "5", ServerParam = "", ServerPort = "25565",
-            ServerQueryPort = "25565", ServerMaxPlayer = "20";
+            ServerQueryPort = "25565", ServerMaxPlayer = "20", StopTimeout = "";
         public bool EmbedConsole;
     }
     public static class ServerPath
