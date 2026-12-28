@@ -22,6 +22,20 @@ WindowsGSM logs `Server: Crashed` and shows that status in the list whenever a r
 - If you shut the server down from inside the game, that counts too. Use **Stop** in WindowsGSM when it should stay off.
 - If it happens by itself, look at the game's own logs in `serverfiles` for the reason. WindowsGSM only sees that the process is gone.
 
+`[NOTICE] The server crashed 3 times in a row and never ran longer than 10 minutes after a restart` means **Restart after a crash** gave up, and the server stays off with the status `Crashed`. This exists since 1.25.6.0. Find the reason in the game's own logs, fix it and click **Start**. That also sets the count back. [Come back after a crash](../operations/automation.md#come-back-after-a-crash)
+
+`[NOTICE] Backup on start skipped because the server crashed again right after a restart` is part of the same protection. A server that crashes in a row would otherwise fill your backups with copies of its broken state and push out the good ones.
+
+## The server shows "Not responding"
+
+The server's process is running, but it hasn't answered WindowsGSM's question for players for 5 minutes, after it had answered before. The log says `[NOTICE] The server has not answered queries for 5 minutes`. This exists since 1.25.6.0.
+
+- Try to join, or look at the console. If the server is fine and only the answer is missing, nothing has to be done. The status goes back to `Started` with the next answer.
+- If it really hangs, click **Restart**. If it doesn't close within its stop time limit, WindowsGSM ends the process. **Kill process** ends it at once, without saving.
+- To have WindowsGSM restart such a server by itself, turn on **Restart when it hangs**. [When a server hangs](../operations/automation.md#when-a-server-hangs)
+
+If the log says the server has `crashed or hung 3 times in a row`, WindowsGSM has stopped restarting it and leaves it running. Look for the reason in the game's own logs, then restart it by hand.
+
 ## Updates fail
 
 `Server: Fail to update` is followed by the reason. For Steam games, see [Failed SteamCMD updates](../operations/steam-updates.md). If Steam keeps asking for a code, see [Steam Guard keeps asking](../operations/steam-credentials.md#steam-guard-keeps-asking).

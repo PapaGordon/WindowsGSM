@@ -4,7 +4,7 @@ Some servers can only be downloaded with a Steam account, for example DayZ, Arma
 
 ## Set it up
 
-1. Download the Windows ZIP from the [latest release](https://github.com/PapaGordon/WindowsGSM/releases/latest).
+1. Download the Windows ZIP from the [latest release](https://github.com/PapaGordon/WindowsGSM-Evolved/releases/latest).
 2. Close WindowsGSM and extract the ZIP into your WindowsGSM folder. Your `servers`, `configs`, `plugins` and `bin` folders stay as they are.
 3. Sign in to Windows as the user that normally runs WindowsGSM. If WindowsGSM runs as a service or scheduled task under another account, run the helper as that account, with its user profile loaded.
 4. Double-click **Encrypt-SteamPassword.cmd** in the WindowsGSM folder.

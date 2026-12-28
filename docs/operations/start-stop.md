@@ -30,7 +30,9 @@ What exactly a server is sent when it stops depends on the game. The guides for 
 
 ## When a server stops by itself
 
-If a server's process ends while its status is `Started`, WindowsGSM logs `Server: Crashed` and the list shows `Crashed` in a red row until you start the server again. That also happens when the game shuts itself down, for example through an in-game command or its own restart timer. With **Restart after a crash** on, WindowsGSM starts it again right away. [Automation](automation.md)
+If a server's process ends while its status is `Started`, WindowsGSM logs `Server: Crashed` and the list shows `Crashed` in a red row until you start the server again. That also happens when the game shuts itself down, for example through an in-game command or its own restart timer. With **Restart after a crash** on, WindowsGSM starts it again right away. Since 1.25.6.0 it gives up after 3 crashes in a row. [Automation](automation.md#come-back-after-a-crash)
+
+A server that hangs while its process keeps running is a different case: [When a server hangs](automation.md#when-a-server-hangs)
 
 ## Hiding and closing WindowsGSM
 
@@ -48,7 +50,7 @@ While WindowsGSM isn't running, nothing watches your servers: no automatic resta
 
 **Help > Check for updates** compares your version with the newest release. To install a new version you replace one file. Your servers can keep running while you do it.
 
-1. Download the new `WindowsGSM.exe` or the ZIP from the [releases page](https://github.com/PapaGordon/WindowsGSM/releases).
+1. Download the new `WindowsGSM.exe` or the ZIP from the [releases page](https://github.com/PapaGordon/WindowsGSM-Evolved/releases).
 2. Open Task Manager, go to **Details**, select `WindowsGSM.exe` and choose **End task**. Don't use **End process tree**, because that ends the game servers too.
 3. Keep a copy of the old `WindowsGSM.exe`, then put the new one in its place. The folders `servers`, `configs`, `plugins`, `bin`, `backups` and `logs` stay as they are.
 4. Start WindowsGSM. It picks up the running servers.

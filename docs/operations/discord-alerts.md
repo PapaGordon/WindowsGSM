@@ -1,6 +1,6 @@
 # Discord alerts
 
-WindowsGSM can post to a Discord channel when something happens to a server on its own: it was started automatically, it crashed, it updated or it restarted on schedule. You set this up per server.
+WindowsGSM can post to a Discord channel when something happens to a server on its own: it was started automatically, it crashed, it stopped answering, it updated or it restarted on schedule. You set this up per server.
 
 It uses a Discord webhook, which is an address that lets a program post into one channel. You don't need a bot for this.
 
@@ -21,8 +21,8 @@ Each alert shows the server's name, the game, the status, and the address and po
 | Alert | When it's sent |
 | --- | --- |
 | **Auto start** | WindowsGSM started the server by itself because **Auto start** is on. |
-| **Restart after a crash** | The server was started again after a crash. |
-| **Crash** | The server's process ended unexpectedly. Also sent with the status `Stop timed out, process ended` when a server didn't close within its [stop time limit](start-stop.md#how-long-a-stop-may-take) and WindowsGSM ended it. |
+| **Restart after a crash** | The server was started again after a crash. Since 1.25.6.0 also when WindowsGSM restarted a server that hung. The status is `Restarted \| Auto Restart` in both cases. |
+| **Crash** | The server's process ended unexpectedly. Also covers a server that hangs or didn't close in time, see the statuses below. |
 | **Auto update** | **Auto update** installed a new version. |
 | **Scheduled restart** | The server restarted on its schedule. |
 | **Public IP** | Your public IP address changed. WindowsGSM checks every two minutes while the server runs and posts the new address. |
@@ -30,7 +30,19 @@ Each alert shows the server's name, the game, the status, and the address and po
 
 Click **What to report** under **Discord alerts** to choose which of them you want. For a new server, all are on except **Public IP**.
 
-Starting, stopping or restarting a server by hand doesn't send an alert. Repeated crash and restart alerts are held back for half a minute, so a server that keeps crashing doesn't flood the channel.
+**Crash** sends one of these statuses:
+
+| Status | Meaning |
+| --- | --- |
+| `Crashed` | The process ended unexpectedly. |
+| `Crashed repeatedly, not restarted` | The server crashed 3 times in a row and **Restart after a crash** gave up. The server stays off until you start it. Since 1.25.6.0. |
+| `Not responding, process running` | The server has given no answer for 5 minutes, but its process is still there. With **Restart when it hangs** on, WindowsGSM restarts it right after this message, unless the server has reached the limit of 3 in a row. Once the server is running again, Discord gets `Restarted \| Auto Restart`. That message belongs to **Restart after a crash**, not to **Crash**. Since 1.25.6.0. |
+| `Responding again` | A server that was not responding answers again. Since 1.25.6.0. |
+| `Stop timed out, process ended` | The server didn't close within its [stop time limit](start-stop.md#how-long-a-stop-may-take) and WindowsGSM ended it. |
+
+How WindowsGSM decides that a server crashes too often or hangs: [Automation](automation.md#come-back-after-a-crash)
+
+Starting, stopping or restarting a server by hand doesn't send an alert. Repeated crash and restart alerts are held back for half a minute, so a server that keeps crashing doesn't flood the channel. `Crashed repeatedly, not restarted` is always sent.
 
 ## Mention someone
 

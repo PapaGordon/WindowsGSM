@@ -2,16 +2,19 @@
 
 ## 1.25.6.0 - unreleased
 
-- **Restart after a crash** now gives up on a server that keeps crashing. After 3 crashes in a row, with less than 10 minutes of running after each restart, the server stays off with the status Crashed and its log says why. Before, WindowsGSM restarted a broken server forever.
+- **Restart after a crash** now gives up on a server that keeps crashing. After 3 crashes in a row, with less than 10 minutes of running after each restart, the server stays off with the status Crashed and the WindowsGSM log says why. Before, WindowsGSM restarted a broken server forever.
 - With **Discord alerts** on and **Crash** on under **What to report**, Discord gets a message with the status "Crashed repeatedly, not restarted".
-- The count begins anew when you start, stop or restart the server, and after a scheduled restart or an automatic update. A crash after more than 10 minutes of running counts as the first of a new row.
-- From the second crash in a row, **Backup on start** is skipped and the log notes it. Only the newest few backups are kept, so the backups of a broken server would push out the good ones.
-- WindowsGSM now notices a server that hangs. When a running server has answered queries since its last start and then gives no answer for 5 minutes, the list shows **Not responding** and the server log gets a line. When it answers again, the status goes back to Started.
-- Discord gets "Not responding, process running" and later "Responding again". Both belong to **Crash** under **What to report**.
+- The count begins anew when you start, stop or restart the server, and after a scheduled restart or an automatic update. A crash after 10 minutes or more of running counts as the first of a new row.
+- From the second crash in a row, **Backup on start** is skipped and the log notes it. Only the newest backups are kept, 3 by default, so the backups of a broken server would push out the good ones.
+- WindowsGSM now notices a server that hangs. When a running server has answered queries since its last start and then gives no answer for 5 minutes, the list shows **Not responding** and the WindowsGSM log gets a line. When it answers again, the status goes back to Started.
+- A server with the status Not responding shows its players as "– / 5", because nobody knows how many are still on it. It still counts as running in the line next to the buttons.
+- Discord gets "Not responding, process running", and "Responding again" when the server answers again. Both belong to **Crash** under **What to report**.
 - New switch **Restart when it hangs** for each server, off by default. With it on, WindowsGSM restarts a server after 5 minutes without an answer. The server gets its normal stop time to save first. The value is stored as `restartonhang` in the server's `WindowsGSM.cfg`.
-- Such a restart counts like a crash for the limit of 3. At the limit WindowsGSM leaves the hanging server running and writes that to its log.
+- Such a restart counts like a crash for the limit of 3. At the limit WindowsGSM leaves the hanging server running and writes that to the log.
+- After such a restart Discord gets "Restarted | Auto Restart", the same message as after a crash, if **Restart after a crash** is on under **What to report**. If the server can't be started again, the list shows Crashed.
 - A server that is still loading, or whose query port is wrong or blocked, is never reported as hanging, because WindowsGSM only judges a server that has already answered.
-- Games that WindowsGSM can't query are not checked, and neither are plugins that query through Epic Online Services, because that asks a service of Epic Games and not the server. The switch is disabled for them.
+- Games that WindowsGSM can't query are not checked. The same goes for plugins that query through Epic Online Services, because the answer comes from a service of Epic Games and says nothing about the server itself. The switch is disabled for them.
+- The smallest window height is now 690. It was 650. With the extra row for **Restart when it hangs**, the settings of a server still fit without scrolling.
 
 ## 1.25.5.0 - 2026-12-28
 

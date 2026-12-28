@@ -7,10 +7,11 @@ A server that needs you at the keyboard isn't much of a server. These switches l
 | Switch | What it does |
 | --- | --- |
 | **Auto start** | Starts this server whenever WindowsGSM starts. |
-| **Restart after a crash** | Starts the server again when its process ends unexpectedly. |
+| **Restart after a crash** | Starts the server again when its process ends unexpectedly. Gives up after 3 crashes in a row. |
 | **Auto update** | Checks every 30 minutes whether the game has a new server version. If so, it stops the server, updates and starts it again. |
 | **Update on start** | Updates before every start, including restarts. |
 | **Backup on start** | Makes a backup before the server starts. |
+| **Restart when it hangs** | Restarts the server when it has stopped answering for 5 minutes while its process keeps running. Since 1.25.6.0. |
 | **Scheduled restart** | Restarts the server on a schedule and runs your scheduled tasks. |
 
 All of them are off for a new server.
@@ -32,7 +33,38 @@ WindowsGSM starts when a user signs in, not when Windows boots. On a machine nob
 
 It reacts to every exit it didn't cause itself. If your game has its own shutdown timer or you stop the server with an in-game command, **Restart after a crash** brings it back too. Use **Stop** in WindowsGSM when you want a server to stay off.
 
+Since 1.25.6.0, WindowsGSM stops trying when a server keeps crashing. It counts the crashes in a row. A crash belongs to the row when the server ran for less than 10 minutes since its last start. After the third one the server stays off with the status `Crashed`, and the log says:
+
+```text
+[NOTICE] The server crashed 3 times in a row and never ran longer than 10 minutes after a restart. WindowsGSM will not restart it again. Check the game's own log, then start it by hand.
+```
+
+The count starts over when you start, stop or restart the server, after a scheduled restart and after an automatic update. A server that runs for hours between its crashes is restarted every time.
+
+From the second crash in a row, **Backup on start** is skipped and the log notes it. Only the newest backups are kept, 3 by default, so the backups of a broken server would push out the good ones. [Backups](backups.md)
+
 **Reopen after a crash** under **Settings** covers WindowsGSM itself. If the program crashes, it starts again after ten seconds and finds the running servers. The crash details are saved in `logs/CRASH_<date>.log`.
+
+## When a server hangs
+
+A server can stop working while its process keeps running. Nobody can join, but for Windows nothing has happened, so **Restart after a crash** doesn't react.
+
+Since 1.25.6.0, WindowsGSM notices this through the question it already asks every few seconds for the player count. When a server has answered since its last start and then gives no answer for 5 minutes, the list shows `Not responding`, the players show as `- / 40` with a dash for the unknown number, and the log says:
+
+```text
+[NOTICE] The server has not answered queries for 5 minutes, but its process is still running. It may be hanging.
+```
+
+When the server answers again, the status goes back to `Started`.
+
+Without the switch, WindowsGSM only tells you. With **Restart when it hangs** on, it restarts the server at that point. The restart works like the **Restart** button: the server gets its [stop time limit](start-stop.md#how-long-a-stop-may-take) to save and close, and if it is too stuck for that, its process is ended when the time is up. **Update on start** runs if it's on. No backup is made. If the server can't be started again, the list shows `Crashed`, and if it can, Discord gets the same [restart message](discord-alerts.md#what-gets-posted) as after a crash.
+
+Such a restart counts like a crash and belongs to the same row. At the third in a row, WindowsGSM leaves the hanging server running and says so in the log.
+
+What WindowsGSM can't judge:
+
+- A server that hasn't answered yet since its start. That covers a server that is still loading and one whose query port is wrong or blocked. Neither is ever reported as hanging.
+- Games that WindowsGSM can't ask for players, and plugins that ask through Epic Online Services. There the answer comes from a service of Epic Games and says nothing about the server itself. For these games the switch is grayed out and the line below it reads "WindowsGSM can't check this game".
 
 ## Stay up to date
 

@@ -2623,7 +2623,7 @@ namespace WindowsGSM
             if (gameServer == null)
             {
                 _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Stopped;
-                SetServerStatus(server, "Stopped");
+                SetServerStatus(server, afterHang ? "Crashed" : "Stopped");
                 return;
             }
 
@@ -2879,7 +2879,7 @@ namespace WindowsGSM
                     Log(server.ID, "Server: Crashed");
                     if (gaveUp)
                     {
-                        Log(server.ID, $"[NOTICE] The server crashed {crashGuard.Crashes} times in a row and never ran longer than {CrashGuard.ShortRun.TotalMinutes} minutes after a restart. WindowsGSM will not restart it again. Check the server log, then start it by hand.");
+                        Log(server.ID, $"[NOTICE] The server crashed {crashGuard.Crashes} times in a row and never ran longer than {CrashGuard.ShortRun.TotalMinutes} minutes after a restart. WindowsGSM will not restart it again. Check the game's own log, then start it by hand.");
                     }
                     SetServerStatus(server, autoRestart ? "Restarting" : "Crashed");
 
@@ -3215,7 +3215,7 @@ namespace WindowsGSM
             ReportCrash(serverId);
             if (!metadata.CrashGuard.MayRestart)
             {
-                Log(server.ID, $"[NOTICE] The server has not answered queries for {HangWatch.Limit.TotalMinutes} minutes. With this it has crashed or hung {metadata.CrashGuard.Crashes} times in a row, so WindowsGSM leaves it running and will not restart it. Check the server log, then restart it by hand.");
+                Log(server.ID, $"[NOTICE] The server has not answered queries for {HangWatch.Limit.TotalMinutes} minutes. It has now crashed or hung {metadata.CrashGuard.Crashes} times in a row, so WindowsGSM leaves it running and will not restart it. Check the game's own log, then restart it by hand.");
                 await SendHangAlert(server, DiscordWebhook.NOT_RESPONDING_STATUS);
                 return;
             }
@@ -3223,6 +3223,12 @@ namespace WindowsGSM
             Log(server.ID, $"[NOTICE] The server has not answered queries for {HangWatch.Limit.TotalMinutes} minutes. WindowsGSM is restarting it because \"Restart when it hangs\" is on.");
             await SendHangAlert(server, DiscordWebhook.NOT_RESPONDING_STATUS);
             await GameServer_Restart(server, true);
+
+            // The same message as after a crash, so nobody has to wonder whether the server came back
+            if (metadata.ServerStatus == ServerStatus.Started && metadata.DiscordAlert && metadata.AutoRestartAlert)
+            {
+                await SendAlert(server, "Restarted | Auto Restart");
+            }
         }
 
         private async Task SendHangAlert(ServerTable server, string status)
@@ -3230,6 +3236,12 @@ namespace WindowsGSM
             var metadata = GetServerMetadata(server.ID);
             if (!metadata.DiscordAlert || !metadata.CrashAlert) { return; }
 
+            await SendAlert(server, status);
+        }
+
+        private async Task SendAlert(ServerTable server, string status)
+        {
+            var metadata = GetServerMetadata(server.ID);
             var webhook = new DiscordWebhook(metadata.DiscordWebhook, metadata.DiscordMessage, metadata.SkipUserSetup);
             await webhook.Send(server.ID, server.Game, status, server.Name, server.IP, server.Port);
         }
@@ -3702,7 +3714,7 @@ namespace WindowsGSM
         {
             try
             {
-                var webRequest = WebRequest.Create("https://api.github.com/repos/PapaGordon/WindowsGSM/releases/latest") as HttpWebRequest;
+                var webRequest = WebRequest.Create("https://api.github.com/repos/PapaGordon/WindowsGSM-Evolved/releases/latest") as HttpWebRequest;
                 webRequest.Method = "GET";
                 webRequest.UserAgent = "Anything";
                 webRequest.ServicePoint.Expect100Continue = false;

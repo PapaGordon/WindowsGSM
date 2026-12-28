@@ -56,6 +56,7 @@ How a game uses these values is described in its guide. [Built-in servers](../se
 | `autoupdate` | Auto update | off |
 | `updateonstart` | Update on start | off |
 | `backuponstart` | Backup on start | off |
+| `restartonhang` | Restart when it hangs, since 1.25.6.0 | off |
 | `autofirewall` | Firewall rules | on |
 | `restartcrontab` | Scheduled restart | off |
 | `crontabformat` | The schedule under Scheduled restart | `0 6 * * *` |

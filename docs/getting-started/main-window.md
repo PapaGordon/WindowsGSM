@@ -42,17 +42,19 @@ Each row is one server.
 | --- | --- |
 | **ID** | The server's number. Its folder is `servers/<ID>`. |
 | The icon | The game. Hover over it to read the game's name. |
-| **Status** | What the server is doing, with a colored dot: `Stopped`, `Starting`, `Started`, `Stopping`, `Restarting`, `Updating`, `Backing up`, `Restoring`, `Deleting` or `Crashed`. |
+| **Status** | What the server is doing, with a colored dot: `Stopped`, `Starting`, `Started`, `Stopping`, `Restarting`, `Updating`, `Backing up`, `Restoring`, `Deleting`, `Crashed` or `Not responding`. |
 | **Server name** | The name you gave it. |
 | **IP address**, **Port**, **Query port** | Where the server listens. Players join with IP and port. |
 | **Map** | The start map or world, for games that have one. |
-| **Players** | Players online and the maximum, for example `2 / 40`, read from the running server every few seconds. A stopped server shows `0 / 40`. A running server that doesn't answer this question shows a dash in place of the first number, and not every game answers it. |
+| **Players** | Players online and the maximum, for example `2 / 40`, read from the running server every few seconds. A stopped server shows `0 / 40`. A running server that doesn't answer this question shows a dash in place of the first number, and not every game answers it. A server with the status `Not responding` shows the dash too. |
 | **Uptime** | How long the server has been running, for example `10 h 23 min`. |
 | **PID** | The Windows process ID while the server runs. Empty when it's stopped. |
 
 Click a row to select it. The buttons above the list and the switches below it always act on the selected server.
 
 A server whose process ended without you stopping it shows `Crashed` in a red row. The status stays until you start, update or back up the server. [When a server stops by itself](../operations/start-stop.md#when-a-server-stops-by-itself)
+
+Since 1.25.6.0, a running server that answered before and then gives no answer for 5 minutes shows `Not responding`. Its process is still there, so it still counts as running. The status goes back to `Started` when the server answers again. [When a server hangs](../operations/automation.md#when-a-server-hangs)
 
 ## Buttons above the list
 
@@ -79,7 +81,7 @@ The name of the selected server stands on top, with its game, its number and **E
 
 Below that:
 
-- The switches **Auto start**, **Restart after a crash**, **Update on start**, **Auto update** and **Backup on start** automate the server. Where the name alone doesn't say enough, a gray line explains it. [Automation](../operations/automation.md)
+- The switches **Auto start**, **Restart after a crash**, **Update on start**, **Auto update**, **Backup on start** and **Restart when it hangs** automate the server. Where the name alone doesn't say enough, a gray line explains it. [Automation](../operations/automation.md)
 - **Firewall rules** allows the server in the Windows firewall. [Firewall, ports and your router](../operations/network.md)
 - **Scheduled restart** restarts the server at fixed times. The schedule is shown in words, for example "Every day at 6:00 AM", with the next time. **Change** sets a different one. [Automation](../operations/automation.md#restart-on-a-schedule)
 - **Discord alerts** posts to a Discord channel when the server starts, crashes or updates. [Discord alerts](../operations/discord-alerts.md)
@@ -94,4 +96,4 @@ The header names the selected server. With **Console inside WindowsGSM** on, the
 
 An empty console says why it's empty: the server hasn't written anything yet, it uses its own console window, the game can't be shown here, or the server was already running when WindowsGSM started. In that last case WindowsGSM can't show the output or send commands until the server has been started again through WindowsGSM. **Stop** and **Restart** work as usual.
 
-The window remembers its size for the next start.
+The window remembers its size for the next start. It can't get smaller than 1000 x 690, so the settings of the selected server always fit without scrolling. Up to 1.25.5.0 the smallest height was 650.

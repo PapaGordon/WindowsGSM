@@ -1,6 +1,6 @@
 # Building and releasing
 
-We develop and release from `main` in `PapaGordon/WindowsGSM`. We no longer merge Raziel7893's fork as a whole, but we can still pick single fixes from it. Earlier imports are listed in [changes inherited from Raziel7893](upstream-changes.md).
+We develop and release from `main` in `PapaGordon/WindowsGSM-Evolved`. We no longer merge Raziel7893's fork as a whole, but we can still pick single fixes from it. Earlier imports are listed in [changes inherited from Raziel7893](upstream-changes.md).
 
 ## What you need
 
@@ -52,7 +52,7 @@ Some folders have their own README with details. Before a release, run at least 
    - `LICENSE`, `CREDITS.md` and `licenses/`
 5. Extract the ZIP into an empty folder and check the EXE, the docs and the Steam helper.
 6. Create `WindowsGSM-v<version>-SHA256SUMS.txt` with one line per file: the SHA-256 hash in lower case, two spaces, the file name.
-7. Commit, tag `v<version>` on `main`, push, and publish a release named `WindowsGSM Evolved v<version>` on [GitHub](https://github.com/PapaGordon/WindowsGSM/releases) with the EXE, the ZIP and the checksum file.
+7. Commit, tag `v<version>` on `main`, push, and publish a release named `WindowsGSM Evolved v<version>` on [GitHub](https://github.com/PapaGordon/WindowsGSM-Evolved/releases) with the EXE, the ZIP and the checksum file.
 
 The name shown in the app and its links (website, Discord, repository) are set in `WindowsGSM/AppInfo.cs`.
 

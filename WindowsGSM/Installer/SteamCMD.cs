@@ -469,7 +469,7 @@ namespace WindowsGSM.Installer
                 using (TextWriter textwriter = new StreamWriter(_userDataPath))
                 {
                     textwriter.WriteLine("// For security and compatibility reasons, WindowsGSM suggests you to create a new steam account.");
-                    textwriter.WriteLine("// More info: (https://github.com/PapaGordon/WindowsGSM/blob/main/docs/operations/steam-credentials.md)");
+                    textwriter.WriteLine("// More info: (https://github.com/PapaGordon/WindowsGSM-Evolved/blob/main/docs/operations/steam-credentials.md)");
                     textwriter.WriteLine("// ");
                     textwriter.WriteLine("// Use tools/Set-SteamCredentials.ps1 for an encrypted password (see docs/operations/steam-credentials.md).");
                     textwriter.WriteLine("// Username and password - No Steam Guard             (Supported + Auto update supported) (Recommended)");

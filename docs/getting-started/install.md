@@ -11,7 +11,7 @@ The .NET runtime is built into `WindowsGSM.exe`. You don't have to install it.
 
 ## Download and first start
 
-1. Open the [latest release](https://github.com/PapaGordon/WindowsGSM/releases/latest) and download `WindowsGSM-v<version>-win-x64.zip`.
+1. Open the [latest release](https://github.com/PapaGordon/WindowsGSM-Evolved/releases/latest) and download `WindowsGSM-v<version>-win-x64.zip`.
 2. Create a folder for it, for example `D:\WindowsGSM`. Pick a drive with plenty of free space, because every game server you install later lands inside this folder.
 3. Extract the ZIP into that folder.
 4. Start `WindowsGSM.exe` and confirm the Windows prompt.

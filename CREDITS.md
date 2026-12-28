@@ -15,7 +15,7 @@ PapaGordon maintains the MeFriendos changes, server integrations and standalone 
 
 The inherited Git history also records contributions under these names: **Alex, Alexander Barthel, BizakDaTroll, DiFFoZ, Ethan Snow, Eugene, Felix, Kexodus, Kyle, Kyle Carlson, Max Vorobyev, Scott Walters, SettingDust, Soul, Stian T and Vladislav**. Names follow the commit metadata; some contributors used more than one name.
 
-The [commit history](https://github.com/PapaGordon/WindowsGSM/commits/main/) and [contributor list](https://github.com/PapaGordon/WindowsGSM/graphs/contributors) record contributions to this fork and its inherited code. Thanks also to the community members who report bugs, share logs and test changes on their servers.
+The [commit history](https://github.com/PapaGordon/WindowsGSM-Evolved/commits/main/) and [contributor list](https://github.com/PapaGordon/WindowsGSM-Evolved/graphs/contributors) record contributions to this fork and its inherited code. Thanks also to the community members who report bugs, share logs and test changes on their servers.
 
 ## Built-in modules and plugin sources
 

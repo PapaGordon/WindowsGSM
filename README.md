@@ -10,7 +10,7 @@ A game server is the world you and your friends play in. It can run on your own 
 
 It works with more than 50 games, among them Minecraft, DayZ, Garry's Mod, Valheim, Project Zomboid and ARK: Survival Evolved. It's free, the code is open, and it sends no usage statistics.
 
-**[Download the latest version](https://github.com/PapaGordon/WindowsGSM/releases/latest)**, extract the ZIP and start `WindowsGSM.exe`. There's nothing else to install. If you've never run a game server, start with [Game servers in plain words](docs/getting-started/basics.md) and [Your first server](docs/getting-started/first-server.md).
+**[Download the latest version](https://github.com/PapaGordon/WindowsGSM-Evolved/releases/latest)**, extract the ZIP and start `WindowsGSM.exe`. There's nothing else to install. If you've never run a game server, start with [Game servers in plain words](docs/getting-started/basics.md) and [Your first server](docs/getting-started/first-server.md).
 
 ![The main window of WindowsGSM Evolved: the server list on top, the selected server's settings at the bottom left and its console at the bottom right](docs/images/main-window.png)
 
@@ -18,7 +18,7 @@ It works with more than 50 games, among them Minecraft, DayZ, Garry's Mod, Valhe
 
 ## First steps
 
-1. Download the ZIP for 64-bit Windows from the [latest release](https://github.com/PapaGordon/WindowsGSM/releases/latest). `WindowsGSM.exe` already contains the .NET runtime.
+1. Download the ZIP for 64-bit Windows from the [latest release](https://github.com/PapaGordon/WindowsGSM-Evolved/releases/latest). `WindowsGSM.exe` already contains the .NET runtime.
 2. Extract the ZIP into its own folder on a drive with plenty of space and start `WindowsGSM.exe`.
 3. Choose **Servers > Install server**, pick a game, give the server a name and click **Install**.
 4. Select the server in the list and click **Start**.
@@ -178,12 +178,12 @@ WindowsGSM Evolved is not affiliated with the original project or with any game 
 ## Help and community
 
 - Questions and feedback: [MeFriendos Discord](https://discord.gg/vNJPTWY3UW) and [mefriendos.de](https://mefriendos.de/)
-- Bugs in WindowsGSM Evolved: [GitHub Issues](https://github.com/PapaGordon/WindowsGSM/issues). [What to include](docs/reference/troubleshooting.md#report-a-bug)
+- Bugs in WindowsGSM Evolved: [GitHub Issues](https://github.com/PapaGordon/WindowsGSM-Evolved/issues). [What to include](docs/reference/troubleshooting.md#report-a-bug)
 - If you want to support the people who started all this, the original project's page is linked under **Help > About** in the program.
 
 Thanks to everyone who tries our builds, shares logs and helps us track down bugs.
 
-[![Latest release](https://img.shields.io/github/v/release/PapaGordon/WindowsGSM)](https://github.com/PapaGordon/WindowsGSM/releases/latest)
-[![Build status](https://github.com/PapaGordon/WindowsGSM/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/PapaGordon/WindowsGSM/actions/workflows/build.yml)
+[![Latest release](https://img.shields.io/github/v/release/PapaGordon/WindowsGSM-Evolved)](https://github.com/PapaGordon/WindowsGSM-Evolved/releases/latest)
+[![Build status](https://github.com/PapaGordon/WindowsGSM-Evolved/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/PapaGordon/WindowsGSM-Evolved/actions/workflows/build.yml)
 [![MIT license](https://img.shields.io/github/license/PapaGordon/WindowsGSM.svg?label=license)](LICENSE)
 [![MeFriendos Discord](https://img.shields.io/badge/Discord-MeFriendos-5865F2?logo=discord&logoColor=white)](https://discord.gg/vNJPTWY3UW)

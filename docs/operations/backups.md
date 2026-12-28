@@ -9,7 +9,7 @@ A backup is a ZIP file of the folders you care about, usually the world or save 
 
 The status shows `Backing up`, and the log ends with `Server: Backed up`. If something went wrong, it says `Server: Fail to back up` with the reason above it. The file lands in `backups/<server ID>` next to `WindowsGSM.exe` and is named `WGSM-Backup-Server-<ID>-<date and time>.zip`. **Browse > Server backups > Backup files** opens that folder.
 
-With **Backup on start** on, the same happens before every start, including the automatic start after a crash. A manual **Restart** and a scheduled restart don't make a backup.
+With **Backup on start** on, the same happens before every start, including the automatic start after a crash. Since 1.25.6.0 there is one exception: from the second crash in a row the backup is skipped, so a broken server doesn't push out your good backups. [Automation](automation.md#come-back-after-a-crash) A manual **Restart** and a scheduled restart don't make a backup.
 
 ## Choose what gets backed up
 
