@@ -2850,6 +2850,15 @@ namespace WindowsGSM
 
                     try
                     {
+                        // A single file is stored in the backup as a folder that holds only this file
+                        string singleFile = BackupConfig.GetSingleFile(extractedSub, originalPath);
+                        if (singleFile != null)
+                        {
+                            Directory.CreateDirectory(Path.GetDirectoryName(originalPath));
+                            File.Copy(singleFile, originalPath, true);
+                            continue;
+                        }
+
                         if (Directory.Exists(originalPath))
                         {
                             Directory.Delete(originalPath, true);
@@ -2907,6 +2916,22 @@ namespace WindowsGSM
             //Remove firewall rule
             var firewall = new WindowsFirewall(null, ServerPath.GetServers(server.ID));
             firewall.RemoveRuleEx();
+            try
+            {
+                foreach (var rule in ServerFirewall.GetPortRules(new ServerConfig(server.ID), false))
+                {
+                    var portFirewall = new WindowsFirewall(rule.Name, string.Empty);
+                    if (!await portFirewall.SetPortEnabled(rule, false))
+                    {
+                        Log(server.ID, $"[ERROR] {portFirewall.Error}");
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                // A broken config must not keep the server from being deleted
+                Log(server.ID, $"[ERROR] {ex.Message}");
+            }
 
             //End All Running Process
             await EndAllRunningProcess(server.ID);

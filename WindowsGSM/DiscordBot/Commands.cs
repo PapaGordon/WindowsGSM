@@ -97,7 +97,8 @@ namespace WindowsGSM.DiscordBot
                         {
                             await Action_StopAll(message);
                         }
-                        else if (command != "list" && (serverIds.Contains("0") || serverIds.Contains(splits[1])))
+                        // stats shows the computer, not a server, so it needs no server ID
+                        else if (command != "list" && (serverIds.Contains("0") || command == "stats" || (splits.Length > 1 && serverIds.Contains(splits[1]))))
                         {
                             switch (command)
                             {
