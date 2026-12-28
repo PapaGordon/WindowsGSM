@@ -1930,7 +1930,6 @@ namespace WindowsGSM
                         _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Stopped;
                         Log(server.ID, "Server: Killed");
                         SetServerStatus(server, "Stopped");
-                        _serverMetadata[int.Parse(server.ID)].ServerConsole.Clear();
                         _serverMetadata[int.Parse(server.ID)].Process = null;
                     }
 
@@ -2078,8 +2077,12 @@ namespace WindowsGSM
 
             if (listbox_RestoreBackup.SelectedIndex >= 0)
             {
+                string backup = listbox_RestoreBackup.SelectedItem.ToString();
+                MessageBoxResult result = MessageBox.Show($"Restore this backup?\n\n{backup}\n\nThe files and folders of {server.Name} that are in this backup are replaced with their state from the backup. Files created or changed after the backup are lost.", "Restore backup", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
+                if (result != MessageBoxResult.Yes) { return; }
+
                 MahAppFlyout_RestoreBackup.IsOpen = false;
-                await GameServer_RestoreBackup(server, listbox_RestoreBackup.SelectedItem.ToString());
+                await GameServer_RestoreBackup(server, backup);
             }
         }
 
@@ -2395,8 +2398,6 @@ namespace WindowsGSM
             }
             finally
             {
-                _serverMetadata[serverId].ServerConsole.Clear();
-
                 // Save Cache
                 ServerCache.SavePID(server.ID, -1);
                 ServerCache.SaveProcessName(server.ID, string.Empty);
@@ -2516,6 +2517,9 @@ namespace WindowsGSM
             }
 
             _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Starting;
+
+            // The output of the last run stays readable until here
+            GetServerMetadata(server.ID).ServerConsole.Clear();
             Log(server.ID, "Action: Start" + notes);
             SetServerStatus(server, "Starting");
 
@@ -2572,6 +2576,7 @@ namespace WindowsGSM
             SetServerStatus(server, "Restarting");
 
             await Server_BeginStop(server, p);
+            GetServerMetadata(server.ID).ServerConsole.Clear();
 
             await Task.Delay(500);
 

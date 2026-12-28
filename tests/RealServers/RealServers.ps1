@@ -395,7 +395,7 @@ switch ($Game) {
             # One changed, one new and one damaged file
             Set-Content $marker 'after'; Set-Content $extra 'new'; Set-Content "$($java.Files)\world\level.dat" 'broken'
             $from = (Wgsm-Log).Length
-            Click-Menu 'Actions' 'Restore backup'; Start-Sleep 2; Shot 'restore'; Click 'button_RestoreBackup'
+            Click-Menu 'Actions' 'Restore backup'; Start-Sleep 2; Shot 'restore'; Click 'button_RestoreBackup'; Answer 6
             $done = Wait-Log 1 'Server: (Restored|Fail)' $from 300
             Report ($done -and (Get-Content $marker) -eq 'before' -and -not (Test-Path $extra) -and (Get-FileHash "$($java.Files)\world\level.dat").Hash -eq $level) 'Restore brings the world back as it was'
             Write-Host (Wgsm-Log).Substring($from)
