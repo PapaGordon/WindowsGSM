@@ -10,7 +10,7 @@ Pick **Arma 3 Dedicated Server** under **Install** or **Import**. WindowsGSM dow
 | Server Name | | `-name`. In Arma that's the **profile** name, not the name in the server browser. |
 | Start parameters | `-profiles=ArmaHosts -config=server.cfg` | Add your mods and other Arma parameters here. |
 
-**Max Players** and **Map** are not passed to Arma. Set the public server name, player limit and missions in `server.cfg`:
+**Max players** and **Map** are not passed to Arma. Set the public server name, player limit and missions in `server.cfg`:
 
 ```cpp
 hostname = "MeFriendos Altis Life";
@@ -27,16 +27,16 @@ Add mod folders to the start parameters, for example `-mod=@CBA_A3;@YourMod -ser
 
 ## Console
 
-- **Embed Console** shows Arma's log (RPT) from the profile folder in WindowsGSM. Without `-profiles` it looks in `%LOCALAPPDATA%\Arma 3`. It only shows output, Arma doesn't take commands there. With `-noLogs` it stays empty.
-- **Toggle Console** shows or hides Arma's own console window. WindowsGSM keeps looking for that window while the server runs, because Arma often opens it late. If it doesn't work, see `servers\<server ID>\cache\arma3-toggle-console.log`.
+- **Console inside WindowsGSM** shows Arma's log (RPT) from the profile folder in WindowsGSM. Without `-profiles` it looks in `%LOCALAPPDATA%\Arma 3`. It only shows output, Arma doesn't take commands there. With `-noLogs` it stays empty.
+- **Console window** shows or hides Arma's own console window. WindowsGSM keeps looking for that window while the server runs, because Arma often opens it late. If it doesn't work, see `servers\<server ID>\cache\arma3-toggle-console.log`.
 
-**Stop** asks Arma's window to close and waits up to 20 seconds before WindowsGSM ends the process.
+**Stop** asks Arma's window to close and waits up to 60 seconds before WindowsGSM ends the process. [Stop time limit](../operations/start-stop.md#how-long-a-stop-may-take)
 
 ## Ports and firewall
 
 With the default game port Arma uses UDP `2302` (game and voice), `2303` (Steam query), `2304` (Steam master), `2305` (voice) and `2306` (BattlEye). They move together when you change the game port.
 
-With **Auto Firewall** on, WindowsGSM allows `arma3server_x64.exe` of this server in the Windows firewall. Router port forwarding is up to you.
+With **Firewall rules** on, WindowsGSM allows `arma3server_x64.exe` of this server in the Windows firewall. Router port forwarding is up to you.
 
 ## More
 

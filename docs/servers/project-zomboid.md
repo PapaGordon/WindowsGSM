@@ -5,7 +5,7 @@ Pick **Project Zomboid Dedicated Server** under **Install** or **Import**. Windo
 ## First start
 
 1. Click **Install** and start the server.
-2. Project Zomboid asks for a new admin password in the console. Type it into the WindowsGSM console, or into the server window if Embed Console is off.
+2. Project Zomboid asks for a new admin password in the console. Type it into the WindowsGSM console, or into the server window if **Console inside WindowsGSM** is off.
 3. Stop the server and adjust the settings.
 
 ## Settings
@@ -16,7 +16,7 @@ Pick **Project Zomboid Dedicated Server** under **Install** or **Import**. Windo
 | Server name | `servertest`. Add `-servername <name>` to the start parameters for another name. |
 | Memory | 16 GB, see below |
 
-**Max Players** from WindowsGSM is not passed to the server. Set the player limit and everything else in the server's INI file.
+**Max players** from WindowsGSM is not passed to the server. Set the player limit and everything else in the server's INI file.
 
 Project Zomboid keeps its files in `servers\<server ID>\Zomboid` instead of your Windows user folder. The settings are in `Zomboid\Server`:
 
@@ -31,13 +31,13 @@ By default the server gets 16 GB of RAM. To change that, add `-Xmx` to the start
 
 ## Console and stopping
 
-**Embed Console** shows the server output, and you can type server commands there.
+**Console inside WindowsGSM** shows the server output, and you can type server commands there.
 
-**Stop** sends CTRL+C, so Project Zomboid saves and closes, and waits 10 seconds. Large worlds can take longer to save. Then use the `quit` command first.
+**Stop** sends `save` and `quit` through the embedded console. If WindowsGSM has no console for the server, it sends both over RCON with `RCONPort` and `RCONPassword` from the server's INI file, and without RCON it sends CTRL+C. Then it waits up to 120 seconds for the server to close before it ends the process. [Stop time limit](../operations/start-stop.md#how-long-a-stop-may-take)
 
 ## Firewall
 
-With **Auto Firewall** on, WindowsGSM allows this server's `jre64\bin\java.exe` in the Windows firewall. Open the UDP ports from your INI on your router. If you use RCON, keep its TCP port closed to the internet and only allow it from your local network or a VPN.
+With **Firewall rules** on, WindowsGSM allows this server's `jre64\bin\java.exe` in the Windows firewall. Open the UDP ports from your INI on your router. If you use RCON, keep its TCP port closed to the internet and only allow it from your local network or a VPN.
 
 ## More
 

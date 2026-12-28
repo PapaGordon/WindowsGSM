@@ -1,0 +1,64 @@
+# Start, stop and close
+
+## Starting a server
+
+Select the server and click **Start**. Before the server itself starts, WindowsGSM does what you switched on for it:
+
+1. **Backup on start** makes a backup.
+2. **Update on start** downloads the newest version of the game server.
+3. **Firewall rules** makes sure the Windows firewall lets the server through.
+
+Then the status goes from `Starting` to `Started`. If the server doesn't come up, the log shows `Server: Fail to start` followed by an `[ERROR]` line with the reason.
+
+## Stopping and restarting
+
+- **Stop** asks the server to shut down the way the game intends, for example with its `quit` or `stop` command, and waits for it to save and close. If the process is still there when its time limit is up, WindowsGSM ends it and writes that into the log.
+- **Restart** stops the server and starts it again. With **Update on start** on, the update runs in between.
+- **Kill process** ends the process at once. The game can't save anything. Use it only when a server no longer reacts. It also works while a server is in the middle of stopping.
+
+**Actions > More...** has the same actions for all servers: **Start all**, **Start all with Auto start**, **Stop all** and **Restart all**.
+
+## How long a stop may take
+
+Saving a big world takes time, so every server gets a time limit for closing. The limit is 60 seconds for most games, 120 for Project Zomboid, Valheim, Enshrouded, 7 Days to Die, ARK: Survival Evolved, Conan Exiles and Avorion, and 180 for ATM10 and NeoForge. It applies to **Stop**, **Restart**, **Scheduled restart**, **Auto update** and to closing WindowsGSM. It's an upper limit. As soon as the server has closed, WindowsGSM carries on.
+
+You can change the limit for one server under **Edit config** in the field **Stop time limit**, from 10 to 1800 seconds. Leave the field empty to use the game's default, which the empty field shows.
+
+When a stop takes longer than 15 seconds, the log says `Waiting for the server to save and close` and names the limit. If the server is still running when the time is up, WindowsGSM ends the process and logs `The server did not close within <n> seconds`. Changes since the game's last save may then be lost, so check the world and raise the limit for this server. With **Discord alerts** and **Crash** on, you also get a Discord message with the status `Stop timed out, process ended`.
+
+What exactly a server is sent when it stops depends on the game. The guides for the individual games describe it.
+
+## When a server stops by itself
+
+If a server's process ends while its status is `Started`, WindowsGSM logs `Server: Crashed` and the list shows `Crashed` in a red row until you start the server again. That also happens when the game shuts itself down, for example through an in-game command or its own restart timer. With **Restart after a crash** on, WindowsGSM starts it again right away. [Automation](automation.md)
+
+## Hiding and closing WindowsGSM
+
+There are three ways to get the window out of sight, and they do different things:
+
+| What you do | What happens to your servers |
+| --- | --- |
+| **Hide** in the title bar, or minimize | Nothing. WindowsGSM keeps running in the notification area next to the clock. Click its icon to open the window again. |
+| Close the window with **X** | WindowsGSM warns you how many servers are running, and names servers that are being updated, backed up or restored. If you confirm, it stops them all, waits until they have saved and closed, and exits. A second click on **X** while it waits offers to close at once. |
+| End `WindowsGSM.exe` in Task Manager | The servers keep running without WindowsGSM. At its next start it finds them again and shows them as `Started`. |
+
+While WindowsGSM isn't running, nothing watches your servers: no automatic restarts, no updates, no scheduled tasks and no Discord alerts. A server that stops in that time stays off until WindowsGSM is back.
+
+## Update WindowsGSM itself
+
+**Help > Check for updates** compares your version with the newest release. To install a new version you replace one file. Your servers can keep running while you do it.
+
+1. Download the new `WindowsGSM.exe` or the ZIP from the [releases page](https://github.com/PapaGordon/WindowsGSM/releases).
+2. Open Task Manager, go to **Details**, select `WindowsGSM.exe` and choose **End task**. Don't use **End process tree**, because that ends the game servers too.
+3. Keep a copy of the old `WindowsGSM.exe`, then put the new one in its place. The folders `servers`, `configs`, `plugins`, `bin`, `backups` and `logs` stay as they are.
+4. Start WindowsGSM. It picks up the running servers.
+
+Pick a quiet moment for this. In the minutes without WindowsGSM, a server that stops or restarts on its own schedule isn't started again. And switch off **Auto start** for servers you stopped on purpose, or they start together with WindowsGSM.
+
+Each release lists what changed and anything you should know before updating. [Changelog](../../CHANGELOG.md)
+
+## Deleting a server
+
+**Servers > Delete server** removes the selected server after a confirmation. The server has to be stopped. WindowsGSM deletes the whole folder `servers/<ID>` with the game files, worlds and settings, and removes the firewall rules WindowsGSM created for it. Backups you made earlier stay in the backup folder.
+
+There's no undo. Make a backup first if you might want the world back.

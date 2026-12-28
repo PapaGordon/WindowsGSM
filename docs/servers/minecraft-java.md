@@ -18,7 +18,7 @@ Set the RAM in `serverfiles/user_jvm_args.txt`. A new server starts with `-Xms2G
 
 WindowsGSM keeps the game port, query port and player slots in `server.properties` in sync with its own settings, and turns on the query so it can show the server status. Everything else in `server.properties`, like MOTD, world name, gameplay, RCON or bind address, stays as you set it.
 
-Both the embedded console and the server's own window work. **Stop** sends `stop` and gives the server 30 seconds to save and close before ending the process.
+Both the embedded console and the server's own window work. **Stop** sends `stop` and gives the server up to 60 seconds to save and close before ending the process. A server that kept running while WindowsGSM was restarted has no console in WindowsGSM. It gets `stop` over RCON with the settings from `server.properties`, or CTRL+C when RCON is off. [Stop time limit](../operations/start-stop.md#how-long-a-stop-may-take)
 
 ## Updates
 
@@ -32,4 +32,4 @@ If something fails during an update, WindowsGSM puts the old files back. If that
 
 ## Firewall
 
-With **Auto Firewall** on, each server gets a TCP rule for the game port and a UDP rule for the query port. There's no general exception for Java itself, which other programs on the machine would share.
+With **Firewall rules** on, each server gets a TCP rule for the game port and a UDP rule for the query port. There's no general exception for Java itself, which other programs on the machine would share.

@@ -13,7 +13,7 @@ Some servers can only be downloaded with a Steam account, for example DayZ, Arma
 7. The helper now signs in to Steam once. Enter your Steam Guard code if SteamCMD asks for it.
 8. Wait for **Steam login saved**, close the window and start WindowsGSM.
 
-If `userData.txt` doesn't exist yet, open the install screen in WindowsGSM, click **Set Account** once, close WindowsGSM and run the helper again.
+If `userData.txt` doesn't exist yet, open the install screen in WindowsGSM, click **Steam account** once, close WindowsGSM and run the helper again.
 
 Run the helper again when you change your Steam password, or when you move WindowsGSM to another machine or Windows user. The encrypted password only works for the Windows user on the machine that saved it.
 

@@ -5,11 +5,11 @@ With Crontab files you can restart a server at fixed times, run a program or scr
 ## Set it up
 
 1. Start the server once, so WindowsGSM creates the folder `servers/<server ID>/configs/Crontab/`. Only administrators can change files in it, because the tasks run programs on the host.
-2. Select the server and open **Browse > Server Configs**. Put one or more `.csv` files into the `Crontab` folder.
-3. Turn on **Restart Crontab** for the server.
+2. Select the server and open **Browse > Server configs**. Put one or more `.csv` files into the `Crontab` folder.
+3. Turn on **Scheduled restart** for the server.
 4. Restart the server. WindowsGSM reads the files when the server starts, so restart it again after every change.
 
-The restart time you enter in the WindowsGSM window is a separate schedule. The **Restart Crontab** switch turns on both, that one and your files.
+The restart time you enter in the WindowsGSM window is a separate schedule. The **Scheduled restart** switch turns on both, that one and your files.
 
 ## How a line looks
 

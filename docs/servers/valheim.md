@@ -18,7 +18,7 @@ New servers start with:
 
 Replace `CHANGE_ME` with your password before the first start. The server won't start while the password is missing, shorter than 5 characters or still the placeholder. Worlds are saved in `serverfiles\save-data`.
 
-Valheim always allows up to 10 players, **Max Players** doesn't change that. Don't add `-crossplay`, the server refuses to start with it. Each new Valheim server gets ports 2 higher than the previous one.
+Valheim always allows up to 10 players, **Max players** doesn't change that. Don't add `-crossplay`, the server refuses to start with it. Each new Valheim server gets ports 2 higher than the previous one.
 
 ## Mods with BepInEx
 
@@ -26,13 +26,13 @@ Copy the contents of [BepInExPack Valheim](https://thunderstore.io/c/valheim/p/d
 
 ## Console and stopping
 
-With **Embed Console** on, the server output appears in WindowsGSM and Valheim's window stays hidden. **Toggle Console** is disabled then. `-logFile` is ignored while Embed Console is on, because it would send the output to a file instead.
+With **Console inside WindowsGSM** on, the server output appears in WindowsGSM and Valheim's window stays hidden. **Console window** is disabled then. `-logFile` is ignored while that switch is on, because it would send the output to a file instead.
 
-**Stop** sends CTRL+C and gives Valheim 20 seconds to save, then tries once more and waits 10 seconds. Only then is the process ended.
+**Stop** sends CTRL+C and gives Valheim up to 120 seconds to save and close. Only then is the process ended. [Stop time limit](../operations/start-stop.md#how-long-a-stop-may-take)
 
 ## Firewall
 
-Valheim needs the game port and the one after it over UDP, by default `2456` and `2457`. It has no RCON. With **Auto Firewall** on, WindowsGSM allows `valheim_server.exe` of this server in the Windows firewall. Router port forwarding is up to you.
+Valheim needs the game port and the one after it over UDP, by default `2456` and `2457`. It has no RCON. With **Firewall rules** on, WindowsGSM allows `valheim_server.exe` of this server in the Windows firewall. Router port forwarding is up to you.
 
 ## More
 

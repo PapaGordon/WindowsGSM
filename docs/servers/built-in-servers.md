@@ -1,6 +1,6 @@
-# Built-in MeFriendos servers
+# Built-in servers
 
-Besides the games from the original WindowsGSM, our build contains the servers below. Pick them under **Install** or **Import**, no plugin needed. We publish the same servers as standalone plugins for people who use another WindowsGSM build. [Overview with plugin links](../../README.md#mefriendos-add-ons)
+WindowsGSM Evolved contains all the games from the original WindowsGSM plus the servers below, which we maintain ourselves. Pick them under **Install** or **Import**. You don't need a plugin for them. We publish the same servers as standalone plugins for people who use another WindowsGSM build. [Overview with plugin links](../../README.md#supported-servers)
 
 | Game | Guide | Good to know before the first start |
 | --- | --- | --- |
@@ -15,7 +15,7 @@ Besides the games from the original WindowsGSM, our build contains the servers b
 | SCP: Secret Laboratory | [SCP: Secret Laboratory](scp-secret-laboratory.md) | You accept Northwood's EULA yourself in LocalAdmin. |
 | Valheim | [Valheim](valheim.md) | Replace the `CHANGE_ME` password before the first start. |
 
-The other games, such as Garry's Mod, Rust or Counter-Strike, work the same as in the original WindowsGSM. They're listed in the [README](../../README.md#supported-servers), and the [WindowsGSM documentation](https://docs.windowsgsm.com/) covers them. For Garry's Mod and other Source servers we improved the console. [Source console](../operations/source-console.md)
+The other games, such as Garry's Mod, Rust or Counter-Strike, work the same as in the original WindowsGSM. They're listed in the [README](../../README.md#supported-servers). The general pages of these docs apply to them. For Garry's Mod and other Source servers we improved the console. [Source console](../operations/source-console.md)
 
 ## Servers you set up with a plugin
 
@@ -27,7 +27,7 @@ DayZ works the same way: old `DayZ Dedicated Server [DayZ.cs]` entries run with 
 
 - **Steam account:** DayZ, Arma 3 and Farming Simulator download with a Steam account. [Steam account and password](../operations/steam-credentials.md)
 - **Workshop mods:** DayZ and Arma 3 can keep a list of Workshop mods up to date. [Workshop mods](../operations/workshop.md)
-- **Auto Firewall:** For most games, WindowsGSM allows the server's program in the Windows firewall. For DayZ, Farming Simulator and SCP:SL it allows both programs involved. For Minecraft, NeoForge and ATM10 it creates a TCP rule for the game port and a UDP rule for the query port instead, so Java isn't allowed in general. Router port forwarding is always up to you.
+- **Firewall rules:** For most games, WindowsGSM allows the server's program in the Windows firewall. For DayZ, Farming Simulator and SCP:SL it allows both programs involved. For Minecraft, NeoForge and ATM10 it creates a TCP rule for the game port and a UDP rule for the query port instead, so Java isn't allowed in general. Router port forwarding is always up to you.
 
 ## Where the built-in servers come from
 

@@ -10,14 +10,14 @@ Pick **Farming Simulator 22 Dedicated Server** or **Farming Simulator 25 Dedicat
 
 ## Install
 
-1. Pick the game and click **Set Account**. Sign in with the account that owns the game. Steam Guard may ask for a code.
+1. Pick the game and click **Steam account**. Sign in with the account that owns the game. Steam Guard may ask for a code.
 2. Click **Install**.
 3. Start the server in WindowsGSM.
 4. Open the web panel address that the GIANTS server manager shows and set up your game there.
 
 ## Settings
 
-Everything that matters for the game, like name, password, port, slots, map and mods, is set in the GIANTS web panel. WindowsGSM doesn't pass ports, slots or a map to the server. Its **Port** and **Max Players** fields are only for display. The web panel's own address and port are in `dedicatedServer.xml`. WindowsGSM never changes your GIANTS settings, savegames or mods.
+Everything that matters for the game, like name, password, port, slots, map and mods, is set in the GIANTS web panel. WindowsGSM doesn't pass ports, slots or a map to the server. Its **Port** and **Max players** fields are only for display. The web panel's own address and port are in `dedicatedServer.xml`. WindowsGSM never changes your GIANTS settings, savegames or mods.
 
 Before every start, WindowsGSM checks that `dedicatedServer.exe`, the game in `x64\` and `dedicatedServer.xml` exist, and creates `steam_appid.txt` so Steam doesn't ask for confirmation when the server starts the game.
 
@@ -31,13 +31,13 @@ Keep the web panel private. Reach it from your local network or a VPN, not from 
 
 ## Console and stopping
 
-With **Embed Console** on, the server manager's output appears in WindowsGSM and its window stays hidden.
+With **Console inside WindowsGSM** on, the server manager's output appears in WindowsGSM and its window stays hidden.
 
-**Stop** sends CTRL+C and waits 30 seconds, then closes the server manager's window and waits 10 seconds. Only if the server still runs is the process ended.
+**Stop** sends CTRL+C. If that can't be sent, WindowsGSM closes the server manager's window instead. Then it waits up to 60 seconds. Only if the server still runs is the process ended. [Stop time limit](../operations/start-stop.md#how-long-a-stop-may-take)
 
 ## Firewall
 
-With **Auto Firewall** on, WindowsGSM allows both `dedicatedServer.exe` and the game itself (`x64\FarmingSimulator2022Game.exe` or `x64\FarmingSimulator2025Game.exe`) in the Windows firewall. Router port forwarding is up to you.
+With **Firewall rules** on, WindowsGSM allows both `dedicatedServer.exe` and the game itself (`x64\FarmingSimulator2022Game.exe` or `x64\FarmingSimulator2025Game.exe`) in the Windows firewall. Router port forwarding is up to you.
 
 ## More
 

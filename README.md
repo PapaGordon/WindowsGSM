@@ -1,39 +1,84 @@
+<img src="WindowsGSM/Images/WindowsGSM.png" alt="" width="72" align="right" />
+
 # WindowsGSM Evolved
 
 Built on [WindowsGSM](https://github.com/WindowsGSM/WindowsGSM) by TatLead and [the fork](https://github.com/Raziel7893/WindowsGSM) by Raziel7893. Developed further by [MeFriendos](https://mefriendos.de/).
 
-WindowsGSM Evolved installs, updates and runs dedicated game servers on Windows, all from one app. We run the MeFriendos community servers with it and add our own server integrations and fixes. The program file is still `WindowsGSM.exe`, and WindowsGSM plugins work as before. Versions up to 1.25.4.16 were called WindowsGSM - MeFriendos.
+WindowsGSM Evolved is a free program for Windows that runs game servers for you.
 
-[Download](#download) | [What's different](#whats-different-in-our-version) | [MeFriendos add-ons](#mefriendos-add-ons) | [Supported servers](#supported-servers) | [Docs](#documentation) | [Credits](#credits)
+A game server is the world you and your friends play in. It can run on your own PC or on a rented Windows machine, and it keeps going when you close the game. Setting one up by hand means downloading tools, writing start scripts and remembering to update and back up. This program does that for you. You pick a game from a list, it downloads the server, and from then on you start, stop, update and back it up with buttons in one window.
 
-[![Latest release](https://img.shields.io/github/v/release/PapaGordon/WindowsGSM)](https://github.com/PapaGordon/WindowsGSM/releases/latest)
-[![Build status](https://github.com/PapaGordon/WindowsGSM/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/PapaGordon/WindowsGSM/actions/workflows/build.yml)
-[![MIT license](https://img.shields.io/github/license/PapaGordon/WindowsGSM.svg?label=license)](LICENSE)
-[![Downloads](https://img.shields.io/github/downloads/PapaGordon/WindowsGSM/total.svg)](https://github.com/PapaGordon/WindowsGSM/releases)
-[![MeFriendos Discord](https://img.shields.io/badge/Discord-MeFriendos-5865F2?logo=discord&logoColor=white)](https://discord.gg/vNJPTWY3UW)
+It works with more than 50 games, among them Minecraft, DayZ, Garry's Mod, Valheim, Project Zomboid and ARK: Survival Evolved. It's free, the code is open, and it sends no usage statistics.
 
-## Download
+**[Download the latest version](https://github.com/PapaGordon/WindowsGSM/releases/latest)**, extract the ZIP and start `WindowsGSM.exe`. There's nothing else to install. If you've never run a game server, start with [Game servers in plain words](docs/getting-started/basics.md) and [Your first server](docs/getting-started/first-server.md).
 
-Download the ZIP for Windows x64 from the [latest release](https://github.com/PapaGordon/WindowsGSM/releases/latest). `WindowsGSM.exe` already contains the .NET runtime, so there's nothing else to install. The ZIP also includes the docs and the helper for saving your Steam password encrypted.
+![The main window of WindowsGSM Evolved: the server list on top, the selected server's settings at the bottom left and its console at the bottom right](docs/images/main-window.png)
 
-- **New installation:** extract the ZIP into its own folder and start `WindowsGSM.exe`. Use **Install** for a new server or **Import** for one you already have.
-- **Update:** end `WindowsGSM.exe` in Task Manager (Details → End task, not End process tree), keep a copy of the old `WindowsGSM.exe` and replace it with the new one. Your `servers`, `configs`, `plugins` and `bin` folders stay as they are. Running game servers keep running and are picked up again on the next start; while WindowsGSM is closed there are no automatic restarts. Closing the window with **X** stops all running servers after a warning. Switch off **Auto Start** for servers that are stopped on purpose, or they start with WindowsGSM.
+[First steps](#first-steps) | [New in 1.25.5.0](#new-in-12550) | [What it does](#what-it-does) | [Supported servers](#supported-servers) | [Docs](#documentation) | [Where it comes from](#where-it-comes-from)
 
-## What's different in our version
+## First steps
 
+1. Download the ZIP for 64-bit Windows from the [latest release](https://github.com/PapaGordon/WindowsGSM/releases/latest). `WindowsGSM.exe` already contains the .NET runtime.
+2. Extract the ZIP into its own folder on a drive with plenty of space and start `WindowsGSM.exe`.
+3. Choose **Servers > Install server**, pick a game, give the server a name and click **Install**.
+4. Select the server in the list and click **Start**.
+5. Join it from your own network, then open it to your friends.
+
+Never run a game server before? These pages take you through it:
+
+- [Game servers in plain words](docs/getting-started/basics.md)
+- [Install WindowsGSM Evolved](docs/getting-started/install.md)
+- [Your first server](docs/getting-started/first-server.md)
+- [Firewall, ports and your router](docs/operations/network.md)
+
+Already using WindowsGSM? You can keep your folder and your servers. [Coming from WindowsGSM](docs/getting-started/install.md#coming-from-windowsgsm)
+
+To update, you replace `WindowsGSM.exe`. Your servers can keep running while you do it. [Update WindowsGSM itself](docs/operations/start-stop.md#update-windowsgsm-itself)
+
+## New in 1.25.5.0
+
+- **A new name.** Versions up to 1.25.4.16 were called WindowsGSM - MeFriendos. The program file is still `WindowsGSM.exe`, your folders stay as they are and WindowsGSM plugins keep working.
+- **A rebuilt main window.** The layout is the one you know, with clearer names, short explanations next to the switches and new icons. The settings of a server fit on the screen without scrolling. If you know the old names, the [changelog](CHANGELOG.md) lists old and new side by side.
+- **Crashed servers stand out.** A server that crashed shows as Crashed in a red row, and a line above the list names it. Before, it only said Stopped.
+- **Servers get time to save.** After Stop, Restart, a scheduled restart or an update, a server has 60 to 180 seconds to save and close, and you can set that time for each server. Before, most servers were ended after 10 seconds, some at once.
+- **Safer backups.** A new backup only counts when it's complete, and older ones are removed after that. A restore either replaces everything or changes nothing. Project Zomboid worlds are part of the default backup.
+- **Slash commands in Discord.** The Discord bot now offers `/start`, `/stop`, `/restart`, `/backup` and more when you type `/`, with rights per admin and server.
+- **Many fixes.** Among them: closing WindowsGSM waits for all servers, installing never reuses a folder that holds files, and deleting a server only removes its own firewall rules.
+- **No statistics, no crash reports.** Older versions sent usage statistics to a Google Analytics account and posted crash logs to a Discord channel. Both came with the original code and are removed. Crash logs stay on your PC.
+
+Known limit: installing and updating FiveM currently fails, because its download page has moved. An installed FiveM server isn't affected.
+
+Everything else is in the [changelog](CHANGELOG.md) and the [release notes](releases/v1.25.5.0.md).
+
+## What it does
+
+- Installs game servers and keeps them updated, through SteamCMD or the game's own download.
+- Starts, stops and restarts them, by hand or on a schedule.
+- Brings a server back after a crash and after a reboot.
+- Makes backups and restores them.
+- Allows your servers in the Windows firewall.
+- Shows each server's console and lets you send commands.
+- Posts to Discord when a server crashes or updates, and can be controlled from Discord.
+- Supports more than 50 games out of the box and more through plugins.
+
+## What's different from the original
+
+- **More games built in.** The servers in the first table below are part of the program. Other WindowsGSM builds need a plugin for them.
 - **Workshop mods for DayZ and Arma 3** are updated before every start. If Steam can't be reached, the server still starts with the mods it has. [Workshop mods](docs/operations/workshop.md)
 - **Steam passwords** can be saved encrypted for the Windows user that runs WindowsGSM. [Steam account and password](docs/operations/steam-credentials.md)
 - **DayZ** keeps the server name, player slots and query port in its config in sync, lets you pick the mission and shows the server log inside WindowsGSM. [DayZ](docs/servers/dayz.md)
 - **Minecraft** comes as Vanilla, NeoForge and ATM10. Vanilla can stay on one Minecraft release, NeoForge on one version family, and ATM10 keeps your extra mods when the pack updates.
 - **Garry's Mod and other Source servers** keep their own console window and show their output in WindowsGSM as well. [Source console](docs/operations/source-console.md)
-- **Auto Firewall** can be switched on or off per server and is applied whenever you change it and before the server starts.
+- **Firewall rules** can be switched on or off per server and is applied whenever you change it and before the server starts.
+- **Time to save before a stop.** Every server gets 60 to 180 seconds to save and close before WindowsGSM ends its process, and you can set that time per server. The original ended most servers after 10 seconds. [Stop time limit](docs/operations/start-stop.md#how-long-a-stop-may-take)
+- **Failed Steam updates** are reported in the log, and a server that is stuck on an old build can be repaired. [Failed SteamCMD updates](docs/operations/steam-updates.md)
 - **Usage statistics and crash reports** are removed as of 1.25.5.0. Up to 1.25.4.16, WindowsGSM sent statistics to a Google Analytics account by default and posted crash logs to a Discord channel. Both came with the original code. Crash logs now stay in your `logs` folder. WindowsGSM still goes online for its actual work: Steam, GitHub and the mod sites for downloads and updates, Discord if you set up alerts or the bot, and ipinfo.io when a feature needs your public IP.
 
-Everything else from WindowsGSM is still there: backups and restores, automatic updates and restarts, scheduled commands, starting servers when you sign in, Discord alerts and remote control, CPU priority and affinity, and mod and plugin management.
+All changes are listed in the [changelog](CHANGELOG.md).
 
-## MeFriendos add-ons
+## Supported servers
 
-These servers are built into our version. Just pick them under **Install** or **Import**. If you use a different WindowsGSM build, you can add them as standalone plugins instead. Each plugin has its own setup notes.
+These servers are maintained by us and built in. Pick them under **Install** or **Import**. If you use a different WindowsGSM build, you can add them as standalone plugins instead. Each plugin has its own setup notes.
 
 | | Built-in server | Query | Standalone plugin |
 | --- | --- | --- | --- |
@@ -48,10 +93,8 @@ These servers are built into our version. Just pick them under **Install** or **
 | <img src="WindowsGSM/Images/Games/scpsl.png?raw=true" alt="" height="24" /> | SCP: Secret Laboratory Dedicated Server | | [Plugin](https://github.com/PapaGordon/WindowsGSM.SCPSL) · [Download](https://github.com/PapaGordon/WindowsGSM.SCPSL/releases/latest) |
 | <img src="WindowsGSM/Images/Games/valheim.png?raw=true" alt="" height="24" /> | Valheim Dedicated Server | A2S | [Plugin](https://github.com/PapaGordon/WindowsGSM.Valheim) · [Download](https://github.com/PapaGordon/WindowsGSM.Valheim/releases/latest) |
 
-## Supported servers
-
 <details>
-<summary>Other built-in servers</summary>
+<summary>All other built-in servers, inherited from WindowsGSM</summary>
 
 | | Built-in server | Query |
 | --- | --- | --- |
@@ -103,57 +146,44 @@ These servers are built into our version. Just pick them under **Install** or **
 
 </details>
 
-For more games, see the [community plugins in the original WindowsGSM README](https://github.com/WindowsGSM/WindowsGSM#plugins), including plugins by BattlefieldDuck and GTVolk.
+The **Query** column shows how WindowsGSM reads the player count. Servers without an entry run the same way, but the list doesn't show how many players are online.
+
+Is your game missing? WindowsGSM plugins work here too. [Plugins](docs/reference/plugins.md)
 
 ## Documentation
 
-All guides are also listed in the [docs folder](docs/README.md).
+The [documentation](docs/README.md) is part of this repository and of every download.
 
-**Setting up servers**
+| If you want to | Read |
+| --- | --- |
+| Get your first server running | [Getting started](docs/README.md#getting-started) |
+| Keep servers running by themselves, back them up, connect Discord | [Running servers](docs/README.md#running-servers) |
+| Set up a specific game | [Games](docs/README.md#games) |
+| Look up a file, a setting or an error | [Reference](docs/README.md#reference) |
+| Build the program or follow its history | [Development](docs/README.md#development) |
 
-- [Built-in servers and what they need](docs/servers/built-in-servers.md)
-- [Arma 3](docs/servers/arma3.md), [ATM10](docs/servers/atm10.md), [DayZ](docs/servers/dayz.md), [Enshrouded](docs/servers/enshrouded.md), [Farming Simulator 22 and 25](docs/servers/farming-simulator.md)
-- [Minecraft Java Edition](docs/servers/minecraft-java.md), [Minecraft NeoForge](docs/servers/minecraft-neoforge.md), [Project Zomboid](docs/servers/project-zomboid.md), [SCP: Secret Laboratory](docs/servers/scp-secret-laboratory.md), [Valheim](docs/servers/valheim.md)
+## Where it comes from
 
-**Running servers**
+WindowsGSM Evolved stands on other people's work, and we want that to be easy to see.
 
-- [Workshop mods for DayZ and Arma 3](docs/operations/workshop.md)
-- [Steam account and password](docs/operations/steam-credentials.md)
-- [Scheduled tasks with Crontab](docs/operations/crontab.md)
-- [Console for Garry's Mod and other Source servers](docs/operations/source-console.md)
+- **TatLead (BattlefieldDuck)** and the original contributors created [WindowsGSM](https://github.com/WindowsGSM/WindowsGSM). Most of what the program can do goes back to them.
+- **Raziel7893** and the contributors to [his fork](https://github.com/Raziel7893/WindowsGSM) moved it to .NET 8 and improved backups, schedules and Discord webhooks. Our first release started from that fork. [What we inherited](docs/development/upstream-changes.md)
+- **PapaGordon** maintains WindowsGSM Evolved, the server integrations and the standalone plugins for [MeFriendos](https://mefriendos.de/).
+- Several built-in servers are based on plugins by other authors. They, the libraries we use and the owners of the game artwork are named in [CREDITS.md](CREDITS.md).
 
-**Development**
+The code is free software under the [MIT License](LICENSE). The license file keeps the copyright notices of the original and of both forks. Notices for imported code and artwork are in [licenses](licenses/). Keep these files with the program if you pass it on.
 
-- [Building and releasing](docs/development/build-and-release.md)
-- [Changelog](CHANGELOG.md)
-- [Changes inherited from Raziel7893](docs/development/upstream-changes.md)
+WindowsGSM Evolved is not affiliated with the original project or with any game developer or publisher.
 
-For everything that works the same as in the original WindowsGSM, see the [WindowsGSM documentation](https://docs.windowsgsm.com/).
+## Help and community
 
-## Community
+- Questions and feedback: [MeFriendos Discord](https://discord.gg/vNJPTWY3UW) and [mefriendos.de](https://mefriendos.de/)
+- Bugs in WindowsGSM Evolved: [GitHub Issues](https://github.com/PapaGordon/WindowsGSM/issues). [What to include](docs/reference/troubleshooting.md#report-a-bug)
+- If you want to support the people who started all this, the original project's page is linked under **Help > About** in the program.
 
-Find us on [MeFriendos Discord](https://discord.gg/vNJPTWY3UW) and at [mefriendos.de](https://mefriendos.de/). For bugs in our fork, use [GitHub Issues](https://github.com/PapaGordon/WindowsGSM/issues).
+Thanks to everyone who tries our builds, shares logs and helps us track down bugs.
 
-The original WindowsGSM community is on [Discord](https://discord.gg/bGc7t2R) and [Steam](https://steamcommunity.com/groups/WindowsGSM).
-
-## Credits
-
-### MeFriendos
-
-PapaGordon maintains this fork, the server integrations and the standalone plugins. Thanks to everyone who tries our builds, shares logs and helps us track down bugs.
-
-### WindowsGSM and upstream
-
-- **TatLead (BattlefieldDuck)** and the original contributors made [WindowsGSM](https://github.com/WindowsGSM/WindowsGSM).
-- **Raziel7893** and the contributors to the parent fork brought in .NET 8 and improved backups, crontab and Discord webhooks.
-- **Deathreus** helped optimize the code. **! AssaultLine** and **Dennis** tested the Mordhau server.
-
-See [CREDITS.md](CREDITS.md) for the full credits, including plugin authors, libraries and game artwork.
-
-## License
-
-The code uses the [MIT License](LICENSE), which includes the original and fork copyright notices. See [licenses](licenses/) for the notices for imported code and artwork.
-
-## Stargazers over time
-
-[![Star history for PapaGordon/WindowsGSM](https://api.star-history.com/svg?repos=PapaGordon/WindowsGSM&type=Date)](https://www.star-history.com/#PapaGordon/WindowsGSM&Date)
+[![Latest release](https://img.shields.io/github/v/release/PapaGordon/WindowsGSM)](https://github.com/PapaGordon/WindowsGSM/releases/latest)
+[![Build status](https://github.com/PapaGordon/WindowsGSM/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/PapaGordon/WindowsGSM/actions/workflows/build.yml)
+[![MIT license](https://img.shields.io/github/license/PapaGordon/WindowsGSM.svg?label=license)](LICENSE)
+[![MeFriendos Discord](https://img.shields.io/badge/Discord-MeFriendos-5865F2?logo=discord&logoColor=white)](https://discord.gg/vNJPTWY3UW)

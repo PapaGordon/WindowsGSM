@@ -15,7 +15,7 @@ These fields in WindowsGSM control the server. On every start, WindowsGSM writes
 | Map | `dayzOffline.chernarusplus` | `-mission`, pointing to that folder in `mpmissions` |
 | Max Players | 60 | `maxPlayers` in the config |
 
-Each new DayZ server gets ports 10 higher than the previous one. If you run several servers, make sure their ports don't overlap. Behind a router you still have to forward the UDP ports yourself. **Auto Firewall** takes care of the Windows firewall.
+Each new DayZ server gets ports 10 higher than the previous one. If you run several servers, make sure their ports don't overlap. Behind a router you still have to forward the UDP ports yourself. **Firewall rules** takes care of the Windows firewall.
 
 ## Start parameters
 
@@ -43,21 +43,21 @@ The mission you select under **Map** has to exist in `mpmissions` and wins over 
 
 ## Mods
 
-WindowsGSM combines the mods from **Manage Addons** with the ones in your `-mod` parameter, keeps their order and removes duplicates. `-serverMod` is handled separately.
+WindowsGSM combines the mods from **Addons** with the ones in your `-mod` parameter, keeps their order and removes duplicates. `-serverMod` is handled separately.
 
 To have WindowsGSM download your mods from the Workshop and keep them updated, use a mod list. [Workshop mods](../operations/workshop.md)
 
-If `DZSALModServer.exe` is in the server folder, WindowsGSM starts the server through it. **Auto Firewall** then allows both the launcher and `DayZServer_x64.exe`. Delete the launcher to go back to the normal server.
+If `DZSALModServer.exe` is in the server folder, WindowsGSM starts the server through it. **Firewall rules** then allows both the launcher and `DayZServer_x64.exe`. Delete the launcher to go back to the normal server.
 
 ## Console
 
-Turn on **Embed Console** and restart the server to see DayZ's log (the RPT file) in WindowsGSM. It follows the newest RPT in your profile folder and skips older sessions. If `-doLogs` is missing, WindowsGSM adds it. With `-noLogs` there's nothing to show, so remove it.
+Turn on **Console inside WindowsGSM** and restart the server to see DayZ's log (the RPT file) in WindowsGSM. It follows the newest RPT in your profile folder and skips older sessions. If `-doLogs` is missing, WindowsGSM adds it. With `-noLogs` there's nothing to show, so remove it.
 
-The pane shows the log only, DayZ doesn't take commands there. **Toggle Console** shows or hides DayZ's own window.
+The pane shows the log only, DayZ doesn't take commands there. **Console window** shows or hides DayZ's own window.
 
 ## Stopping the server
 
-**Stop** first sends CTRL+C and waits for DayZ to shut down, then tries to close its window. Only if both fail does WindowsGSM end the process. For planned shutdowns with warnings for your players, use DayZ's `messages.xml` and check in the RPT log that the server shuts down cleanly before you rely on automatic restarts.
+**Stop** first sends CTRL+C and waits for DayZ to shut down, then tries to close its window. If the server still runs after 60 seconds, WindowsGSM ends the process. [Stop time limit](../operations/start-stop.md#how-long-a-stop-may-take) For planned shutdowns with warnings for your players, use DayZ's `messages.xml` and check in the RPT log that the server shuts down cleanly before you rely on automatic restarts.
 
 ## Bohemia's documentation
 

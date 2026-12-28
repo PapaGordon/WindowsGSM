@@ -33,6 +33,8 @@ The tests are small console programs under `tests/`. Most of them need the Relea
 | `Minecraft` | Vanilla Minecraft versions, downloads and updates. Run with `dotnet run --project tests/Minecraft/MinecraftChecks.csproj` (.NET 10 SDK). |
 | `NeoForge` | NeoForge versions, Java selection, import and updates |
 | `ATM10` | ATM10 pack updates and the save before a stop. Runs on any OS with `dotnet run --project tests/ATM10/UpdateSafety.csproj`. |
+| `ServerStop` | The shared stop: time limit, CTRL+C to real consoles and noticing a killed process. Run with `dotnet run --project tests/ServerStop/ServerStopChecks.csproj`. The console checks only run on Windows. Redirect the output to a file there. |
+| `DisplayText` | The words the main window shows for uptime, game names and restart schedules. Run with `dotnet run --project tests/DisplayText/DisplayTextChecks.csproj`. |
 | `PluginCompatibility` | Compiles our standalone plugins against the WindowsGSM plugin API |
 | `PublishSmokeCheck` | Checks the published `WindowsGSM.exe` itself |
 
@@ -41,7 +43,7 @@ Some folders have their own README with details. Before a release, run at least 
 ## Release
 
 1. Raise the version in `WindowsGSM/Properties/AssemblyInfo.cs` (`AssemblyVersion` and `AssemblyFileVersion`) and in `WindowsGSM/WindowsGSM.csproj` (`Version` and `ApplicationVersion`).
-2. Add the changes to `CHANGELOG.md` and write the release text in `releases/v<version>.md`.
+2. Add the changes to `CHANGELOG.md` and write the release text in `releases/v<version>.md`. Update the pages in `docs/` that describe what you changed.
 3. Build and publish as shown above.
 4. Put these files into `WindowsGSM-v<version>-win-x64.zip`, keeping their folders:
    - the published `WindowsGSM.exe`, `README.md` and `CHANGELOG.md`
@@ -53,6 +55,16 @@ Some folders have their own README with details. Before a release, run at least 
 7. Commit, tag `v<version>` on `main`, push, and publish a release named `WindowsGSM Evolved v<version>` on [GitHub](https://github.com/PapaGordon/WindowsGSM/releases) with the EXE, the ZIP and the checksum file.
 
 The name shown in the app and its links (website, Discord, repository) are set in `WindowsGSM/AppInfo.cs`.
+
+## Docs and wiki
+
+The docs in `docs/` are the only source. They're part of the ZIP, and **Help > Documentation** in the app opens `docs/README.md` in the repository. The wiki is a copy for people who look there first. Build it after the docs changed and copy the result into the wiki repository:
+
+```powershell
+node tools/build-wiki.cjs publish/wiki
+```
+
+The script turns every page into a wiki page named after its title, rewrites the links between them, creates the sidebar from `docs/README.md` and stops with an error if a link points nowhere. Don't edit pages in the wiki itself, the next build overwrites them.
 
 Use `/` as the folder separator inside the ZIP. `Compress-Archive` in Windows PowerShell 5.1 writes `\` instead, which some programs unpack as part of the file name.
 

@@ -28,13 +28,13 @@ If you've read and accepted the EULA and want the server to start without asking
 
 ## Console and stopping
 
-With **Embed Console** on, WindowsGSM adds `--printStd --noSetCursor --disableTrueColor`, unless you already have them, so LocalAdmin also shows the game's output. Commands you type go to LocalAdmin.
+With **Console inside WindowsGSM** on, WindowsGSM adds `--printStd --noSetCursor --disableTrueColor`, unless you already have them, so LocalAdmin also shows the game's output. Commands you type go to LocalAdmin.
 
-**Stop** sends LocalAdmin's `exit` command and waits 20 seconds, then tries again through its window and waits 20 more seconds. Only then is the process ended.
+**Stop** sends LocalAdmin's `exit` command, through the embedded console or to LocalAdmin's own window, and waits up to 60 seconds. Only then is the process ended. [Stop time limit](../operations/start-stop.md#how-long-a-stop-may-take)
 
 ## Firewall
 
-SCP:SL only needs the game port over UDP. With **Auto Firewall** on, WindowsGSM allows both `LocalAdmin.exe` and `SCPSL.exe` in the Windows firewall. Router port forwarding is up to you.
+SCP:SL only needs the game port over UDP. With **Firewall rules** on, WindowsGSM allows both `LocalAdmin.exe` and `SCPSL.exe` in the Windows firewall. Router port forwarding is up to you.
 
 ## Plugins and verification
 

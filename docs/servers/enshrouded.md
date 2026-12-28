@@ -13,7 +13,7 @@ Before every start, WindowsGSM writes four values into `serverfiles\enshrouded_s
 | Server Query Port | `15637` (UDP) | `queryPort`. Players connect through this port. |
 | Server Max Players | `16` | `slotCount`, between 1 and 16 |
 
-**Server Port** and **Map** have no effect on Enshrouded. Everything else, like game settings, bans or save folders, you change in the JSON file while the server is stopped. The server won't start if the file has an error or one of the four values is invalid.
+**Port** and **Map** have no effect on Enshrouded. Everything else, like game settings, bans or save folders, you change in the JSON file while the server is stopped. The server won't start if the file has an error or one of the four values is invalid.
 
 ## Passwords and roles
 
@@ -23,13 +23,13 @@ When one of the four values changes, the previous config is saved as `enshrouded
 
 ## Console and stopping
 
-With **Embed Console** on, the server output appears in WindowsGSM and the server's window stays hidden. **Toggle Console** is disabled then.
+With **Console inside WindowsGSM** on, the server output appears in WindowsGSM and the server's window stays hidden. **Console window** is disabled then.
 
-**Stop** sends CTRL+C and gives the server 30 seconds to save, then tries once more and waits 10 seconds. If the server still runs, the log shows a notice and WindowsGSM ends the process.
+**Stop** sends CTRL+C, so Enshrouded saves and closes. WindowsGSM waits up to 120 seconds for that. If the server still runs then, WindowsGSM ends the process and the log says so. [Stop time limit](../operations/start-stop.md#how-long-a-stop-may-take)
 
 ## Firewall
 
-With **Auto Firewall** on, WindowsGSM allows `enshrouded_server.exe` of this server in the Windows firewall. Router port forwarding for the query port is up to you.
+With **Firewall rules** on, WindowsGSM allows `enshrouded_server.exe` of this server in the Windows firewall. Router port forwarding for the query port is up to you.
 
 ## More
 

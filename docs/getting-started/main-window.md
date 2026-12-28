@@ -1,0 +1,97 @@
+# The main window
+
+Everything you do with a server happens in one window. This page goes through it from top to bottom, so you know where to look.
+
+![The main window with four test servers, one of them running](../images/main-window.png)
+
+## Title bar
+
+- **Website** and **Discord** open our project page and the MeFriendos Discord.
+- **Hide** sends WindowsGSM to the notification area next to the clock. Your servers keep running. Click the WindowsGSM icon there to bring the window back. Minimizing the window does the same.
+
+Closing the window with **X** is different: it stops all running servers after a warning. [Start, stop and close](../operations/start-stop.md)
+
+## Left edge
+
+The narrow bar on the left switches between three views:
+
+- **Home** is the server list described on this page.
+- **Dashboard** shows CPU, memory and disk usage of the machine, how many servers are installed and running, and a chart of the players on each server.
+- **Discord Bot** sets up remote control through Discord. [Discord bot](../operations/discord-bot.md)
+
+At the bottom of the bar:
+
+- **Plugins** lists the plugins that are loaded and lets you add more. [Plugins](../reference/plugins.md)
+- **Settings** holds the options of the app itself. [App settings](../reference/settings.md)
+
+## Menu bar
+
+| Menu | What's in it |
+| --- | --- |
+| **Servers** | **Install server** downloads a new server. **Import server** takes over a server folder you already have. **Delete server** removes the selected server and its files. |
+| **Actions** | Start, stop and restart the selected server. **More...** does the same for all servers at once. Also **Toggle console**, **Update**, **Update Validate**, **Backup** and **Restore backup**. |
+| **Browse** | Opens folders of the selected server in Explorer: **Server files**, **Server configs**, and under **Server backups** the backup files and the backup settings. |
+| **Tools** | **Steam server list check** asks Steam whether your server is listed publicly. **Install addons** adds mod frameworks to servers that support them, such as SourceMod or Oxide. |
+| **Help** | **Documentation** opens these docs. **Report an issue** opens our issue tracker. **Check for updates** checks for a newer version. **About** shows the version and where the program comes from. Its **Licenses** button opens a window with all license texts. |
+
+## Server list
+
+Each row is one server.
+
+| Column | Meaning |
+| --- | --- |
+| **ID** | The server's number. Its folder is `servers/<ID>`. |
+| The icon | The game. Hover over it to read the game's name. |
+| **Status** | What the server is doing, with a colored dot: `Stopped`, `Starting`, `Started`, `Stopping`, `Restarting`, `Updating`, `Backing up`, `Restoring`, `Deleting` or `Crashed`. |
+| **Server name** | The name you gave it. |
+| **IP address**, **Port**, **Query port** | Where the server listens. Players join with IP and port. |
+| **Map** | The start map or world, for games that have one. |
+| **Players** | Players online and the maximum, for example `2 / 40`, read from the running server every few seconds. A stopped server shows `0 / 40`. A running server that doesn't answer this question shows a dash in place of the first number, and not every game answers it. |
+| **Uptime** | How long the server has been running, for example `10 h 23 min`. |
+| **PID** | The Windows process ID while the server runs. Empty when it's stopped. |
+
+Click a row to select it. The buttons above the list and the switches below it always act on the selected server.
+
+A server whose process ended without you stopping it shows `Crashed` in a red row. The status stays until you start, update or back up the server. [When a server stops by itself](../operations/start-stop.md#when-a-server-stops-by-itself)
+
+## Buttons above the list
+
+| Button | What it does |
+| --- | --- |
+| **Start** | Starts the server. If you switched them on, a backup and an update run first. |
+| **Stop** | Asks the server to shut down and waits for it. |
+| **Restart** | Stops and starts it again. |
+| **Console window** | Shows or hides the server's own console window, for games that have one. |
+| **Update** | Downloads the newest version of the game server. Only works while the server is stopped. |
+| **Backup** | Makes a backup now. Only works while the server is stopped. |
+| **Addons** | Switches installed mods on and off. Available for DayZ and for Source games such as Garry's Mod or Counter-Strike: Source. |
+| **Kill process** | Stands alone on the right. Ends the process immediately. Nothing gets saved. For servers that hang, also while they are stopping. |
+
+Buttons that make no sense in the current state are grayed out. You can't start a running server or update one that hasn't stopped yet.
+
+The line next to the buttons says how many servers are running and how many players are online. When a server has crashed, the line names it instead. Click it to jump to that server.
+
+## Bottom left: the selected server's settings
+
+![The settings of the selected server](../images/server-settings.png)
+
+The name of the selected server stands on top, with its game, its number and **Edit config** next to it. That button opens the basic settings: name, IP, ports, player slots, map and start parameters. [All settings](../reference/windowsgsm-cfg.md)
+
+Below that:
+
+- The switches **Auto start**, **Restart after a crash**, **Update on start**, **Auto update** and **Backup on start** automate the server. Where the name alone doesn't say enough, a gray line explains it. [Automation](../operations/automation.md)
+- **Firewall rules** allows the server in the Windows firewall. [Firewall, ports and your router](../operations/network.md)
+- **Scheduled restart** restarts the server at fixed times. The schedule is shown in words, for example "Every day at 6:00 AM", with the next time. **Change** sets a different one. [Automation](../operations/automation.md#restart-on-a-schedule)
+- **Discord alerts** posts to a Discord channel when the server starts, crashes or updates. [Discord alerts](../operations/discord-alerts.md)
+- **Console inside WindowsGSM** shows the server's output in the console on the right. It's grayed out for games that don't support it and takes effect at the next start.
+- **Priority** and **CPU cores** decide how much CPU time the server gets and which CPU cores it may use. Leave both alone unless you have a reason.
+
+Below that is the **WindowsGSM log**. Every action WindowsGSM takes shows up here with the time and the server's number, for example `[#3] Server: Started`. When something doesn't work, the reason is almost always in these lines. The window keeps the last 50 lines. The full log of each day is in the `logs` folder, which **Open log folder** opens.
+
+## Bottom right: the console
+
+The header names the selected server. With **Console inside WindowsGSM** on, the server's output appears here. For games that accept commands, type one into the field below and press Enter or **Send**. **Auto scroll on** keeps the newest line in view. Click it to switch that off. **Clear** empties the pane. What a server wrote stays readable after it stops and is cleared at its next start.
+
+An empty console says why it's empty: the server hasn't written anything yet, it uses its own console window, the game can't be shown here, or the server was already running when WindowsGSM started. In that last case WindowsGSM can't show the output or send commands until the server has been started again through WindowsGSM. **Stop** and **Restart** work as usual.
+
+The window remembers its size for the next start.

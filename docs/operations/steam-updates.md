@@ -11,7 +11,7 @@ For an update, Steam compares the file list of the installed build with the new 
 To repair it:
 
 1. Back up the server, especially default game files you edited yourself. Validating replaces them with the originals.
-2. Stop the server. If it doesn't react, use **Kill**.
+2. Stop the server. If it doesn't react, use **Kill process**.
 3. Select it and choose **Actions > Update > Update Validate**.
 4. Wait for the second run. The same error shows up once more first, then WindowsGSM logs `Steam no longer provides the installed build. Checking all files against the current build.` and continues by itself.
 5. When SteamCMD says `Success! App '4020' fully installed.` and the log shows `Server: Updated Validate` with the new build number, start the server again.

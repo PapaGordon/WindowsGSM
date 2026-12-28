@@ -14,7 +14,7 @@ WindowsGSM keeps game port, query port and player limit in `server.properties` i
 
 ## Stopping and restarting
 
-**Stop**, **Restart** and the restart crontab first send `save-all flush` and wait until `logs/latest.log` shows `Saved the game`, for up to two minutes. Then they send `stop` and give the server time to close on its own. WindowsGSM only ends the process when the server is still running three minutes after the stop began, or at least one minute after `stop` was sent. Before, the process was ended after 30 seconds, even when the server was still saving.
+**Stop**, **Restart** and the restart crontab first send `save-all flush` and wait until `logs/latest.log` shows `Saved the game`, for up to two minutes. Then they send `stop` and give the server time to close on its own. WindowsGSM only ends the process when the server is still running three minutes after the stop began, and never sooner than one minute after `stop` was sent. A server that kept running while WindowsGSM was restarted has no console in WindowsGSM. It gets both commands over RCON with the settings from `server.properties`, or CTRL+C when RCON is off. [Stop time limit](../operations/start-stop.md#how-long-a-stop-may-take)
 
 If WindowsGSM was restarted while the server kept running, it has no access to the embedded console any more. It then sends the commands over RCON, using `enable-rcon`, `rcon.port`, `rcon.password` and `server-ip` from `server.properties`. Without RCON and without its own console window, the server is ended at once, so keep RCON on or stop the server before you close WindowsGSM.
 
@@ -36,7 +36,7 @@ If something goes wrong while swapping the folders, `.wgsm-atm10-update-recovery
 
 ## Firewall
 
-With **Auto Firewall** on, WindowsGSM creates two rules for this server: TCP for the game port and UDP for the query port. There's no general exception for Java. Router port forwarding is up to you.
+With **Firewall rules** on, WindowsGSM creates two rules for this server: TCP for the game port and UDP for the query port. There's no general exception for Java. Router port forwarding is up to you.
 
 ## More
 
