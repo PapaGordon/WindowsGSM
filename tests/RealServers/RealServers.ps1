@@ -81,7 +81,6 @@ function Start-Wgsm {
     } 90
     if (-not $script:Window) { Shot 'no-window'; throw 'The WindowsGSM window did not open.' }
     if (-not (Wait-Until { Find 'button_Start' } 30)) { throw 'The main view did not load.' }
-    try { $script:Window.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).SetWindowVisualState('Maximized') } catch { }
     Start-Sleep 3
 }
 
@@ -223,7 +222,7 @@ function Newest([string]$Folder, [string]$Filter = '*') {
 
 Copy-Item $Exe "$Work\WindowsGSM.exe" -Force
 New-Item 'HKCU:\SOFTWARE\WindowsGSM' -Force | Out-Null
-foreach ($value in @{ HardWareAcceleration = 'True'; UIAnimation = 'False'; DarkTheme = 'True'; StartOnBoot = 'False'; MinimizedOnStart = 'False'; RestartOnCrash = 'False'; ThemeColor = 'Cobalt'; Height = '800'; Width = '1280'; DiscordBotAutoStart = 'False' }.GetEnumerator()) {
+foreach ($value in @{ HardWareAcceleration = 'True'; UIAnimation = 'False'; DarkTheme = 'True'; StartOnBoot = 'False'; MinimizedOnStart = 'False'; RestartOnCrash = 'False'; ThemeColor = 'Cobalt'; Height = '1000'; Width = '1800'; DiscordBotAutoStart = 'False' }.GetEnumerator()) {
     Set-ItemProperty 'HKCU:\SOFTWARE\WindowsGSM' $value.Key $value.Value
 }
 
@@ -329,15 +328,18 @@ switch ($Game) {
             $process = Get-Process -Id (Server-Process 1).ProcessId
             [Nt]::NtSuspendProcess($process.Handle) | Out-Null
             $from = (Wgsm-Log).Length
+            $watch = [Diagnostics.Stopwatch]::StartNew()
             Click 'button_Stop'
             $done = Wait-Log 1 'Server: Stopped' $from 120
+            $seconds = [int]$watch.Elapsed.TotalSeconds
             $text = (Wgsm-Log).Substring($from); Write-Host $text
-            Report ($done -and $text -match 'did not close within 20 seconds' -and $process.HasExited) 'A server that hangs is ended after the limit, and the log says so'
+            Report ($done -and $text -match 'did not close within 20 seconds' -and $process.HasExited -and $seconds -ge 20 -and $seconds -le 30) "A server that hangs is ended after the limit, and the log says so (after ${seconds}s)"
         }
         Step 'Closing WindowsGSM' {
             Start-Server $neo
             $process = Server-Process 2; $since = Get-Date
-            $script:Window.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).Close()
+            $script:Wgsm.Refresh()
+            $script:Wgsm.CloseMainWindow() | Out-Null
             $ok = Wait-Until { $UIA::RootElement.FindFirst($Scope::Descendants, (New-Object System.Windows.Automation.AndCondition (New-Object System.Windows.Automation.PropertyCondition $UIA::ProcessIdProperty, $script:Wgsm.Id), (New-Object System.Windows.Automation.PropertyCondition $UIA::AutomationIdProperty, '1'))) } 15
             if (-not $ok) { Shot 'close-question'; throw 'WindowsGSM did not ask.' }
             $ok.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
