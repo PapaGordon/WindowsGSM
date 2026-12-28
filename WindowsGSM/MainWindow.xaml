@@ -9,6 +9,8 @@
         mc:Ignorable="d"
         Title="WindowsGSM" 
         TitleCharacterCasing="Normal"
+        OverlayBrush="Black"
+        OverlayOpacity="0.5"
         Height="800" 
         Width="1280" 
         xmlns:themes="clr-namespace:WindowsGSM.Themes"
@@ -38,24 +40,24 @@
 
    <mah:MetroWindow.Flyouts>
       <mah:FlyoutsControl>
-         <mah:Flyout x:Name="MahAppFlyout_ViewPlugins" Header="Plugins" Position="Right" Width="600" Theme="Dark" IsModal="True">
+         <mah:Flyout x:Name="MahAppFlyout_ViewPlugins" Header="Plugins" Position="Right" Width="600" Theme="Adapt" IsModal="True">
             <DockPanel>
                <StackPanel DockPanel.Dock="Top" Orientation="Vertical">
                   <StackPanel DockPanel.Dock="Top" Orientation="Horizontal">
                      <Label Content="Installed:" Margin="12,0,0,10" FontSize="14" FontWeight="SemiBold" Padding="5,5.5,0,5"></Label>
-                     <Label x:Name="Label_PluginInstalled" Content=" 0" Margin="0,0,10,10" FontSize="15" FontWeight="SemiBold" Foreground="Aqua"></Label>
+                     <Label x:Name="Label_PluginInstalled" Content=" 0" Margin="0,0,10,10" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource Home.Info}"></Label>
                      <Label Content="Loaded:" Margin="0,0,0,10" FontSize="14" FontWeight="SemiBold" Padding="5,5.5,0,5"></Label>
-                     <Label x:Name="Label_PluginLoaded" Content="0" Margin="0,0,10,10" FontSize="15" FontWeight="SemiBold" Foreground="GreenYellow"></Label>
+                     <Label x:Name="Label_PluginLoaded" Content="0" Margin="0,0,10,10" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource Home.On}"></Label>
                      <Label Content="Failed:" Margin="0,0,0,10" FontSize="14" FontWeight="SemiBold" Padding="5,5.5,0,5"></Label>
-                     <Label x:Name="Label_PluginFailed" Content="0" Margin="0,0,10,10" FontSize="15" FontWeight="SemiBold" Foreground="Red"></Label>
+                     <Label x:Name="Label_PluginFailed" Content="0" Margin="0,0,10,10" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource Home.Bad}"></Label>
                   </StackPanel>
-                  <Button x:Name="Button_ImportPlugin" Content="Import Plugin" Height="29" Width="130" HorizontalAlignment="Right" Click="ImportPlugin_Click" Margin="-20,-50,150,0"></Button>
-                  <Button x:Name="Button_RefreshPlugins" Content="Reload Plugins" Height="29" Width="130" HorizontalAlignment="Right" Margin="-20,-50,12,0" Click="RefreshPlugins_Click"></Button>
+                  <Button x:Name="Button_ImportPlugin" Content="Import plugin" Height="29" Width="130" HorizontalAlignment="Right" Click="ImportPlugin_Click" Margin="-20,-50,150,0"></Button>
+                  <Button x:Name="Button_RefreshPlugins" Content="Reload plugins" Height="29" Width="130" HorizontalAlignment="Right" Margin="-20,-50,12,0" Click="RefreshPlugins_Click"></Button>
                </StackPanel>
 
                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal">
-                  <Label Content="✔️" Margin="10,0,0,10" FontSize="17" FontWeight="SemiBold" Foreground="GreenYellow"></Label>
-                  <Label Content="Loaded Plugin List" Margin="0,0,10,10" FontSize="17" FontWeight="SemiBold"></Label>
+                  <Label Content="✔️" Margin="10,0,0,10" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource Home.On}"></Label>
+                  <Label Content="Loaded plugins" Margin="0,0,10,10" FontSize="17" FontWeight="SemiBold"></Label>
                </StackPanel>
 
                <mah:MetroProgressBar x:Name="ProgressRing_LoadPlugins" IsIndeterminate="True" Foreground="{DynamicResource MahApps.Brushes.AccentBase}" Margin="10,0,10,10" DockPanel.Dock="Top" Visibility="Collapsed"/>
@@ -94,106 +96,108 @@
                </ScrollViewer>
             </DockPanel>
          </mah:Flyout>
-         <mah:Flyout x:Name="MahAppFlyout_Settings" Header="Settings" Position="Right" Width="300" Theme="Dark" IsModal="True">
+         <mah:Flyout x:Name="MahAppFlyout_Settings" Header="Settings" Position="Right" Width="300" Theme="Adapt" IsModal="True">
             <ScrollViewer VerticalScrollBarVisibility="Auto">
-               <StackPanel>
-                  <mah:ToggleSwitch x:Name="MahAppSwitch_HardWareAcceleration" Header="Hardware Acceleration" Margin="20,10,0,15" Toggled="HardWareAcceleration_IsCheckedChanged"/>
-                  <mah:ToggleSwitch x:Name="MahAppSwitch_UIAnimation" Header="UI Animation" Margin="20,0,0,15" Toggled="UIAnimation_IsCheckedChanged"/>
-                  <mah:ToggleSwitch x:Name="MahAppSwitch_DarkTheme" Header="Dark Theme" Margin="20,0,0,15" Toggled="DarkTheme_IsCheckedChanged"/>
-                  <mah:ToggleSwitch x:Name="MahAppSwitch_StartOnBoot" Header="Start on Login" Margin="20,0,0,15" Toggled="StartOnLogin_IsCheckedChanged"/>
-                  <mah:ToggleSwitch x:Name="MahAppSwitch_MinimizeOnStart" Header="Minimize on Start" Margin="20,0,0,15" Toggled="MinimizeOnStart_IsCheckedChanged"/>
-                  <mah:ToggleSwitch x:Name="MahAppSwitch_RestartOnCrash" Header="Auto Restart on Crash" Margin="20,0,0,15" Toggled="RestartOnCrash_IsCheckedChanged"/>
-                  <DockPanel Margin="20,0,20,20">
-                     <Label x:Name="label_Theme" Content="Theme" FontSize="13.5" Padding="0" DockPanel.Dock="Top"></Label>
-                     <ComboBox x:Name="comboBox_Themes" Margin="0,5,0,0" Height="25" DockPanel.Dock="Top" SelectionChanged="ComboBox_Themes_SelectionChanged"></ComboBox>
-                  </DockPanel>
+               <StackPanel Margin="20,8,16,16">
+                  <mah:ToggleSwitch x:Name="MahAppSwitch_HardWareAcceleration" Style="{StaticResource Home.Switch}" AutomationProperties.Name="Hardware acceleration" OnContent="Draws the window with the GPU" OffContent="Draws the window with the GPU" Margin="0,0,0,12" Toggled="HardWareAcceleration_IsCheckedChanged"/>
+                  <mah:ToggleSwitch x:Name="MahAppSwitch_UIAnimation" Style="{StaticResource Home.Switch}" AutomationProperties.Name="Window animation" OnContent="Fades in when it opens" OffContent="Fades in when it opens" Margin="0,0,0,12" Toggled="UIAnimation_IsCheckedChanged"/>
+                  <mah:ToggleSwitch x:Name="MahAppSwitch_DarkTheme" Style="{StaticResource Home.Switch}" AutomationProperties.Name="Dark theme" OnContent="" OffContent="" Margin="0,0,0,12" Toggled="DarkTheme_IsCheckedChanged"/>
+                  <mah:ToggleSwitch x:Name="MahAppSwitch_StartOnBoot" Style="{StaticResource Home.Switch}" AutomationProperties.Name="Start with Windows" OnContent="After you sign in, not before" OffContent="After you sign in, not before" Margin="0,0,0,12" Toggled="StartOnLogin_IsCheckedChanged"/>
+                  <mah:ToggleSwitch x:Name="MahAppSwitch_MinimizeOnStart" Style="{StaticResource Home.Switch}" AutomationProperties.Name="Start in tray" OnContent="Opens hidden next to the clock" OffContent="Opens hidden next to the clock" Margin="0,0,0,12" Toggled="MinimizeOnStart_IsCheckedChanged"/>
+                  <mah:ToggleSwitch x:Name="MahAppSwitch_RestartOnCrash" Style="{StaticResource Home.Switch}" AutomationProperties.Name="Reopen after a crash" OnContent="If WindowsGSM itself crashes" OffContent="If WindowsGSM itself crashes" Margin="0,0,0,12" Toggled="RestartOnCrash_IsCheckedChanged"/>
+                  <TextBlock x:Name="label_Theme" Text="Accent color" FontSize="13" FontWeight="SemiBold" Margin="0,4,0,5"/>
+                  <ComboBox x:Name="comboBox_Themes" Height="26" SelectionChanged="ComboBox_Themes_SelectionChanged"/>
                </StackPanel>
             </ScrollViewer>
          </mah:Flyout>
-         <mah:Flyout x:Name="MahAppFlyout_DiscordAlert" Header="Discord Alert Settings" Position="Bottom" Theme="Dark">
-            <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
-               <StackPanel Orientation="Horizontal">
-                  <mah:ToggleSwitch x:Name="MahAppSwitch_AutoStartAlert" Header="Auto Start Alert" Margin="20,20,0,20" Toggled="Switch_AutoStartAlert_Click"/>
-                  <mah:ToggleSwitch x:Name="MahAppSwitch_AutoRestartAlert" Header="Auto Restart Alert" Margin="-10,20,0,20" Toggled="Switch_AutoRestartAlert_Click"/>
-                  <mah:ToggleSwitch x:Name="MahAppSwitch_AutoUpdateAlert" Header="Auto Update Alert" Margin="0,20,0,20" Toggled="Switch_AutoUpdateAlert_Click"/>
-                  <mah:ToggleSwitch x:Name="MahAppSwitch_RestartCrontabAlert" Header="Restart Crontab Alert" Margin="0,20,0,20" Toggled="Switch_RestartCrontabAlert_Click"/>
-                  <mah:ToggleSwitch x:Name="MahAppSwitch_CrashAlert" Header="Crash Alert" Margin="10,20,0,20" Toggled="Switch_CrashAlert_Click"/>
-                  <mah:ToggleSwitch x:Name="MahAppSwitch_AutoIpUpdate" Header="Auto Ip Update" Margin="-20,20,0,20" Toggled="Switch_AutoIpUpdate_Click"/>
-                  <mah:ToggleSwitch x:Name="MahAppSwitch_SkipUserSetup" Header="Skip User Setup" Margin="-10,20,0,20" Toggled="Switch_SkipUserSetup_Click"/>
-                  <mah:ToggleSwitch x:Name="MahAppSwitch_SendJoinCodes" Header="Send Join Codes" Margin="0,20,0,20" Toggled="Switch_SendJoinCodes_Click"/>
-               </StackPanel>
+         <mah:Flyout x:Name="MahAppFlyout_DiscordAlert" Header="What to report" Position="Bottom" Theme="Adapt">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+               <WrapPanel Margin="20,6,8,12" ItemWidth="275">
+                  <mah:ToggleSwitch x:Name="MahAppSwitch_CrashAlert" Style="{StaticResource Home.Switch}" AutomationProperties.Name="Crash" OnContent="Also when a stop had to be forced" OffContent="Also when a stop had to be forced" Margin="0,4,8,8" Toggled="Switch_CrashAlert_Click"/>
+                  <mah:ToggleSwitch x:Name="MahAppSwitch_AutoRestartAlert" Style="{StaticResource Home.Switch}" AutomationProperties.Name="Restart after a crash" OnContent="" OffContent="" Margin="0,4,8,8" Toggled="Switch_AutoRestartAlert_Click"/>
+                  <mah:ToggleSwitch x:Name="MahAppSwitch_RestartCrontabAlert" Style="{StaticResource Home.Switch}" AutomationProperties.Name="Scheduled restart" OnContent="" OffContent="" Margin="0,4,8,8" Toggled="Switch_RestartCrontabAlert_Click"/>
+                  <mah:ToggleSwitch x:Name="MahAppSwitch_AutoStartAlert" Style="{StaticResource Home.Switch}" AutomationProperties.Name="Auto start" OnContent="Started along with WindowsGSM" OffContent="Started along with WindowsGSM" Margin="0,4,8,8" Toggled="Switch_AutoStartAlert_Click"/>
+                  <mah:ToggleSwitch x:Name="MahAppSwitch_AutoUpdateAlert" Style="{StaticResource Home.Switch}" AutomationProperties.Name="Auto update" OnContent="A game update was installed" OffContent="A game update was installed" Margin="0,4,8,8" Toggled="Switch_AutoUpdateAlert_Click"/>
+                  <mah:ToggleSwitch x:Name="MahAppSwitch_AutoIpUpdate" Style="{StaticResource Home.Switch}" AutomationProperties.Name="Public IP" OnContent="Posts the address when it changes" OffContent="Posts the address when it changes" Margin="0,4,8,8" Toggled="Switch_AutoIpUpdate_Click"/>
+                  <mah:ToggleSwitch x:Name="MahAppSwitch_SendJoinCodes" Style="{StaticResource Home.Switch}" AutomationProperties.Name="Join codes" OnContent="Posts the code from the console" OffContent="Posts the code from the console" Margin="0,4,8,8" Toggled="Switch_SendJoinCodes_Click"/>
+                  <mah:ToggleSwitch x:Name="MahAppSwitch_SkipUserSetup" Style="{StaticResource Home.Switch}" AutomationProperties.Name="Keep webhook name" OnContent="Name and picture set in Discord" OffContent="Name and picture set in Discord" Margin="0,4,8,8" Toggled="Switch_SkipUserSetup_Click"/>
+               </WrapPanel>
             </ScrollViewer>
          </mah:Flyout>
-         <mah:Flyout x:Name="MahAppFlyout_RestoreBackup" Header="Restore Backup" Position="Right" Theme="Adapt" IsModal="True">
+         <mah:Flyout x:Name="MahAppFlyout_RestoreBackup" Header="Restore backup" Position="Right" Theme="Adapt" IsModal="True">
             <Grid Margin="15,0,15,15">
                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,35">
                   <DockPanel DockPanel.Dock="Top">
                      <Label DockPanel.Dock="Left" Content="Server:" Padding="5,5,0,5"/>
                      <Label x:Name="label_RestoreBackupServerName" Content="Server Name"/>
                   </DockPanel>
-                  <Label DockPanel.Dock="Top" Content="Please select a backup"/>
+                  <Label DockPanel.Dock="Top" Content="Select a backup"/>
                   <ListBox x:Name="listbox_RestoreBackup" DockPanel.Dock="Top" BorderThickness="1" Width="300"/>
                </DockPanel>
                <Button VerticalAlignment="Bottom" x:Name="button_RestoreBackup" Content="Restore" Click="Button_RestoreBackup_Click"/>
             </Grid>
          </mah:Flyout>
-         <mah:Flyout x:Name="MahAppFlyout_SetAffinity" Header="Set Affinity" Position="Bottom" Theme="Dark">
+         <mah:Flyout x:Name="MahAppFlyout_SetAffinity" Header="CPU cores" Position="Bottom" Theme="Adapt">
             <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
                <StackPanel x:Name="StackPanel_SetAffinity" Orientation="Horizontal" VerticalAlignment="Center" Margin="20"/>
             </ScrollViewer>
          </mah:Flyout>
-         <mah:Flyout x:Name="MahAppFlyout_EditConfig" Header="Edit WindowsGSM.cfg" Position="Right" Theme="Adapt" IsModal="True">
+         <mah:Flyout x:Name="MahAppFlyout_EditConfig" Header="Edit config" Position="Right" Theme="Adapt" IsModal="True">
             <Grid Margin="15,0,15,15">
                <DockPanel Margin="0,0,0,35">
                   <StackPanel DockPanel.Dock="Top">
                      <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
                         <StackPanel>
-                           <Label Content="Server ID"></Label>
+                           <Label Content="ID"></Label>
                            <TextBox x:Name="textbox_EC_ServerID" Height="23" Width="120" TextWrapping="Wrap" Text="" FontFamily="Consolas" VerticalAlignment="Top" IsReadOnly="True"/>
                         </StackPanel>
                         <StackPanel Margin="5,0,0,0">
-                           <Label Content="Server Game"></Label>
+                           <Label Content="Game"></Label>
                            <TextBox x:Name="textbox_EC_ServerGame" Height="23" Width="375" TextWrapping="Wrap" Text="" FontFamily="Consolas" VerticalAlignment="Top" IsReadOnly="True"/>
                         </StackPanel>
                      </StackPanel>
                      <StackPanel Margin="0,0,0,10">
-                        <Label Content="Server Name"></Label>
+                        <Label Content="Name"></Label>
                         <TextBox x:Name="textbox_EC_ServerName" Height="23" Width="500" TextWrapping="Wrap" Text="" FontFamily="Consolas" VerticalAlignment="Top"/>
                      </StackPanel>
                      <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
                         <StackPanel>
-                           <Label Content="Server IP Address"></Label>
+                           <Label Content="IP address"></Label>
                            <TextBox x:Name="textbox_EC_ServerIP" Height="23" Width="120" TextWrapping="Wrap" Text="" FontFamily="Consolas" VerticalAlignment="Top"/>
+                           <TextBlock Text="Local address of this PC" Style="{StaticResource Home.FieldHint}"/>
                         </StackPanel>
                         <StackPanel Margin="5,0,0,0">
-                           <Label Content="Server Port"></Label>
+                           <Label Content="Port"></Label>
                            <mah:NumericUpDown x:Name="numericUpDown_EC_ServerPort" Minimum="1" Maximum="65535" FontFamily="Consolas" Interval="1" Height="5" Width="120"/>
                         </StackPanel>
                         <StackPanel Margin="5,0,0,0">
-                           <Label Content="Server Query Port"></Label>
+                           <Label Content="Query port"></Label>
                            <mah:NumericUpDown x:Name="numericUpDown_EC_ServerQueryPort" Minimum="1" Maximum="65535" FontFamily="Consolas" Interval="1" Height="5" Width="120"/>
+                           <TextBlock Text="For server lists and status" Style="{StaticResource Home.FieldHint}"/>
                         </StackPanel>
                         <StackPanel Margin="5,0,0,0">
-                           <Label Content="Server Maxplayer"></Label>
+                           <Label Content="Max players"></Label>
                            <mah:NumericUpDown x:Name="numericUpDown_EC_ServerMaxplayer" Minimum="1" Maximum="100000" FontFamily="Consolas" Interval="1" Height="5" Width="120"/>
                         </StackPanel>
                      </StackPanel>
                      <StackPanel Margin="0,0,0,10">
-                        <Label Content="Server Start Map"></Label>
+                        <Label Content="Start map"></Label>
                         <TextBox x:Name="textbox_EC_ServerMap" Height="23" Width="500" FontFamily="Consolas" TextWrapping="Wrap" Text="" VerticalAlignment="Top"/>
                      </StackPanel>
                      <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
                         <StackPanel>
-                           <Label Content="Server GSLT"></Label>
+                           <Label Content="GSLT"></Label>
                            <TextBox x:Name="textbox_EC_ServerGSLT" Height="23" Width="330" FontFamily="Consolas" TextWrapping="Wrap" Text="" VerticalAlignment="Top"/>
+                           <TextBlock Text="Steam game server login token" Style="{StaticResource Home.FieldHint}"/>
                         </StackPanel>
                         <StackPanel Margin="5,0,0,0">
-                           <Label x:Name="label_EC_StopTimeout" Content="Stop Time Limit (s)"></Label>
+                           <Label x:Name="label_EC_StopTimeout" Content="Stop time limit"></Label>
                            <mah:NumericUpDown x:Name="numericUpDown_EC_StopTimeout" Minimum="10" Maximum="1800" FontFamily="Consolas" Interval="10" Height="5" Width="165" ToolTip="Seconds the server gets to save and close when it is stopped, restarted or updated, or when WindowsGSM closes. If it is still running after that, WindowsGSM ends its process. Allowed values: 10 to 1800. Leave the field empty to use the default for this game, which it then shows."/>
+                           <TextBlock Text="Seconds, empty uses the default" Style="{StaticResource Home.FieldHint}"/>
                         </StackPanel>
                      </StackPanel>
                      <StackPanel>
-                        <Label Content="Server Start Param"></Label>
+                        <Label Content="Start parameters" ToolTip="Extra options passed to the server"></Label>
                      </StackPanel>
                   </StackPanel>
                   <TextBox x:Name="textbox_EC_ServerParam" Width="500" TextWrapping="Wrap" FontFamily="Consolas" Text="" DockPanel.Dock="Top"/>
@@ -201,7 +205,7 @@
                <Button x:Name="button_EC_SaveConfig" VerticalAlignment="Bottom" Content="Save" Width="500" Height="25" Click="Button_EditConfig_Save_Click"/>
             </Grid>
          </mah:Flyout>
-         <mah:Flyout x:Name="MahAppFlyout_ManageAddons" Header="Manage Addons" Position="Right" Theme="Adapt" IsModal="True">
+         <mah:Flyout x:Name="MahAppFlyout_ManageAddons" Header="Addons" Position="Right" Theme="Adapt" IsModal="True">
             <DockPanel VerticalAlignment="Stretch" Height="Auto">
                <DockPanel Margin="20,0,0,0">
                   <StackPanel Orientation="Horizontal" DockPanel.Dock="Top">
@@ -218,22 +222,24 @@
                   </StackPanel>
                   <DockPanel Margin="0,5,0,0">
                      <DockPanel>
-                        <Label Content="Disabled - Double click item to activate" DockPanel.Dock="Top"></Label>
+                        <Label Content="Disabled" DockPanel.Dock="Top"></Label>
+                        <TextBlock DockPanel.Dock="Top" Margin="5,-6,0,4" Text="Double-click to turn on" Style="{StaticResource Home.FieldHint}"/>
                         <ListBox x:Name="listBox_ManageAddonsLeft" Margin="0,0,0,20" BorderThickness="1" DockPanel.Dock="Top" Width="300" MinHeight="300" MouseDoubleClick="ListBox_ManageAddonsLeft_DoubleClick"/>
                      </DockPanel>
                      <DockPanel Margin="10,0,20,0">
-                        <Label Content="Activated - Double click item to disable" DockPanel.Dock="Top"></Label>
+                        <Label Content="Active" DockPanel.Dock="Top"></Label>
+                        <TextBlock DockPanel.Dock="Top" Margin="5,-6,0,4" Text="Double-click to turn off" Style="{StaticResource Home.FieldHint}"/>
                         <ListBox x:Name="listBox_ManageAddonsRight" Margin="0,0,0,20" BorderThickness="1" DockPanel.Dock="Top" Width="300" MinHeight="300" MouseDoubleClick="ListBox_ManageAddonsRight_DoubleClick"/>
                      </DockPanel>
                   </DockPanel>
                </DockPanel>
             </DockPanel>
          </mah:Flyout>
-         <mah:Flyout x:Name="MahAppFlyout_InstallGameServer" Header="Install Game Server" Width="500" Position="Left" Theme="Adapt" IsModal="True">
+         <mah:Flyout x:Name="MahAppFlyout_InstallGameServer" Header="Install server" Width="500" Position="Left" Theme="Adapt" IsModal="True">
             <DockPanel VerticalAlignment="Stretch" Height="Auto">
                <DockPanel Margin="20,0,20,0">
                   <DockPanel DockPanel.Dock="Top">
-                     <Label Content="Game Server"></Label>
+                     <Label Content="Game"></Label>
                      <Label x:Name="label_GameServerCount" Content="" HorizontalAlignment="Right"></Label>
                   </DockPanel>
                   <DockPanel Margin="0,0,0,15" DockPanel.Dock="Top" MinWidth="350">
@@ -249,13 +255,13 @@
                      </ComboBox>
                   </DockPanel>
 
-                  <Label Content="Server Name" DockPanel.Dock="Top"></Label>
+                  <Label Content="Server name" DockPanel.Dock="Top"></Label>
                   <DockPanel Margin="0,0,0,15" DockPanel.Dock="Top">
                      <TextBox x:Name="textbox_InstallServerName" Height="23" TextWrapping="Wrap" Text="" VerticalAlignment="Top"/>
                   </DockPanel>
 
                   <DockPanel Margin="0,0,0,15" DockPanel.Dock="Top">
-                     <Button x:Name="button_InstallSetAccount" Content="Set Account" DockPanel.Dock="Left" Width="120" Margin="0,0,5,0" Click="Button_SetAccount_Click"/>
+                     <Button x:Name="button_InstallSetAccount" ToolTip="Only for games that need a login" Content="Steam account" DockPanel.Dock="Left" Width="120" Margin="0,0,5,0" Click="Button_SetAccount_Click"/>
                      <Button x:Name="button_Install" Content="Install" VerticalAlignment="Top" Click="Button_Install_Click"/>
                   </DockPanel>
 
@@ -268,22 +274,22 @@
                   </DockPanel>
 
                   <DockPanel Margin="0,0,0,5" DockPanel.Dock="Top">
-                     <Label Content="Install Log" DockPanel.Dock="Left"></Label>
+                     <Label Content="Install log" DockPanel.Dock="Left"></Label>
                      <DockPanel HorizontalAlignment="Right">
                         <TextBox x:Name="textBox_InstallToken" Height="23" TextWrapping="Wrap" DockPanel.Dock="Left" MaxLines="1" Margin="5,0,5,0" Width="100"/>
-                        <Button x:Name="button_InstallSendToken" Content="Send Token" DockPanel.Dock="Right" Width="100" Click="Button_SendToken_Click"/>
+                        <Button x:Name="button_InstallSendToken" Content="Send code" DockPanel.Dock="Right" Width="100" Click="Button_SendToken_Click"/>
                      </DockPanel>
                   </DockPanel>
                   <TextBox x:Name="textbox_InstallLog" Margin="0,0,0,20" DockPanel.Dock="Top" TextWrapping="Wrap" IsReadOnly="true"/>
                </DockPanel>
             </DockPanel>
          </mah:Flyout>
-         <mah:Flyout x:Name="MahAppFlyout_ImportGameServer" Header="Import Game Server" Width="500" Position="Left" Theme="Adapt" IsModal="True">
+         <mah:Flyout x:Name="MahAppFlyout_ImportGameServer" Header="Import server" Width="500" Position="Left" Theme="Adapt" IsModal="True">
             <DockPanel VerticalAlignment="Stretch" Height="Auto">
                <DockPanel Margin="20,0,20,0">
 
                   <DockPanel DockPanel.Dock="Top">
-                     <Label Content="Game Server"></Label>
+                     <Label Content="Game"></Label>
                   </DockPanel>
                   <DockPanel Margin="0,0,0,15" DockPanel.Dock="Top" MinWidth="350">
                      <ComboBox x:Name="comboBox_ImportGameServer" VerticalAlignment="Top">
@@ -299,12 +305,13 @@
                      </ComboBox>
                   </DockPanel>
 
-                  <Label Content="Server Name" DockPanel.Dock="Top"></Label>
+                  <Label Content="Server name" DockPanel.Dock="Top"></Label>
                   <DockPanel Margin="0,0,0,15" DockPanel.Dock="Top">
                      <TextBox x:Name="textbox_ImportServerName" Height="23" TextWrapping="Wrap" Text="" VerticalAlignment="Top"/>
                   </DockPanel>
 
-                  <Label Content="Old Server Directory:" DockPanel.Dock="Top"/>
+                  <Label Content="Server folder" DockPanel.Dock="Top"/>
+                  <TextBlock DockPanel.Dock="Top" Margin="5,-6,0,4" Text="Its files are copied, not moved" Style="{StaticResource Home.FieldHint}"/>
                   <DockPanel Margin="0,0,0,0" DockPanel.Dock="Top">
                      <TextBox x:Name="textbox_ServerDir" Height="23" TextWrapping="Wrap" Text="" DockPanel.Dock="Left" Width="280"/>
                      <Button x:Name="button_Browse" Content="Browse" Height="26" Width="70" Click="Button_Browse_Click"/>
@@ -337,21 +344,21 @@
                   <DockPanel DockPanel.Dock="Left">
                      <DockPanel DockPanel.Dock="Top">
                         <DockPanel DockPanel.Dock="Top">
-                           <Label DockPanel.Dock="Top" Content="DISCORD BOT" FontWeight="SemiBold" Foreground="Gray"/>
+                           <Label DockPanel.Dock="Top" Content="Discord bot" FontWeight="SemiBold" Foreground="Gray"/>
                         </DockPanel>
                         <DockPanel DockPanel.Dock="Top">
-                           <Label Content="Usage: Remote control the game servers with Discord" DockPanel.Dock="Left"/>
+                           <Label Content="Control your servers from Discord" DockPanel.Dock="Left"/>
                            <Button x:Name="button_DiscordBotInvite" DockPanel.Dock="Right" HorizontalAlignment="Right" Content="Invite" Width="75" Height="23" Click="Button_DiscordBotInvite_Click" IsEnabled="False"/>
                         </DockPanel>
-                        <Label Content="Available commands:" DockPanel.Dock="Top"/>
+                        <Label Content="Commands" DockPanel.Dock="Top"/>
                         <Label x:Name="label_DiscordBotCommands" Content="" FontFamily="Consolas" DockPanel.Dock="Top"/>
                      </DockPanel>
                      <DockPanel DockPanel.Dock="Top" Margin="5,10,0,0">
                         <mah:ToggleSwitch DockPanel.Dock="Left" VerticalAlignment="Center" x:Name="switch_DiscordBot" Header="Enable" Width="140" Toggled="Switch_DiscordBot_Toggled"/>
-                        <mah:ToggleSwitch DockPanel.Dock="Left" VerticalAlignment="Center" x:Name="MahAppSwitch_DiscordBotAutoStart" Header="Auto Start" Width="140" Toggled="Switch_DiscordBotAutoStart_Click"/>
+                        <mah:ToggleSwitch DockPanel.Dock="Left" VerticalAlignment="Center" x:Name="MahAppSwitch_DiscordBotAutoStart" Header="Auto start" Width="140" Toggled="Switch_DiscordBotAutoStart_Click"/>
                         <DockPanel DockPanel.Dock="Top" Margin="10,0,0,0">
                            <DockPanel DockPanel.Dock="Top">
-                              <Label DockPanel.Dock="Left" Content="Bot Prefix"/>
+                              <Label DockPanel.Dock="Left" Content="Command prefix"/>
                               <Button DockPanel.Dock="Right" x:Name="button_DiscordBotPrefixEdit" Content="Edit" Margin="0,0,0,5" HorizontalAlignment="Right" Width="75" Height="23" Click="Button_DiscordBotPrefixEdit_Click"/>
                            </DockPanel>
                            <TextBox x:Name="textBox_DiscordBotPrefix" Height="11" DockPanel.Dock="Top" Text="" Margin="0,0,0,0" Width="170" IsEnabled="False" FontFamily="Consolas"/>
@@ -360,7 +367,7 @@
                      </DockPanel>
 
                      <DockPanel DockPanel.Dock="Top" Margin="0,10,0,0">
-                        <Label Content="Discord Bot Token"/>
+                        <Label Content="Bot token"/>
                         <Button x:Name="button_DiscordBotTokenEdit" Content="Edit" Margin="0,0,0,5" HorizontalAlignment="Right" Width="75" Height="23" Click="Button_DiscordBotTokenEdit_Click"/>
                      </DockPanel>
                      <Grid DockPanel.Dock="Top">
@@ -383,16 +390,16 @@
                             </DockPanel>-->
 
                      <DockPanel DockPanel.Dock="Top" Margin="0,10,0,0">
-                        <Label Content="Discord Bot Log"/>
+                        <Label Content="Bot log"/>
                      </DockPanel>
                      <TextBox x:Name="textBox_DiscordBotLog" FontFamily="Consolas" MaxWidth="465" DockPanel.Dock="Top" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" IsReadOnly="True" TextWrapping="NoWrap"/>
                   </DockPanel>
                   <DockPanel DockPanel.Dock="Right" Margin="20,0,0,0">
                      <DockPanel DockPanel.Dock="Top">
-                        <Label Content="Admin List"/>
+                        <Label Content="Admins"/>
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                           <Button x:Name="button_DiscordBotAddID" Content="Add Admin ID" Margin="0,0,5,5" HorizontalAlignment="Right" Width="97" Height="23" Click="Button_DiscordBotAddID_Click"/>
-                           <Button x:Name="button_DiscordBotEditServerID" Content="Edit Server ID" Margin="0,0,5,5" HorizontalAlignment="Right" Width="97" Height="23" Click="Button_DiscordBotEditServerID_Click"/>
+                           <Button x:Name="button_DiscordBotAddID" Content="Add admin" Margin="0,0,5,5" HorizontalAlignment="Right" Width="97" Height="23" Click="Button_DiscordBotAddID_Click"/>
+                           <Button x:Name="button_DiscordBotEditServerID" Content="Edit servers" Margin="0,0,5,5" HorizontalAlignment="Right" Width="97" Height="23" Click="Button_DiscordBotEditServerID_Click"/>
                            <Button x:Name="button_DiscordBotRemoveID" Content="Remove" Margin="0,0,0,5" HorizontalAlignment="Right" Width="70" Height="23" Click="Button_DiscordBotRemoveID_Click"/>
                         </StackPanel>
                      </DockPanel>
@@ -411,7 +418,7 @@
       <DockPanel Name="hMenu_Dashboard" Margin="48,0,0,0" Visibility="Hidden">
          <Grid Margin="10,10,10,10">
             <DockPanel>
-               <Label DockPanel.Dock="Top" Content="SYSTEM METRICS" FontWeight="SemiBold" Foreground="Gray"/>
+               <Label DockPanel.Dock="Top" Content="System" FontWeight="SemiBold" Foreground="Gray"/>
                <DockPanel DockPanel.Dock="Top">
                   <Grid>
                      <Grid.ColumnDefinitions>
@@ -468,7 +475,7 @@
                   </Grid>
                </DockPanel>
 
-               <Label DockPanel.Dock="Top" Content="GAME SERVERS" FontWeight="SemiBold" Foreground="Gray" Margin="0,10,0,0"/>
+               <Label DockPanel.Dock="Top" Content="Game servers" FontWeight="SemiBold" Foreground="Gray" Margin="0,10,0,0"/>
                <DockPanel DockPanel.Dock="Top" x:Name="dashboard_gameservers">
                   <Grid>
                      <Grid.ColumnDefinitions>
@@ -484,7 +491,7 @@
                         <DockPanel Margin="15">
                            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
                               <Label DockPanel.Dock="Left" Content="Servers" FontSize="25" Padding="0"/>
-                              <Label DockPanel.Dock="Right" Content="Installed server count" HorizontalAlignment="Right" VerticalAlignment="Bottom"/>
+                              <Label DockPanel.Dock="Right" Content="Installed" HorizontalAlignment="Right" VerticalAlignment="Bottom"/>
                            </DockPanel>
                            <DockPanel DockPanel.Dock="Top">
                               <Label DockPanel.Dock="Left" Content="0%" Padding="0" x:Name="dashboard_servers_usage"/>
@@ -498,7 +505,7 @@
                         <DockPanel Margin="15">
                            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
                               <Label DockPanel.Dock="Left" Content="Online" FontSize="25" Padding="0"/>
-                              <Label DockPanel.Dock="Right" Content="Started server count" HorizontalAlignment="Right" VerticalAlignment="Bottom"/>
+                              <Label DockPanel.Dock="Right" Content="Running" HorizontalAlignment="Right" VerticalAlignment="Bottom"/>
                            </DockPanel>
                            <DockPanel DockPanel.Dock="Top">
                               <Label DockPanel.Dock="Left" Content="0%" Padding="0" x:Name="dashboard_started_usage"/>
@@ -511,7 +518,7 @@
                         <Grid DockPanel.Dock="Left" Background="Goldenrod" Height="Auto" Width="5"/>
                         <DockPanel Margin="15">
                            <DockPanel DockPanel.Dock="Top">
-                              <Label DockPanel.Dock="Left" Content="Active Players" FontSize="25" VerticalAlignment="Center"/>
+                              <Label DockPanel.Dock="Left" Content="Active players" FontSize="25" VerticalAlignment="Center"/>
                               <Label DockPanel.Dock="Right" Content="0" FontSize="25" HorizontalAlignment="Right" VerticalAlignment="Center" x:Name="dashboard_players_count"/>
                            </DockPanel>
                         </DockPanel>
@@ -537,14 +544,14 @@
          <Grid DockPanel.Dock="Top">
             <Menu x:Name="menu" Height="30" DockPanel.Dock="Top" Margin="1,0,0,0">
                <MenuItem Header="Servers" Height="30">
-                  <MenuItem Header="Install GameServer" Click="Install_Click">
+                  <MenuItem Header="Install server" Click="Install_Click">
                      <MenuItem.Icon>
                         <ContentControl Style="{StaticResource Icon}" Content="{StaticResource Icon.Add}"/>
                      </MenuItem.Icon>
                   </MenuItem>
-                  <MenuItem Header="Import GameServer" Click="Import_Click"/>
+                  <MenuItem Header="Import server" Click="Import_Click"/>
                   <Separator/>
-                  <MenuItem Header="Delete GameServer" Click="Delete_Click">
+                  <MenuItem Header="Delete server" Click="Delete_Click">
                      <MenuItem.Icon>
                         <ContentControl Style="{StaticResource Icon}" Content="{StaticResource Icon.Delete}"/>
                      </MenuItem.Icon>
@@ -567,29 +574,29 @@
                      </MenuItem.Icon>
                   </MenuItem>
                   <MenuItem Header="More...">
-                     <MenuItem Header="Start All Servers" Click="Actions_StartAllServers_Click">
+                     <MenuItem Header="Start all" Click="Actions_StartAllServers_Click">
                         <MenuItem.Icon>
                            <ContentControl Style="{StaticResource Icon}" Content="{StaticResource Icon.Start}"/>
                         </MenuItem.Icon>
                      </MenuItem>
-                     <MenuItem Header="Start Servers with Auto Start Enabled" Click="Actions_StartServersWithAutoStartEnabled_Click">
+                     <MenuItem Header="Start all with Auto start" Click="Actions_StartServersWithAutoStartEnabled_Click">
                         <MenuItem.Icon>
                            <ContentControl Style="{StaticResource Icon}" Content="{StaticResource Icon.Start}"/>
                         </MenuItem.Icon>
                      </MenuItem>
-                     <MenuItem Header="Stop All Servers" Click="Actions_StopAllServers_Click">
+                     <MenuItem Header="Stop all" Click="Actions_StopAllServers_Click">
                         <MenuItem.Icon>
                            <ContentControl Style="{StaticResource Icon}" Content="{StaticResource Icon.StopMenu}"/>
                         </MenuItem.Icon>
                      </MenuItem>
-                     <MenuItem Header="Restart All Servers" Click="Actions_RestartAllServers_Click">
+                     <MenuItem Header="Restart all" Click="Actions_RestartAllServers_Click">
                         <MenuItem.Icon>
                            <ContentControl Style="{StaticResource Icon}" Content="{StaticResource Icon.RestartMenu}"/>
                         </MenuItem.Icon>
                      </MenuItem>
                   </MenuItem>
                   <Separator/>
-                  <MenuItem Header="Toggle Console" Click="Actions_ToggleConsole_Click">
+                  <MenuItem Header="Toggle console" Click="Actions_ToggleConsole_Click">
                      <MenuItem.Icon>
                         <ContentControl Style="{StaticResource Icon}" Content="{StaticResource Icon.Console}"/>
                      </MenuItem.Icon>
@@ -608,34 +615,34 @@
                         <ContentControl Style="{StaticResource Icon}" Content="{StaticResource Icon.Archive}"/>
                      </MenuItem.Icon>
                   </MenuItem>
-                  <MenuItem Header="Restore Backup" Click="Actions_RestoreBackup_Click">
+                  <MenuItem Header="Restore backup" Click="Actions_RestoreBackup_Click">
                      <MenuItem.Icon>
                         <ContentControl Style="{StaticResource Icon}" Content="{StaticResource Icon.History}"/>
                      </MenuItem.Icon>
                   </MenuItem>
                </MenuItem>
                <MenuItem Header="Browse" Height="30">
-                  <MenuItem Header="Server Backups">
+                  <MenuItem Header="Server backups">
                      <MenuItem.Icon>
                         <ContentControl Style="{StaticResource Icon}" Content="{StaticResource Icon.Archive}"/>
                      </MenuItem.Icon>
-                     <MenuItem Header="Backup Files" Click="Browse_ServerBackups_Click"/>
-                     <MenuItem Header="Backup Configs" Click="Browse_BackupFiles_Click"/>
+                     <MenuItem Header="Backup files" Click="Browse_ServerBackups_Click"/>
+                     <MenuItem Header="Backup configs" Click="Browse_BackupFiles_Click"/>
                   </MenuItem>
-                  <MenuItem Header="Server Files" Click="Browse_ServerFiles_Click">
+                  <MenuItem Header="Server files" Click="Browse_ServerFiles_Click">
                      <MenuItem.Icon>
                         <ContentControl Style="{StaticResource Icon}" Content="{StaticResource Icon.Folder}"/>
                      </MenuItem.Icon>
                   </MenuItem>
-                  <MenuItem Header="Server Configs" Click="Browse_ServerConfigs_Click">
+                  <MenuItem Header="Server configs" Click="Browse_ServerConfigs_Click">
                      <MenuItem.Icon>
                         <ContentControl Style="{StaticResource Icon}" Content="{StaticResource Icon.Wrench}"/>
                      </MenuItem.Icon>
                   </MenuItem>
                </MenuItem>
                <MenuItem Header="Tools" Height="30">
-                  <MenuItem Header="Global Server List Check" Click="Tools_GlobalServerListCheck_Click"/>
-                  <MenuItem Header="Install Addons">
+                  <MenuItem Header="Steam server list check" Click="Tools_GlobalServerListCheck_Click"/>
+                  <MenuItem Header="Install addons">
                      <MenuItem Header="AMX Mod X + MetaMod-P" Click="Tool_InstallAMXModXMetamodP_Click">
                         <MenuItem.Icon>
                            <Image Source="/WindowsGSM;component/Images/Tools/AMXModX.ico" Width="23" Margin="3"/>
@@ -659,7 +666,7 @@
                   </MenuItem>
                </MenuItem>
                <MenuItem Header="Help" Height="30">
-                  <MenuItem Header="Online Documentation" Click="Help_OnlineDocumentation_Click">
+                  <MenuItem Header="Documentation" Click="Help_OnlineDocumentation_Click">
                      <MenuItem.Icon>
                         <ContentControl Style="{StaticResource Icon}" Content="{StaticResource Icon.Book}"/>
                      </MenuItem.Icon>
@@ -669,7 +676,7 @@
                         <ContentControl Style="{StaticResource Icon}" Content="{StaticResource Icon.Bug}"/>
                      </MenuItem.Icon>
                   </MenuItem>
-                  <MenuItem Header="Software Updates" Click="Help_SoftwareUpdates_Click">
+                  <MenuItem Header="Check for updates" Click="Help_SoftwareUpdates_Click">
                      <MenuItem.Icon>
                         <ContentControl Style="{StaticResource Icon}" Content="{StaticResource Icon.Download}"/>
                      </MenuItem.Icon>
@@ -704,9 +711,9 @@
          <Border Height="1" Background="{DynamicResource Home.Line}" DockPanel.Dock="Top"/>
          <Grid DockPanel.Dock="Top">
             <Grid.RowDefinitions>
-               <RowDefinition Height="9*" MinHeight="90"/>
+               <RowDefinition x:Name="row_list" Height="41*" MinHeight="90"/>
                <RowDefinition Height="5"/>
-               <RowDefinition Height="10*" MinHeight="260"/>
+               <RowDefinition x:Name="row_details" Height="50*" MinHeight="350"/>
             </Grid.RowDefinitions>
 
             <DataGrid x:Name="ServerGrid"
@@ -745,16 +752,16 @@
                   <DataGridTextColumn Header="IP address" IsReadOnly="True" Binding="{Binding Path=IP}" ElementStyle="{StaticResource Home.CellText}" Width="112"/>
                   <DataGridTextColumn Header="Port" IsReadOnly="True" Binding="{Binding Path=Port}" ElementStyle="{StaticResource Home.CellText}" Width="58"/>
                   <DataGridTextColumn Header="Query port" IsReadOnly="True" Binding="{Binding Path=QueryPort}" ElementStyle="{StaticResource Home.CellText}" Width="90"/>
-                  <DataGridTextColumn Header="Map" IsReadOnly="True" Binding="{Binding Path=Defaultmap}" ElementStyle="{StaticResource Home.CellText}" Width="3*" MinWidth="80"/>
+                  <DataGridTextColumn Header="Map" IsReadOnly="True" Binding="{Binding Path=Defaultmap}" ElementStyle="{StaticResource Home.CellText}" Width="3*" MinWidth="108"/>
                   <DataGridTextColumn Header="Players" IsReadOnly="True" Binding="{Binding Path=PlayersText, Mode=OneWay}" SortMemberPath="Maxplayers" ElementStyle="{StaticResource Home.CellText}" Width="82"/>
                   <DataGridTextColumn Header="Uptime" IsReadOnly="True" Binding="{Binding Path=Uptime}" ElementStyle="{StaticResource Home.CellText}" Width="88"/>
                   <DataGridTextColumn Header="PID" IsReadOnly="True" Binding="{Binding Path=PID}" ElementStyle="{StaticResource Home.CellText}" Width="62"/>
                </DataGrid.Columns>
             </DataGrid>
-            <GridSplitter Grid.Row="1" Height="5" HorizontalAlignment="Stretch" Background="{DynamicResource Home.Splitter}"/>
+            <GridSplitter Grid.Row="1" DragCompleted="ListSplitter_DragCompleted" Height="5" HorizontalAlignment="Stretch" Background="{DynamicResource Home.Splitter}"/>
             <Grid Grid.Row="2">
                <Grid.ColumnDefinitions>
-                  <ColumnDefinition Width="11*" MinWidth="380" MaxWidth="610"/>
+                  <ColumnDefinition Width="11*" MinWidth="520" MaxWidth="610"/>
                   <ColumnDefinition Width="5"/>
                   <ColumnDefinition Width="10*" MinWidth="280"/>
                </Grid.ColumnDefinitions>
@@ -765,11 +772,13 @@
                      <RowDefinition Height="*"/>
                   </Grid.RowDefinitions>
                   <ScrollViewer x:Name="scrollViewer_settings" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                     <StackPanel Margin="14,10,12,2">
-                        <TextBlock x:Name="textBlock_ServerName" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
-                        <TextBlock x:Name="textBlock_ServerInfo" Style="{StaticResource Home.Hint}" Margin="0,1,0,6"/>
+                     <StackPanel Margin="14,8,12,0">
+                        <DockPanel Margin="0,0,0,6">
+                           <Button x:Name="button_EditConfig" DockPanel.Dock="Right" Style="{StaticResource Home.SmallButton}" Content="Edit config" Click="Button_EditConfig_Click"/>
+                           <TextBlock x:Name="textBlock_ServerInfo" DockPanel.Dock="Right" Style="{StaticResource Home.Hint}" Margin="12,0,5,0" VerticalAlignment="Center"/>
+                           <TextBlock x:Name="textBlock_ServerName" VerticalAlignment="Center" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+                        </DockPanel>
 
-                        <TextBlock Text="Starting and updating" Style="{StaticResource Home.GroupTitle}"/>
                         <Grid>
                            <Grid.ColumnDefinitions>
                               <ColumnDefinition Width="*"/>
@@ -782,47 +791,35 @@
                               <RowDefinition Height="Auto"/>
                            </Grid.RowDefinitions>
                            <mah:ToggleSwitch x:Name="switch_autostart" Style="{StaticResource Home.Switch}" AutomationProperties.Name="Auto start" OnContent="Starts with WindowsGSM" OffContent="Starts with WindowsGSM" Toggled="Button_AutoStart_Click" Grid.Row="0" Grid.Column="0"/>
-                           <mah:ToggleSwitch x:Name="switch_autorestart" Style="{StaticResource Home.Switch}" AutomationProperties.Name="Restart after a crash" OnContent="Brings the server back by itself" OffContent="Brings the server back by itself" Toggled="Button_AutoRestart_Click" Grid.Row="0" Grid.Column="2"/>
-                           <mah:ToggleSwitch x:Name="switch_updateonstart" Style="{StaticResource Home.Switch}" AutomationProperties.Name="Update on start" OnContent="Checks for a game update first" OffContent="Checks for a game update first" Toggled="Button_UpdateOnStart_Click" Grid.Row="1" Grid.Column="0"/>
-                           <mah:ToggleSwitch x:Name="switch_autoupdate" Style="{StaticResource Home.Switch}" AutomationProperties.Name="Auto update" OnContent="Restarts when an update is out" OffContent="Restarts when an update is out" Toggled="Button_AutoUpdate_Click" Grid.Row="1" Grid.Column="2"/>
-                           <mah:ToggleSwitch x:Name="switch_backuponstart" Style="{StaticResource Home.Switch}" AutomationProperties.Name="Backup on start" OnContent="Saves a copy before each start" OffContent="Saves a copy before each start" Toggled="Button_BackupOnStart_Click" Grid.Row="2" Grid.Column="0"/>
-                           <mah:ToggleSwitch x:Name="switch_autofirewall" Style="{StaticResource Home.Switch}" AutomationProperties.Name="Firewall rules" OnContent="Lets the server through the firewall" OffContent="Lets the server through the firewall" Toggled="Button_AutoFirewall_Click" Grid.Row="2" Grid.Column="2" ToolTip="WindowsGSM adds Windows Firewall rules for this server, for its program or its ports. Turning this off removes those rules and adds no new ones. Rules you made yourself stay as they are."/>
+                           <mah:ToggleSwitch x:Name="switch_autorestart" Style="{StaticResource Home.Switch}" AutomationProperties.Name="Restart after a crash" OnContent="" OffContent="" Toggled="Button_AutoRestart_Click" Grid.Row="0" Grid.Column="2"/>
+                           <mah:ToggleSwitch x:Name="switch_updateonstart" Style="{StaticResource Home.Switch}" AutomationProperties.Name="Update on start" OnContent="Checks for updates first" OffContent="Checks for updates first" Toggled="Button_UpdateOnStart_Click" Grid.Row="1" Grid.Column="0"/>
+                           <mah:ToggleSwitch x:Name="switch_autoupdate" Style="{StaticResource Home.Switch}" AutomationProperties.Name="Auto update" OnContent="Restarts for new updates" OffContent="Restarts for new updates" Toggled="Button_AutoUpdate_Click" Grid.Row="1" Grid.Column="2"/>
+                           <mah:ToggleSwitch x:Name="switch_backuponstart" Style="{StaticResource Home.Switch}" AutomationProperties.Name="Backup on start" OnContent="Saves a copy first" OffContent="Saves a copy first" Toggled="Button_BackupOnStart_Click" Grid.Row="2" Grid.Column="0"/>
+                           <mah:ToggleSwitch x:Name="switch_autofirewall" Style="{StaticResource Home.Switch}" AutomationProperties.Name="Firewall rules" OnContent="Opens Windows Firewall" OffContent="Opens Windows Firewall" Toggled="Button_AutoFirewall_Click" Grid.Row="2" Grid.Column="2" ToolTip="WindowsGSM adds Windows Firewall rules for this server, for its program or its ports. Turning this off removes those rules and adds no new ones. Rules you made yourself stay as they are."/>
                         </Grid>
 
                         <Border Style="{StaticResource Home.Separator}"/>
-                        <TextBlock x:Name="label_restartcrontab" Text="Scheduled restart" Style="{StaticResource Home.GroupTitle}"/>
-                        <DockPanel>
+                        <DockPanel Margin="0,0,0,4">
                            <Button x:Name="button_restartcrontabedit" DockPanel.Dock="Right" Style="{StaticResource Home.SmallButton}" Content="Change" Click="Button_CrontabEdit_Click"/>
-                           <mah:ToggleSwitch x:Name="switch_restartcrontab" Style="{StaticResource Home.Switch}" AutomationProperties.Name="Scheduled restart" OnContentTemplate="{x:Null}" OffContentTemplate="{x:Null}" OnContent="" OffContent="" Toggled="Button_RestartCrontab_Click"/>
-                           <StackPanel VerticalAlignment="Center">
-                              <TextBlock x:Name="textBlock_crontabwords" TextTrimming="CharacterEllipsis"/>
-                              <TextBlock Style="{StaticResource Home.Hint}"><Run x:Name="textBox_restartcrontab"/><Run x:Name="textBox_nextcrontab"/></TextBlock>
-                           </StackPanel>
+                           <mah:ToggleSwitch x:Name="switch_restartcrontab" Style="{StaticResource Home.Switch}" Margin="0" AutomationProperties.Name="Scheduled restart" Toggled="Button_RestartCrontab_Click"/>
                         </DockPanel>
-
-                        <Border Style="{StaticResource Home.Separator}"/>
-                        <TextBlock x:Name="label_discordalert" Text="Discord alerts" Style="{StaticResource Home.GroupTitle}"/>
-                        <DockPanel>
-                           <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center">
+                        <DockPanel Margin="0,0,0,4">
+                           <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                               <Button x:Name="button_discordedit" Style="{StaticResource Home.SmallButton}" Content="Webhook" Click="Button_DiscordEdit_Click"/>
                               <Button x:Name="button_discordset" Style="{StaticResource Home.SmallButton}" Content="Message" Click="Button_DiscordSetMessage_Click"/>
                               <Button x:Name="button_discordsettings" Style="{StaticResource Home.SmallButton}" Content="What to report" Click="Button_DiscordAlertSettings_Click"/>
                               <Button x:Name="button_discordtest" Style="{StaticResource Home.SmallButton}" Content="Send test" Click="Button_DiscordWebhookTest_Click" IsEnabled="False"/>
-                           </WrapPanel>
-                           <mah:ToggleSwitch x:Name="switch_discordalert" Style="{StaticResource Home.Switch}" AutomationProperties.Name="Discord alerts" OnContentTemplate="{x:Null}" OffContentTemplate="{x:Null}" OnContent="On" OffContent="Off" Toggled="Button_DiscordAlert_Click"/>
+                           </StackPanel>
+                           <mah:ToggleSwitch x:Name="switch_discordalert" Style="{StaticResource Home.Switch}" Margin="0" AutomationProperties.Name="Discord alerts" OnContent="" OffContent="" ToolTip="Posts server events to a channel" Toggled="Button_DiscordAlert_Click"/>
                         </DockPanel>
-
-                        <Border Style="{StaticResource Home.Separator}"/>
-                        <TextBlock Text="Advanced" Style="{StaticResource Home.GroupTitle}"/>
                         <DockPanel>
-                           <Button x:Name="button_EditConfig" DockPanel.Dock="Right" Style="{StaticResource Home.SmallButton}" Content="Edit config" Click="Button_EditConfig_Click"/>
-                           <WrapPanel VerticalAlignment="Center">
-                              <TextBlock x:Name="label_ProcessPriority" Text="Priority" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                              <ComboBox x:Name="comboBox_ProcessPriority" AutomationProperties.Name="Priority" Width="112" MinHeight="26" Height="26" Padding="6,2" FontSize="12" SelectionChanged="ComboBox_ProcessPriority_SelectionChanged"/>
+                           <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                              <TextBlock x:Name="label_ProcessPriority" Text="Priority" Style="{StaticResource Home.Hint}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                              <ComboBox x:Name="comboBox_ProcessPriority" AutomationProperties.Name="Priority" Width="104" MinHeight="26" Height="26" Padding="6,2" FontSize="12" SelectionChanged="ComboBox_ProcessPriority_SelectionChanged"/>
                               <Button x:Name="button_SetAffinity" Style="{StaticResource Home.SmallButton}" Content="CPU cores" Click="Button_SetAffinity_Click"/>
                               <TextBox x:Name="textBox_SetAffinity" Visibility="Collapsed" IsReadOnly="True"/>
-                              <mah:ToggleSwitch x:Name="switch_embedconsole" Style="{StaticResource Home.Switch}" Margin="14,0,0,0" AutomationProperties.Name="Console inside WindowsGSM" OnContentTemplate="{x:Null}" OffContentTemplate="{x:Null}" OnContent="Console inside WindowsGSM" OffContent="Console inside WindowsGSM" ToolTip="Shows the server's output in the console on the right. Applies the next time the server starts." Toggled="Button_EmbedConsole_Click"/>
-                           </WrapPanel>
+                           </StackPanel>
+                           <mah:ToggleSwitch x:Name="switch_embedconsole" Style="{StaticResource Home.Switch}" Margin="0" AutomationProperties.Name="Console inside WindowsGSM" OnContent="Applies at the next start" OffContent="Applies at the next start" ToolTip="Shows the server's output in the console on the right." Toggled="Button_EmbedConsole_Click"/>
                         </DockPanel>
                      </StackPanel>
                   </ScrollViewer>

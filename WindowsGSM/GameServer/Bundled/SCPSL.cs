@@ -192,16 +192,16 @@ namespace WindowsGSM.GameServer.Bundled
 
             if (!ushort.TryParse(_serverData.ServerPort, out ushort port) || port == 0)
             {
-                error = "SCP:SL Server Port must be a number between 1 and 65535.";
+                error = "The SCP:SL port must be a number between 1 and 65535.";
                 return false;
             }
 
             // LocalAdmin requires the port as its first positional argument. Prevent users from
-            // accidentally replacing it with another positional port in Server Start Param.
+            // accidentally replacing it with another positional port in Start parameters.
             string extra = (_serverData.ServerParam ?? string.Empty).Trim();
             if (Regex.IsMatch(extra, @"^\d{1,5}(?:\s|$)"))
             {
-                error = "Do not put the SCP:SL port in Server Start Param. WindowsGSM already passes Server Port as LocalAdmin's first argument.";
+                error = "Do not put the SCP:SL port in Start parameters. WindowsGSM already passes Port as LocalAdmin's first argument.";
                 return false;
             }
 

@@ -7,9 +7,9 @@
 - **Send Statistics** is removed, with all of its code. With the switch on, which was the default, WindowsGSM sent the Windows version, CPU, RAM and disk size at every start, and the game and name of each running server every five minutes, to a Google Analytics account of the original project. The stored setting is now set to off, so an older version doesn't begin sending again, and the stored random client ID is deleted.
 - Crash reports are removed. After a crash, the next start posted the crash log (error text and stack trace) to a Discord channel. The address was hidden in the code, there was no setting for it and nothing in the app mentioned it. This came with the original code and we don't know who reads that channel. Crash logs now stay in the local `logs` folder as `CRASH_<date>.log`.
 - The leftover file `logs\latest_crash_wgsm_temp.log` is deleted at start, so an older version can't send it later.
-- The public IP is only looked up when a server has Discord alerts with **Auto Ip Update** on. Before, WindowsGSM asked ipinfo.io every two minutes on every installation. The server stats of the Discord bot and **Global Server List Check** still look it up when you use them.
+- The public IP is only looked up when a server has Discord alerts with **Public IP** on under **What to report**. Before, WindowsGSM asked ipinfo.io every two minutes on every installation. The server stats of the Discord bot and **Steam server list check** still look it up when you use them.
 - Servers get time to save and close. After **Stop**, **Restart**, a scheduled restart, **Auto update** and when you close WindowsGSM, a server now has 60 seconds before its process is ended. Project Zomboid, Valheim, Enshrouded, 7 Days to Die, ARK: Survival Evolved, Conan Exiles and Avorion have 120 seconds, ATM10 and NeoForge 180. Before, the process was ended after 10 seconds, for some games at once or after 1 to 30 seconds. When the server closes sooner, WindowsGSM continues right away.
-- New field **Stop Time Limit (s)** under **Edit config** sets this time per server, from 10 to 1800 seconds. An empty field uses the default of the game and shows it. The value is stored as `stoptimeout` in the server's `WindowsGSM.cfg`.
+- New field **Stop time limit** under **Edit config** sets this time per server, from 10 to 1800 seconds. An empty field uses the default of the game and shows it. The value is stored as `stoptimeout` in the server's `WindowsGSM.cfg`.
 - ARK: Survival Evolved, Blackwake, Onset, Outlaws of the Old West, Stormworks and The Forest were ended without any warning. With the embedded console (**Console inside WindowsGSM**), the same happened to Eco, Insurgency: Sandstorm, Mordhau, Post Scriptum, Risk of Rain 2, Space Engineers, Squad and Unturned. They now get CTRL+C first. If that can't be sent, WindowsGSM closes the server window.
 - Avorion with the embedded console gets `/save` and `/stop`, as it already did with its own window.
 - 7 Days to Die had its window closed right after CTRL+C and was ended a second later. Minecraft: Bedrock Edition was ended about five seconds after `stop`. Both now get their full time.
@@ -17,7 +17,7 @@
 - A Minecraft: Java Edition server that WindowsGSM picked up without the console gets `stop` over RCON, with the settings from `server.properties`, or CTRL+C when RCON is off. Before, it was ended at once.
 - ATM10 and NeoForge servers without console and without RCON get CTRL+C. In 1.25.4.16 they were still ended at once.
 - Stopping several servers at the same time could end one of them without a clean shutdown, because WindowsGSM can only be attached to one server console at a time. The stops now take turns at that step.
-- When a stop takes longer than 15 seconds, the server log says that WindowsGSM is waiting and names the time limit. When WindowsGSM has to end a server after the limit, the log says so, and with **Discord alerts** on and **Crash Alert** on under **What to report**, Discord gets a message with the status "Stop timed out, process ended".
+- When a stop takes longer than 15 seconds, the server log says that WindowsGSM is waiting and names the time limit. When WindowsGSM has to end a server after the limit, the log says so, and with **Discord alerts** on and **Crash** on under **What to report**, Discord gets a message with the status "Stop timed out, process ended".
 - **Kill process** now works while a server is saving and closing. Before, it did nothing during a stop. During a restart, the server starts again afterwards.
 - Plugins can set their own default with the field `public int StopSeconds`. A plugin that ends the process itself in its `Stop` function still does that, and the server log notes it.
 - The main window is rebuilt. The layout stays: the server list on top, the settings of the selected server at the bottom left, its console at the bottom right. Nothing was removed. The dark and the light theme both stay.
@@ -27,30 +27,44 @@
 - A crashed server now shows as **Crashed** in the list, in red, and the line next to the buttons names it. A click on that line selects the server, the first one if several crashed. Before, the list only said Stopped. The status stays until you start, update or back up the server.
 - With **Restart after a crash** on, a crashed server shows Restarting and then Started. If that restart fails, it shows Crashed. Before, a failed automatic restart left "Restarting" in the list for good.
 - Each status has a colored dot, and stopped servers are paler. Players show as "2 / 40", or as "up to 40" while the server is stopped or doesn't answer queries yet. Uptime shows as "10 h 23 min". The PID column moved to the end.
-- The settings of the selected server are in four groups: **Starting and updating**, **Scheduled restart**, **Discord alerts** and **Advanced**. Each switch in the first group has a line that says what it does.
-- The restart schedule is also shown in words, for example "Every 8 hours", with the crontab line and the next time below it. A schedule without a simple description shows as "Custom schedule".
+- The settings of the selected server start with its name and **Edit config**. Below are the switches for starting and updating, then **Scheduled restart**, **Discord alerts** and **Console inside WindowsGSM** with **Priority** and **CPU cores**. Labels are short. Where the name alone doesn't say enough, a gray line below explains it.
+- These settings fit without scrolling, also in the smallest window. The divider between the list and the lower half stays where you put it, also after a restart.
+- The restart schedule is shown in words below **Scheduled restart**, for example "Every 8 hours", with the next time. Point at it to see the crontab line. A schedule without a simple description shows as "Custom schedule".
 - **Priority** is a drop-down list. It was a slider.
 - The console header names the selected server. An empty console says why it is empty: no output yet, the server uses its own window, the game can't be shown there, or the server was already running when WindowsGSM started, for example after you replaced the EXE. In that last case WindowsGSM can't show the output or send commands until the server is started again through WindowsGSM. **Stop** and **Restart** work as usual.
 - New: **Open log folder** above the WindowsGSM log opens the `logs` folder.
 - On a new installation the window opens at 1280 x 800. It was 1000 x 650, which is still the minimum.
 - The list no longer redraws completely every second. Only values that changed are updated. A list sorted by a column is still sorted again each second.
+- **Settings**, **Plugins**, **What to report** and **CPU cores** follow the light theme. They were always dark.
+- The area behind an open panel or dialog is darkened. In the dark theme it turned white before.
+- Buttons in the side panels, for example **Save** under **Edit config**, are no longer in capital letters.
 - The status "Backuping" is now "Backing up", and "Backuped" is now "Backed up".
-- New names in the main window, for everyone who knows the old ones:
+- New names, for everyone who knows the old ones:
   - **Toggle Console** is now **Console window**, **Manage Addons** is now **Addons**, **Kill** is now **Kill process**.
   - **Auto Restart** is now **Restart after a crash**, **Auto Firewall** is now **Firewall rules**.
   - **Restart Crontab** is now **Scheduled restart**, and its **Edit** button is now **Change**.
   - **Discord Alert** is now **Discord alerts**. Its buttons **Edit**, **Set Message**, **Settings** and **Test Alert** are now **Webhook**, **Message**, **What to report** and **Send test**.
   - **Process Priority** is now **Priority**, **Set Affinity** is now **CPU cores**, **Embed Console** is now **Console inside WindowsGSM**, **Log** is now **WindowsGSM log**.
-  - The menus and the windows behind the buttons keep their names, for example **Toggle Console** in the **Actions** menu and **Crash Alert** under **What to report**.
-- The Patreon button, **Donor Connect** and its key check at windowsgsm.com are removed. Everyone can pick a theme color in the settings.
-- **Website**, **Discord** and **Online Documentation** open mefriendos.de/windowsgsm, the MeFriendos Discord and the docs in this repository.
-- **About** names the original WindowsGSM by TatLead and Raziel7893's fork. **Licenses** opens a window with the full license texts of the program, the built-in plugins and all included libraries, plus the notes on images. **Original project** opens the original's GitHub page.
+  - Menus: **Install GameServer**, **Import GameServer** and **Delete GameServer** are now **Install server**, **Import server** and **Delete server**. **Start All Servers**, **Stop All Servers** and **Restart All Servers** are now **Start all**, **Stop all** and **Restart all**. **Global Server List Check** is now **Steam server list check**, **Online Documentation** is now **Documentation**, **Software Updates** is now **Check for updates**.
+  - **Settings**: **Start WindowsGSM on Login** is now **Start with Windows**, **Minimize on Start** is now **Start in tray**, **Auto Restart WindowsGSM on Crash** is now **Reopen after a crash**, **UI Animation** is now **Window animation**, **WindowsGSM Theme** is now **Accent color**.
+  - **What to report** (was **Discord Alert Settings**): **Auto Start Alert**, **Auto Restart Alert**, **Auto Update Alert**, **Restart Crontab Alert** and **Crash Alert** are now **Auto start**, **Restart after a crash**, **Auto update**, **Scheduled restart** and **Crash**. **Auto Ip Update** is now **Public IP**, **Skip User Setup** is now **Keep webhook name**, **Send Join Codes** is now **Join codes**.
+  - **Edit config** (was **Edit WindowsGSM.cfg**): the fields lost the word "Server", so **Server Port** is now **Port**. **Server Maxplayer** is now **Max players**, **Server Start Param** is now **Start parameters**.
+  - Install and import: **Set Account** is now **Steam account**, **Send Token** is now **Send code**, **Old Server Directory** is now **Server folder**.
+  - Discord bot: **Bot Prefix** is now **Command prefix**, **Admin List** is now **Admins**, **Add Admin ID** is now **Add admin**, **Edit Server ID** is now **Edit servers**.
+  - Other labels only lost their capitals, for example **Toggle console** and **Restore backup**. Many messages and questions are reworded and say what to do next.
+- The Patreon button, **Donor Connect** and its key check at windowsgsm.com are removed. Everyone can pick an **Accent color** under **Settings**.
+- **Website**, **Discord** and **Documentation** open mefriendos.de/windowsgsm, the MeFriendos Discord and the docs in this repository.
+- **About** names the original WindowsGSM by TatLead and Raziel7893's fork. **Licenses** opens a window with the full license texts of the program, the built-in plugins and all included libraries, plus the notes on images. **Original** opens the original's GitHub page.
 - New logo: three server towers that rise from left to right, on blue. It keeps the idea of the original WindowsGSM logo, three server towers, and is drawn new for this project. You see it on the EXE, in the title bar, on the tray icon, on the splash screen, at **About** in the menu, as the default plugin picture, as the avatar of the Discord bot and as the default picture in Discord alerts.
 - Discord alerts load the avatar and the status pictures from this repository. The status pictures are new.
 - Removed an unused function that could download an updater EXE from the original project's repository.
-- **Restore Backup** now puts back a single file. When `saveslocation` in the backup config names a file and not a folder, the restore failed with an error if the file still existed, and created a folder with the file's name if it was missing. Older backups work too.
+- **Restore backup** now puts back a single file. When `saveslocation` in the backup config names a file and not a folder, the restore failed with an error if the file still existed, and created a folder with the file's name if it was missing. Older backups work too.
 - Deleting a Minecraft, NeoForge or ATM10 server now also removes its port rules from the Windows firewall. Before, they stayed behind.
 - Discord bot: `stats` now works for bot admins who only have access to single servers. Before, the bot didn't answer.
+- Console: new lines are now added to the text. Before, the whole text was replaced for every new line, which could throw the view back to the top. With **Auto scroll** off it did so with every line. Now the view follows the output while you are at the bottom, stays where you are after you scroll up, and follows again when you go back to the bottom.
+- Console: a line could be left out when the new text was exactly as long as the old one. It now shows up.
+- **Hardware acceleration** under **Settings** worked the wrong way round. On now means the window is drawn by the GPU, off means by software.
+- **Public IP** and **Keep webhook name** under **What to report** show the values of the selected server. Before, they kept the state of the server you looked at last.
 
 ## 1.25.4.16 - 2026-12-28
 

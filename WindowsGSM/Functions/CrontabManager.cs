@@ -227,7 +227,7 @@ namespace WindowsGSM.Functions
                     Window.Log(Server.ID, $"Execute Scedules: {entry.Command}");
                     if (ServerConfig.GetSetting(Server.ID, ServerConfig.SettingName.RconPort) == "0")
                     {
-                        Window.Log(Server.ID, $"Error Executing RCON Scedule: Please Set Rcon Parameters in the WindowsGSM.cfg of that Server. (click Browse => Server Configs)");
+                        Window.Log(Server.ID, $"Error Executing RCON Scedule: Please Set Rcon Parameters in the WindowsGSM.cfg of that Server. (click Browse => Server configs)");
                         return;
                     }
 

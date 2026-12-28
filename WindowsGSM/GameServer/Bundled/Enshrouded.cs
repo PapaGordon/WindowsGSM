@@ -130,7 +130,7 @@ namespace WindowsGSM.GameServer.Bundled
                 int queryPort, slots;
                 IPAddress address;
                 if (string.IsNullOrWhiteSpace(_serverData.ServerName))
-                    throw new InvalidOperationException("Server Name must not be empty.");
+                    throw new InvalidOperationException("The server name must not be empty.");
 
                 if (!IPAddress.TryParse(_serverData.ServerIP, out address)
                     || address.AddressFamily != AddressFamily.InterNetwork)
@@ -138,7 +138,7 @@ namespace WindowsGSM.GameServer.Bundled
 
                 if (!int.TryParse(_serverData.ServerQueryPort, NumberStyles.None, CultureInfo.InvariantCulture, out queryPort)
                     || queryPort < 1 || queryPort > 65535)
-                    throw new InvalidOperationException("Server Query Port must be a number between 1 and 65535.");
+                    throw new InvalidOperationException("The query port must be a number between 1 and 65535.");
 
                 if (!int.TryParse(_serverData.ServerMaxPlayer, NumberStyles.None, CultureInfo.InvariantCulture, out slots)
                     || slots < 1 || slots > 16)

@@ -24,13 +24,15 @@ namespace WindowsGSM.Functions
         private const int WM_GETTEXT = 0x000D;
         private const int WM_GETTEXTLENGTH = 0x000E;
 
-        private const int MAX_LINE = 500;
-        private readonly List<string> _consoleList = new List<string>();
+        private const int MAX_LINE = ConsoleLines.MaxLines;
+        private readonly ConsoleLines _consoleList = new ConsoleLines();
         private readonly List<string> _recorderConsoleList = new List<string>();
         private readonly string _serverId;
         private int _lineNumber = 0;
 
         public string JoinCodeLine = "";
+
+        public ConsoleLines Lines => _consoleList;
 
         public ServerConsole(string serverId)
         {
@@ -113,7 +115,7 @@ namespace WindowsGSM.Functions
 
         public string Get()
         {
-            return string.Join(Environment.NewLine, _consoleList.ToArray());
+            return _consoleList.ToString();
         }
 
         public string GetPreviousCommand()
@@ -177,10 +179,6 @@ namespace WindowsGSM.Functions
             }
 
             _consoleList.Add(text);
-            if (_consoleList.Count > MAX_LINE)
-            {
-                _consoleList.RemoveAt(0);
-            }
         }
 
         public async Task SendWebhookAsync(string text)

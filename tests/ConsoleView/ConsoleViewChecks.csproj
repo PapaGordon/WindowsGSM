@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Made by PapaGordon -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <EnableDefaultItems>false</EnableDefaultItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="ConsoleViewChecks.cs" />
+    <Compile Include="..\..\WindowsGSM\Functions\ConsoleLines.cs" />
+    <Compile Include="..\..\WindowsGSM\Functions\ConsoleView.cs" />
+  </ItemGroup>
+</Project>

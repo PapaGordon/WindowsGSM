@@ -144,14 +144,14 @@ namespace WindowsGSM.GameServer.Bundled
 
             if (HasArgument(_serverData.ServerParam, "-crossplay"))
             {
-                error = "This MeFriendos build is configured for the Steam backend. Remove -crossplay from Server Start Param.";
+                error = "This MeFriendos build is configured for the Steam backend. Remove -crossplay from Start parameters.";
                 return false;
             }
 
             string password = GetArgumentValue(_serverData.ServerParam, "-password");
             if (string.IsNullOrWhiteSpace(password))
             {
-                error = "Valheim requires -password in Server Start Param.";
+                error = "Valheim requires -password in Start parameters.";
                 return false;
             }
 
@@ -169,7 +169,7 @@ namespace WindowsGSM.GameServer.Bundled
 
             if (!int.TryParse(_serverData.ServerPort, out int gamePort) || gamePort < 1 || gamePort > 65534)
             {
-                error = "Valheim Server Port must be a number between 1 and 65534 because Valheim also uses port +1.";
+                error = "The Valheim port must be a number between 1 and 65534 because Valheim also uses port +1.";
                 return false;
             }
 

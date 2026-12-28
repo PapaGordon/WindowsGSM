@@ -340,7 +340,7 @@ switch ($Game) {
             $process = Server-Process 2; $since = Get-Date
             $script:Wgsm.Refresh()
             $script:Wgsm.CloseMainWindow() | Out-Null
-            $ok = Wait-Until { $UIA::RootElement.FindFirst($Scope::Descendants, (New-Object System.Windows.Automation.AndCondition (New-Object System.Windows.Automation.PropertyCondition $UIA::ProcessIdProperty, $script:Wgsm.Id), (New-Object System.Windows.Automation.PropertyCondition $UIA::AutomationIdProperty, '1'))) } 15
+            $ok = Wait-Until { $UIA::RootElement.FindFirst($Scope::Descendants, (New-Object System.Windows.Automation.AndCondition (New-Object System.Windows.Automation.PropertyCondition $UIA::ProcessIdProperty, $script:Wgsm.Id), (New-Object System.Windows.Automation.PropertyCondition $UIA::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button), (New-Object System.Windows.Automation.PropertyCondition $UIA::AutomationIdProperty, '1'))) } 15
             if (-not $ok) { Shot 'close-question'; throw 'WindowsGSM did not ask.' }
             $ok.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
             $closed = $script:Wgsm.WaitForExit(200000)

@@ -69,6 +69,7 @@ namespace WindowsGSM
             public const string Height = "Height";
             public const string Width = "Width";
             public const string DiscordBotAutoStart = "DiscordBotAutoStart";
+            public const string ListShare = "ListShare";
         }
 
         public class ServerMetadata
@@ -181,6 +182,16 @@ namespace WindowsGSM
         private const long _webhookThresholdTimeInMs = 6000 * 5;
         public ServerStatus _latestWebhookSend = ServerStatus.Stopped;
 
+        // MahApps fills the area behind an open panel with the text color, which is white in the dark theme
+        public override void OnApplyTemplate()
+        {
+            base.OnApplyTemplate();
+            if (GetTemplateChild("PART_FlyoutModal") is System.Windows.Shapes.Shape behindPanel)
+            {
+                behindPanel.Fill = new SolidColorBrush(Color.FromArgb(128, 0, 0, 0));
+            }
+        }
+
         private void OnSourceInitialized(object sender, EventArgs e)
         {
             HwndSource source = (HwndSource)PresentationSource.FromVisual(this);
@@ -206,8 +217,8 @@ namespace WindowsGSM
 
             if (runningServers > 0)
             {
-                string message = $"{runningServers} server(s) are currently running and will be stopped.\nAre you sure you want to continue?";
-                const string caption = "Servers Running";
+                string message = $"{runningServers} server(s) are running and will be stopped.\nClose anyway?";
+                const string caption = "Servers running";
                 var result = MessageBox.Show(this, message, caption, MessageBoxButton.OKCancel, MessageBoxImage.Warning);
 
                 if (result == MessageBoxResult.Cancel)
@@ -328,9 +339,14 @@ namespace WindowsGSM
                 Height = regValue;
             if (InvariantTryParse(key.GetValue(RegistryKeyName.Width).ToString(), out regValue))
                 Width = regValue;
+            if (InvariantTryParse((key.GetValue(RegistryKeyName.ListShare) ?? string.Empty).ToString(), out regValue) && regValue > 0 && regValue < 1)
+            {
+                row_list.Height = new GridLength(regValue, GridUnitType.Star);
+                row_details.Height = new GridLength(1 - regValue, GridUnitType.Star);
+            }
             key.Close();
 
-            RenderOptions.ProcessRenderMode = MahAppSwitch_HardWareAcceleration.IsOn ? System.Windows.Interop.RenderMode.SoftwareOnly : System.Windows.Interop.RenderMode.Default;
+            RenderOptions.ProcessRenderMode = MahAppSwitch_HardWareAcceleration.IsOn ? System.Windows.Interop.RenderMode.Default : System.Windows.Interop.RenderMode.SoftwareOnly;
             WindowTransitionsEnabled = MahAppSwitch_UIAnimation.IsOn;
             ThemeManager.Current.ChangeTheme(this, $"{(MahAppSwitch_DarkTheme.IsOn ? "Dark" : "Light")}.{comboBox_Themes.SelectedItem}");
             ApplyHomeColors(MahAppSwitch_DarkTheme.IsOn);
@@ -586,12 +602,12 @@ namespace WindowsGSM
                     var borderBase = new Border
                     {
                         BorderBrush = brush,
-                        Background = Brushes.SlateGray,
                         BorderThickness = new Thickness(1.5),
                         CornerRadius = new CornerRadius(5),
                         Padding = new Thickness(6),
                         Margin = new Thickness(10, 0, 10, 10)
                     };
+                    borderBase.SetResourceReference(Border.BackgroundProperty, "Home.ButtonFill");
                     DockPanel.SetDock(borderBase, Dock.Top);
                     var dockPanelBase = new DockPanel();
                     var gameImage = new Border
@@ -651,7 +667,8 @@ namespace WindowsGSM
                     DockPanel.SetDock(label, Dock.Top);
                     stackPanel.Children.Add(label);
                     textBlock = new TextBlock();
-                    var hyperlink = new Hyperlink(new Run(plugin.Plugin.url)) { Foreground = brush };
+                    var hyperlink = new Hyperlink(new Run(plugin.Plugin.url));
+                    hyperlink.SetResourceReference(TextElement.ForegroundProperty, "Home.Info");
                     try
                     {
                         hyperlink.NavigateUri = new Uri(plugin.Plugin.url);
@@ -696,7 +713,7 @@ namespace WindowsGSM
             // If a server is installing or import => return
             if (progressbar_InstallProgress.IsIndeterminate || progressbar_ImportProgress.IsIndeterminate)
             {
-                MessageBox.Show($"{AppInfo.ShortName} is currently installing/importing server!", "ERROR", MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBox.Show($"{AppInfo.ShortName} is installing or importing a server. Try again when it has finished.", "Please wait", MessageBoxButton.OK, MessageBoxImage.Error);
                 return;
             }
 
@@ -750,7 +767,7 @@ namespace WindowsGSM
             // If a server is installing or import => return
             if (progressbar_InstallProgress.IsIndeterminate || progressbar_ImportProgress.IsIndeterminate)
             {
-                MessageBox.Show($"{AppInfo.ShortName} is currently installing/importing server!", "ERROR", MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBox.Show($"{AppInfo.ShortName} is installing or importing a server. Try again when it has finished.", "Please wait", MessageBoxButton.OK, MessageBoxImage.Error);
                 return;
             }
 
@@ -990,22 +1007,15 @@ namespace WindowsGSM
 
         private async void StartConsoleRefresh()
         {
+            var view = new ConsoleView(console);
             while (true)
             {
                 await Task.Delay(100);
                 var row = (ServerTable)ServerGrid.SelectedItem;
                 if (row != null)
                 {
-                    string text = GetServerMetadata(int.Parse(row.ID)).ServerConsole.Get();
-                    if (text.Length != console.Text.Length && text != console.Text)
-                    {
-                        console.Text = text;
-
-                        if (GetServerMetadata(row.ID).AutoScroll)
-                        {
-                            console.ScrollToEnd();
-                        }
-                    }
+                    var metadata = GetServerMetadata(int.Parse(row.ID));
+                    view.Show(metadata.ServerConsole.Lines, metadata.AutoScroll);
                 }
             }
         }
@@ -1175,14 +1185,11 @@ namespace WindowsGSM
             Set("Info", "#4AA8E8", "#1F7FC4");
             Set("Bad", "#F0504A", "#D0342C");
             Set("Off", "#6A6A70", "#A0A0A6");
+            Set("OffSelected", "#D0D4D8", "#5F5F66");
         }
 
         private void ApplyAppName()
         {
-            MahAppFlyout_Settings.Header = $"{AppInfo.ShortName} Settings";
-            MahAppSwitch_StartOnBoot.Header = $"Start {AppInfo.ShortName} on Login";
-            MahAppSwitch_RestartOnCrash.Header = $"Auto Restart {AppInfo.ShortName} on Crash";
-            label_Theme.Content = $"{AppInfo.ShortName} Theme";
             menuItem_About.Header = $"About {AppInfo.Name}";
         }
 
@@ -1351,6 +1358,8 @@ namespace WindowsGSM
                 MahAppSwitch_RestartCrontabAlert.IsOn = GetServerMetadata(row.ID).RestartCrontabAlert;
                 MahAppSwitch_CrashAlert.IsOn = GetServerMetadata(row.ID).CrashAlert;
                 MahAppSwitch_SendJoinCodes.IsOn = GetServerMetadata(row.ID).SendJoinCodeAlert;
+                MahAppSwitch_AutoIpUpdate.IsOn = GetServerMetadata(row.ID).AutoIpUpdateAlert;
+                MahAppSwitch_SkipUserSetup.IsOn = GetServerMetadata(row.ID).SkipUserSetup;
             }
         }
 
@@ -1440,7 +1449,7 @@ namespace WindowsGSM
                         var nextLine = reader.ReadLine();
                         if (nextLine.Contains("Logging in user "))
                         {
-                            nextLine += Environment.NewLine + "Please send the Login Token:";
+                            nextLine += Environment.NewLine + "Enter your Steam Guard code below and click Send code.";
                         }
 
                         System.Windows.Application.Current.Dispatcher.Invoke(() =>
@@ -1492,11 +1501,11 @@ namespace WindowsGSM
 
                 if (Installer != null)
                 {
-                    textblock_InstallProgress.Text = "Fail to install [ERROR] Exit code: " + Installer.ExitCode;
+                    textblock_InstallProgress.Text = "Install failed. Exit code: " + Installer.ExitCode;
                 }
                 else
                 {
-                    textblock_InstallProgress.Text = $"Fail to install [ERROR] {gameServer.Error}";
+                    textblock_InstallProgress.Text = $"Install failed. {gameServer.Error}";
                 }
             }
         }
@@ -1574,7 +1583,7 @@ namespace WindowsGSM
         private async void Button_Import_Click(object sender, RoutedEventArgs e)
         {
             var selectedgame = (Images.Row)comboBox_ImportGameServer.SelectedItem;
-            label_ServerDirWarn.Content = Directory.Exists(textbox_ServerDir.Text) ? string.Empty : "Server Dir is invalid";
+            label_ServerDirWarn.Content = Directory.Exists(textbox_ServerDir.Text) ? string.Empty : "This folder does not exist";
             if (string.IsNullOrWhiteSpace(textbox_ImportServerName.Text) || selectedgame == null) { return; }
 
             string servername = textbox_ImportServerName.Text;
@@ -1598,7 +1607,7 @@ namespace WindowsGSM
                 }
                 catch
                 {
-                    System.Windows.Forms.MessageBox.Show(importPath + " is not accessible!", "ERROR", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    System.Windows.Forms.MessageBox.Show(importPath + " could not be removed. Close the programs that use this folder and try again.", "Import failed", MessageBoxButtons.OK, MessageBoxIcon.Error);
                     return;
                 }
             }
@@ -1639,8 +1648,8 @@ namespace WindowsGSM
                 textbox_ServerDir.IsEnabled = true;
                 button_Browse.IsEnabled = true;
                 progressbar_ImportProgress.IsIndeterminate = false;
-                textblock_ImportProgress.Text = "[ERROR] Fail to import";
-                MessageBox.Show($"Fail to copy the directory.\n{textbox_ServerDir.Text}\nto\n{importPath}\n\nYou may install a new server and copy the old servers file to the new server.\n\nException: {importLog}", "ERROR", MessageBoxButton.OK, MessageBoxImage.Error);
+                textblock_ImportProgress.Text = "Import failed";
+                MessageBox.Show($"The folder could not be copied.\n\nFrom: {textbox_ServerDir.Text}\nTo: {importPath}\n\nYou can install a new server and copy the old files into it by hand.\n\nDetails: {importLog}", "Import failed", MessageBoxButton.OK, MessageBoxImage.Error);
                 return;
             }
 
@@ -1678,7 +1687,7 @@ namespace WindowsGSM
 
             if (GetServerMetadata(server.ID).ServerStatus != ServerStatus.Stopped) { return; }
 
-            MessageBoxResult result = MessageBox.Show("Do you want to delete this server?\n(There is no comeback)", "Confirmation", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            MessageBoxResult result = MessageBox.Show("Delete this server?\nIts files are deleted for good.", "Delete server", MessageBoxButton.YesNo, MessageBoxImage.Question);
             if (result != MessageBoxResult.Yes) { return; }
 
             await GameServer_Delete(server);
@@ -1697,7 +1706,7 @@ namespace WindowsGSM
                 DefaultText = webhookUrl
             };
 
-            webhookUrl = await this.ShowInputAsync("Discord Webhook URL", "Please enter the discord webhook url.", settings);
+            webhookUrl = await this.ShowInputAsync("Discord webhook", "Paste the webhook URL. In Discord you find it in the channel settings under Integrations.", settings);
             if (webhookUrl == null) { return; } //If pressed cancel
 
             _serverMetadata[int.Parse(server.ID)].DiscordWebhook = webhookUrl;
@@ -1717,7 +1726,7 @@ namespace WindowsGSM
                 DefaultText = message
             };
 
-            message = await this.ShowInputAsync("Discord Custom Message", "Please enter the custom message.\n\nExample ping message <@discorduserid>:\n<@348921660361146380>", settings);
+            message = await this.ShowInputAsync("Alert message", "This text is sent with every alert.\n\nTo ping someone, write their Discord user ID like this:\n<@348921660361146380>", settings);
             if (message == null) { return; } //If pressed cancel
 
             _serverMetadata[int.Parse(server.ID)].DiscordMessage = message;
@@ -1922,7 +1931,7 @@ namespace WindowsGSM
 
             if (GetServerMetadata(server.ID).ServerStatus != ServerStatus.Stopped) { return; }
 
-            MessageBoxResult result = System.Windows.MessageBox.Show("Do you want to update this server?", "Confirmation", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            MessageBoxResult result = System.Windows.MessageBox.Show("Update this server now?", "Update", MessageBoxButton.YesNo, MessageBoxImage.Question);
             if (result != MessageBoxResult.Yes) { return; }
 
             await GameServer_Update(server);
@@ -1935,7 +1944,7 @@ namespace WindowsGSM
 
             if (GetServerMetadata(server.ID).ServerStatus != ServerStatus.Stopped) { return; }
 
-            MessageBoxResult result = System.Windows.MessageBox.Show("Do you want to validate this server?", "Confirmation", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            MessageBoxResult result = System.Windows.MessageBox.Show("Check all server files and repair them? This can take a while.", "Update Validate", MessageBoxButton.YesNo, MessageBoxImage.Question);
             if (result != MessageBoxResult.Yes) { return; }
 
             await GameServer_Update(server, notes: " | Validate", validate: true);
@@ -1948,7 +1957,7 @@ namespace WindowsGSM
 
             if (GetServerMetadata(server.ID).ServerStatus != ServerStatus.Stopped) { return; }
 
-            MessageBoxResult result = System.Windows.MessageBox.Show("Do you want to backup on this server?", "Confirmation", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            MessageBoxResult result = System.Windows.MessageBox.Show("Back up this server now?", "Backup", MessageBoxButton.YesNo, MessageBoxImage.Question);
             if (result != MessageBoxResult.Yes) { return; }
 
             await GameServer_Backup(server);
@@ -3355,7 +3364,7 @@ namespace WindowsGSM
             var servers = ServerGrid.Items.Cast<ServerTable>().ToList();
             int players = GetActivePlayers();
 
-            textBlock_Summary.Text = $"{servers.Count(s => s.Status == "Started")} of {servers.Count} servers running, {players} {(players == 1 ? "player" : "players")} online";
+            textBlock_Summary.Text = $"{servers.Count(s => s.Status == "Started")} of {servers.Count} running, {players} {(players == 1 ? "player" : "players")}";
 
             var crashed = servers.Where(s => s.Status == "Crashed").ToList();
             button_CrashAlert.Content = $"{crashed.Count} {(crashed.Count == 1 ? "server" : "servers")} crashed: {string.Join(", ", crashed.Select(s => s.Name))}";
@@ -3404,15 +3413,27 @@ namespace WindowsGSM
         {
             string nextRun = next?.ToString(DisplayText.NextRunFormat, CultureInfo.GetCultureInfo("en-US")) ?? DisplayText.NextRun(crontab, DateTime.Now);
 
-            textBlock_crontabwords.Text = DisplayText.Schedule(crontab);
-            textBox_restartcrontab.Text = crontab ?? string.Empty;
-            textBox_nextcrontab.Text = nextRun == string.Empty ? string.Empty : $", {(switch_restartcrontab.IsOn ? "next" : "next would be")} {nextRun}";
+            string text = DisplayText.Schedule(crontab);
+            if (nextRun != string.Empty) { text += $", {(switch_restartcrontab.IsOn ? "next" : "next would be")} {nextRun}"; }
+            switch_restartcrontab.OnContent = switch_restartcrontab.OffContent = text;
+            switch_restartcrontab.ToolTip = string.IsNullOrWhiteSpace(crontab) ? null : crontab;
+        }
+
+        private void ListSplitter_DragCompleted(object sender, System.Windows.Controls.Primitives.DragCompletedEventArgs e)
+        {
+            double both = row_list.ActualHeight + row_details.ActualHeight;
+            if (both <= 0) { return; }
+
+            using (var key = Registry.CurrentUser.OpenSubKey(@"SOFTWARE\WindowsGSM", true))
+            {
+                key?.SetValue(RegistryKeyName.ListShare, (row_list.ActualHeight / both).ToString(CultureInfo.InvariantCulture));
+            }
         }
 
         // The settings take the space they need, the log below keeps at least a few lines
         private void Grid_Settings_SizeChanged(object sender, SizeChangedEventArgs e)
         {
-            scrollViewer_settings.MaxHeight = Math.Max(120, grid_settings.ActualHeight - 80);
+            scrollViewer_settings.MaxHeight = Math.Max(120, grid_settings.ActualHeight - 60);
         }
 
         private void Button_OpenLogs_Click(object sender, RoutedEventArgs e)
@@ -3463,7 +3484,6 @@ namespace WindowsGSM
             if (server == null) { return; }
 
             _serverMetadata[int.Parse(server.ID)].ServerConsole.Clear();
-            console.Clear();
         }
 
         private void Button_ClearWGSMLog_Click(object sender, RoutedEventArgs e)
@@ -3597,7 +3617,7 @@ namespace WindowsGSM
                 key?.SetValue(RegistryKeyName.HardWareAcceleration, MahAppSwitch_HardWareAcceleration.IsOn.ToString());
             }
 
-            RenderOptions.ProcessRenderMode = MahAppSwitch_HardWareAcceleration.IsOn ? System.Windows.Interop.RenderMode.SoftwareOnly : System.Windows.Interop.RenderMode.Default;
+            RenderOptions.ProcessRenderMode = MahAppSwitch_HardWareAcceleration.IsOn ? System.Windows.Interop.RenderMode.Default : System.Windows.Interop.RenderMode.SoftwareOnly;
         }
 
         private void UIAnimation_IsCheckedChanged(object sender, EventArgs e)
@@ -3668,7 +3688,7 @@ namespace WindowsGSM
             catch (Exception e)
             {
                 // Antivirus software can block schtasks. WindowsGSM keeps running.
-                Log("System", $"[ERROR] Could not {(enable ? "create" : "remove")} the scheduled task for Start {AppInfo.ShortName} on Login: {e.Message}");
+                Log("System", $"[ERROR] Could not {(enable ? "create" : "remove")} the scheduled task for Start with Windows: {e.Message}");
             }
         }
         #endregion
@@ -3700,24 +3720,24 @@ namespace WindowsGSM
 
         private async void Help_SoftwareUpdates_Click(object sender, RoutedEventArgs e)
         {
-            ProgressDialogController controller = await this.ShowProgressAsync("Checking updates...", "Please wait...");
+            ProgressDialogController controller = await this.ShowProgressAsync("Checking for updates", "Please wait...");
             controller.SetIndeterminate();
             string latestVersion = await GetLatestVersion();
             await controller.CloseAsync();
 
             if (string.IsNullOrEmpty(latestVersion))
             {
-                await this.ShowMessageAsync("Software Updates", "Fail to get latest version, please try again later.");
+                await this.ShowMessageAsync("Software updates", "Could not check for a new version. Try again later.");
                 return;
             }
 
             if (latestVersion == WGSM_VERSION)
             {
-                await this.ShowMessageAsync("Software Updates", $"{AppInfo.Name} is up to date.");
+                await this.ShowMessageAsync("Software updates", $"{AppInfo.Name} is up to date.");
                 return;
             }
 
-            await this.ShowMessageAsync("Software Updates", $"Version {latestVersion} is available, please update manually by replacing the exe found in {AppInfo.Releases}");
+            await this.ShowMessageAsync("Software updates", $"Version {latestVersion} is available. Download it from {AppInfo.Releases} and replace WindowsGSM.exe.");
         }
 
         private async Task<string> GetLatestVersion()
@@ -3744,7 +3764,7 @@ namespace WindowsGSM
             {
                 AffirmativeButtonText = "OK",
                 NegativeButtonText = "Licenses",
-                FirstAuxiliaryButtonText = "Original project",
+                FirstAuxiliaryButtonText = "Original",
                 DefaultButtonFocus = MessageDialogResult.Affirmative
             };
 
@@ -3783,14 +3803,14 @@ namespace WindowsGSM
                 return;
             }
 
-            string messageText = $"Server Name: {row.Name}\nPublic IP: {publicIP}\nQuery Port: {row.QueryPort}";
+            string messageText = $"Server name: {row.Name}\nPublic IP: {publicIP}\nQuery port: {row.QueryPort}";
             if (GlobalServerList.IsServerOnSteamServerList(publicIP, row.QueryPort))
             {
-                MessageBox.Show(messageText + "\n\nResult: Online\n\nYour server is on the global server list!", "Global Server List Check", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show(messageText + "\n\nResult: listed\n\nPlayers can find your server in the Steam server list.", "Steam server list check", MessageBoxButton.OK, MessageBoxImage.Information);
             }
             else
             {
-                MessageBox.Show(messageText + "\n\nResult: Offline\n\nYour server is not on the global server list.", "Global Server List Check", MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBox.Show(messageText + "\n\nResult: not listed\n\nSteam does not show your server. Check that the query port is open in your router and firewall.", "Steam server list check", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
 
@@ -3802,17 +3822,17 @@ namespace WindowsGSM
             bool? existed = InstallAddons.IsAMXModXAndMetaModPExists(server);
             if (existed == null)
             {
-                await this.ShowMessageAsync("Tools - Install AMX Mod X & MetaMod-P", $"Doesn't support on {server.Game} (ID: {server.ID})");
+                await this.ShowMessageAsync("Install AMX Mod X and MetaMod-P", $"{server.Game} does not support this addon. (Server {server.ID})");
                 return;
             }
 
             if (existed == true)
             {
-                await this.ShowMessageAsync("Tools - Install AMX Mod X & MetaMod-P", $"Already Installed (ID: {server.ID})");
+                await this.ShowMessageAsync("Install AMX Mod X and MetaMod-P", $"Already installed on server {server.ID}.");
                 return;
             }
 
-            var result = await this.ShowMessageAsync("Tools - Install AMX Mod X & MetaMod-P", $"Are you sure to install? (ID: {server.ID})", MessageDialogStyle.AffirmativeAndNegative);
+            var result = await this.ShowMessageAsync("Install AMX Mod X and MetaMod-P", $"Install it on server {server.ID}?", MessageDialogStyle.AffirmativeAndNegative);
             if (result == MessageDialogResult.Affirmative)
             {
                 ProgressDialogController controller = await this.ShowProgressAsync("Installing...", "Please wait...");
@@ -3820,8 +3840,8 @@ namespace WindowsGSM
                 bool installed = await InstallAddons.AMXModXAndMetaModP(server);
                 await controller.CloseAsync();
 
-                string message = installed ? $"Installed successfully" : $"Fail to install";
-                await this.ShowMessageAsync("Tools - Install AMX Mod X & MetaMod-P", $"{message} (ID: {server.ID})");
+                string message = installed ? $"Installed" : $"Install failed";
+                await this.ShowMessageAsync("Install AMX Mod X and MetaMod-P", $"{message} on server {server.ID}.");
             }
         }
 
@@ -3833,17 +3853,17 @@ namespace WindowsGSM
             bool? existed = InstallAddons.IsSourceModAndMetaModExists(server);
             if (existed == null)
             {
-                await this.ShowMessageAsync("Tools - Install SourceMod & MetaMod", $"Doesn't support on {server.Game} (ID: {server.ID})");
+                await this.ShowMessageAsync("Install SourceMod and MetaMod", $"{server.Game} does not support this addon. (Server {server.ID})");
                 return;
             }
 
             if (existed == true)
             {
-                await this.ShowMessageAsync("Tools - Install SourceMod & MetaMod", $"Already Installed (ID: {server.ID})");
+                await this.ShowMessageAsync("Install SourceMod and MetaMod", $"Already installed on server {server.ID}.");
                 return;
             }
 
-            var result = await this.ShowMessageAsync("Tools - Install SourceMod & MetaMod", $"Are you sure to install? (ID: {server.ID})", MessageDialogStyle.AffirmativeAndNegative);
+            var result = await this.ShowMessageAsync("Install SourceMod and MetaMod", $"Install it on server {server.ID}?", MessageDialogStyle.AffirmativeAndNegative);
             if (result == MessageDialogResult.Affirmative)
             {
                 var controller = await this.ShowProgressAsync("Installing...", "Please wait...");
@@ -3851,8 +3871,8 @@ namespace WindowsGSM
                 bool installed = await InstallAddons.SourceModAndMetaMod(server);
                 await controller.CloseAsync();
 
-                var message = installed ? $"Installed successfully" : $"Fail to install";
-                await this.ShowMessageAsync("Tools - Install SourceMod & MetaMod", $"{message} (ID: {server.ID})");
+                var message = installed ? $"Installed" : $"Install failed";
+                await this.ShowMessageAsync("Install SourceMod and MetaMod", $"{message} on server {server.ID}.");
             }
         }
 
@@ -3864,17 +3884,17 @@ namespace WindowsGSM
             bool? existed = InstallAddons.IsDayZSALModServerExists(server);
             if (existed == null)
             {
-                await this.ShowMessageAsync("Tools - Install DayZSAL Mod Server", $"Doesn't support on {server.Game} (ID: {server.ID})");
+                await this.ShowMessageAsync("Install DayZSAL Mod Server", $"{server.Game} does not support this addon. (Server {server.ID})");
                 return;
             }
 
             if (existed == true)
             {
-                await this.ShowMessageAsync("Tools - Install DayZSAL Mod Server", $"Already Installed (ID: {server.ID})");
+                await this.ShowMessageAsync("Install DayZSAL Mod Server", $"Already installed on server {server.ID}.");
                 return;
             }
 
-            var result = await this.ShowMessageAsync("Tools - Install DayZSAL Mod Server", $"Are you sure to install? (ID: {server.ID})", MessageDialogStyle.AffirmativeAndNegative);
+            var result = await this.ShowMessageAsync("Install DayZSAL Mod Server", $"Install it on server {server.ID}?", MessageDialogStyle.AffirmativeAndNegative);
             if (result == MessageDialogResult.Affirmative)
             {
                 ProgressDialogController controller = await this.ShowProgressAsync("Installing...", "Please wait...");
@@ -3882,8 +3902,8 @@ namespace WindowsGSM
                 bool installed = await InstallAddons.DayZSALModServer(server);
                 await controller.CloseAsync();
 
-                string message = installed ? $"Installed successfully" : $"Fail to install";
-                await this.ShowMessageAsync("Tools - Install DayZSAL Mod Server", $"{message} (ID: {server.ID})");
+                string message = installed ? $"Installed" : $"Install failed";
+                await this.ShowMessageAsync("Install DayZSAL Mod Server", $"{message} on server {server.ID}.");
             }
         }
 
@@ -3892,22 +3912,22 @@ namespace WindowsGSM
             var server = (ServerTable)ServerGrid.SelectedItem;
             if (server == null) { return; }
 
-            string messageTitle = "Tools - Install OxideMod";
+            string messageTitle = "Install OxideMod";
 
             bool? existed = InstallAddons.IsOxideModExists(server);
             if (existed == null)
             {
-                await this.ShowMessageAsync(messageTitle, $"Doesn't support on {server.Game} (ID: {server.ID})");
+                await this.ShowMessageAsync(messageTitle, $"{server.Game} does not support this addon. (Server {server.ID})");
                 return;
             }
 
             if (existed == true)
             {
-                await this.ShowMessageAsync(messageTitle, $"Already Installed (ID: {server.ID})");
+                await this.ShowMessageAsync(messageTitle, $"Already installed on server {server.ID}.");
                 return;
             }
 
-            var result = await this.ShowMessageAsync(messageTitle, $"Are you sure to install? (ID: {server.ID})", MessageDialogStyle.AffirmativeAndNegative);
+            var result = await this.ShowMessageAsync(messageTitle, $"Install it on server {server.ID}?", MessageDialogStyle.AffirmativeAndNegative);
             if (result == MessageDialogResult.Affirmative)
             {
                 ProgressDialogController controller = await this.ShowProgressAsync("Installing...", "Please wait...");
@@ -3915,8 +3935,8 @@ namespace WindowsGSM
                 bool installed = await InstallAddons.OxideMod(server);
                 await controller.CloseAsync();
 
-                string message = installed ? $"Installed successfully" : $"Fail to install";
-                await this.ShowMessageAsync(messageTitle, $"{message} (ID: {server.ID})");
+                string message = installed ? $"Installed" : $"Install failed";
+                await this.ShowMessageAsync(messageTitle, $"{message} on server {server.ID}.");
             }
         }
         #endregion
@@ -4118,20 +4138,20 @@ namespace WindowsGSM
                     {
                         var firewall = new WindowsFirewall(Path.GetFileName(programPath), programPath);
                         bool success = await firewall.SetEnabled(enabled);
-                        if (!success) Log(server.ID, $"[ERROR] Auto Firewall: {firewall.Error}");
+                        if (!success) Log(server.ID, $"[ERROR] Firewall rules: {firewall.Error}");
                         return success;
                     },
                     async (rule, enabled) =>
                     {
                         var firewall = new WindowsFirewall(rule.Name, string.Empty);
                         bool success = await firewall.SetPortEnabled(rule, enabled);
-                        if (!success) Log(server.ID, $"[ERROR] Auto Firewall: {firewall.Error}");
+                        if (!success) Log(server.ID, $"[ERROR] Firewall rules: {firewall.Error}");
                         return success;
                     });
             }
             catch (Exception ex)
             {
-                Log(server.ID, $"[ERROR] Auto Firewall: {ex.Message}");
+                Log(server.ID, $"[ERROR] Firewall rules: {ex.Message}");
                 return false;
             }
             finally
@@ -4156,8 +4176,8 @@ namespace WindowsGSM
             catch (Exception ex)
             {
                 switch_autofirewall.IsOn = metadata.AutoFirewall;
-                Log(server.ID, $"[ERROR] Auto Firewall: {ex.Message}");
-                await this.ShowMessageAsync("Auto Firewall", "The setting could not be saved. Check the server configuration file permissions.");
+                Log(server.ID, $"[ERROR] Firewall rules: {ex.Message}");
+                await this.ShowMessageAsync("Firewall rules", "The setting could not be saved. Check the server configuration file permissions.");
                 return;
             }
 
@@ -4168,14 +4188,14 @@ namespace WindowsGSM
                 dynamic gameServer = GameServer.Data.Class.Get(server.Game, new ServerConfig(server.ID), PluginsList);
                 if (gameServer == null || !await UpdateServerFirewall(server, (string)gameServer.StartPath))
                 {
-                    await this.ShowMessageAsync("Auto Firewall",
+                    await this.ShowMessageAsync("Firewall rules",
                         $"The setting was saved, but the automatic firewall rule for {server.Name} could not be {(enabled ? "enabled" : "removed")}. Run {AppInfo.ShortName} as administrator and check the server log.");
                 }
             }
             catch (Exception ex)
             {
-                Log(server.ID, $"[ERROR] Auto Firewall: {ex.Message}");
-                await this.ShowMessageAsync("Auto Firewall", $"The setting was saved, but the firewall rule for {server.Name} could not be updated. Check the server log.");
+                Log(server.ID, $"[ERROR] Firewall rules: {ex.Message}");
+                await this.ShowMessageAsync("Firewall rules", $"The setting was saved, but the firewall rule for {server.Name} could not be updated. Check the server log.");
             }
             finally
             {
@@ -4208,7 +4228,7 @@ namespace WindowsGSM
                 DefaultText = crontabFormat
             };
 
-            crontabFormat = await this.ShowInputAsync("Crontab Format", "Please enter the crontab expressions", settings);
+            crontabFormat = await this.ShowInputAsync("Scheduled restart", "Enter the time as a cron expression: minute, hour, day, month, weekday.\n\nExample: 0 6 * * * restarts every day at 06:00.", settings);
             if (crontabFormat == null) { return; } //If pressed cancel
 
             _serverMetadata[int.Parse(server.ID)].CrontabFormat = crontabFormat;
@@ -4396,7 +4416,7 @@ namespace WindowsGSM
                 AffirmativeButtonText = "Add"
             };
 
-            string newAdminID = await this.ShowInputAsync("Add Admin ID", "Please enter the discord user ID. (choose 0 as id to add default permissions for everyone that can post in the Bot channel)", settings);
+            string newAdminID = await this.ShowInputAsync("Add admin", "Enter the Discord user ID of the admin.\n\nEnter 0 to give default permissions to everyone who can write in the bot channel.", settings);
             if (newAdminID == null) { return; } //If pressed cancel
 
             var adminList = DiscordBot.Configs.GetBotAdminList();
@@ -4416,8 +4436,8 @@ namespace WindowsGSM
                 DefaultText = adminListItem.ServerIds
             };
 
-            string example = "0 - Grant All servers Permission.\n\nExamples:\n0\n1,2,3,4,5\n";
-            string newServerIds = await this.ShowInputAsync($"Edit Server IDs ({adminListItem.AdminId})", $"Please enter the server Ids where admin has access to the server.\n{example}", settings);
+            string example = "0 gives access to all servers.\n\nExamples:\n0\n1,2,3,4,5\n";
+            string newServerIds = await this.ShowInputAsync($"Servers of admin {adminListItem.AdminId}", $"Enter the IDs of the servers this admin may control, separated by commas.\n{example}", settings);
             if (newServerIds == null) { return; } //If pressed cancel
 
             var adminList = DiscordBot.Configs.GetBotAdminList();

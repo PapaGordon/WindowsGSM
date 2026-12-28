@@ -71,8 +71,8 @@ namespace WindowsGSM.Functions
                     .Replace("-", string.Empty).Substring(0, 12);
             string rulePrefix = "WindowsGSM " + scope + " Server " + settings.ServerID;
             string label = vanilla ? "Minecraft" : neoforge ? "NeoForge" : "ATM10";
-            string gamePort = enabled ? ParsePort(settings.ServerPort, "Server Port") : string.Empty;
-            string queryPort = enabled ? ParsePort(settings.ServerQueryPort, "Server Query Port") : string.Empty;
+            string gamePort = enabled ? ParsePort(settings.ServerPort, "Port") : string.Empty;
+            string queryPort = enabled ? ParsePort(settings.ServerQueryPort, "Query port") : string.Empty;
             yield return new PortRule { Name = rulePrefix + " - " + label + " Game", Protocol = 6,
                 LocalPorts = gamePort };
             yield return new PortRule { Name = rulePrefix + " - " + label + " Query", Protocol = 17,
@@ -83,7 +83,7 @@ namespace WindowsGSM.Functions
         {
             ushort port;
             if (!ushort.TryParse(value, out port) || port == 0)
-                throw new System.InvalidOperationException(field + " must be between 1 and 65535 for Auto Firewall.");
+                throw new System.InvalidOperationException(field + " must be between 1 and 65535 for Firewall rules.");
             return port.ToString(System.Globalization.CultureInfo.InvariantCulture);
         }
     }
