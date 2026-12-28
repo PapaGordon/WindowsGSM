@@ -1,27 +1,45 @@
 Images from WindowsGSM
 
-Most images in WindowsGSM Evolved come from the original WindowsGSM
+Many images in WindowsGSM Evolved come from the original WindowsGSM
 project. They are part of its repository, which is published under
 the MIT License, Copyright (c) 2019 TatLead. The full license text is
 in the LICENSE file and under About > Licenses in the program.
 
 From the original WindowsGSM
 
-  - The app logo and app icons: WindowsGSM.png, WindowsGSM.ico,
-    WindowsGSM-Icon.ico, WindowsGSM-Icon-Border.ico and
-    SplashScreen.png.
-  - The menu and toolbar icons in Images and Images/HMenu, and the
-    default plugin picture Images/Plugins/User.png.
   - Most of the game icons in Images/Games.
+  - The tool icons in Images/Tools (AMX Mod X, SourceMod, DayZSAL and
+    Oxide) and Images/SteamCMD.png.
+  - The default picture for plugin authors, Images/Plugins/User.png.
 
 The Git history records Battlefield Duck as the author of the commits
 that added these files. Kyle Carlson added the icons for Eco, Post
 Scriptum and Risk of Rain 2.
 
+The original's icon files for the menus and the bar on the left are
+no longer included.
+
 From MeFriendos
 
-Only the status pictures for Discord alerts in Images/Alerts are by
-MeFriendos. They fall under the MIT License of this project.
+  - The app logo and app icons: WindowsGSM.png, WindowsGSM.ico,
+    WindowsGSM-Icon.ico, WindowsGSM-Icon-Border.ico and
+    SplashScreen.png. The logo shows three server towers that rise
+    from left to right, on blue. The idea of three server towers
+    comes from the original WindowsGSM logo. The drawing is new and
+    made for this project. The file names are the same as in the
+    original.
+  - The status pictures for Discord alerts in Images/Alerts.
+
+These images fall under the MIT License of this project.
+
+Icons in the menus and on the buttons
+
+The icons in the menus, in the bar on the left and on Start, Stop,
+Restart and Kill process are Fluent UI System Icons by Microsoft,
+MIT License, from the package @fluentui/svg-icons 1.1.348. The shapes
+are unchanged. They are stored as vector data in
+WindowsGSM/Themes/Icons.xaml. The license text is in
+libraries/Fluent-UI-System-Icons.txt and under About > Licenses.
 
 Game icons added in this fork
 

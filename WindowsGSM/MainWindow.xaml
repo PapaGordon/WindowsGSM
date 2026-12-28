@@ -10,6 +10,7 @@
         Title="WindowsGSM" 
         Height="800" 
         Width="1280" 
+        xmlns:themes="clr-namespace:WindowsGSM.Themes"
         Icon="Images\WindowsGSM-Icon-Border.ico"
         ResizeMode="CanResizeWithGrip"
         MinHeight="650"
@@ -19,6 +20,7 @@
    <mah:MetroWindow.Resources>
       <ResourceDictionary>
          <ResourceDictionary.MergedDictionaries>
+            <ResourceDictionary Source="Themes/Icons.xaml"/>
             <ResourceDictionary Source="Themes/Home.xaml"/>
          </ResourceDictionary.MergedDictionaries>
       </ResourceDictionary>
@@ -536,61 +538,65 @@
                <MenuItem Header="Servers" Height="30">
                   <MenuItem Header="Install GameServer" Click="Install_Click">
                      <MenuItem.Icon>
-                        <Image Source="/WindowsGSM;component/Images/Install.ico" Width="23" Margin="3"/>
+                        <ContentControl Style="{StaticResource Icon}" Content="{StaticResource Icon.Add}"/>
                      </MenuItem.Icon>
                   </MenuItem>
                   <MenuItem Header="Import GameServer" Click="Import_Click"/>
                   <Separator/>
                   <MenuItem Header="Delete GameServer" Click="Delete_Click">
                      <MenuItem.Icon>
-                        <Image Source="/WindowsGSM;component/Images/Delete.ico" Width="23" Margin="3"/>
+                        <ContentControl Style="{StaticResource Icon}" Content="{StaticResource Icon.Delete}"/>
                      </MenuItem.Icon>
                   </MenuItem>
                </MenuItem>
                <MenuItem Header="Actions" Height="30">
                   <MenuItem Header="Start" Click="Actions_Start_Click">
                      <MenuItem.Icon>
-                        <Image Source="/WindowsGSM;component/Images/Start.ico" Width="23" Margin="3"/>
+                        <ContentControl Style="{StaticResource Icon}" Content="{StaticResource Icon.Start}"/>
                      </MenuItem.Icon>
                   </MenuItem>
                   <MenuItem Header="Stop" Click="Actions_Stop_Click">
                      <MenuItem.Icon>
-                        <Image Source="/WindowsGSM;component/Images/Stop.ico" Width="23" Margin="3"/>
+                        <ContentControl Style="{StaticResource Icon}" Content="{StaticResource Icon.StopMenu}"/>
                      </MenuItem.Icon>
                   </MenuItem>
                   <MenuItem Header="Restart" Click="Actions_Restart_Click">
                      <MenuItem.Icon>
-                        <Image Source="/WindowsGSM;component/Images/Restart.ico" Width="23" Margin="3"/>
+                        <ContentControl Style="{StaticResource Icon}" Content="{StaticResource Icon.RestartMenu}"/>
                      </MenuItem.Icon>
                   </MenuItem>
                   <MenuItem Header="More...">
                      <MenuItem Header="Start All Servers" Click="Actions_StartAllServers_Click">
                         <MenuItem.Icon>
-                           <Image Source="/WindowsGSM;component/Images/Start.ico" Width="23" Margin="3"/>
+                           <ContentControl Style="{StaticResource Icon}" Content="{StaticResource Icon.Start}"/>
                         </MenuItem.Icon>
                      </MenuItem>
                      <MenuItem Header="Start Servers with Auto Start Enabled" Click="Actions_StartServersWithAutoStartEnabled_Click">
                         <MenuItem.Icon>
-                           <Image Source="/WindowsGSM;component/Images/Start.ico" Width="23" Margin="3"/>
+                           <ContentControl Style="{StaticResource Icon}" Content="{StaticResource Icon.Start}"/>
                         </MenuItem.Icon>
                      </MenuItem>
                      <MenuItem Header="Stop All Servers" Click="Actions_StopAllServers_Click">
                         <MenuItem.Icon>
-                           <Image Source="/WindowsGSM;component/Images/Stop.ico" Width="23" Margin="3"/>
+                           <ContentControl Style="{StaticResource Icon}" Content="{StaticResource Icon.StopMenu}"/>
                         </MenuItem.Icon>
                      </MenuItem>
                      <MenuItem Header="Restart All Servers" Click="Actions_RestartAllServers_Click">
                         <MenuItem.Icon>
-                           <Image Source="/WindowsGSM;component/Images/Restart.ico" Width="23" Margin="3"/>
+                           <ContentControl Style="{StaticResource Icon}" Content="{StaticResource Icon.RestartMenu}"/>
                         </MenuItem.Icon>
                      </MenuItem>
                   </MenuItem>
                   <Separator/>
-                  <MenuItem Header="Toggle Console" Click="Actions_ToggleConsole_Click"/>
+                  <MenuItem Header="Toggle Console" Click="Actions_ToggleConsole_Click">
+                     <MenuItem.Icon>
+                        <ContentControl Style="{StaticResource Icon}" Content="{StaticResource Icon.Console}"/>
+                     </MenuItem.Icon>
+                  </MenuItem>
                   <Separator/>
                   <MenuItem Header="Update">
                      <MenuItem.Icon>
-                        <Image Source="/WindowsGSM;component/Images/Update.ico" Width="23" Margin="3"/>
+                        <ContentControl Style="{StaticResource Icon}" Content="{StaticResource Icon.Download}"/>
                      </MenuItem.Icon>
                      <MenuItem Header="Update" Height="30" Click="Actions_Update_Click"/>
                      <MenuItem Header="Update Validate" Height="30" Click="Actions_UpdateValidate_Click"/>
@@ -598,31 +604,31 @@
                   <Separator/>
                   <MenuItem Header="Backup" Click="Actions_Backup_Click">
                      <MenuItem.Icon>
-                        <Image Source="/WindowsGSM;component/Images/Backup.ico" Width="23" Margin="3"/>
+                        <ContentControl Style="{StaticResource Icon}" Content="{StaticResource Icon.Archive}"/>
                      </MenuItem.Icon>
                   </MenuItem>
                   <MenuItem Header="Restore Backup" Click="Actions_RestoreBackup_Click">
                      <MenuItem.Icon>
-                        <Image Source="/WindowsGSM;component/Images/Restore.ico" Width="23" Margin="3"/>
+                        <ContentControl Style="{StaticResource Icon}" Content="{StaticResource Icon.History}"/>
                      </MenuItem.Icon>
                   </MenuItem>
                </MenuItem>
                <MenuItem Header="Browse" Height="30">
                   <MenuItem Header="Server Backups">
                      <MenuItem.Icon>
-                        <Image Source="/WindowsGSM;component/Images/Zip.ico" Width="23" Margin="3"/>
+                        <ContentControl Style="{StaticResource Icon}" Content="{StaticResource Icon.Archive}"/>
                      </MenuItem.Icon>
                      <MenuItem Header="Backup Files" Click="Browse_ServerBackups_Click"/>
                      <MenuItem Header="Backup Configs" Click="Browse_BackupFiles_Click"/>
                   </MenuItem>
                   <MenuItem Header="Server Files" Click="Browse_ServerFiles_Click">
                      <MenuItem.Icon>
-                        <Image Source="/WindowsGSM;component/Images/Files.ico" Width="23" Margin="3"/>
+                        <ContentControl Style="{StaticResource Icon}" Content="{StaticResource Icon.Folder}"/>
                      </MenuItem.Icon>
                   </MenuItem>
                   <MenuItem Header="Server Configs" Click="Browse_ServerConfigs_Click">
                      <MenuItem.Icon>
-                        <Image Source="/WindowsGSM;component/Images/Config.ico" Width="23" Margin="3"/>
+                        <ContentControl Style="{StaticResource Icon}" Content="{StaticResource Icon.Wrench}"/>
                      </MenuItem.Icon>
                   </MenuItem>
                </MenuItem>
@@ -654,23 +660,23 @@
                <MenuItem Header="Help" Height="30">
                   <MenuItem Header="Online Documentation" Click="Help_OnlineDocumentation_Click">
                      <MenuItem.Icon>
-                        <Image Source="/WindowsGSM;component/Images/Book.ico" Width="23" Margin="3"/>
+                        <ContentControl Style="{StaticResource Icon}" Content="{StaticResource Icon.Book}"/>
                      </MenuItem.Icon>
                   </MenuItem>
                   <MenuItem Header="Report an issue" Click="Help_ReportIssue_Click">
                      <MenuItem.Icon>
-                        <Image Source="/WindowsGSM;component/Images/Issue.ico" Width="23" Margin="3"/>
+                        <ContentControl Style="{StaticResource Icon}" Content="{StaticResource Icon.Bug}"/>
                      </MenuItem.Icon>
                   </MenuItem>
                   <MenuItem Header="Software Updates" Click="Help_SoftwareUpdates_Click">
                      <MenuItem.Icon>
-                        <Image Source="/WindowsGSM;component/Images/Update.ico" Width="23" Margin="3"/>
+                        <ContentControl Style="{StaticResource Icon}" Content="{StaticResource Icon.Download}"/>
                      </MenuItem.Icon>
                   </MenuItem>
                   <Separator/>
                   <MenuItem x:Name="menuItem_About" Header="About" Click="Help_AboutWindowsGSM_Click">
                      <MenuItem.Icon>
-                        <Image Source="/WindowsGSM;component/Images/WindowsGSM-Icon.ico" Width="23" Margin="3"/>
+                        <Image Source="/WindowsGSM;component/Images/WindowsGSM.png" Width="18" Height="18" RenderOptions.BitmapScalingMode="HighQuality"/>
                      </MenuItem.Icon>
                   </MenuItem>
                </MenuItem>
@@ -680,10 +686,10 @@
          <Grid Height="50" DockPanel.Dock="Top">
             <Label x:Name="label_select" Content="No servers yet. Install or import one in the Servers menu." HorizontalAlignment="Left" Margin="8,0,0,0" VerticalAlignment="Center"/>
             <DockPanel x:Name="grid_action" Margin="10,0,10,0" LastChildFill="True">
-               <Button x:Name="button_Kill" DockPanel.Dock="Right" Style="{StaticResource Home.KillButton}" Content="Kill process" Click="Actions_Kill_Click"/>
-               <Button x:Name="button_Start" Style="{StaticResource Home.Button}" Tag="{DynamicResource Home.On}" Content="Start" Click="Actions_Start_Click"/>
-               <Button x:Name="button_Stop" Style="{StaticResource Home.Button}" Tag="{DynamicResource Home.Warn}" Content="Stop" Click="Actions_Stop_Click"/>
-               <Button x:Name="button_Restart" Style="{StaticResource Home.Button}" Tag="{DynamicResource Home.Info}" Content="Restart" Click="Actions_Restart_Click"/>
+               <Button x:Name="button_Kill" themes:ButtonIcon.Data="{StaticResource Icon.Kill}" DockPanel.Dock="Right" Style="{StaticResource Home.KillButton}" Content="Kill process" Click="Actions_Kill_Click"/>
+               <Button x:Name="button_Start" themes:ButtonIcon.Data="{StaticResource Icon.Play}" Style="{StaticResource Home.Button}" Tag="{DynamicResource Home.On}" Content="Start" Click="Actions_Start_Click"/>
+               <Button x:Name="button_Stop" themes:ButtonIcon.Data="{StaticResource Icon.Stop}" Style="{StaticResource Home.Button}" Tag="{DynamicResource Home.Warn}" Content="Stop" Click="Actions_Stop_Click"/>
+               <Button x:Name="button_Restart" themes:ButtonIcon.Data="{StaticResource Icon.Restart}" Style="{StaticResource Home.Button}" Tag="{DynamicResource Home.Info}" Content="Restart" Click="Actions_Restart_Click"/>
                <Button x:Name="button_Console" Style="{StaticResource Home.Button}" Margin="12,0,6,0" Content="Console window" Click="Actions_ToggleConsole_Click"/>
                <Button x:Name="button_Update" Style="{StaticResource Home.Button}" Content="Update" Click="Actions_Update_Click"/>
                <Button x:Name="button_Backup" Style="{StaticResource Home.Button}" Content="Backup" Click="Actions_Backup_Click"/>
@@ -861,23 +867,23 @@
 
       <Grid>
          <Grid.Resources>
-            <DataTemplate x:Key="MenuItemTemplate" DataType="{x:Type mah:HamburgerMenuImageItem}">
+            <DataTemplate x:Key="MenuItemTemplate" DataType="{x:Type mah:HamburgerMenuIconItem}">
                <Grid Height="48">
                   <Grid.ColumnDefinitions>
                      <ColumnDefinition Width="48" />
                      <ColumnDefinition />
                   </Grid.ColumnDefinitions>
-                  <Image Grid.Column="0" VerticalAlignment="Center" Source="{Binding Thumbnail}" Height="20" Width="20"/>
+                  <ContentControl Grid.Column="0" HorizontalAlignment="Center" Style="{StaticResource Icon}" Width="20" Height="20" Foreground="White" Content="{Binding Icon}"/>
                   <TextBlock Grid.Column="1" VerticalAlignment="Center" FontSize="16" Foreground="White" Text="{Binding Label}"/>
                </Grid>
             </DataTemplate>
-            <DataTemplate x:Key="OptionsMenuItemTemplate" DataType="{x:Type mah:HamburgerMenuImageItem}">
+            <DataTemplate x:Key="OptionsMenuItemTemplate" DataType="{x:Type mah:HamburgerMenuIconItem}">
                <Grid Height="48">
                   <Grid.ColumnDefinitions>
                      <ColumnDefinition Width="48" />
                      <ColumnDefinition />
                   </Grid.ColumnDefinitions>
-                  <Image Grid.Column="0" Source="{Binding Thumbnail}" Height="20" Width="20"/>
+                  <ContentControl Grid.Column="0" HorizontalAlignment="Center" Style="{StaticResource Icon}" Width="20" Height="20" Foreground="White" Content="{Binding Icon}"/>
                   <TextBlock Grid.Column="1" VerticalAlignment="Center" FontSize="16" Foreground="White" Text="{Binding Label}"/>
                </Grid>
             </DataTemplate>
@@ -899,36 +905,16 @@
             <!--  Items  -->
             <mah:HamburgerMenu.ItemsSource>
                <mah:HamburgerMenuItemCollection>
-                  <mah:HamburgerMenuImageItem Label="Home">
-                     <mah:HamburgerMenuImageItem.Thumbnail>
-                        <BitmapImage UriSource="pack://application:,,,/WindowsGSM;component/Images/HMenu/Home.ico" />
-                     </mah:HamburgerMenuImageItem.Thumbnail>
-                  </mah:HamburgerMenuImageItem>
-                  <mah:HamburgerMenuImageItem Label="Dashboard">
-                     <mah:HamburgerMenuImageItem.Thumbnail>
-                        <BitmapImage UriSource="pack://application:,,,/WindowsGSM;component/Images/HMenu/Dashboard.ico" />
-                     </mah:HamburgerMenuImageItem.Thumbnail>
-                  </mah:HamburgerMenuImageItem>
-                  <mah:HamburgerMenuImageItem Label="Discord Bot">
-                     <mah:HamburgerMenuImageItem.Thumbnail>
-                        <BitmapImage UriSource="pack://application:,,,/WindowsGSM;component/Images/HMenu/Discord.ico" />
-                     </mah:HamburgerMenuImageItem.Thumbnail>
-                  </mah:HamburgerMenuImageItem>
+                  <mah:HamburgerMenuIconItem Label="Home" Icon="{StaticResource Icon.Home}"/>
+                  <mah:HamburgerMenuIconItem Label="Dashboard" Icon="{StaticResource Icon.Dashboard}"/>
+                  <mah:HamburgerMenuIconItem Label="Discord Bot" Icon="{StaticResource Icon.Bot}"/>
                </mah:HamburgerMenuItemCollection>
             </mah:HamburgerMenu.ItemsSource>
 
             <mah:HamburgerMenu.OptionsItemsSource>
                <mah:HamburgerMenuItemCollection>
-                  <mah:HamburgerMenuImageItem Label="Plugins">
-                     <mah:HamburgerMenuImageItem.Thumbnail>
-                        <BitmapImage UriSource="pack://application:,,,/WindowsGSM;component/Images/HMenu/ViewPlugins.ico" />
-                     </mah:HamburgerMenuImageItem.Thumbnail>
-                  </mah:HamburgerMenuImageItem>
-                  <mah:HamburgerMenuImageItem Label="Settings">
-                     <mah:HamburgerMenuImageItem.Thumbnail>
-                        <BitmapImage UriSource="pack://application:,,,/WindowsGSM;component/Images/HMenu/Settings.ico" />
-                     </mah:HamburgerMenuImageItem.Thumbnail>
-                  </mah:HamburgerMenuImageItem>
+                  <mah:HamburgerMenuIconItem Label="Plugins" Icon="{StaticResource Icon.Plugins}"/>
+                  <mah:HamburgerMenuIconItem Label="Settings" Icon="{StaticResource Icon.Settings}"/>
                </mah:HamburgerMenuItemCollection>
             </mah:HamburgerMenu.OptionsItemsSource>
          </mah:HamburgerMenu>

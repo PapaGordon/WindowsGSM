@@ -51,7 +51,7 @@ Game names, logos and icons belong to their respective creators and rights holde
 | Minecraft | **Mojang Studios / Microsoft** and the respective artwork creators. |
 | Valheim | **Iron Gate Studio** and the respective artwork rights holders. |
 
-The app logo, the menu and toolbar icons and the remaining game icons come from the original WindowsGSM. [Images from WindowsGSM](licenses/Original-artwork.txt) lists them and names the status pictures made by MeFriendos. The game icons inherited from WindowsGSM keep the rights of their original creators. No affiliation or endorsement by a game developer, publisher or upstream project is implied.
+The app logo and the status pictures for Discord alerts are by MeFriendos. The logo shows three server towers. That idea comes from the original WindowsGSM logo, and the drawing is new. The icons in the menus, in the bar on the left and on the main buttons are Fluent UI System Icons by Microsoft. The remaining game icons, the tool icons and the default picture for plugin authors come from the original WindowsGSM. [Images from WindowsGSM](licenses/Original-artwork.txt) lists all of them. The game icons inherited from WindowsGSM keep the rights of their original creators. No affiliation or endorsement by a game developer, publisher or upstream project is implied.
 
 ## Libraries and tools
 
@@ -62,6 +62,7 @@ Thanks to the authors and maintainers of the libraries used by WindowsGSM:
 - **Discord.Net** for the Discord integration.
 - **MahApps.Metro and ControlzEx** for the desktop interface.
 - **LiveCharts** for charts.
+- **Fluent UI System Icons** by Microsoft for the icons in the menus and on the buttons, MIT License.
 - **NCrontab** for cron schedules. This product includes software developed by the OpenSymphony Group (http://www.opensymphony.com/).
 - **SharpZipLib** for archive support.
 - **Newtonsoft.Json** for JSON handling.

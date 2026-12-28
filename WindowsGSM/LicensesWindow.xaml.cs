@@ -90,6 +90,7 @@ namespace WindowsGSM
                 case "DotNet": return ".NET";
                 case "DotNet-ThirdPartyNotices": return ".NET third-party notices";
                 case "DotNet-Packages-ThirdPartyNotices": return ".NET packages third-party notices";
+                case "Fluent-UI-System-Icons": return "Fluent UI System Icons";
                 case "NeoForge-art-attribution": return "NeoForge icon";
                 case "NeoForge-art-CC-BY-4.0": return "CC BY 4.0 (NeoForge icon)";
                 case "Native-game-artwork": return "Game artwork";

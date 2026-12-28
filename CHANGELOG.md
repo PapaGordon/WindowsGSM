@@ -22,6 +22,7 @@
 - Plugins can set their own default with the field `public int StopSeconds`. A plugin that ends the process itself in its `Stop` function still does that, and the server log notes it.
 - The main window is rebuilt. The layout stays: the server list on top, the settings of the selected server at the bottom left, its console at the bottom right. Nothing was removed. The dark and the light theme both stay.
 - The buttons above the list are no longer colored blocks in capital letters. **Start**, **Stop** and **Restart** come first, then **Console window**, **Update**, **Backup** and **Addons**. **Kill process** stands alone on the right.
+- **Start**, **Stop**, **Restart** and **Kill process** have icons. The menus and the bar on the left have new icons. All of them are Fluent UI System Icons by Microsoft (MIT License) and follow the dark and the light theme. The old icon files from the original are removed.
 - A line next to the buttons says how many servers are running and how many players are online.
 - A crashed server now shows as **Crashed** in the list, in red, and the line next to the buttons names it. A click on that line selects the server, the first one if several crashed. Before, the list only said Stopped. The status stays until you start, update or back up the server.
 - With **Restart after a crash** on, a crashed server shows Restarting and then Started. If that restart fails, it shows Crashed. Before, a failed automatic restart left "Restarting" in the list for good.
@@ -44,8 +45,12 @@
 - The Patreon button, **Donor Connect** and its key check at windowsgsm.com are removed. Everyone can pick a theme color in the settings.
 - **Website**, **Discord** and **Online Documentation** open mefriendos.de/windowsgsm, the MeFriendos Discord and the docs in this repository.
 - **About** names the original WindowsGSM by TatLead and Raziel7893's fork. **Licenses** opens a window with the full license texts of the program, the built-in plugins and all included libraries, plus the notes on images. **Original project** opens the original's GitHub page.
+- New logo: three server towers that rise from left to right, on blue. It keeps the idea of the original WindowsGSM logo, three server towers, and is drawn new for this project. You see it on the EXE, in the title bar, on the tray icon, on the splash screen, at **About** in the menu, as the default plugin picture, as the avatar of the Discord bot and as the default picture in Discord alerts.
 - Discord alerts load the avatar and the status pictures from this repository. The status pictures are new.
 - Removed an unused function that could download an updater EXE from the original project's repository.
+- **Restore Backup** now puts back a single file. When `saveslocation` in the backup config names a file and not a folder, the restore failed with an error if the file still existed, and created a folder with the file's name if it was missing. Older backups work too.
+- Deleting a Minecraft, NeoForge or ATM10 server now also removes its port rules from the Windows firewall. Before, they stayed behind.
+- Discord bot: `stats` now works for bot admins who only have access to single servers. Before, the bot didn't answer.
 
 ## 1.25.4.16 - 2026-12-28
 

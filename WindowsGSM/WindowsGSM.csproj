@@ -178,22 +178,10 @@
     <Resource Include="Images\Games\sw.png" />
   </ItemGroup>
   <ItemGroup>
-    <Resource Include="Images\Install.ico" />
   </ItemGroup>
   <ItemGroup>
-    <Resource Include="Images\Backup.ico" />
-    <Resource Include="Images\Restart.ico" />
-    <Resource Include="Images\Update.ico" />
   </ItemGroup>
   <ItemGroup>
-    <Resource Include="Images\Book.ico" />
-    <Resource Include="Images\Config.ico" />
-    <Resource Include="Images\Delete.ico" />
-    <Resource Include="Images\Files.ico" />
-    <Resource Include="Images\Issue.ico" />
-    <Resource Include="Images\Start.ico" />
-    <Resource Include="Images\Stop.ico" />
-    <Resource Include="Images\Zip.ico" />
   </ItemGroup>
   <ItemGroup>
     <Resource Include="Images\WindowsGSM-Icon-Border.ico" />
@@ -251,11 +239,8 @@
     <Resource Include="Images\Games\tfc.png" />
   </ItemGroup>
   <ItemGroup>
-    <Resource Include="Images\HMenu\Dashboard.ico" />
-    <Resource Include="Images\HMenu\Home.ico" />
   </ItemGroup>
   <ItemGroup>
-    <Resource Include="Images\HMenu\Discord.ico" />
   </ItemGroup>
   <ItemGroup>
     <Resource Include="Images\Games\sq.png" />
@@ -265,7 +250,6 @@
     <Resource Include="Images\Games\bt.png" />
   </ItemGroup>
   <ItemGroup>
-    <Resource Include="Images\HMenu\Settings.ico" />
   </ItemGroup>
   <ItemGroup>
     <Resource Include="Images\Games\ps.png" />
@@ -273,7 +257,6 @@
     <Resource Include="Images\Games\eco.png" />
   </ItemGroup>
   <ItemGroup>
-    <Resource Include="Images\Restore.ico" />
   </ItemGroup>
   <ItemGroup>
     <Resource Include="Images\Games\vts.png" />
@@ -282,7 +265,6 @@
     <Resource Include="Images\Tools\OxideMod.ico" />
   </ItemGroup>
   <ItemGroup>
-    <Resource Include="Images\HMenu\ViewPlugins.ico" />
   </ItemGroup>
   <ItemGroup>
     <Resource Include="Images\Plugins\User.png" />
