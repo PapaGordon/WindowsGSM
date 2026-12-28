@@ -185,5 +185,5 @@ Thanks to everyone who tries our builds, shares logs and helps us track down bug
 
 [![Latest release](https://img.shields.io/github/v/release/PapaGordon/WindowsGSM-Evolved)](https://github.com/PapaGordon/WindowsGSM-Evolved/releases/latest)
 [![Build status](https://github.com/PapaGordon/WindowsGSM-Evolved/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/PapaGordon/WindowsGSM-Evolved/actions/workflows/build.yml)
-[![MIT license](https://img.shields.io/github/license/PapaGordon/WindowsGSM.svg?label=license)](LICENSE)
+[![MIT license](https://img.shields.io/github/license/PapaGordon/WindowsGSM-Evolved.svg?label=license)](LICENSE)
 [![MeFriendos Discord](https://img.shields.io/badge/Discord-MeFriendos-5865F2?logo=discord&logoColor=white)](https://discord.gg/vNJPTWY3UW)
