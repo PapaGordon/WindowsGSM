@@ -18,7 +18,7 @@ If you're coming from the original WindowsGSM or another fork, you don't need th
 4. Under **Server folder**, click **Browse** and select the folder that contains the server program. For Garry's Mod, for example, that's the folder with `srcds.exe`.
 5. Click **Import**.
 
-WindowsGSM checks that the folder really holds a server of that game. If not, a line under the path tells you which file it was looking for, such as `Invalid Path! Fail to find srcds.exe`. Select the right folder and try again.
+WindowsGSM checks that the folder really holds a server of that game. If not, a line under the path tells you which file it was looking for, such as `The folder is missing srcds.exe`. Select the right folder and try again.
 
 When the copy is done, the server appears in the list and the log says `Import: Success`.
 

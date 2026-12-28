@@ -1,14 +1,16 @@
-﻿using System.Diagnostics;
+﻿using Newtonsoft.Json.Linq;
+using System;
+using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
-using System.Net;
-using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 
 namespace WindowsGSM.GameServer
 {
     class GTA5
     {
+        private const string VersionList = "https://changelogs-live.fivem.net/api/changelog/versions/win32/server";
+
         private readonly Functions.ServerConfig _serverData;
 
         public string Error;
@@ -128,119 +130,105 @@ namespace WindowsGSM.GameServer
 
         public async Task Stop(Process p)
         {
-            await Task.Run(() =>
-            {
-                if (p.StartInfo.RedirectStandardInput)
-                {
-                    p.StandardInput.WriteLine("quit");
-                }
-                else
-                {
-                    Functions.ServerConsole.SendMessageToMainWindow(p.MainWindowHandle, "quit");
-                }
-            });
+            await Task.Run(() => Functions.ServerStop.SendCommand(p, "quit"));
         }
 
         public async Task<Process> Install()
         {
             try
             {
-                using (WebClient webClient = new WebClient())
+                string serverFiles = Functions.ServerPath.GetServersServerFiles(_serverData.ServerID);
+                await InstallServer(await GetRecommended());
+
+                //Download cfx-server-data-master and extract to folder cfx-server-data-master then delete cfx-server-data-master.zip
+                string zipPath = Path.Combine(serverFiles, "cfx-server-data-master.zip");
+                try
                 {
-                    string html = await webClient.DownloadStringTaskAsync("https://runtime.fivem.net/artifacts/fivem/build_server_windows/master/");
-                    Regex regex = new Regex(@"[0-9]{4,}-[0-9a-f]{40}");
-                    var matches = regex.Matches(html);
-
-                    if (matches.Count <= 0)
-                    {
-                        Error = "No FiveM server build found at runtime.fivem.net. The download page may have changed.";
-                        return null;
-                    }
-
-                    //Match 1 is the latest recommended
-                    string recommended = matches[0].Value;
-
-                    //Download server.zip and extract then delete server.zip
-                    string serverPath = Functions.ServerPath.GetServersServerFiles(_serverData.ServerID, "server");
-                    Directory.CreateDirectory(serverPath);
-                    string zipPath = Path.Combine(serverPath, "server.zip");
-                    await webClient.DownloadFileTaskAsync($"https://runtime.fivem.net/artifacts/fivem/build_server_windows/master/{recommended}/server.zip", zipPath);
-                    await Task.Run(() =>
-                    {
-                        try
-                        {
-                            ZipFile.ExtractToDirectory(zipPath, serverPath);
-                        }
-                        catch
-                        {
-                            Error = "Path too long";
-                        }
-                    });
-                    await Task.Run(() => File.Delete(zipPath));
-
-                    //Create FiveM-version.txt and write the downloaded version with hash
-                    File.WriteAllText(Functions.ServerPath.GetServersServerFiles(_serverData.ServerID, "FiveM-version.txt"), recommended);
-
-                    //Download cfx-server-data-master and extract to folder cfx-server-data-master then delete cfx-server-data-master.zip
-                    zipPath = Functions.ServerPath.GetServersServerFiles(_serverData.ServerID, "cfx-server-data-master.zip");
-                    await webClient.DownloadFileTaskAsync("https://github.com/citizenfx/cfx-server-data/archive/master.zip", zipPath);
-                    await Task.Run(() => ZipFile.ExtractToDirectory(zipPath, Functions.ServerPath.GetServersServerFiles(_serverData.ServerID)));
-                    await Task.Run(() => File.Delete(zipPath));
+                    await Functions.Download.ToFile("https://github.com/citizenfx/cfx-server-data/archive/master.zip", zipPath);
+                    await Task.Run(() => ZipFile.ExtractToDirectory(zipPath, serverFiles, true));
                 }
-
-                return null;
+                finally
+                {
+                    File.Delete(zipPath);
+                }
             }
-            catch (System.Exception e)
+            catch (Exception e)
             {
                 Error = e.Message;
-                return null;
             }
+
+            return null;
         }
 
         public async Task<Process> Update()
         {
             try
             {
-                using (WebClient webClient = new WebClient())
+                var release = await GetRecommended();
+                if (GetBuildNumber(GetLocalBuild()) < release.Build)
                 {
-                    string remoteBuild = await GetRemoteBuild();
-                    if (string.IsNullOrWhiteSpace(remoteBuild))
-                    {
-                        return null;
-                    }
-
-                    //Download and extract to a second folder first, so a failed download never costs the installed server
-                    string updatePath = Functions.ServerPath.GetServers(_serverData.ServerID, "__update");
-                    string newServer = Path.Combine(updatePath, "server");
-                    string zipPath = Functions.ServerPath.GetServers(_serverData.ServerID, "__update.zip");
-                    try
-                    {
-                        if (Directory.Exists(updatePath)) { Directory.Delete(updatePath, true); }
-                        Directory.CreateDirectory(newServer);
-                        await webClient.DownloadFileTaskAsync($"https://runtime.fivem.net/artifacts/fivem/build_server_windows/master/{remoteBuild}/server.zip", zipPath);
-                        await Task.Run(() =>
-                        {
-                            ZipFile.ExtractToDirectory(zipPath, newServer);
-                            if (!File.Exists(Path.Combine(newServer, "FXServer.exe"))) { throw new IOException("The download contains no FXServer.exe. The installed server was not changed."); }
-                            Functions.DirectoryManagement.ReplaceContent(updatePath, Functions.ServerPath.GetServersServerFiles(_serverData.ServerID));
-                        });
-                    }
-                    finally
-                    {
-                        File.Delete(zipPath);
-                    }
-
-                    //Create FiveM-version.txt and write the downloaded version with hash
-                    File.WriteAllText(Functions.ServerPath.GetServersServerFiles(_serverData.ServerID, "FiveM-version.txt"), remoteBuild);
+                    await InstallServer(release);
                 }
-
-                return null;
+                Error = null;
             }
-            catch (System.Exception e)
+            catch (Exception e)
             {
                 Error = e.Message;
-                return null;
             }
+
+            return null;
+        }
+
+        private sealed class Release
+        {
+            internal int Build;
+            internal string Url;
+        }
+
+        /// <summary>The build that Cfx.re recommends, from the list its own changelog uses</summary>
+        private static async Task<Release> GetRecommended()
+        {
+            var versions = JObject.Parse(await Functions.Download.GetText(VersionList));
+            int build = GetBuildNumber((string)versions["recommended"]);
+            string url = (string)versions["recommended_download"];
+            if (build == 0 || url == null || !url.StartsWith("https://", StringComparison.Ordinal) || !url.EndsWith(".zip", StringComparison.Ordinal))
+            {
+                throw new InvalidDataException("The FiveM version list has changed. No server build found.");
+            }
+
+            return new Release { Build = build, Url = url };
+        }
+
+        /// <summary>Downloads and extracts to a second folder first, so a failed download never costs the installed server</summary>
+        private async Task InstallServer(Release release)
+        {
+            string updatePath = Functions.ServerPath.GetServers(_serverData.ServerID, "__update");
+            string newServer = Path.Combine(updatePath, "server");
+            string zipPath = Functions.ServerPath.GetServers(_serverData.ServerID, "__update.zip");
+            try
+            {
+                if (Directory.Exists(updatePath)) { Directory.Delete(updatePath, true); }
+                Directory.CreateDirectory(newServer);
+                await Functions.Download.ToFile(release.Url, zipPath);
+                await Task.Run(() =>
+                {
+                    ZipFile.ExtractToDirectory(zipPath, newServer);
+                    if (!File.Exists(Path.Combine(newServer, "FXServer.exe"))) { throw new IOException("The download contains no FXServer.exe. Nothing was changed."); }
+                    Functions.DirectoryManagement.ReplaceContent(updatePath, Functions.ServerPath.GetServersServerFiles(_serverData.ServerID));
+                });
+            }
+            finally
+            {
+                File.Delete(zipPath);
+            }
+
+            File.WriteAllText(Functions.ServerPath.GetServersServerFiles(_serverData.ServerID, "FiveM-version.txt"), release.Build.ToString());
+        }
+
+        /// <summary>Up to 1.25.5.0 the version file held the build number and a hash, like 7290-a654bcc2adfa27c4e020fc915a1a6343c3b4f921</summary>
+        internal static int GetBuildNumber(string version)
+        {
+            return int.TryParse((version ?? string.Empty).Split('-')[0].Trim(), out int build) ? build : 0;
         }
 
         public bool IsInstallValid()
@@ -256,36 +244,32 @@ namespace WindowsGSM.GameServer
             string exeFile = @"server\FXServer.exe";
             string exePath = Path.Combine(path, exeFile);
 
-            Error = $"Invalid Path! Fail to find {exeFile}";
+            Error = $"The folder is missing {exeFile}";
             return File.Exists(exePath);
         }
 
         public string GetLocalBuild()
         {
             string versionPath = Functions.ServerPath.GetServersServerFiles(_serverData.ServerID, "FiveM-version.txt");
-            Error = $"Fail to get local build";
-            return File.Exists(versionPath) ? File.ReadAllText(versionPath) : string.Empty;
+            int build = File.Exists(versionPath) ? GetBuildNumber(File.ReadAllText(versionPath)) : 0;
+            if (build > 0) { return build.ToString(); }
+
+            Error = "Failed to get local build";
+            return string.Empty;
         }
 
         public async Task<string> GetRemoteBuild()
         {
             try
             {
-                using (WebClient webClient = new WebClient())
-                {
-                    string html = await webClient.DownloadStringTaskAsync("https://runtime.fivem.net/artifacts/fivem/build_server_windows/master/");
-                    Regex regex = new Regex(@"[0-9]{4,}-[0-9a-f]{40}");
-                    var matches = regex.Matches(html);
-                    if (matches.Count > 0) { return matches[0].Value; }
-                }
+                // A newer build that was installed by hand is not replaced by the older recommended one
+                return Math.Max((await GetRecommended()).Build, GetBuildNumber(GetLocalBuild())).ToString();
             }
-            catch
+            catch (Exception e)
             {
-                //ignore
+                Error = $"Failed to get remote build. {e.Message}";
+                return string.Empty;
             }
-
-            Error = $"Fail to get remote build";
-            return string.Empty;
         }
     }
 }

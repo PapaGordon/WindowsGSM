@@ -102,7 +102,7 @@ namespace WindowsGSM.GameServer.Engine
         {
             await Task.Run(() =>
             {
-                Functions.ServerConsole.SendMessageToMainWindow(p.MainWindowHandle, "quit");
+                Functions.ServerStop.SendToWindow(p, "quit");
             });
         }
 
@@ -147,7 +147,7 @@ namespace WindowsGSM.GameServer.Engine
         public bool IsImportValid(string path)
         {
             string hldsPath = Path.Combine(path, StartPath);
-            Error = $"Invalid Path! Fail to find {StartPath}";
+            Error = $"The folder is missing {StartPath}";
             return File.Exists(hldsPath);
         }
 

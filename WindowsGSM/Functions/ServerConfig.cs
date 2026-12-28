@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -124,7 +125,7 @@ namespace WindowsGSM.Functions
             string configpath = ServerPath.GetServersConfigs(serverid, "WindowsGSM.cfg");
             if (File.Exists(configpath))
             {
-                foreach (string line in File.ReadLines(configpath))
+                foreach (string line in ReadConfig(configpath))
                 {
                     if (line.StartsWith("//"))
                     {
@@ -186,7 +187,7 @@ namespace WindowsGSM.Functions
             ServerGame = serverGame;
             ServerName = serverName;
             ServerIP = GetIPAddress();
-            ServerPort = GetAvailablePort(gameServer.Port, gameServer.PortIncrements);
+            ServerPort = GetAvailablePort(gameServer.Port, gameServer.PortIncrements, gameServer.QueryPort);
             ServerQueryPort = (int.Parse(ServerPort) - int.Parse(gameServer.Port) + int.Parse(gameServer.QueryPort)).ToString(); // Magic
             ServerMap = gameServer.Defaultmap;
             ServerMaxPlayer = gameServer.Maxplayers;
@@ -329,30 +330,29 @@ namespace WindowsGSM.Functions
             }
         }
 
-        public string GetAvailablePort(string defaultport, int increment)
+        public string GetAvailablePort(string defaultport, int increment, string defaultQueryPort)
         {
-            MainWindow WindowsGSM = (MainWindow)System.Windows.Application.Current.MainWindow;
-
-            int[] portlist = new int[WindowsGSM.ServerGrid.Items.Count];
-
-            for (int i = 0; i < WindowsGSM.ServerGrid.Items.Count; i++)
+            var used = new System.Collections.Generic.HashSet<int> { 27020 }; // SourceTV
+            foreach (ServerTable row in ((MainWindow)System.Windows.Application.Current.MainWindow).ServerGrid.Items)
             {
-                ServerTable row = WindowsGSM.ServerGrid.Items[i] as ServerTable;
-                portlist[i] = int.TryParse(row.Port, out int used) ? used : 0;
+                if (int.TryParse(row.Port, out int port)) { used.Add(port); }
+                if (int.TryParse(row.QueryPort, out int queryPort)) { used.Add(queryPort); }
             }
 
-            Array.Sort(portlist);
+            return FindPort(int.Parse(defaultport), int.Parse(defaultQueryPort), increment, used).ToString();
+        }
 
-            int port = int.Parse(defaultport);
-            for (int i = 0; i < WindowsGSM.ServerGrid.Items.Count; i++)
+        /// <summary>The first port that no other server uses, neither for the game nor for its query port</summary>
+        internal static int FindPort(int port, int queryPort, int increment, System.Collections.Generic.ICollection<int> used)
+        {
+            int distance = queryPort - port, start = port;
+            while (used.Contains(port) || used.Contains(port + distance))
             {
-                if (port == portlist[i] || port == 27020) //SourceTV port 27020
-                {
-                    port += increment;
-                }
+                port += Math.Max(1, increment);
+                if (Math.Max(port, port + distance) > 65535) { return start; }
             }
 
-            return port.ToString();
+            return port;
         }
 
         public string GetRCONPassword()
@@ -384,7 +384,7 @@ namespace WindowsGSM.Functions
             if (File.Exists(configFile))
             {
                 //Read the config lines
-                string[] lines = File.ReadAllLines(configFile);
+                string[] lines = ReadConfig(configFile);
 
                 //Read all lines
                 foreach (string line in lines)
@@ -403,7 +403,54 @@ namespace WindowsGSM.Functions
             return string.Empty;
         }
 
-        public static void SetSetting(string serverId, string settingName, string data)
+        // An editor or a backup program can hold the file for a moment
+        private const int LockedAttempts = 10;
+        private const int LockedWaitMs = 100;
+
+        private static T WhileLocked<T>(Func<T> action)
+        {
+            for (int attempt = 1; ; attempt++)
+            {
+                try { return action(); }
+                catch (Exception e) when (attempt < LockedAttempts && (e is IOException || e is UnauthorizedAccessException) && !(e is FileNotFoundException))
+                {
+                    System.Threading.Thread.Sleep(LockedWaitMs);
+                }
+            }
+        }
+
+        private static string[] ReadConfig(string configFile)
+        {
+            return WhileLocked(() =>
+            {
+                using (var reader = new StreamReader(new FileStream(configFile, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)))
+                {
+                    var lines = new List<string>();
+                    while (reader.ReadLine() is string line) { lines.Add(line); }
+                    return lines.ToArray();
+                }
+            });
+        }
+
+        /// <summary>Called with the server ID when a setting could not be saved</summary>
+        public static Action<string, string> SaveFailed;
+
+        /// <returns>false if another program doesn't let go of the file. The file is unchanged then.</returns>
+        public static bool SetSetting(string serverId, string settingName, string data)
+        {
+            try
+            {
+                WhileLocked(() => { WriteSetting(serverId, settingName, data); return true; });
+                return true;
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                SaveFailed?.Invoke(serverId, $"[ERROR] The setting \"{settingName}\" was not saved, because WindowsGSM.cfg can't be written. Close programs that have the file open and change the setting again. Details: {e.Message}");
+                return false;
+            }
+        }
+
+        private static void WriteSetting(string serverId, string settingName, string data)
         {
             string configFile = ServerPath.GetServersConfigs(serverId, "WindowsGSM.cfg");
 
@@ -412,7 +459,7 @@ namespace WindowsGSM.Functions
                 bool saved = false;
 
                 //Read the config lines
-                string[] lines = File.ReadAllLines(configFile);
+                string[] lines = ReadConfig(configFile);
                 for (int i = 0; i < lines.Length; i++)
                 {
                     string[] keyvalue = lines[i].Split(new[] { '=' }, 2);

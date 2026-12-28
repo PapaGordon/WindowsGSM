@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
-using System.Net;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using WindowsGSM.Functions;
@@ -89,17 +88,7 @@ namespace WindowsGSM.GameServer
 
         public async Task Stop(Process p)
         {
-            await Task.Run(() =>
-            {
-                if (p.StartInfo.RedirectStandardInput)
-                {
-                    p.StandardInput.WriteLine("/stop");
-                }
-                else
-                {
-                    ServerConsole.SendMessageToMainWindow(p.MainWindowHandle, "/stop");
-                }
-            });
+            await Task.Run(() => Functions.ServerStop.SendCommand(p, "/stop"));
         }
 
         public async Task<Process> Install()
@@ -120,19 +109,16 @@ namespace WindowsGSM.GameServer
 
             string zipName = $"vs_server_win-x64_{version}.zip";
             string zipPath = Path.Combine(folder, zipName);
-            using (WebClient webClient = new WebClient())
+            try { await Functions.Download.ToFile($"https://cdn.vintagestory.at/gamefiles/stable/{zipName}", zipPath); }
+            catch (Exception e)
             {
-                try { await webClient.DownloadFileTaskAsync($"https://cdn.vintagestory.at/gamefiles/stable/{zipName}", zipPath); }
-                catch
-                {
-                    Error = $"Fail to download {zipName}";
-                    return false;
-                }
+                Error = $"Failed to download {zipName}. {e.Message}";
+                return false;
             }
 
             if (!await FileManagement.ExtractZip(zipPath, folder))
             {
-                Error = $"Fail to extract {zipName}";
+                Error = $"Failed to extract {zipName}";
                 return false;
             }
 
@@ -177,7 +163,7 @@ namespace WindowsGSM.GameServer
         public bool IsImportValid(string path)
         {
             string exePath = Path.Combine(path, StartPath);
-            Error = $"Invalid Path! Fail to find {StartPath}";
+            Error = $"The folder is missing {StartPath}";
             return File.Exists(exePath);
         }
 
@@ -196,19 +182,16 @@ namespace WindowsGSM.GameServer
 
         public async Task<string> GetRemoteBuild()
         {
-            // Get latest build in https://aur.archlinux.org/cgit/aur.git/log/?h=vintagestory with regex
             try
             {
-                using (WebClient webClient = new WebClient())
-                {
-                    string html = await webClient.DownloadStringTaskAsync("https://aur.archlinux.org/cgit/aur.git/log/?h=vintagestory");
-                    Regex regex = new Regex(@"(\d{1,}\.\d{1,}\.\d{1,})<\/a>"); // Match "1.12.14</a>"
-                    return regex.Match(html).Groups[1].Value; // Get first group -> "1.12.14"
-                }
+                string version = (await Functions.Download.GetText("https://api.vintagestory.at/lateststable.txt")).Trim();
+                if (Regex.IsMatch(version, @"^\d+\.\d+\.\d+$")) { return version; }
+                Error = "The version list of Vintage Story has changed.";
+                return string.Empty;
             }
             catch
             {
-                Error = "Fail to get remote build";
+                Error = "Failed to get remote build";
                 return string.Empty;
             }
         }

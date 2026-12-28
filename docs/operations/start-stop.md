@@ -8,7 +8,7 @@ Select the server and click **Start**. Before the server itself starts, WindowsG
 2. **Update on start** downloads the newest version of the game server.
 3. **Firewall rules** makes sure the Windows firewall lets the server through.
 
-Then the status goes from `Starting` to `Started`. If the server doesn't come up, the log shows `Server: Fail to start` followed by an `[ERROR]` line with the reason.
+Then the status goes from `Starting` to `Started`. If the server doesn't come up, the log shows `Server: Failed to start` followed by an `[ERROR]` line with the reason.
 
 ## Stopping and restarting
 

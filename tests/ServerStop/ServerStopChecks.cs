@@ -101,6 +101,17 @@ static class ServerStopChecks
             }
         });
 
+        Test("a stop command for a picked-up server without a window becomes CTRL+C", () =>
+        {
+            string file = TempFile();
+            using (var own = StartServer(file, 1000, true))
+            using (var picked = Process.GetProcessById(own.Id))
+            {
+                ServerStop.SendCommand(picked, "stop");
+                Check(ServerStop.WaitForExit(picked, 10000) && File.ReadAllText(file) == "saved", "Not saved");
+            }
+        });
+
         Test("a killed server is recognized", () =>
         {
             using (var p = StartServer(TempFile(), 100, true))
@@ -155,5 +166,14 @@ static class ServerStopChecks
     {
         try { action(); Console.WriteLine("PASS " + name); }
         catch (Exception e) { _failed++; Console.WriteLine("FAIL " + name + ": " + e.Message); }
+    }
+}
+
+namespace WindowsGSM.Functions
+{
+    // The real one needs the WindowsGSM window
+    static class ServerConsole
+    {
+        public static void SendMessageToMainWindow(IntPtr window, string message) => throw new NotSupportedException();
     }
 }

@@ -19,11 +19,13 @@ class FakeDiscord : IRestClient, IWebSocketClient
 
     public readonly List<(string Method, string Endpoint, string Body)> Requests = new List<(string, string, string)>();
     public bool RefuseCommands;
+    public bool RefuseMessageContent; // The switch in the Developer Portal is off
+    public bool Offline, RefuseToken;
     private int _nextId;
 
     public event Func<byte[], int, int, Task> BinaryMessage { add { } remove { } }
     public event Func<string, Task> TextMessage;
-    public event Func<Exception, Task> Closed { add { } remove { } }
+    public event Func<Exception, Task> Closed;
 
     public void SetHeader(string key, string value) { }
     public void SetCancelToken(CancellationToken cancelToken) { }
@@ -48,7 +50,12 @@ class FakeDiscord : IRestClient, IWebSocketClient
         using (var json = JsonDocument.Parse(text))
         {
             int op = json.RootElement.GetProperty("op").GetInt32();
-            if (op == 2) { _ = Task.Run(Ready); }
+            if (op == 2)
+            {
+                bool wantsContent = (json.RootElement.GetProperty("d").GetProperty("intents").GetInt32() & (1 << 15)) != 0;
+                if (RefuseMessageContent && wantsContent) { _ = Task.Run(() => Closed?.Invoke(new Discord.Net.WebSocketClosedException(4014, "Disallowed intent(s)."))); }
+                else { _ = Task.Run(Ready); }
+            }
             if (op == 1) { _ = Task.Run(() => Send("{\"op\":11}")); }
         }
         return Task.CompletedTask;
@@ -61,6 +68,7 @@ class FakeDiscord : IRestClient, IWebSocketClient
 
     private Task<RestResponse> Answer(string method, string endpoint, string body)
     {
+        if (Offline) { throw new System.Net.Http.HttpRequestException("No such host is known."); }
         lock (Requests) { Requests.Add((method, endpoint, body)); }
 
         string json = "{}";
@@ -70,6 +78,7 @@ class FakeDiscord : IRestClient, IWebSocketClient
             json = Channel(true);
         }
         else if (endpoint.StartsWith("users/@me")) { json = BOT; }
+        else if (endpoint.StartsWith("gateway") && RefuseToken) { status = HttpStatusCode.Unauthorized; json = "{\"message\":\"401: Unauthorized\",\"code\":0}"; }
         else if (endpoint.StartsWith("gateway")) { json = "{\"url\":\"wss://localhost\",\"shards\":1,\"session_start_limit\":{\"total\":1000,\"remaining\":999,\"reset_after\":1,\"max_concurrency\":1}}"; }
         else if (endpoint.Contains("/commands"))
         {

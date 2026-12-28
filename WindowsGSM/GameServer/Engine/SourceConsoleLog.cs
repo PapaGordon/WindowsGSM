@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using WindowsGSM.Functions;
 
 namespace WindowsGSM.GameServer.Engine
 {
@@ -36,6 +37,22 @@ namespace WindowsGSM.GameServer.Engine
         {
             files = new[] { "console.log", "console.txt" }.Select(name => new LogFile(Path.Combine(directory, name))).ToArray();
             foreach (var file in files) file.Snapshot();
+        }
+
+        private SourceConsoleLog(LogFile[] files)
+        {
+            this.files = files;
+        }
+
+        /// <summary>The log of a server that is already running, null if it doesn't write one</summary>
+        internal static SourceConsoleLog Resume(string directory, DateTime serverStartUtc)
+        {
+            var paths = new[] { "console.log", "console.txt" }.Select(name => Path.Combine(directory, name)).Where(path => LogTail.WasWrittenSince(path, serverStartUtc)).ToArray();
+            if (paths.Length == 0) return null;
+
+            var files = paths.Select(path => new LogFile(path)).ToArray();
+            foreach (var file in files) file.Snapshot(true);
+            return new SourceConsoleLog(files);
         }
 
         internal async Task Follow(Process process, Action<string> output)
@@ -81,14 +98,14 @@ namespace WindowsGSM.GameServer.Engine
 
             internal LogFile(string path) { this.path = path; }
 
-            internal void Snapshot()
+            internal void Snapshot(bool withLastLines = false)
             {
                 try
                 {
                     using (var stream = Open())
                     {
                         created = File.GetCreationTimeUtc(path);
-                        offset = stream.Length;
+                        offset = withLastLines ? LogTail.GetStart(stream) : stream.Length;
                         boundary = ReadBoundary(stream);
                     }
                 }

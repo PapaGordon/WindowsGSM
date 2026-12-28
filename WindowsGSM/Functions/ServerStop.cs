@@ -136,6 +136,31 @@ namespace WindowsGSM.Functions
             }
         }
 
+        /// <summary>Types the stop command into the console window. Without a window the server gets CTRL+C.</summary>
+        public static void SendToWindow(Process process, string command)
+        {
+            if (process.MainWindowHandle == IntPtr.Zero)
+                RequestOrKill(process);
+            else
+                ServerConsole.SendMessageToMainWindow(process.MainWindowHandle, command);
+        }
+
+        /// <summary>
+        /// Sends a command the way the server takes it: through its input if WindowsGSM shows its console, otherwise through its window.
+        /// A server that WindowsGSM picked up while it was running has lost its input. Without a window it gets CTRL+C.
+        /// </summary>
+        public static void SendCommand(Process process, string command)
+        {
+            bool hasInput;
+            try { hasInput = process.StartInfo.RedirectStandardInput; }
+            catch (InvalidOperationException) { hasInput = false; } // Not started by this WindowsGSM
+
+            if (hasInput)
+                process.StandardInput.WriteLine(command);
+            else
+                SendToWindow(process, command);
+        }
+
         /// <summary>For servers that take neither CTRL+C nor a close button there is nothing to wait for.</summary>
         public static void RequestOrKill(Process process)
         {

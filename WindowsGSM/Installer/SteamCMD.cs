@@ -209,7 +209,7 @@ namespace WindowsGSM.Installer
                 //If steamcmd.exe not exists, download steamcmd.exe
                 if (!await Download())
                 {
-                    Error = $"Fail to download {_exeFile}";
+                    Error = $"Failed to download {_exeFile}";
                     return null;
                 }
             }
@@ -384,7 +384,7 @@ namespace WindowsGSM.Installer
             }
             catch (Exception e)
             {
-                Error = $"Fail to get local build {e.Message}";
+                Error = $"Failed to get local build {e.Message}";
                 return string.Empty;
             }
 
@@ -393,7 +393,7 @@ namespace WindowsGSM.Installer
 
             if (matches.Count != 1 || matches[0].Groups.Count != 2)
             {
-                Error = $"Fail to get local build";
+                Error = $"Failed to get local build";
                 return string.Empty;
             }
 
@@ -408,7 +408,7 @@ namespace WindowsGSM.Installer
                 //If steamcmd.exe not exists, download steamcmd.exe
                 if (!await Download())
                 {
-                    Error = "Fail to download steamcmd.exe";
+                    Error = "Failed to download steamcmd.exe";
                     return string.Empty;
                 }
             }
@@ -453,7 +453,7 @@ namespace WindowsGSM.Installer
 
             if (matches.Count < 1 || matches[0].Groups.Count < 2)
             {
-                Error = $"Fail to get remote build";
+                Error = $"Failed to get remote build";
                 return string.Empty;
             }
 

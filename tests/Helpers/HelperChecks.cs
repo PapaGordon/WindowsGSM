@@ -44,6 +44,16 @@ static class HelperChecks
             Run("Settings: with, without and with half quotes", SettingsQuotes);
             Run("Settings: saving changes one line and keeps the rest", SettingsSave);
             Run("Settings: a new setting is added", SettingsAdd);
+            Run("Settings: a locked file is read, not damaged and written after a moment", SettingsLocked);
+            Run("Delete: completely or not at all", DeleteAll);
+            Run("Download: complete, cut off, refused", Downloads);
+            Run("Log: last lines, only from this start", LogLines);
+            // Would replace the task of a real installation
+            if (OperatingSystem.IsWindows() && Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true") Run("Start with Windows: task without a time limit", StartWithWindows);
+            Run("Java: newest version first", JavaVersions);
+            Run("Players column: Minecraft Bedrock", Bedrock);
+            Run("Ports: a new server gets free ones", Ports);
+            Run("Players column: the number in the keywords counts for Mordhau", Keywords);
             Run("Plugin ZIP from a release page", PluginRelease);
             Run("Plugin ZIP with only the plugin folder", PluginPlain);
             Run("ZIP without a plugin", PluginNone);
@@ -107,6 +117,123 @@ static class HelperChecks
         string file = Config(3, "servergame=\"Valheim\"");
         ServerConfig.SetSetting("3", "stoptimeout", "60");
         Equal("servergame=\"Valheim\"|stoptimeout=\"60\"", string.Join("|", File.ReadAllLines(file)));
+    }
+
+    static void SettingsLocked()
+    {
+        string file = Config(4, "servername=\"Old\"");
+        string failed = null;
+        ServerConfig.SaveFailed = (id, text) => failed = id + text;
+        using (File.Open(file, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            Equal("Old", ServerConfig.GetSetting("4", "servername"));
+            if (OperatingSystem.IsWindows())
+            {
+                Equal(false, ServerConfig.SetSetting("4", "servername", "New"));
+                Equal(true, failed.StartsWith("4[ERROR]") && failed.Contains("servername"));
+            }
+        }
+
+        Equal(true, !OperatingSystem.IsWindows() || ServerConfig.GetSetting("4", "servername") == "Old");
+        var open = File.Open(file, FileMode.Open, FileAccess.Read, FileShare.Read);
+        _ = Task.Run(async () => { await Task.Delay(300); open.Dispose(); });
+        failed = null;
+        Equal(true, ServerConfig.SetSetting("4", "servername", "Newer"));
+        Equal("Newer", ServerConfig.GetSetting("4", "servername"));
+        Equal(true, failed == null);
+    }
+
+    // ---- Files ----
+    static void DeleteAll()
+    {
+        string parent = Path.Combine(Root, "delete"), server = Path.Combine(parent, "5");
+        Write(Path.Combine(server, "serverfiles", "world.db"), "world"); Write(Path.Combine(server, "configs", "WindowsGSM.cfg"), "x"); Write(Path.Combine(parent, "6", "a"), "a");
+        if (OperatingSystem.IsWindows())
+        {
+            string before = Tree(server);
+            using (File.Open(Path.Combine(server, "serverfiles", "world.db"), FileMode.Open, FileAccess.Read, FileShare.Read))
+                Equal(true, DirectoryManagement.DeleteCompletely(server) != null);
+            Equal(before, Tree(server));
+        }
+        Equal(true, DirectoryManagement.DeleteCompletely(server) == null);
+        Write(Path.Combine(parent, "7.deleted-12345678", "rest"), "rest");
+        DirectoryManagement.DeleteLeftovers(parent);
+        Equal("6", string.Join("|", Directory.GetDirectories(parent).Select(Path.GetFileName)));
+    }
+
+    static void Downloads()
+    {
+        var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        _ = Task.Run(async () =>
+        {
+            while (true)
+            {
+                using (var client = await listener.AcceptTcpClientAsync())
+                using (var stream = client.GetStream())
+                {
+                    var request = new byte[2000];
+                    string path = Encoding.ASCII.GetString(request, 0, await stream.ReadAsync(request)).Split(' ')[1];
+                    string head = path == "/missing" ? "404 Not Found\r\nContent-Length: 2" : path == "/cut" ? "200 OK\r\nContent-Length: 10" : "200 OK\r\nContent-Length: 2";
+                    await stream.WriteAsync(Encoding.ASCII.GetBytes($"HTTP/1.1 {head}\r\nConnection: close\r\n\r\nok"));
+                }
+            }
+        });
+
+        string url = $"http://127.0.0.1:{((IPEndPoint)listener.LocalEndpoint).Port}/", file = Path.Combine(Root, "download.bin");
+        Equal("ok", Download.GetText(url).Result);
+        File.WriteAllText(file, "old");
+        foreach (string broken in new[] { "missing", "cut" })
+        {
+            bool refused = false;
+            try { Download.ToFile(url + broken, file).Wait(); } catch (AggregateException) { refused = true; }
+            Equal(true, refused);
+            Equal("old", File.ReadAllText(file));
+        }
+        Download.ToFile(url, file).Wait();
+        Equal("ok", File.ReadAllText(file));
+        Equal(false, File.Exists(file + ".part"));
+        listener.Stop();
+    }
+
+    static string TaskXml()
+    {
+        var info = new System.Diagnostics.ProcessStartInfo("schtasks", "/query /tn WindowsGSM /xml") { RedirectStandardOutput = true, RedirectStandardError = true };
+        using (var process = System.Diagnostics.Process.Start(info)) { return process.StandardOutput.ReadToEnd(); }
+    }
+
+    static void StartWithWindows()
+    {
+        // An existing installation has a task from schtasks, which Windows ends after 72 hours
+        System.Diagnostics.Process.Start("schtasks", "/create /tn WindowsGSM /tr \"C:\\old.exe\" /sc onlogon /rl HIGHEST /f").WaitForExit();
+        Console.WriteLine("     before: " + System.Text.RegularExpressions.Regex.Match(TaskXml(), "<ExecutionTimeLimit>.*?<").Value);
+        Autostart.Set(true, @"C:\Program Files\A & B\WindowsGSM.exe");
+        string xml = TaskXml();
+        Equal(true, xml.Contains("<ExecutionTimeLimit>PT0S<") && xml.Contains(@"<Command>C:\Program Files\A &amp; B\WindowsGSM.exe<") && xml.Contains("HighestAvailable") && xml.Contains("LogonTrigger"));
+        Autostart.Set(false, null);
+        Equal("", TaskXml().Trim());
+        Autostart.Set(false, null); // Nothing there is fine as well
+    }
+
+    static void JavaVersions()
+    {
+        Equal("25.0.1|21.0.11|21.0.2|17|9.0.4|1.8.0_402|1.8.0_51|", string.Join("|", new[] { "9.0.4", "21.0.2", "1.8.0_51", "25.0.1", "", "17", "1.8.0_402", "21.0.11" }.OrderByDescending(v => v, JavaHelper.VersionOrder)));
+    }
+
+    static void LogLines()
+    {
+        string file = Path.Combine(Root, "console.log");
+        File.WriteAllText(file, "short\n");
+        using (var stream = File.OpenRead(file)) Equal(0L, LogTail.GetStart(stream));
+        File.WriteAllLines(file, Enumerable.Range(1, 20000).Select(i => "line " + i));
+        using (var stream = File.OpenRead(file))
+        {
+            stream.Position = LogTail.GetStart(stream);
+            string text = new StreamReader(stream).ReadToEnd();
+            Equal(true, text.StartsWith("line ") && text.TrimEnd().EndsWith("line 20000") && text.Length > 30000 && text.Length < 33000);
+        }
+        Equal(true, LogTail.WasWrittenSince(file, DateTime.UtcNow.AddMinutes(-1)));
+        Equal(false, LogTail.WasWrittenSince(file, DateTime.UtcNow.AddMinutes(1)));
     }
 
     // ---- Plugins ----
@@ -235,6 +362,59 @@ static class HelperChecks
             Equal(1, players.Count);
             Equal("Alex", players[0].Name);
         }
+    }
+
+    static void Keywords()
+    {
+        foreach (var (extra, expected) in new[] { ("\u0020OwningId:1,B:17,M:x\0", "17/64"), ("", "0/64") }) // The second answer ends too early
+        {
+            using (var server = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0)))
+            {
+                _ = Task.Run(async () =>
+                {
+                    var request = await server.ReceiveAsync();
+                    byte[] answer = Encoding.Latin1.GetBytes("\u00FF\u00FF\u00FF\u00FFI\u0011Name\0Map\0Mordhau\0Mordhau\0\0\0\0@\0dw\0\u00011.0\0" + extra);
+                    await server.SendAsync(answer, answer.Length, request.RemoteEndPoint);
+                });
+
+                var query = new A2S();
+                query.SetAddressPort("127.0.0.1", ((IPEndPoint)server.Client.LocalEndPoint).Port, 2);
+                Equal(expected, query.GetPlayersAndMaxPlayers().Result);
+            }
+        }
+    }
+
+    static void Bedrock()
+    {
+        foreach (var (text, expected) in new[] { ("MCPE;Dedicated Server;800;1.21.90;3;10;13253860892328930865;Level;Survival;1;19132;19133;0;", "3/10"), ("MCPE;A;B;800;1.21.90;3;10;1;", null), ("", null) })
+        {
+            using (var server = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0)))
+            {
+                byte[] request = null;
+                _ = Task.Run(async () =>
+                {
+                    var asked = await server.ReceiveAsync();
+                    request = asked.Buffer;
+                    byte[] answer = new byte[] { 0x1C }.Concat(new byte[16]).Concat(request.Skip(9).Take(16)).Concat(new[] { (byte)0, (byte)text.Length }).Concat(Encoding.UTF8.GetBytes(text)).ToArray();
+                    await server.SendAsync(answer, answer.Length, asked.RemoteEndPoint);
+                });
+
+                var query = new RakNet();
+                query.SetAddressPort("127.0.0.1", ((IPEndPoint)server.Client.LocalEndPoint).Port, 2);
+                Equal(expected, query.GetPlayersAndMaxPlayers().Result);
+                Equal("01000000000000000000FFFF00FEFEFEFEFDFDFDFD123456780000000000000000", Convert.ToHexString(request));
+            }
+        }
+    }
+
+    static void Ports()
+    {
+        Equal(16261, ServerConfig.FindPort(16261, 16261, 2, new[] { 27020 }));
+        Equal(16263, ServerConfig.FindPort(16261, 16261, 2, new[] { 27020, 16261 }));
+        Equal(16263, ServerConfig.FindPort(16261, 16261, 2, new[] { 27020, 16261, 16265 }));
+        Equal(27017, ServerConfig.FindPort(27015, 27016, 2, new[] { 27020, 27016 })); // Another game's query port
+        Equal(27021, ServerConfig.FindPort(27015, 27015, 1, new[] { 27015, 27016, 27017, 27018, 27019, 27020 }));
+        Equal(65535, ServerConfig.FindPort(65535, 65535, 1, new[] { 65535 }));
     }
 
     static void Equal<T>(T expected, T actual)

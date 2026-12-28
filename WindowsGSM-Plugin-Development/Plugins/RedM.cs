@@ -2,7 +2,8 @@ using System.Threading.Tasks;
 using System.Diagnostics;
 using System.IO;
 using System.Net;
-using System.Text.RegularExpressions;
+using System.IO.Compression;
+using Newtonsoft.Json.Linq;
 using WindowsGSM.Functions;
 using WindowsGSM.GameServer.Query;
 using System;
@@ -17,7 +18,7 @@ namespace WindowsGSM.Plugins
             name = "WindowsGSM.RedM", // WindowsGSM.XXXX
             author = "ByBlackDeath",
             description = "WindowsGSM plugin for supporting Red Dead Redemption 2 Dedicated Server",
-            version = "1.0.2",
+            version = "1.0.3",
             url = "https://github.com/IOxee/WindowsGSM.RedM", // Github repository link (Best practice)
             color = "#fa010c" // Color Hex
         };
@@ -173,133 +174,98 @@ namespace WindowsGSM.Plugins
 
         public async Task<Process> Install()
         {
-            string log = "";
             try
             {
-                using (WebClient webClient = new WebClient())
-                {
-                    string html = await webClient.DownloadStringTaskAsync("https://runtime.fivem.net/artifacts/fivem/build_server_windows/master/");
-                    Regex regex = new Regex(@"[0-9]{4}-[a-f0-9]{40}");
-                    var matches = regex.Matches(html);
-
-                    if (matches.Count <= 0)
-                    {
-                        log += "No versions found. \n";
-                        return null;
-                    }
-
-                    // Find the highest version
-                    string highestVersionInfo = null;
-                    int highestVersion = 0;
-                    foreach (Match match in matches)
-                    {
-                        string versionInfo = match.Value;
-                        int versionNumber = int.Parse(versionInfo.Split('-')[0]);
-                        if (versionNumber > highestVersion)
-                        {
-                            highestVersion = versionNumber;
-                            highestVersionInfo = versionInfo;
-                        }
-                    }
-
-                    string recommended = highestVersionInfo;
-                    log += $"Highest version found: {recommended} \n";
-
-                    //Download server.zip and extract then delete server.zip
-                    string serverPath = Functions.ServerPath.GetServersServerFiles(_serverData.ServerID, "server");
-                    Directory.CreateDirectory(serverPath);
-                    string zipPath = Path.Combine(serverPath, "server.zip");
-                    await webClient.DownloadFileTaskAsync($"https://runtime.fivem.net/artifacts/fivem/build_server_windows/master/{recommended}/server.zip", zipPath);
-                    await Task.Run(async () =>
-                    {
-                        try
-                        {
-                            await FileManagement.ExtractZip(zipPath, serverPath);
-                        }
-                        catch
-                        {
-                            log += "Path too long \n";
-                        }
-                    });
-                    await Task.Run(() => File.Delete(zipPath));
-
-                    //Create FiveM-version.txt and write the downloaded version with hash
-                    File.WriteAllText(Functions.ServerPath.GetServersServerFiles(_serverData.ServerID, "RedM-version.txt"), recommended);
-
-                    // zipPath = Functions.ServerPath.GetServersServerFiles(_serverData.ServerID, "cfx-server-data-master.zip");
-                    // await webClient.DownloadFileTaskAsync("https://github.com/citizenfx/cfx-server-data/archive/master.zip", zipPath);
-                    // await Task.Run(() => FileManagement.ExtractZip(zipPath, Functions.ServerPath.GetServersServerFiles(_serverData.ServerID)));
-                    // await Task.Run(() => File.Delete(zipPath));
-
-                    Additional += $"+set txAdminPort {GetTxAdminPort(int.Parse(_serverData.ServerID))} +set txDataPath \"{Functions.ServerPath.GetServersServerFiles(_serverData.ServerID)}\"";
-                }
-
-                return null;
+                await InstallServer(await GetRecommended());
+                Additional += $"+set txAdminPort {GetTxAdminPort(int.Parse(_serverData.ServerID))} +set txDataPath \"{Functions.ServerPath.GetServersServerFiles(_serverData.ServerID)}\"";
             }
             catch (Exception e)
             {
-                log += e.Message;
-                File.WriteAllText(Path.Combine("servers", "installLog.txt"), log);
-                return null;
+                Error = e.Message;
             }
+
+            return null;
         }
 
         public async Task<Process> Update()
         {
             try
             {
-                using (WebClient webClient = new WebClient())
-                {
-                    string remoteBuild = await GetRemoteBuild();
-
-                    //Download server.zip and extract then delete server.zip
-                    string serverPath = Functions.ServerPath.GetServersServerFiles(_serverData.ServerID, "server");
-                    await Task.Run(() =>
-                    {
-                        try
-                        {
-                            Directory.Delete(serverPath, true);
-                        }
-                        catch (Exception e)
-                        {
-                            Error = $"Unable to delete server folder. Path: {serverPath} Error: {e.Message}";
-                            Console.WriteLine(Error);
-                        }
-                    });
-
-                    if (Directory.Exists(serverPath))
-                    {
-                        Error = $"Unable to delete server folder. Path: {serverPath}";
-                        return null;
-                    }
-
-                    Directory.CreateDirectory(serverPath);
-                    string zipPath = Path.Combine(serverPath, "server.zip");
-                    await webClient.DownloadFileTaskAsync($"https://runtime.fivem.net/artifacts/fivem/build_server_windows/master/{remoteBuild}/server.zip", zipPath);
-                    await Task.Run(async () =>
-                    {
-                        try
-                        {
-                            await FileManagement.ExtractZip(zipPath, serverPath);
-                        }
-                        catch (Exception e)
-                        {
-                            Error = "Path too long \n" + e.Message;
-                            Console.WriteLine(Error);
-                        }
-                    });
-                    await Task.Run(() => File.Delete(zipPath));
-                    File.WriteAllText(Functions.ServerPath.GetServersServerFiles(_serverData.ServerID, "RedM-version.txt"), remoteBuild);
-                }
-
-                return null;
+                await InstallServer(await GetRecommended());
             }
             catch (Exception e)
             {
                 Error = e.Message;
-                Console.WriteLine(Error);
-                return null;
             }
+
+            return null;
+        }
+
+        // The list that the changelog of Cfx.re uses. RedM and FiveM share the same server.
+        private const string VersionList = "https://changelogs-live.fivem.net/api/changelog/versions/win32/server";
+
+        private static async Task<(int Build, string Url)> GetRecommended()
+        {
+            using (WebClient webClient = new WebClient())
+            {
+                var versions = JObject.Parse(await webClient.DownloadStringTaskAsync(VersionList));
+                int build = GetBuildNumber((string)versions["recommended"]);
+                string url = (string)versions["recommended_download"];
+                if (build == 0 || url == null || !url.StartsWith("https://") || !url.EndsWith(".zip"))
+                {
+                    throw new InvalidDataException("The version list of Cfx.re has changed. No server build found.");
+                }
+
+                return (build, url);
+            }
+        }
+
+        // Extracts to a second folder first, so a failed download never costs the installed server
+        private async Task InstallServer((int Build, string Url) release)
+        {
+            string serverPath = Functions.ServerPath.GetServersServerFiles(_serverData.ServerID, "server");
+            string newPath = serverPath + "_new", oldPath = serverPath + "_old", zipPath = serverPath + "_new.zip";
+            try
+            {
+                if (Directory.Exists(newPath)) { Directory.Delete(newPath, true); }
+                using (WebClient webClient = new WebClient())
+                {
+                    await webClient.DownloadFileTaskAsync(release.Url, zipPath);
+                }
+
+                await Task.Run(() =>
+                {
+                    ZipFile.ExtractToDirectory(zipPath, newPath);
+                    if (!File.Exists(Path.Combine(newPath, "FXServer.exe"))) { throw new IOException("The download contains no FXServer.exe. Nothing was changed."); }
+
+                    if (Directory.Exists(serverPath))
+                    {
+                        if (Directory.Exists(oldPath)) { Directory.Delete(oldPath, true); }
+                        Directory.Move(serverPath, oldPath);
+                    }
+
+                    try { Directory.Move(newPath, serverPath); }
+                    catch
+                    {
+                        if (Directory.Exists(oldPath)) { Directory.Move(oldPath, serverPath); }
+                        throw;
+                    }
+
+                    if (Directory.Exists(oldPath)) { Directory.Delete(oldPath, true); }
+                });
+            }
+            finally
+            {
+                File.Delete(zipPath);
+            }
+
+            File.WriteAllText(Functions.ServerPath.GetServersServerFiles(_serverData.ServerID, "RedM-version.txt"), release.Build.ToString());
+        }
+
+        // Older versions of this plugin wrote the build number and a hash, like 7290-a654bcc2adfa27c4e020fc915a1a6343c3b4f921
+        private static int GetBuildNumber(string version)
+        {
+            return int.TryParse((version ?? string.Empty).Split('-')[0].Trim(), out int build) ? build : 0;
         }
 
         public bool IsInstallValid()
@@ -315,60 +281,29 @@ namespace WindowsGSM.Plugins
             string exeFile = @"server\FXServer.exe";
             string exePath = Path.Combine(path, exeFile);
 
-            Error = $"Invalid Path! Fail to find {exeFile}";
+            Error = $"The folder is missing {exeFile}";
             return File.Exists(exePath);
         }
 
         public string GetLocalBuild()
         {
             string versionPath = Functions.ServerPath.GetServersServerFiles(_serverData.ServerID, "RedM-version.txt");
-            // Error = $"Fail to get local build";
-            return File.Exists(versionPath) ? File.ReadAllText(versionPath) : string.Empty;
+            int build = File.Exists(versionPath) ? GetBuildNumber(File.ReadAllText(versionPath)) : 0;
+            return build > 0 ? build.ToString() : string.Empty;
         }
 
         public async Task<string> GetRemoteBuild()
         {
             try
             {
-                using (WebClient webClient = new WebClient())
-                {
-                    string html = await webClient.DownloadStringTaskAsync("https://runtime.fivem.net/artifacts/fivem/build_server_windows/master/");
-                    Regex regex = new Regex(@"[0-9]{4}-[a-f0-9]{40}");
-                    var matches = regex.Matches(html);
-
-                    if (matches.Count <= 0)
-                    {
-                        Console.WriteLine("No versions found.");
-                        return null;
-                    }
-
-                    // Find the highest version
-                    string highestVersionInfo = null;
-                    int highestVersion = 0;
-                    foreach (Match match in matches)
-                    {
-                        string versionInfo = match.Value;
-                        int versionNumber = int.Parse(versionInfo.Split('-')[0]);
-                        if (versionNumber > highestVersion)
-                        {
-                            highestVersion = versionNumber;
-                            highestVersionInfo = versionInfo;
-                        }
-                    }
-
-                    return highestVersionInfo;
-                }
+                // A newer build that was installed by hand is not replaced by the older recommended one
+                return Math.Max((await GetRecommended()).Build, GetBuildNumber(GetLocalBuild())).ToString();
             }
             catch (Exception e)
             {
-                Console.WriteLine(e.Message);
+                Error = $"Failed to get remote build. {e.Message}";
+                return string.Empty;
             }
-
-            Error = $"Fail to get remote build";
-            Console.WriteLine(Error);
-            return string.Empty;
         }
-
-        
     }
 }

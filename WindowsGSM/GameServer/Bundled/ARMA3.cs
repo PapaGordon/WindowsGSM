@@ -14,7 +14,7 @@ using WindowsGSM.GameServer.Query;
 namespace WindowsGSM.GameServer.Bundled
 {
     // MeFriendos build based on WindowsGSM.ARMA3 by BattlefieldDuck.
-    public class ARMA3 : SteamCMDAgent
+    public class ARMA3 : SteamCMDAgent, IConsoleResume
     {
         private const uint WM_CLOSE = 0x0010;
         private const int SW_HIDE = 0;
@@ -1025,6 +1025,29 @@ namespace WindowsGSM.GameServer.Bundled
                 Error = e.Message;
                 return null;
             }
+        }
+
+        public bool ResumeConsole(Process p)
+        {
+            string rptDirectory = GetRptDirectory(_serverData.ServerParam ?? string.Empty);
+            if (string.IsNullOrWhiteSpace(rptDirectory)) return false;
+
+            // Files that were not written since the server started count as old, the others are read from their last lines on
+            DateTime start = p.StartTime.ToUniversalTime();
+            var snapshot = SnapshotRptFiles(rptDirectory);
+            bool found = false;
+            foreach (string file in new List<string>(snapshot.Keys))
+            {
+                if (!LooksLikeArmaRpt(file) || !LogTail.WasWrittenSince(file, start)) continue;
+                using (var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                    snapshot[file] = LogTail.GetStart(stream);
+                found = true;
+            }
+            if (!found) return false;
+
+            var serverConsole = new ServerConsole(_serverData.ServerID);
+            _ = Task.Run(() => FollowRptLog(p, rptDirectory, snapshot, serverConsole));
+            return true;
         }
 
         private bool RequestConsoleClose(Process p)

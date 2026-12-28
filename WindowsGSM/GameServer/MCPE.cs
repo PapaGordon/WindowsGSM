@@ -1,7 +1,9 @@
-﻿using System.Diagnostics;
+﻿using Newtonsoft.Json.Linq;
+using System;
+using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
-using System.Net;
+using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 
@@ -9,6 +11,8 @@ namespace WindowsGSM.GameServer
 {
     class MCPE
     {
+        private const string PharName = "PocketMine-MP.phar";
+
         private readonly Functions.ServerConfig _serverData;
 
         public string Error;
@@ -80,7 +84,7 @@ namespace WindowsGSM.GameServer
                     {
                         WorkingDirectory = workingDir,
                         FileName = phpPath,
-                        Arguments = @"-c bin\php PocketMine-MP.phar",
+                        Arguments = $@"-c bin\php {PharName} --no-wizard {_serverData.ServerParam}".TrimEnd(),
                         WindowStyle = ProcessWindowStyle.Minimized,
                     },
                     EnableRaisingEvents = true
@@ -95,7 +99,7 @@ namespace WindowsGSM.GameServer
                     {
                         WorkingDirectory = workingDir,
                         FileName = phpPath,
-                        Arguments = @"-c bin\php PocketMine-MP.phar",
+                        Arguments = $@"-c bin\php {PharName} --no-wizard --disable-ansi {_serverData.ServerParam}".TrimEnd(),
                         WindowStyle = ProcessWindowStyle.Minimized,
                         CreateNoWindow = true,
                         UseShellExecute = false,
@@ -118,58 +122,20 @@ namespace WindowsGSM.GameServer
 
         public async Task Stop(Process p)
         {
-            await Task.Run(() =>
-            {
-                if (p.StartInfo.RedirectStandardInput)
-                {
-                    p.StandardInput.WriteLine("stop");
-                }
-                else
-                {
-                    Functions.ServerConsole.SendMessageToMainWindow(p.MainWindowHandle, "stop");
-                }
-            });
+            await Task.Run(() => Functions.ServerStop.SendCommand(p, "stop"));
         }
 
         public async Task<Process> Install()
         {
-            string serverFilesPath = Functions.ServerPath.GetServersServerFiles(_serverData.ServerID);
-
-            //Download PHP-7.4-Windows-x64.zip
-            string fileName = "PHP-8.0-Windows-x64.zip";
-            string installUrl = "https://jenkins.pmmp.io/job/PHP-8.0-Aggregate/lastStableBuild/artifact/PHP-8.0-Windows-x64.zip";
-            string PHPzipPath = Path.Combine(serverFilesPath, fileName);
             try
             {
-                using (WebClient webClient = new WebClient())
-                {
-                    await webClient.DownloadFileTaskAsync(installUrl, PHPzipPath);
-                }
-
-                //Extract PHP-7.3-Windows-x64.zip and delete the zip
-                await Task.Run(() => ZipFile.ExtractToDirectory(PHPzipPath, serverFilesPath));
-                await Task.Run(() => File.Delete(PHPzipPath));
+                var release = await GetRelease();
+                await InstallPhp(release);
+                await Functions.Download.ToFile(release.Url, Functions.ServerPath.GetServersServerFiles(_serverData.ServerID, PharName));
             }
-            catch
+            catch (Exception e)
             {
-                Error = $"Fail to download {fileName}";
-                return null;
-            }
-
-            //Download PocketMine-MP.phar
-            fileName = "PocketMine-MP.phar";
-            installUrl = "https://jenkins.pmmp.io/job/PocketMine-MP/lastStableBuild/artifact/PocketMine-MP.phar";
-            try
-            {
-                using (WebClient webClient = new WebClient())
-                {
-                    await webClient.DownloadFileTaskAsync(installUrl, Path.Combine(serverFilesPath, fileName));
-                }
-            }
-            catch
-            {
-                Error = $"Fail to download {fileName}";
-                return null;
+                Error = $"Failed to download PocketMine-MP. {e.Message}";
             }
 
             return null;
@@ -177,27 +143,93 @@ namespace WindowsGSM.GameServer
 
         public async Task<Process> Update()
         {
-            //Download PocketMine-MP.phar to a second file first, so a failed download never costs the installed one
-            string fileName = "PocketMine-MP.phar";
-            string PMMPPath = Functions.ServerPath.GetServersServerFiles(_serverData.ServerID, fileName);
-            string newPath = PMMPPath + ".new";
-            string installUrl = "https://jenkins.pmmp.io/job/PocketMine-MP/lastStableBuild/artifact/PocketMine-MP.phar";
             try
             {
-                using (WebClient webClient = new WebClient())
-                {
-                    await webClient.DownloadFileTaskAsync(installUrl, newPath);
-                }
-
-                File.Move(newPath, PMMPPath, true);
+                var release = await GetRelease();
+                // The new version may need a newer PHP, and the old one runs with that as well
+                if (await Task.Run(() => GetPhpVersion()) != release.Php) { await InstallPhp(release); }
+                await Functions.Download.ToFile(release.Url, Functions.ServerPath.GetServersServerFiles(_serverData.ServerID, PharName));
             }
-            catch (System.Exception e)
+            catch (Exception e)
             {
-                Error = $"Failed to update {fileName}. The installed file was kept. {e.Message}";
-                try { File.Delete(newPath); } catch { }
+                Error = $"Failed to update {PharName}. The installed file was kept. {e.Message}";
             }
 
             return null;
+        }
+
+        private sealed class Release
+        {
+            internal string Build, Url, Php, PhpUrl;
+        }
+
+        private static async Task<Release> GetRelease()
+        {
+            return ReadRelease(await Functions.Download.GetText("https://github.com/pmmp/PocketMine-MP/releases/latest/download/build_info.json"));
+        }
+
+        /// <summary>Every release of PocketMine-MP comes with a build_info.json that names its files and the PHP version it needs</summary>
+        private static Release ReadRelease(string buildInfo)
+        {
+            var info = JObject.Parse(buildInfo);
+            string php = (string)info["php_version"], url = (string)info["download_url"], phpPage = (string)info["php_download_url"];
+            string major = ((string)info["base_version"] ?? string.Empty).Split('.')[0];
+            if (string.IsNullOrEmpty(php) || !IsFromPocketMine(url) || !IsFromPocketMine(phpPage) || !phpPage.Contains("/releases/tag/"))
+            {
+                throw new InvalidDataException("The release information of PocketMine-MP has changed.");
+            }
+
+            return new Release
+            {
+                Build = (string)info["build"],
+                Url = url,
+                Php = php,
+                PhpUrl = $"{phpPage.Replace("/releases/tag/", "/releases/download/")}/PHP-{php}-Windows-x64-PM{major}.zip"
+            };
+        }
+
+        private static bool IsFromPocketMine(string url) => url != null && url.StartsWith("https://github.com/pmmp/", StringComparison.Ordinal);
+
+        private async Task InstallPhp(Release release)
+        {
+            string updatePath = Functions.ServerPath.GetServers(_serverData.ServerID, "__update");
+            string zipPath = Functions.ServerPath.GetServers(_serverData.ServerID, "__update.zip");
+            try
+            {
+                if (Directory.Exists(updatePath)) { Directory.Delete(updatePath, true); }
+                await Functions.Download.ToFile(release.PhpUrl, zipPath);
+                await Task.Run(() =>
+                {
+                    ZipFile.ExtractToDirectory(zipPath, updatePath);
+                    if (!File.Exists(Path.Combine(updatePath, StartPath))) { throw new IOException("The download contains no php.exe. Nothing was changed."); }
+                    Functions.DirectoryManagement.ReplaceContent(updatePath, Functions.ServerPath.GetServersServerFiles(_serverData.ServerID));
+                });
+            }
+            finally
+            {
+                File.Delete(zipPath);
+            }
+        }
+
+        /// <summary>Major and minor version of the installed PHP, like 8.2</summary>
+        private string GetPhpVersion()
+        {
+            try
+            {
+                using (var php = Process.Start(new ProcessStartInfo(Functions.ServerPath.GetServersServerFiles(_serverData.ServerID, StartPath), "-n -r \"echo PHP_MAJOR_VERSION.'.'.PHP_MINOR_VERSION;\"")
+                {
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                    RedirectStandardOutput = true
+                }))
+                {
+                    return php.StandardOutput.ReadToEnd().Trim();
+                }
+            }
+            catch (Exception)
+            {
+                return string.Empty;
+            }
         }
 
         public bool IsInstallValid()
@@ -212,7 +244,7 @@ namespace WindowsGSM.GameServer
             string PMMPFile = "PocketMine-MP.phar";
             string PMMPPath = Path.Combine(path, PMMPFile);
 
-            Error = $"Invalid Path! Fail to find {PMMPFile}";
+            Error = $"The folder is missing {PMMPFile}";
             return File.Exists(PMMPPath);
         }
 
@@ -227,47 +259,33 @@ namespace WindowsGSM.GameServer
                 return string.Empty;
             }
 
-            using (StreamReader sr = File.OpenText(PMMPPath))
-            {
-                string s = string.Empty;
-                while ((s = sr.ReadLine()) != null)
-                {
-                    if (s.Contains("const BUILD_NUMBER"))
-                    {
-                        Regex regex = new Regex("\\d+");
-                        return regex.Match(s).Value;
-                    }
-                }
-            }
+            string build = ReadBuild(PMMPPath);
+            if (build == string.Empty) { Error = $"Failed to get local build"; }
+            return build;
+        }
 
-            Error = $"Fail to get local build";
-            return string.Empty;
+        /// <summary>The build number stands in the information that PHP keeps at the beginning of a .phar file</summary>
+        internal static string ReadBuild(string pharPath)
+        {
+            var bytes = new byte[1024 * 1024];
+            using (var stream = new FileStream(pharPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            {
+                int length = stream.ReadAtLeast(bytes, bytes.Length, false);
+                return Regex.Match(Encoding.Latin1.GetString(bytes, 0, length), "s:5:\"build\";i:(\\d+);").Groups[1].Value;
+            }
         }
 
         public async Task<string> GetRemoteBuild()
         {
             try
             {
-                using (WebClient webClient = new WebClient())
-                {
-                    string remoteUrl = "https://jenkins.pmmp.io/job/PocketMine-MP/lastStableBuild/artifact/build_info.json";
-                    string html = await webClient.DownloadStringTaskAsync(remoteUrl);
-                    Regex regex = new Regex("\"build_number\":\\D{0,}(.*?),");
-                    var matches = regex.Matches(html);
-
-                    if (matches.Count == 1 && matches[0].Groups.Count == 2)
-                    {
-                        return matches[0].Groups[1].Value;
-                    }
-                }
+                return (await GetRelease()).Build;
             }
-            catch
+            catch (Exception e)
             {
-                //ignore
+                Error = $"Failed to get remote build. {e.Message}";
+                return string.Empty;
             }
-
-            Error = $"Fail to get remote build";
-            return string.Empty;
         }
     }
 }

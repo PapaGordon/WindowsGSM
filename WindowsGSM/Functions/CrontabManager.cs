@@ -318,7 +318,8 @@ namespace WindowsGSM.Functions
          */
         private void ExecuteServerConsoleCommand(string command)
         {
-            Functions.ServerConsole.SendToProcess(Process, command, Process.MainWindowHandle);
+            IntPtr window = Window.GetServerMetadata(Server.ID).MainWindow;
+            Functions.ServerConsole.SendToProcess(Process, command, window != IntPtr.Zero ? window : Process.MainWindowHandle);
         }
 
         private async Task RestartServer()

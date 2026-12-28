@@ -20,6 +20,23 @@ namespace WindowsGSM.Functions
             return -1;
         }
 
+        /// <summary>The last state of the server, for the next start of WindowsGSM</summary>
+        public enum State { Unknown, Running, Stopped, Crashed }
+
+        public static State GetState(string serverId)
+        {
+            try { return Enum.TryParse(File.ReadAllText(GetStatePath(serverId)).Trim(), out State state) ? state : State.Unknown; }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { return State.Unknown; }
+        }
+
+        public static void SaveState(string serverId, State state)
+        {
+            try { File.WriteAllText(GetStatePath(serverId), state.ToString()); }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }
+        }
+
+        private static string GetStatePath(string serverId) => Path.Combine(ServerPath.GetServersCache(serverId), "state");
+
         public static void SavePID(string serverId, int pid)
         {
             File.WriteAllText(GetPIDPath(serverId), pid.ToString());

@@ -71,7 +71,7 @@ What WindowsGSM can't judge:
 - **Update on start** is the calm option. The server only updates when it starts anyway, so nobody is kicked in the middle of a session. Combine it with a scheduled restart at night and the server is never more than a day behind.
 - **Auto update** is the fast option. An update is installed within half an hour, but the players online get disconnected without a warning.
 
-If an update fails, the server starts with the files it has and the log shows `Server: Fail to update` with the reason. [Failed SteamCMD updates](steam-updates.md)
+If an update fails, the server starts with the files it has and the log shows `Server: Failed to update` with the reason. [Failed SteamCMD updates](steam-updates.md)
 
 For DayZ and Arma 3, Workshop mods are updated before every start on top of this. [Workshop mods](workshop.md)
 

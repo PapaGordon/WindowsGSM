@@ -25,7 +25,7 @@ namespace WindowsGSM.Functions
             }
             catch
             {
-                CPUType = "Fail to get CPU Type";
+                CPUType = "Failed to get CPU Type";
                 CPUCoreCount = -1;
             }
         }
@@ -41,7 +41,7 @@ namespace WindowsGSM.Functions
             catch
             {
                 RAMTotalSize = -1;
-                RAMType = "Fail to get RAM Type";
+                RAMType = "Failed to get RAM Type";
             }
         }
 

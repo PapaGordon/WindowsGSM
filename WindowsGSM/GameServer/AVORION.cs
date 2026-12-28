@@ -100,18 +100,10 @@ namespace WindowsGSM.GameServer
         {
             await Task.Run(async () =>
             {
-                if (p.StartInfo.RedirectStandardInput)
-                {
-                    p.StandardInput.WriteLine("/save");
-                    await Task.Delay(5000);
-                    p.StandardInput.WriteLine("/stop");
-                }
-                else
-                {
-                    Functions.ServerConsole.SendMessageToMainWindow(p.MainWindowHandle, "/save");
-                    await Task.Delay(5000);
-                    Functions.ServerConsole.SendMessageToMainWindow(p.MainWindowHandle, "/stop");
-                }
+                // CTRL+C instead of a command also saves
+                Functions.ServerStop.SendCommand(p, "/save");
+                await Task.Delay(5000);
+                if (!Functions.ServerStop.HasExited(p)) { Functions.ServerStop.SendCommand(p, "/stop"); }
             });
         }
 
@@ -139,7 +131,7 @@ namespace WindowsGSM.GameServer
         public bool IsImportValid(string path)
         {
             string importPath = Path.Combine(path, StartPath);
-            Error = $"Invalid Path! Fail to find {Path.GetFileName(StartPath)}";
+            Error = $"The folder is missing {Path.GetFileName(StartPath)}";
             return File.Exists(importPath);
         }
 

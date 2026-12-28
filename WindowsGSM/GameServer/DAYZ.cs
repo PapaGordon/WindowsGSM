@@ -17,7 +17,7 @@ using WindowsGSM.GameServer.Engine;
 
 namespace WindowsGSM.GameServer
 {
-    public class DAYZ : SteamCMDAgent
+    public class DAYZ : SteamCMDAgent, IConsoleResume
     {
         private readonly ServerConfig _serverData;
         public const string FullName = "DayZ Dedicated Server";
@@ -52,7 +52,7 @@ namespace WindowsGSM.GameServer
 
         public new bool IsImportValid(string path)
         {
-            Error = "Invalid Path! Fail to find DayZServer_x64.exe";
+            Error = "The folder is missing DayZServer_x64.exe";
             return File.Exists(Path.Combine(path, "DayZServer_x64.exe"));
         }
 
@@ -101,6 +101,29 @@ namespace WindowsGSM.GameServer
                 Error = e.Message;
                 return null;
             }
+        }
+
+        public bool ResumeConsole(Process process)
+        {
+            string profiles = ResolvePath(ServerPath.GetServersServerFiles(_serverData.ServerID),
+                GetOption(SplitArguments(_serverData.ServerParam ?? string.Empty), "profiles") ?? "profile");
+
+            // Files that were not written since the server started count as old, the others are read from their last lines on
+            DateTime start = process.StartTime.ToUniversalTime();
+            var snapshot = SnapshotRptFiles(profiles);
+            bool found = false;
+            foreach (string file in snapshot.Keys.ToList())
+            {
+                if (!LogTail.WasWrittenSince(file, start)) continue;
+                using (var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                    snapshot[file] = Tuple.Create(LogTail.GetStart(stream), DateTime.MinValue);
+                found = true;
+            }
+            if (!found) return false;
+
+            var console = new ServerConsole(_serverData.ServerID);
+            _ = Task.Run(() => FollowRptLog(process, profiles, snapshot, line => AddEmbeddedConsoleLine(console, line)));
+            return true;
         }
 
         // Kept separate so configuration and arguments can be checked without starting DayZ.

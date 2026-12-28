@@ -104,33 +104,8 @@ namespace WindowsGSM.GameServer.Query
 
                             keys["Version"] = ReadString(br);
 
-                            var edf = br.ReadByte();
-                            if ((edf & 0x80) == 1) { keys["Port"] = br.ReadInt16().ToString(); }
-                            if ((edf & 0x10) == 1) { keys["SteamID"] = br.ReadUInt64().ToString(); }
-                            if ((edf & 0x40) == 1)
-                            {
-                                keys["SpectatorPort"] = br.ReadInt16().ToString();
-                                keys["SpectatorName"] = ReadString(br);
-                            }
-                            if ((edf & 0x20) == 1)
-                            {
-                                keys["Keywords"] = ReadString(br);
-
-                                if (keys["Game"] == "Mordhau")
-                                {
-                                    var tags = keys["Keywords"].Split(',');
-
-                                    foreach (var tag in tags)
-                                    {
-                                        if (tag[0] == 'B' && tag[1] == ':' && int.TryParse(tag.Replace("B:", string.Empty), out int players))
-                                        {
-                                            keys["Players"] = players.ToString();
-                                            break;
-                                        }
-                                    }
-                                }
-                            }
-                            if ((edf & 0x01) == 1) { keys["GameID"] = br.ReadUInt64().ToString(); }
+                            try { ReadExtraData(br, keys); }
+                            catch (EndOfStreamException) { } // The players are already there
                         }
                         else if (header == GOLDSOURCE_RESPONSE)
                         {
@@ -174,6 +149,37 @@ namespace WindowsGSM.GameServer.Query
                     return null;
                 }
             });
+        }
+
+        private void ReadExtraData(BinaryReader br, Dictionary<string, string> keys)
+        {
+            var edf = br.ReadByte();
+            if ((edf & 0x80) != 0) { keys["Port"] = br.ReadUInt16().ToString(); }
+            if ((edf & 0x10) != 0) { keys["SteamID"] = br.ReadUInt64().ToString(); }
+            if ((edf & 0x40) != 0)
+            {
+                keys["SpectatorPort"] = br.ReadUInt16().ToString();
+                keys["SpectatorName"] = ReadString(br);
+            }
+            if ((edf & 0x20) != 0)
+            {
+                keys["Keywords"] = ReadString(br);
+
+                if (keys["Game"] == "Mordhau")
+                {
+                    var tags = keys["Keywords"].Split(',');
+
+                    foreach (var tag in tags)
+                    {
+                        if (tag.StartsWith("B:", StringComparison.Ordinal) && int.TryParse(tag.Substring(2), out int players))
+                        {
+                            keys["Players"] = players.ToString();
+                            break;
+                        }
+                    }
+                }
+            }
+            if ((edf & 0x01) != 0) { keys["GameID"] = br.ReadUInt64().ToString(); }
         }
 
         /// <summary>Retrieves information about the players currently on the server.</summary>

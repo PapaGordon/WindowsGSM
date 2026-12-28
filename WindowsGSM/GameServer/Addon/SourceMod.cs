@@ -1,56 +1,27 @@
-﻿using System.IO;
-using System.IO.Compression;
-using System.Net;
-using System.Threading.Tasks;
+﻿using System.Threading.Tasks;
+using WindowsGSM.Functions;
 
 namespace WindowsGSM.GameServer.Addon
 {
     class SourceMod
     {
-        public static async Task<bool> Install(string serverId, string modFolder)
+        // The current stable branches, see https://www.sourcemod.net/downloads.php?branch=stable
+        private const string Version = "1.12";
+
+        public static async Task Install(string serverId, string modFolder)
         {
-            string version = "1.10";
-            string path = Functions.ServerPath.GetServersServerFiles(serverId, modFolder);
+            string path = ServerPath.GetServersServerFiles(serverId, modFolder);
 
-            try
-            {
-                using (WebClient webClient = new WebClient())
-                {
-                    string fileName = await webClient.DownloadStringTaskAsync($"https://sm.alliedmods.net/smdrop/{version}/sourcemod-latest-windows");
-                    await webClient.DownloadFileTaskAsync($"https://sm.alliedmods.net/smdrop/{version}/{fileName}", Path.Combine(path, fileName));
-                    await Task.Run(() => { try { ZipFile.ExtractToDirectory(Path.Combine(path, fileName), path); } catch { } });
-                    await Task.Run(() => { try { File.Delete(Path.Combine(path, fileName)); } catch { } });
-                }
-            }
-            catch
-            {
-                return false;
-            }
-
-            return await Install_MetaMod_Source(serverId, modFolder);
+            // MetaMod first: with SourceMod alone in the folder the addon would count as installed
+            await InstallLatest($"https://mms.alliedmods.net/mmsdrop/{Version}/", "mmsource-latest-windows", path);
+            await InstallLatest($"https://sm.alliedmods.net/smdrop/{Version}/", "sourcemod-latest-windows", path);
         }
 
-        private static async Task<bool> Install_MetaMod_Source(string serverId, string modFolder)
+        /// <summary>The "latest" file holds the name of the newest ZIP file</summary>
+        internal static async Task InstallLatest(string folderUrl, string latest, string path)
         {
-            string version = "1.10";
-            string path = Functions.ServerPath.GetServersServerFiles(serverId, modFolder);
-
-            try
-            {
-                using (WebClient webClient = new WebClient())
-                {
-                    string fileName = await webClient.DownloadStringTaskAsync($"https://mms.alliedmods.net/mmsdrop/{version}/mmsource-latest-windows");
-                    await webClient.DownloadFileTaskAsync($"https://mms.alliedmods.net/mmsdrop/{version}/{fileName}", Path.Combine(path, fileName));
-                    await Task.Run(() => { try { ZipFile.ExtractToDirectory(Path.Combine(path, fileName), path); } catch { } });
-                    await Task.Run(() => { try { File.Delete(Path.Combine(path, fileName)); } catch { } });
-                }
-
-                return true;
-            }
-            catch
-            {
-                return false;
-            }
+            string fileName = (await Download.GetText(folderUrl + latest)).Trim();
+            await InstallAddons.DownloadAndExtract(folderUrl + fileName, path);
         }
     }
 }

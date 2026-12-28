@@ -44,7 +44,9 @@ static class DiscordBotChecks
         bot.Connection.RestClientProvider = _ => Discord;
         bot.Connection.WebSocketProvider = () => Discord;
 
-        Check("Bot starts", await bot.Start());
+        string gaveUp = null;
+        bot.GaveUp = reason => gaveUp = reason;
+        await bot.Start();
         await Until(() => Count("/commands") > 0 && Count("PATCH users/@me") > 0);
 
         // Registration
@@ -171,6 +173,46 @@ static class DiscordBotChecks
         Check("Text commands still work then", answer.Contains("full permission"), answer);
         await bot.Stop();
 
+        // "Message Content Intent" is off in the Developer Portal
+        Discord.RefuseCommands = false;
+        Discord.RefuseMessageContent = true;
+        Window.Log.Clear();
+        int before = Count("/commands");
+        await bot.Start();
+        await Until(() => Count("/commands") > before);
+        Check("The log says what is missing", Window.Log.Any(l => l.Contains("Message Content Intent")), string.Join(";", Window.Log));
+        answer = await Slash(FULL, "check");
+        Check("Slash commands still work then", answer.Contains("full permission"), answer);
+        await bot.Stop();
+        Discord.RefuseMessageContent = false;
+
+        // No network
+        Discord.Offline = true;
+        Window.Log.Clear();
+        before = Count("/commands");
+        await bot.Start();
+        await Until(() => Window.Log.Count > 0);
+        Check("Without a network the log says that the bot keeps trying", Window.Log.Count == 1 && Window.Log[0].Contains("keeps trying") && gaveUp == null, string.Join(";", Window.Log));
+        Discord.Offline = false;
+        await Until(() => Count("/commands") > before);
+        Check("It connects as soon as the network is there", Count("/commands") > before && Window.Log.Last().Contains("connected as"), string.Join(";", Window.Log));
+        await bot.Stop();
+
+        // Wrong token
+        Discord.RefuseToken = true;
+        await bot.Start();
+        await Until(() => gaveUp != null);
+        Check("A token that Discord refuses ends the bot", gaveUp != null && gaveUp.Contains("token"), string.Join(";", Window.Log));
+        Discord.RefuseToken = false;
+        gaveUp = null;
+        Configs.SetBotToken("nonsense");
+        await bot.Start();
+        Check("A text that is no token ends the bot", gaveUp != null && gaveUp.Contains("token"), gaveUp);
+
+        // A new admin without servers
+        File.WriteAllText(Path.Combine(folder, "adminIDs.txt"), $"{LIMITED} ");
+        Check("An admin without servers controls nothing", Permissions.IsAdmin(LIMITED, false) && !Permissions.CanControl(Permissions.GetServerIds(LIMITED, false), "1") && !Permissions.CanControlAll(Permissions.GetServerIds(LIMITED, false)));
+
         Directory.Delete(ServerPath.Root, true);
         Console.WriteLine(_failed == 0 ? "All checks passed" : $"{_failed} checks failed");
         return _failed == 0 ? 0 : 1;
@@ -187,7 +229,7 @@ static class DiscordBotChecks
 
     static async Task Until(Func<bool> done)
     {
-        for (int i = 0; i < 100 && !done(); i++) { await Task.Delay(50); }
+        for (int i = 0; i < 300 && !done(); i++) { await Task.Delay(50); }
     }
 
     static string Answers(string token) => string.Join("\n", Requests("/" + token).Select(r => r.Body));

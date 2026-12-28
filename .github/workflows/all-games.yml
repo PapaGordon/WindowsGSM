@@ -1,0 +1,79 @@
+# Installs, starts and stops the other games through the WindowsGSM window.
+# DayZ, Arma 3 and Farming Simulator are missing: Steam only hands them out to accounts that own them.
+name: All games
+
+on:
+  workflow_dispatch:
+    inputs:
+      games:
+        description: 'Names from the install list as a JSON list. Empty: all.'
+        default: ''
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/all-games.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-2022
+    outputs:
+      games: ${{ steps.games.outputs.games }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-dotnet@v6.0.0
+        with:
+          dotnet-version: '8.0.x'
+      - uses: microsoft/setup-msbuild@v3
+      - name: Build
+        run: msbuild WindowsGSM/WindowsGSM.csproj /restore /t:Publish /p:Configuration=Release /p:RuntimeIdentifier=win-x64 /p:SelfContained=true /p:PublishSingleFile=true /p:PublishReadyToRun=false /p:PublishDir=${{ github.workspace }}\publish\ /m /nologo /v:minimal
+      - uses: actions/upload-artifact@v4
+        with:
+          name: program
+          path: publish/WindowsGSM.exe
+          retention-days: 7
+      - id: games
+        shell: powershell
+        env:
+          INPUT: ${{ inputs.games }}
+        run: |
+          $list = if ($env:INPUT) { $env:INPUT } else { (Get-Content tests/RealServers/games.json -Raw) }
+          "games=$(($list -replace '\s*[\r\n]\s*', ' ').Trim())" | Out-File $env:GITHUB_OUTPUT -Append -Encoding ascii
+
+  test:
+    needs: build
+    runs-on: windows-2022
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      max-parallel: 14
+      matrix:
+        game: ${{ fromJSON(needs.build.outputs.games) }}
+    name: ${{ matrix.game }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v4
+        with:
+          name: program
+          path: publish
+      - name: Screen size
+        shell: powershell
+        run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+        continue-on-error: true
+      - name: Test
+        shell: powershell
+        env:
+          GAME: ${{ matrix.game }}
+        run: ./tests/RealServers/RealServers.ps1 -Exe publish/WindowsGSM.exe -Game $env:GAME -Out "$env:GITHUB_WORKSPACE\result"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: result-${{ strategy.job-index }}
+          path: result
+          retention-days: 7

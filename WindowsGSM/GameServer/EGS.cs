@@ -137,7 +137,7 @@ namespace WindowsGSM.GameServer
                     }
                     catch
                     {
-                        Error = $"Fail to find {Path.GetFileName(exePath)}";
+                        Error = $"Failed to find {Path.GetFileName(exePath)}";
                         return null;
                     }
                 }
@@ -145,7 +145,7 @@ namespace WindowsGSM.GameServer
                 await Task.Delay(5000);
             }
 
-            Error = "Fail to find UnityCrashHandler64.exe";
+            Error = "Failed to find UnityCrashHandler64.exe";
             */
         }
 

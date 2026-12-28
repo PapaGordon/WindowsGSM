@@ -1,8 +1,5 @@
-﻿using Newtonsoft.Json.Linq;
-using System.IO;
+﻿using System.IO;
 using System.IO.Compression;
-using System.Linq;
-using System.Net;
 using System.Threading.Tasks;
 
 namespace WindowsGSM.Functions
@@ -22,17 +19,10 @@ namespace WindowsGSM.Functions
             return File.Exists(MMPath);
         }
 
-        public static async Task<bool> AMXModXAndMetaModP(Functions.ServerTable server)
+        public static async Task AMXModXAndMetaModP(Functions.ServerTable server)
         {
-            try
-            {
-                dynamic gameServer = GameServer.Data.Class.Get(server.Game);
-                return await GameServer.Addon.AMXModX.Install(server.ID, modFolder: gameServer.Game);
-            }
-            catch
-            {
-                return false;
-            }
+            dynamic gameServer = GameServer.Data.Class.Get(server.Game);
+            await GameServer.Addon.AMXModX.Install(server.ID, (string)gameServer.Game);
         }
 
         public static bool? IsSourceModAndMetaModExists(Functions.ServerTable server)
@@ -48,49 +38,10 @@ namespace WindowsGSM.Functions
             return Directory.Exists(SMPath);
         }
 
-        public static async Task<bool> SourceModAndMetaMod(Functions.ServerTable server)
+        public static async Task SourceModAndMetaMod(Functions.ServerTable server)
         {
-            try
-            {
-                dynamic gameServer = GameServer.Data.Class.Get(server.Game);
-                return await GameServer.Addon.SourceMod.Install(server.ID, modFolder: gameServer.Game);
-            }
-            catch
-            {
-                return false;
-            }
-        }
-
-        public static bool? IsDayZSALModServerExists(Functions.ServerTable server)
-        {
-            if (GameServer.Data.BuiltInServers.GetName(server.Game) != GameServer.DAYZ.FullName)
-            {
-                // Game Type not supported
-                return null;
-            }
-
-            string exePath = Functions.ServerPath.GetServersServerFiles(server.ID, "DZSALModServer.exe");
-            return File.Exists(exePath);
-        }
-
-        public static async Task<bool> DayZSALModServer(Functions.ServerTable server)
-        {
-            try
-            {
-                string zipPath = Functions.ServerPath.GetServersServerFiles(server.ID, "dzsalmodserver.zip");
-                using (WebClient webClient = new WebClient())
-                {
-                    await webClient.DownloadFileTaskAsync("http://dayzsalauncher.com/releases/dzsalmodserver.zip", zipPath);
-                    await Task.Run(() => { try { ZipFile.ExtractToDirectory(zipPath, Functions.ServerPath.GetServersServerFiles(server.ID)); } catch { } });
-                    await Task.Run(() => { try { File.Delete(zipPath); } catch { } });
-                }
-
-                return true;
-            }
-            catch
-            {
-                return false;
-            }
+            dynamic gameServer = GameServer.Data.Class.Get(server.Game);
+            await GameServer.Addon.SourceMod.Install(server.ID, (string)gameServer.Game);
         }
 
         public static bool? IsOxideModExists(Functions.ServerTable server)
@@ -104,59 +55,23 @@ namespace WindowsGSM.Functions
             return File.Exists(Functions.ServerPath.GetServersServerFiles(server.ID, "RustDedicated_Data", "Managed", "Oxide.Core.dll"));
         }
 
-        public static async Task<bool> OxideMod(Functions.ServerTable server)
+        public static async Task OxideMod(Functions.ServerTable server)
         {
-            try
-            {
-                string basePath = Functions.ServerPath.GetServersServerFiles(server.ID);
-                string zipPath = Functions.ServerPath.GetServersServerFiles(server.ID, "Oxide.Rust.zip");
-                using (WebClient webClient = new WebClient())
-                {
-                    await webClient.DownloadFileTaskAsync("https://github.com/OxideMod/Oxide.Rust/releases/latest/download/Oxide.Rust.zip", zipPath);
-                }
-
-                bool success = await Task.Run(() =>
-                {
-                    try
-                    {
-                        using (var f = File.OpenRead(zipPath))
-                        using (var a = new ZipArchive(f))
-                        {
-                            a.Entries.Where(o => o.Name == string.Empty && !Directory.Exists(Path.Combine(basePath, o.FullName))).ToList().ForEach(o => Directory.CreateDirectory(Path.Combine(basePath, o.FullName)));
-                            a.Entries.Where(o => o.Name != string.Empty).ToList().ForEach(e => e.ExtractToFile(Path.Combine(basePath, e.FullName), true));
-                        }
-                        return true;
-                    }
-                    catch
-                    {
-                        return false;
-                    }
-                });
-
-                await Task.Run(() => { try { File.Delete(zipPath); } catch { } });
-                return success;
-            }
-            catch
-            {
-                return false;
-            }
+            await DownloadAndExtract("https://github.com/OxideMod/Oxide.Rust/releases/latest/download/Oxide.Rust.zip", Functions.ServerPath.GetServersServerFiles(server.ID));
         }
 
-        private static async Task<string> GetOxideModLatestVersion()
+        /// <summary>Existing files are replaced. Everything that goes wrong is reported, nothing is called installed that isn't.</summary>
+        internal static async Task DownloadAndExtract(string url, string folder)
         {
+            string zipPath = Path.Combine(folder, "__addon.zip");
             try
             {
-                var webRequest = WebRequest.Create("https://api.github.com/repos/OxideMod/Oxide.Rust/releases/latest") as HttpWebRequest;
-                webRequest.Method = "GET";
-                webRequest.Headers["User-Agent"] = "Anything";
-                webRequest.ServicePoint.Expect100Continue = false;
-                var response = await webRequest.GetResponseAsync();
-                using (var responseReader = new StreamReader(response.GetResponseStream()))
-                    return JObject.Parse(responseReader.ReadToEnd())["tag_name"].ToString();
+                await Download.ToFile(url, zipPath);
+                await Task.Run(() => ZipFile.ExtractToDirectory(zipPath, folder, true));
             }
-            catch
+            finally
             {
-                return null;
+                File.Delete(zipPath);
             }
         }
     }

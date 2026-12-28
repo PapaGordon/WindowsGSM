@@ -3,7 +3,7 @@
 # Meant for a throwaway Windows machine, see .github/workflows/real-servers.yml
 param(
     [Parameter(Mandatory)][string]$Exe,
-    [Parameter(Mandatory)][ValidateSet('Minecraft', 'Zomboid', 'Valheim', 'GMod')][string]$Game,
+    [Parameter(Mandatory)][string]$Game, # One of the blocks at the end, or the name of a game in the install list
     [string]$Work = 'C:\wgsm-test',
     [string]$Out = "$PWD\result"
 )
@@ -101,51 +101,33 @@ function Click([string]$Id) {
     $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
 }
 
-# Message boxes belong to Windows, so they are answered by their button number: 1 OK, 2 Cancel, 6 Yes, 7 No
-Add-Type @'
-using System;
-using System.Collections.Generic;
-using System.Runtime.InteropServices;
-using System.Text;
-public static class Boxes
-{
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string type, string title);
-    [DllImport("user32.dll")] static extern int GetWindowThreadProcessId(IntPtr window, out int process);
-    [DllImport("user32.dll")] static extern IntPtr GetDlgItem(IntPtr window, int id);
-    [DllImport("user32.dll")] static extern bool PostMessage(IntPtr window, int message, IntPtr w, IntPtr l);
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr window, StringBuilder text, int length);
-    public static void Close(IntPtr window) { PostMessage(window, 0x10, IntPtr.Zero, IntPtr.Zero); }
-    public static string Answer(int process, int button)
-    {
-        for (IntPtr box = IntPtr.Zero; (box = FindWindowEx(IntPtr.Zero, box, "#32770", null)) != IntPtr.Zero;)
-        {
-            int owner; GetWindowThreadProcessId(box, out owner);
-            if (owner != process || GetDlgItem(box, button) == IntPtr.Zero) continue;
-            var title = new StringBuilder(200); GetWindowText(box, title, 200);
-            PostMessage(box, 0x111, (IntPtr)button, GetDlgItem(box, button));
-            return title.Length > 0 ? title.ToString() : "(no title)";
-        }
-        return null;
-    }
-}
-'@
+Add-Type 'using System; using System.Runtime.InteropServices; public static class Windows { [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr window, int message, IntPtr w, IntPtr l); }'
 
-function Answer([int]$Button) {
-    $title = Wait-Until { [Boxes]::Answer($script:Wgsm.Id, $Button) } 15
-    if (-not $title) { Shot "no-question-$Button"; throw 'WindowsGSM did not ask.' }
-    Write-Host "Answered '$title' with $Button"
+# Questions are part of the WindowsGSM window
+function Answer([bool]$Yes) {
+    $title = Wait-Until { (Find 'PART_AffirmativeButton') } 15
+    if (-not $title) { Shot 'no-question'; throw 'WindowsGSM did not ask.' }
+    Start-Sleep -Milliseconds 500
+    $button = Find $(if ($Yes) { 'PART_AffirmativeButton' } else { 'PART_NegativeButton' })
+    Write-Host "Clicked '$($button.Current.Name)'"
+    $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Wait-Until { -not (Find 'PART_AffirmativeButton') } 10 | Out-Null
 }
 
-function Click-Menu([string]$Menu, [string]$Item) {
+function Click-Menu([string]$Menu, [string]$Item, [string]$SubItem) {
     function By-Name($In, [string]$Name) {
         $type = New-Object System.Windows.Automation.PropertyCondition $UIA::ControlTypeProperty, ([System.Windows.Automation.ControlType]::MenuItem)
         foreach ($m in $In.FindAll($Scope::Descendants, $type)) { if ($m.Current.Name -eq $Name) { return $m } }
     }
-    $top = Wait-Until { By-Name $script:Window $Menu } 10
-    if (-not $top) { throw "The menu $Menu is missing." }
-    $top.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
-    $entry = Wait-Until { By-Name $top $Item } 10
-    if (-not $entry) { Shot "menu-$Menu"; throw "$Item is missing in $Menu." }
+    $entry = Wait-Until { By-Name $script:Window $Menu } 10
+    if (-not $entry) { throw "The menu $Menu is missing." }
+    foreach ($name in $Item, $SubItem) {
+        if (-not $name) { continue }
+        $parent = $entry
+        $parent.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+        $entry = Wait-Until { By-Name $parent $name } 10
+        if (-not $entry) { Shot "menu-$Menu"; throw "$name is missing in $Menu." }
+    }
     $entry.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
 }
 
@@ -229,7 +211,7 @@ function Stop-Server([hashtable]$S, [string]$What, [string]$Button = 'button_Sto
 
 # Ends WindowsGSM and every server of this test. Only Minecraft servers use Java from outside the work folder.
 function Stop-All {
-    Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -like "$Work\*" -or ($Game -eq 'Minecraft' -and $_.Name -eq 'java.exe') } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+    Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -like "$Work\*" -or ($Game -match 'Minecraft' -and $_.Name -eq 'java.exe') } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 }
 
 function Step([string]$Name, [scriptblock]$Action) {
@@ -244,11 +226,50 @@ function Step([string]$Name, [scriptblock]$Action) {
     }
 }
 
+# The players column, like "0 / 10". Empty as long as the server does not answer.
+function Players {
+    $type = New-Object System.Windows.Automation.PropertyCondition $UIA::ControlTypeProperty, ([System.Windows.Automation.ControlType]::Text)
+    foreach ($t in (Find 'ServerGrid').FindAll($Scope::Descendants, $type)) { if ($t.Current.Name -match '^\d+ / \d+$') { return $t.Current.Name } }
+}
+
+# WindowsGSM is opened again while the server runs: status, process ID and players have to come back without a restart
+function Check-PickedUp([hashtable]$S, [string]$Before) {
+    $process = Server-Process $S.Id
+    Report ((Row-Has $S.Name 'Started') -and (Row-Has $S.Name "$($process.ProcessId)")) "$($S.Name): status and PID are back after opening WindowsGSM again"
+    if ($Before) {
+        $after = Wait-Until { Players } 30
+        Report ($after -eq $Before) "$($S.Name): players before '$Before', after '$after'"
+    }
+}
+
 # Steps that every game goes through
 function Test-Common([hashtable]$S) {
     Step 'Stop with console' { Start-Server $S; Shot "running-$($S.Id)"; Stop-Server $S 'stop' }
     Step 'Restart' { Start-Server $S; Stop-Server $S 'restart' 'button_Restart'; Wait-Ready $S; Stop-Server $S 'stop after restart' }
-    Step 'Picked up after a WindowsGSM restart' { Start-Server $S; Restart-WgsmOnly; Shot "picked-up-$($S.Id)"; Stop-Server $S 'stop when picked up' }
+    Step 'Picked up after a WindowsGSM restart' { Start-Server $S; $players = Wait-Until { Players } 30; Restart-WgsmOnly; Check-PickedUp $S $players; Shot "picked-up-$($S.Id)"; Stop-Server $S 'stop when picked up' }
+}
+
+# Asks every UDP port of the server the way Steam does. Shows which games could get a players column.
+function Find-Query([int]$Id) {
+    $ids = @(Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -like "$Work\servers\$Id\*" }).ProcessId
+    $ports = Get-NetUDPEndpoint -ErrorAction SilentlyContinue | Where-Object { $ids -contains $_.OwningProcess } | ForEach-Object LocalPort | Sort-Object -Unique
+    Write-Host "UDP ports: $($ports -join ', ') | TCP ports: $((Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue | Where-Object { $ids -contains $_.OwningProcess } | ForEach-Object LocalPort | Sort-Object -Unique) -join ', ')"
+    foreach ($port in (Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue | Where-Object { $ids -contains $_.OwningProcess } | ForEach-Object LocalPort | Sort-Object -Unique)) {
+        foreach ($page in 'info', '') {
+            try { $text = (Invoke-WebRequest "http://127.0.0.1:$port/$page" -UseBasicParsing -TimeoutSec 5).Content; Write-Host "http ${port}/${page}: $($text.Substring(0, [math]::Min(700, $text.Length)))"; break } catch { Write-Host "http ${port}/${page}: $($_.Exception.Message)" }
+        }
+    }
+    $question = [byte[]](@(0xFF, 0xFF, 0xFF, 0xFF, 0x54) + [Text.Encoding]::ASCII.GetBytes('Source Engine Query') + 0)
+    foreach ($port in $ports) {
+        $client = New-Object Net.Sockets.UdpClient; $client.Client.ReceiveTimeout = 1500
+        try {
+            $client.Connect('127.0.0.1', $port); $from = New-Object Net.IPEndPoint ([Net.IPAddress]::Any), 0
+            $client.Send($question, $question.Length) | Out-Null
+            $answer = $client.Receive([ref]$from)
+            if ($answer.Length -ge 9 -and $answer[4] -eq 0x41) { $again = [byte[]]($question + $answer[5..8]); $client.Send($again, $again.Length) | Out-Null; $answer = $client.Receive([ref]$from) }
+            Write-Host "Port $port answers: $(-join ($answer | ForEach-Object { if ($_ -ge 32 -and $_ -lt 127) { [char]$_ } else { '.' } }))"
+        } catch { } finally { $client.Dispose() }
+    }
 }
 
 function Install-Steam([int]$Id, [int]$App) {
@@ -262,6 +283,62 @@ function Install-Steam([int]$Id, [int]$App) {
         if (Test-Path "$Work\servers\$Id\serverfiles\steamapps\appmanifest_$App.acf") { return }
     }
     throw "Steam app $App could not be installed."
+}
+
+# Installs a game like a user does. Returns the ID of the new server.
+function Install-Game([string]$GameName, [string]$Name, [switch]$Agree, [int]$Minutes = 45) {
+    $from = (Wgsm-Log).Length
+    Click-Menu 'Servers' 'Install server'; Start-Sleep 1
+    $combo = Find 'comboBox_InstallGameServer'
+    $combo.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand(); Start-Sleep 1
+    $row = $combo.GetCurrentPattern([System.Windows.Automation.ItemContainerPattern]::Pattern).FindItemByProperty($null, $UIA::NameProperty, $GameName)
+    if (-not $row) { Shot 'install'; throw "$GameName is not in the install list." }
+    try { $row.GetCurrentPattern([System.Windows.Automation.VirtualizedItemPattern]::Pattern).Realize() } catch { }
+    $row.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    $combo.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Collapse(); Start-Sleep 1
+    (Find 'textbox_InstallServerName').GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($Name)
+    Click 'button_Install'
+    if ($Agree) { Answer $true }
+    $end = Wait-Until {
+        if ((Wgsm-Log).Substring($from) -match '\[#(\d+)\] Install: Success') { return $Matches[1] }
+        $text = (Find 'textblock_InstallProgress').Current.Name
+        if ($text -like 'Install failed*') { return $text }
+    } ($Minutes * 60)
+    if ($end -notmatch '^\d+$') {
+        Shot 'install-failed'
+        Write-Host (Find 'textbox_InstallLog').GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value
+        throw "${GameName}: $(if ($end) { $end } else { 'the installation did not finish.' })"
+    }
+    Start-Sleep 3 # The first config file is written after the installation
+    Report $true "$GameName is installed"
+    return [int]$end
+}
+
+# "Update" on an up-to-date server must neither fail nor break it
+function Update-Server([hashtable]$S, [string]$Button = 'Update') {
+    $from = (Wgsm-Log).Length
+    Select-Server $S.Name
+    Click-Menu 'Actions' 'Update' $Button; Answer $true
+    $done = Wait-Log $S.Id 'Server: (Updated|Failed)' $from 1500
+    $text = (Wgsm-Log).Substring($from); Write-Host $text
+    Report ($done -and $text -match 'Server: Updated') "$($S.Name): $Button"
+}
+
+function Console-Text { return (Find 'console').GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value }
+
+function Send-Command([string]$Text) {
+    (Find 'textbox_servercommand').GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($Text)
+    Click 'button_servercommand'
+}
+
+# Installs an addon and checks that its files are there
+function Install-Addon([string]$Entry, [string[]]$Files) {
+    Click-Menu 'Tools' 'Install addons' $Entry; Answer $true
+    $done = Wait-Until { $b = Find 'PART_AffirmativeButton'; if ($b) { $b } } 300
+    Shot "addon-$($Entry -replace '\W+', '-')"
+    $missing = @($Files | Where-Object { -not (Test-Path $_) })
+    Report ($done -and $missing.Count -eq 0) "Addon $Entry$(if ($missing) { ", missing: $($missing -join ', ')" })"
+    if ($done) { Answer $true }
 }
 
 function Newest([string]$Folder, [string]$Filter = '*') {
@@ -339,6 +416,11 @@ switch ($Game) {
             $line = Wait-Until { Find 'button_CrashAlert' } 5
             Report ([bool]$line) 'The line next to the buttons names the crashed server'
             Shot 'crashed'
+            Restart-WgsmOnly
+            Report (Row-Has $java.Name 'Crashed') 'Crashed is still there after WindowsGSM was closed and opened'
+            Start-Server $java; $process = Server-Process 1; $from = (Wgsm-Log).Length
+            Stop-Process -Id $script:Wgsm.Id -Force; Stop-Process -Id $process.ProcessId -Force; Start-Wgsm
+            Report ((Row-Has $java.Name 'Stopped') -and (Wgsm-Log).Substring($from) -match 'has ended since then') 'A server that ended while WindowsGSM was closed is shown as stopped, and the log says so'
             Start-Server $java
             Report (-not (Row-Has $java.Name 'Crashed')) 'Crashed is gone after the next start'
             Stop-Server $java 'stop after a crash'
@@ -422,7 +504,7 @@ switch ($Game) {
             $marker = "$($java.Files)\world\marker.txt"; $extra = "$($java.Files)\world\extra.txt"
             Set-Content $marker 'before'; $level = (Get-FileHash "$($java.Files)\world\level.dat").Hash
             Select-Server $java.Name; $from = (Wgsm-Log).Length
-            Click 'button_Backup'; Answer 6
+            Click 'button_Backup'; Answer $true
             $done = Wait-Log 1 'Server: (Backed up|Fail)' $from 300
             $file = Get-ChildItem "$Work\backups\1" -Filter '*.zip'
             Report ($done -and (Wgsm-Log).Substring($from) -match 'Server: Backed up' -and @($file).Count -eq 1) "Backup is written: $($file.Name), $([int]($file.Length / 1MB)) MB"
@@ -430,7 +512,7 @@ switch ($Game) {
             # One changed, one new and one damaged file
             Set-Content $marker 'after'; Set-Content $extra 'new'; Set-Content "$($java.Files)\world\level.dat" 'broken'
             $from = (Wgsm-Log).Length
-            Click-Menu 'Actions' 'Restore backup'; Start-Sleep 2; Shot 'restore'; Click 'button_RestoreBackup'; Answer 6
+            Click-Menu 'Actions' 'Restore backup'; Start-Sleep 2; Shot 'restore'; Click 'button_RestoreBackup'; Answer $true
             $done = Wait-Log 1 'Server: (Restored|Fail)' $from 300
             Report ($done -and (Get-Content $marker) -eq 'before' -and -not (Test-Path $extra) -and (Get-FileHash "$($java.Files)\world\level.dat").Hash -eq $level) 'Restore brings the world back as it was'
             Write-Host (Wgsm-Log).Substring($from)
@@ -440,17 +522,17 @@ switch ($Game) {
         Step 'Closing WindowsGSM' {
             Start-Server $neo
             $process = Server-Process 2; $since = Get-Date
-            [Boxes]::Close([IntPtr]$script:Window.Current.NativeWindowHandle)
-            Answer 1
+            [Windows]::PostMessage([IntPtr]$script:Window.Current.NativeWindowHandle, 0x10, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null
+            Shot 'close-question'; Answer $true
             $closed = $script:Wgsm.WaitForExit(200000)
             Report ($closed -and -not (Get-Process -Id $process.ProcessId -ErrorAction SilentlyContinue) -and (& $neo.Saved $since)) 'Closing WindowsGSM saves and stops the server first'
         }
         Step 'Light theme' { Set-ItemProperty 'HKCU:\SOFTWARE\WindowsGSM' DarkTheme 'False'; Start-Wgsm; Select-Server $java.Name; Shot 'main-light' }
         Step 'Delete a server' {
             $from = (Wgsm-Log).Length
-            Click-Menu 'Servers' 'Delete server'; Answer 7; Start-Sleep 2
+            Click-Menu 'Servers' 'Delete server'; Shot 'delete-question'; Answer $false; Start-Sleep 2
             Report (Test-Path "$Work\servers\1\configs\WindowsGSM.cfg") 'No in the question keeps the server'
-            Click-Menu 'Servers' 'Delete server'; Answer 6
+            Click-Menu 'Servers' 'Delete server'; Answer $true
             $done = Wait-Log 1 'Server: (Deleted|Fail)' $from 120
             Report ($done -and -not (Test-Path "$Work\servers\1") -and (Test-Path "$($neo.Files)\world\level.dat") -and @(Get-ChildItem "$Work\backups\1" -Filter '*.zip').Count -eq 1) 'Deleting removes only this server, its backups stay'
             Report (-not (Row-Has $java.Name 'Stopped')) 'The deleted server is gone from the list'
@@ -488,22 +570,197 @@ switch ($Game) {
             Tail = { Get-ChildItem $save -Recurse -File -ErrorAction SilentlyContinue | Select-Object Name, Length, LastWriteTime | Out-String | Write-Host }
             Saved = { param($since) $f = Newest $save '*.db*'; $f -and $f.LastWriteTime -ge $since }
         }
+        # Listens on all addresses, also after WindowsGSM was opened again
+        Set-Setting 1 'serverip' '0.0.0.0'
         Start-Wgsm
         Test-Common $s
     }
 
     # Takes its stop command through the console window, which WindowsGSM hides
     'GMod' {
-        New-Server 1 'Garry''s Mod Dedicated Server' 'GMod test' 27015 27015 'gm_construct' '-nocrashdialog -tickrate 66 +gamemode sandbox +sv_lan 1'
-        Install-Steam 1 4020
+        Start-Wgsm
+        Step 'Install' { $script:Id = Install-Game "Garry's Mod Dedicated Server" 'GMod test' }
+        if (-not $script:Id) { break }
+        $log = "$Work\servers\$Id\serverfiles\garrysmod\console.log"
         $s = @{
-            Id = 1; Name = 'GMod test'
-            Ready = { (Row-Has 'GMod test' 'Started') -and (Row-Has 'GMod test' '0 / 10') }
-            Tail = { Write-Host ((Read-Shared "$Work\servers\1\serverfiles\garrysmod\console.log") -split "`n" | Select-Object -Last 15 | Out-String) }
+            Id = $Id; Name = 'GMod test'
+            # On a machine without a way to Steam the server never logs in there, so the answer to the players query counts
+            Ready = { (Row-Has 'GMod test' 'Started') -and (Players) }
+            Tail = { Write-Host ((Read-Shared $log) -split "`n" | Where-Object { $_ -notmatch 'password' } | Select-Object -Last 15 | Out-String) }
             Saved = { $true }
         }
-        Start-Wgsm
         Test-Common $s
+        Step 'Console after a WindowsGSM restart' {
+            Start-Server $s; Restart-WgsmOnly; Select-Server $s.Name
+            Report ([bool](Wait-Until { (Console-Text).Length -gt 200 } 20)) 'The last lines of the console are back'
+            Send-Command 'echo wgsm-still-here'
+            Report ([bool](Wait-Until { (Console-Text) -match '(?m)^wgsm-still-here' } 20)) 'Commands arrive and new lines appear'
+            Shot 'console-resumed'
+            Stop-Server $s 'stop after the console was resumed'
+        }
+        Step 'Scheduled command after a WindowsGSM restart' {
+            Start-Server $s
+            Stop-Process -Id $script:Wgsm.Id -Force
+            $crontab = "$Work\servers\$Id\configs\Crontab"
+            New-Item -ItemType Directory -Force $crontab | Out-Null
+            Set-Setting $Id 'restartcrontab' '1'; Set-Setting $Id 'crontabformat' '0 0 1 1 *'
+            Set-Content "$crontab\test.csv" '* * * * *;ServerConsoleCommand;echo wgsm-from-schedule'
+            Start-Wgsm
+            Report ([bool](Wait-Until { (Read-Shared $log) -match '(?m)^wgsm-from-schedule' } 130)) 'A scheduled command arrives'
+            Stop-Process -Id $script:Wgsm.Id -Force
+            Remove-Item "$crontab\test.csv"; Set-Setting $Id 'restartcrontab' '0'
+            Start-Wgsm
+            Stop-Server $s 'stop after a scheduled command'
+        }
+        Step 'Update' { Update-Server $s; Update-Server $s 'Check and repair files' }
+        Step 'Delete with an open file' {
+            Select-Server $s.Name
+            $files = @(Get-ChildItem "$Work\servers\$Id" -Recurse -File).Count
+            $open = [IO.File]::Open("$Work\servers\$Id\serverfiles\garrysmod\gameinfo.txt", 'Open', 'Read', 'Read')
+            $from = (Wgsm-Log).Length
+            Click-Menu 'Servers' 'Delete server'; Answer $true
+            $done = Wait-Log $Id 'Server: (Deleted|Failed to delete)' $from 120
+            Write-Host (Wgsm-Log).Substring($from)
+            Report ($done -and (Wgsm-Log).Substring($from) -match 'Failed to delete' -and @(Get-ChildItem "$Work\servers\$Id" -Recurse -File).Count -eq $files) 'A server with an open file stays complete'
+            $open.Dispose(); $from = (Wgsm-Log).Length
+            Click-Menu 'Servers' 'Delete server'; Answer $true
+            $done = Wait-Log $Id 'Server: (Deleted|Failed to delete)' $from 120
+            Report ($done -and -not (Get-ChildItem "$Work\servers")) 'After closing the file it is deleted completely'
+        }
+    }
+
+    'Addons' {
+        Start-Wgsm
+        $Name = 'HL2DM test'
+        Step 'SourceMod' {
+            $id = Install-Game 'Half-Life 2: Deathmatch Dedicated Server' $Name
+            $mod = "$Work\servers\$id\serverfiles\hl2mp"; $log = "$mod\console.log"
+            Select-Server $Name
+            Install-Addon 'SourceMod + MetaMod' "$mod\addons\metamod\bin", "$mod\addons\sourcemod\configs"
+            $s = @{ Id = $id; Name = $Name; Ready = { (Row-Has $Name 'Started') -and (Players) }; Tail = { Write-Host ((Read-Shared $log) -split "`n" | Select-Object -Last 25 | Out-String) }; Saved = { $true } }
+            Start-Server $s; Send-Command 'sm version'
+            Report ([bool](Wait-Until { (Read-Shared $log) -match 'SourceMod Version' } 20)) 'SourceMod runs'
+            Stop-Server $s 'stop with SourceMod'; & $s.Tail
+        }
+        Step 'AMX Mod X' {
+            $id = Install-Game 'Counter-Strike: 1.6 Dedicated Server' 'CS test'
+            $mod = "$Work\servers\$id\serverfiles\cstrike"
+            Select-Server 'CS test'
+            Install-Addon 'AMX Mod X + MetaMod-P' "$mod\addons\amxmodx\dlls\amxmodx_mm.dll", "$mod\addons\metamod\dlls\metamod.dll", "$mod\addons\metamod\plugins.ini"
+            $s = @{ Id = $id; Name = 'CS test'; Ready = { (Row-Has 'CS test' 'Started') -and (Row-Has 'CS test' "0 / $(Get-Setting $id 'servermaxplayer')") }; Tail = { Write-Host (Console-Text) }; Saved = { $true } }
+            Start-Server $s; & $s.Tail; Stop-Server $s 'stop with AMX Mod X'
+        }
+        Step 'Oxide' {
+            $id = Install-Game 'Rust Dedicated Server' 'Rust test'
+            Select-Server 'Rust test'
+            Install-Addon 'OxideMod' "$Work\servers\$id\serverfiles\RustDedicated_Data\Managed\Oxide.Core.dll"
+        }
+    }
+
+    'FiveM' {
+        Start-Wgsm
+        Step 'Install' { $script:Id = Install-Game 'Grand Theft Auto V Dedicated Server (FiveM)' 'FiveM test' }
+        if (-not $script:Id) { break }
+        $files = "$Work\servers\$Id\serverfiles"; $version = "$files\FiveM-version.txt"
+        $s = @{ Id = $Id; Name = 'FiveM test' }
+        Step 'Update' {
+            $build = Get-Content $version
+            Report ($build -match '^\d{4,}$' -and (Test-Path "$files\cfx-server-data-master\resources")) "Build $build is installed"
+            Update-Server $s
+            Report ((Get-Content $version) -eq $build) 'An up-to-date server stays as it is'
+            Set-Content $version '7290-a654bcc2adfa27c4e020fc915a1a6343c3b4f921'; Remove-Item "$files\server\FXServer.exe"
+            Update-Server $s
+            Report ((Get-Content $version) -eq $build -and (Test-Path "$files\server\FXServer.exe")) 'An old version is updated'
+            Set-Content $version '99999'
+            Update-Server $s
+            Report ((Get-Content $version) -eq '99999') 'A newer version is kept'
+            Set-Content $version $build
+        }
+        # Without a license key from Cfx.re the server ends by itself. How far it comes shows that the files are complete.
+        Step 'Start' {
+            $from = (Wgsm-Log).Length
+            Select-Server $s.Name; Click 'button_Start'
+            Report ([bool](Wait-Log $Id 'Server: Started' $from 60)) 'FiveM starts'
+            Wait-Until { (Console-Text) -match 'license key|sv_licenseKey' } 90 | Out-Null
+            Shot 'fivem'; $text = Console-Text; Write-Host $text
+            Report ($text -match 'license') 'FiveM loads and asks for its license key'
+        }
+    }
+
+    'PocketMine' {
+        Start-Wgsm
+        Step 'Install' { $script:Id = Install-Game 'Minecraft: Pocket Edition Server (PocketMine-MP)' 'PocketMine test' }
+        if (-not $script:Id) { break }
+        $files = "$Work\servers\$Id\serverfiles"
+        $s = @{
+            Id = $Id; Name = 'PocketMine test'
+            Ready = { (Console-Text) -match 'Done \(' }
+            Tail = { Write-Host (Console-Text) }
+            Saved = { param($since) $f = Newest "$files\worlds"; $f -and $f.LastWriteTime -ge $since }
+        }
+        Test-Common $s
+        Step 'Update' {
+            $phar = (Get-FileHash "$files\PocketMine-MP.phar").Hash
+            Update-Server $s
+            Report ((Get-FileHash "$files\PocketMine-MP.phar").Hash -eq $phar -and (Wgsm-Log) -match 'Server: Updated \(\d{4,}\)') 'The version is recognized'
+            Start-Server $s; Stop-Server $s 'stop after an update'
+        }
+    }
+
+    # ATM10 itself is only available from CurseForge. A pack with the same layout and a real NeoForge goes through the same steps.
+    'ATM10' {
+        $env:JAVA_HOME = $env:JAVA_HOME_21_X64
+        $maven = 'https://maven.neoforged.net/releases/net/neoforged/neoforge'
+        $build = ([xml](Invoke-WebRequest "$maven/maven-metadata.xml" -UseBasicParsing).Content).metadata.versioning.versions.version | Where-Object { $_ -match '^21\.1\.\d+$' } | Sort-Object { [version]$_ } | Select-Object -Last 1
+        New-Item -ItemType Directory -Force "$Work\pack\mods", "$Work\pack\config" | Out-Null
+        Invoke-WebRequest "$maven/$build/neoforge-$build-installer.jar" -OutFile "$Work\pack\neoforge-$build-installer.jar" -UseBasicParsing
+        Set-Content "$Work\pack\startserver.bat" "@echo off`r`nset NEOFORGE_VERSION=$build"
+        Set-Content "$Work\pack\user_jvm_args.txt" '-Xmx3G'
+        Set-Content "$Work\pack\config\test.toml" 'a = 1'
+        Compress-Archive "$Work\pack\*" "$Work\ServerFiles-9.9.zip"
+        Start-Wgsm
+        Step 'Install' { $script:Id = Install-Game 'Minecraft: All the Mods 10 (ATM10)' 'ATM10 test' -Agree }
+        if (-not $script:Id) { break }
+        $files = "$Work\servers\$Id\serverfiles"; $log = "$files\logs\latest.log"
+        function Server-Process([int]$Id) {
+            $owner = (Get-NetTCPConnection -State Listen -LocalPort 25565 -ErrorAction SilentlyContinue | Select-Object -First 1).OwningProcess
+            if ($owner) { return Get-CimInstance Win32_Process -Filter "ProcessId=$owner" }
+        }
+        $s = @{
+            Id = $Id; Name = 'ATM10 test'; Log = $log
+            Ready = { (Read-Shared $log) -match 'Done \(' }
+            Tail = { Write-Host ((Read-Shared $log) -split "`n" | Select-Object -Last 15 | Out-String) }
+            Saved = { param($since) (Read-Shared $log) -match 'Saved the game' -and (Get-Item "$files\world\level.dat").LastWriteTime -ge $since }
+        }
+        Test-Common $s
+    }
+
+    # Any other game from the install list: install, start, answer, stop, start again, stop after a WindowsGSM restart
+    default {
+        if ($Game -match 'Java Edition') {
+            # Java runs from outside the server folder
+            $env:JAVA_HOME = (Get-ChildItem env:JAVA_HOME_*_X64 | Sort-Object { [int]($_.Name -replace '\D+(\d+)_X64', '$1') } | Select-Object -Last 1).Value
+            Write-Host "Java: $env:JAVA_HOME"
+            function Server-Process([int]$Id) { return Get-CimInstance Win32_Process -Filter "Name='java.exe'" | Select-Object -First 1 }
+        }
+        Start-Wgsm
+        Step 'Install' { $script:Id = Install-Game $Game 'Test server' -Agree:($Game -match 'Bedrock|Java Edition') -Minutes 90 }
+        if (-not $script:Id) { break }
+        $s = @{
+            Id = $Id; Name = 'Test server'
+            Tail = { Write-Host (((Console-Text) -split "`n" | Where-Object { $_ -notmatch 'password|token' } | Select-Object -Last 40) -join "`n") }
+            Saved = { $true }
+        }
+        # Most servers answer the question for their players. Others only have to stay up.
+        $script:Up = $null
+        $s.Ready = {
+            if (-not (Row-Has $s.Name 'Started')) { throw 'Not started.' }
+            if (Players) { return $true }
+            if (-not $script:Up) { $script:Up = Get-Date }
+            return ((Get-Date) - $script:Up).TotalSeconds -gt 240
+        }
+        Step 'Start and stop' { Start-Server $s; Shot 'running'; & $s.Tail; Report $true "$Game runs, players shown: $(Players)"; Find-Query $Id; Stop-Server $s 'stop' }
+        Step 'Picked up after a WindowsGSM restart' { $script:Up = $null; Start-Server $s; $players = Players; Restart-WgsmOnly; Check-PickedUp $s $players; Shot 'picked-up'; Stop-Server $s 'stop when picked up' }
     }
 }
 
@@ -512,3 +769,4 @@ Stop-All
 Write-Host "`n$(Get-Content "$Out\result.txt" -Raw)"
 if ($script:Failed) { Write-Host "$script:Failed checks failed."; exit 1 }
 Write-Host 'All checks passed.'
+exit 0 # SteamCMD leaves its own exit code behind

@@ -44,6 +44,42 @@ namespace WindowsGSM.Functions
             Directory.Delete(oldFolder, true);
         }
 
+        /// <summary>
+        /// Deletes a folder completely or not at all. Windows refuses to rename a folder while a program uses something in it,
+        /// so the folder gets another name first. Whatever can't be deleted after that is left for <see cref="DeleteLeftovers"/>.
+        /// </summary>
+        /// <returns>What went wrong, null if everything is gone</returns>
+        public static string DeleteCompletely(string folder)
+        {
+            try
+            {
+                if (!Directory.Exists(folder)) { return null; }
+
+                string trash = folder + LeftoverMark + Guid.NewGuid().ToString("N").Substring(0, 8);
+                Directory.Move(folder, trash);
+                Directory.Delete(trash, true);
+                return null;
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                return e.Message;
+            }
+        }
+
+        private const string LeftoverMark = ".deleted-";
+
+        /// <summary>Tries again to delete what <see cref="DeleteCompletely"/> had to leave behind</summary>
+        public static void DeleteLeftovers(string parent)
+        {
+            if (!Directory.Exists(parent)) { return; }
+
+            foreach (string folder in Directory.GetDirectories(parent, "*" + LeftoverMark + "*"))
+            {
+                try { Directory.Delete(folder, true); }
+                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }
+            }
+        }
+
         public static async Task<bool> DeleteAsync(string path, bool recursive)
         {
             return await Task.Run(() =>

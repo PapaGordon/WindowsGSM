@@ -99,7 +99,7 @@ namespace WindowsGSM.GameServer
         public bool IsImportValid(string path)
         {
             string exePath = Path.Combine(path, "PackageInfo.bin");
-            Error = $"Invalid Path! Fail to find {Path.GetFileName(exePath)}";
+            Error = $"The folder is missing {Path.GetFileName(exePath)}";
             return File.Exists(exePath);
         }
 

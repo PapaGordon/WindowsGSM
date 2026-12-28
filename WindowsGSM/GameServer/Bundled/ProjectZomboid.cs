@@ -36,7 +36,7 @@ namespace WindowsGSM.GameServer.Bundled
 		public override string StartPath => "jre64\\bin\\java.exe"; // Bundled Java runtime used to start GameServer directly.
 		public string FullName = "Project Zomboid Dedicated Server"; // Game server FullName
 		public bool AllowsEmbedConsole = true;  // Does this server support output redirect?
-		public int PortIncrements = 1; // This tells WindowsGSM how many ports should skip after installation
+		public int PortIncrements = 2; // One for the game, one for direct connections (UDPPort). This tells WindowsGSM how many ports should skip after installation
 		public object QueryMethod = new A2S(); // Query method should be use on current server type. Accepted value: null or new A2S() or new FIVEM() or new UT3()
 
 		// - Game server default values
@@ -47,8 +47,13 @@ namespace WindowsGSM.GameServer.Bundled
 		public string Additional = ""; // Additional server start parameter
 
 		// - Create a default cfg for the game server after installation
-		public async void CreateServerCFG()
+		public void CreateServerCFG()
 		{
+			// The game writes its own config at the first start, always with 16262 as the second port.
+			// A second server on the same machine needs another one.
+			if (serverData.ServerPort == Port || GetParameter(serverData.ServerParam, "udpport") != null) { return; }
+			serverData.ServerParam = $"{serverData.ServerParam} -udpport {int.Parse(serverData.ServerPort) + 1}".Trim();
+			ServerConfig.SetSetting(serverData.ServerID, ServerConfig.SettingName.ServerParam, serverData.ServerParam);
 		}
 
         private string GetParameters()

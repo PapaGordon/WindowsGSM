@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 
 namespace WindowsGSM.GameServer.Engine
 {
-    public class Source
+    public class Source : Functions.IConsoleResume
     {
         public Functions.ServerConfig serverData;
 
@@ -84,11 +84,21 @@ namespace WindowsGSM.GameServer.Engine
             return p;
         }
 
+        public bool ResumeConsole(Process p)
+        {
+            var log = SourceConsoleLog.Resume(Path.Combine(Functions.ServerPath.GetServersServerFiles(serverData.ServerID), Game), p.StartTime.ToUniversalTime());
+            if (log == null) { return false; }
+
+            var serverConsole = new Functions.ServerConsole(serverData.ServerID);
+            _ = Task.Run(() => log.Follow(p, serverConsole.AddOutputLine));
+            return true;
+        }
+
         public async Task Stop(Process p)
         {
             await Task.Run(() =>
             {
-                Functions.ServerConsole.SendMessageToMainWindow(p.MainWindowHandle, "quit");
+                Functions.ServerStop.SendToWindow(p, "quit");
             });
         }
 
@@ -137,7 +147,7 @@ namespace WindowsGSM.GameServer.Engine
 
         public bool IsImportValid(string path)
         {
-            Error = $"Invalid Path! Fail to find {StartPath}";
+            Error = $"The folder is missing {StartPath}";
             return File.Exists(Path.Combine(path, StartPath));
         }
 

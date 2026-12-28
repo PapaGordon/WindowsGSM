@@ -1,6 +1,6 @@
 # Failed SteamCMD updates
 
-When SteamCMD can't finish an update, the WindowsGSM log shows `Server: Fail to update` and an `[ERROR]` line with the installed and the available build. With **Update on start**, the server still starts afterwards with the files it has.
+When SteamCMD can't finish an update, the WindowsGSM log shows `Server: Failed to update` and an `[ERROR]` line with the installed and the available build. With **Update on start**, the server still starts afterwards with the files it has.
 
 ## The server is stuck on an old build
 

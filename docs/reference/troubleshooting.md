@@ -8,8 +8,8 @@ Start with the **WindowsGSM log** pane at the bottom left. Every line begins wit
 | --- | --- |
 | `[ERROR] IP address is not valid.` or `Port number is not valid.` | Open **Edit config** and correct the address or port. The address has to be one this PC really has. |
 | `[ERROR] Exit Code: ...` right after the start | The game server closed immediately. Turn on **Console inside WindowsGSM** or **Console window** and start again to see the game's own message. Common reasons are a port that's already in use, a broken config file or a missing requirement such as Java. |
-| `Server: Fail to start \| Automatic firewall rule could not be removed` | **Firewall rules** is off, and the rule WindowsGSM had created earlier couldn't be removed. Check the `[ERROR] Firewall rules:` line above it. |
-| `Server: Fail to start` with an `[ERROR]` that names a file or setting | The game is missing something it needs before the first start, for example an accepted EULA or a password. The guide for the game explains it. [Built-in servers](../servers/built-in-servers.md) |
+| `Server: Failed to start \| Automatic firewall rule could not be removed` | **Firewall rules** is off, and the rule WindowsGSM had created earlier couldn't be removed. Check the `[ERROR] Firewall rules:` line above it. |
+| `Server: Failed to start` with an `[ERROR]` that names a file or setting | The game is missing something it needs before the first start, for example an accepted EULA or a password. The guide for the game explains it. [Built-in servers](../servers/built-in-servers.md) |
 
 ## The server starts, but nobody can join
 
@@ -38,9 +38,9 @@ If the log says the server has `crashed or hung 3 times in a row`, WindowsGSM ha
 
 ## Updates fail
 
-`Server: Fail to update` is followed by the reason. For Steam games, see [Failed SteamCMD updates](../operations/steam-updates.md). If Steam keeps asking for a code, see [Steam Guard keeps asking](../operations/steam-credentials.md#steam-guard-keeps-asking).
+`Server: Failed to update` is followed by the reason. For Steam games, see [Failed SteamCMD updates](../operations/steam-updates.md). If Steam keeps asking for a code, see [Steam Guard keeps asking](../operations/steam-credentials.md#steam-guard-keeps-asking).
 
-`[NOTICE] Fail to get remote build.` means WindowsGSM couldn't find out the newest version this time. It tries again at the next check.
+`[NOTICE] Failed to get remote build.` means WindowsGSM couldn't find out the newest version this time. It tries again at the next check.
 
 ## Stopping takes long or the log says "did not close within"
 

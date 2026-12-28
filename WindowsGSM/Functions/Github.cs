@@ -1,7 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Net;
 using System.Threading.Tasks;
 
 namespace WindowsGSM.Functions
@@ -13,26 +12,7 @@ namespace WindowsGSM.Functions
         // Old function
         public static async Task<bool> DownloadGameServerConfig(string filePath, string gameFullName)
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(filePath));
-
-            if (File.Exists(filePath))
-            {
-                File.Delete(filePath);
-            }
-
-            try
-            {
-                using (WebClient webClient = new WebClient())
-                {
-                    await webClient.DownloadFileTaskAsync($"https://github.com/WindowsGSM/Game-Server-Configs/raw/master/{gameFullName.Replace(":", "")}/{System.IO.Path.GetFileName(filePath)}", filePath);
-                }
-            }
-            catch (Exception e)
-            {
-                System.Diagnostics.Debug.WriteLine($"Github.DownloadGameServerConfig {e}");
-            }
-
-            return File.Exists(filePath);
+            return await DownloadGameServerConfig(filePath, gameFullName, new List<(string, string)>());
         }
 
         // New function
@@ -48,19 +28,10 @@ namespace WindowsGSM.Functions
             // Create Directory for the config file
             Directory.CreateDirectory(Path.GetDirectoryName(configPath));
 
-            // Remove existing config file if exists
-            if (File.Exists(configPath))
-            {
-                await Task.Run(() => File.Delete(configPath));
-            }
-
             try
             {
-                // Download config file from github
-                using (WebClient webClient = new WebClient())
-                {
-                    await webClient.DownloadFileTaskAsync($"https://github.com/WindowsGSM/Game-Server-Configs/raw/master/{serverGame.Replace(":", "")}/{Path.GetFileName(configPath)}", configPath);
-                }
+                // Download config file from github. An existing file stays if that fails.
+                await Download.ToFile($"https://github.com/WindowsGSM/Game-Server-Configs/raw/master/{serverGame.Replace(":", "")}/{Path.GetFileName(configPath)}", configPath);
 
                 // Replace values
                 string configText = File.ReadAllText(configPath);

@@ -606,7 +606,7 @@
                         <ContentControl Style="{StaticResource Icon}" Content="{StaticResource Icon.Download}"/>
                      </MenuItem.Icon>
                      <MenuItem Header="Update" Height="30" Click="Actions_Update_Click"/>
-                     <MenuItem Header="Update Validate" Height="30" Click="Actions_UpdateValidate_Click"/>
+                     <MenuItem Header="Check and repair files" Height="30" Click="Actions_UpdateValidate_Click"/>
                   </MenuItem>
                   <Separator/>
                   <MenuItem Header="Backup" Click="Actions_Backup_Click">
@@ -650,11 +650,6 @@
                      <MenuItem Header="SourceMod + MetaMod" Click="Tools_InstallSourcemodMetamod_Click">
                         <MenuItem.Icon>
                            <Image Source="/WindowsGSM;component/Images/Tools/SourceMod.ico" Width="23" Margin="3"/>
-                        </MenuItem.Icon>
-                     </MenuItem>
-                     <MenuItem Header="DayZSAL Mod Server" Click="Tools_InstallDayZSALModServer_Click">
-                        <MenuItem.Icon>
-                           <Image Source="/WindowsGSM;component/Images/Tools/DayZSAL.ico" Width="23" Margin="3"/>
                         </MenuItem.Icon>
                      </MenuItem>
                      <MenuItem Header="OxideMod" Click="Tools_InstallOxideMod_Click">

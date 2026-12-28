@@ -35,7 +35,7 @@ namespace WindowsGSM.GameServer
         public string StartPath = "bedrock_server.exe";
         public bool AllowsEmbedConsole = true;
         public int PortIncrements = 2;
-        public dynamic QueryMethod = null;
+        public dynamic QueryMethod = new Query.RakNet();
 
         public string Port = "19132";
         public string QueryPort = "19132";
@@ -132,26 +132,16 @@ namespace WindowsGSM.GameServer
 
         public async Task Stop(Process p)
         {
-            await Task.Run(() =>
-            {
-                if (p.StartInfo.RedirectStandardInput)
-                {
-                    p.StandardInput.WriteLine("stop");
-                }
-                else
-                {
-                    Functions.ServerConsole.SendMessageToMainWindow(p.MainWindowHandle, "stop");
-                }
-            });
+            await Task.Run(() => Functions.ServerStop.SendCommand(p, "stop"));
         }
 
         public async Task<Process> Install()
         {
             //EULA and Privacy Policy
-            MessageBoxResult result = System.Windows.MessageBox.Show("By continuing you are indicating your agreement to the Minecraft End User License Agreement and Privacy Policy.\nEULA: (https://minecraft.net/terms)\nPrivacy Policy: (https://go.microsoft.com/fwlink/?LinkId=521839)", "Agreement to the EULA", MessageBoxButton.YesNo, MessageBoxImage.Question);
-            if (result != MessageBoxResult.Yes)
+            if (!await Functions.UI.CreateYesNoPromptV1("Minecraft EULA",
+                "By continuing you confirm that you agree to the Minecraft EULA and the Microsoft Privacy Policy.\nhttps://www.minecraft.net/eula\nhttps://go.microsoft.com/fwlink/?LinkId=521839", "Agree", "Decline"))
             {
-                Error = "Disagree to the EULA and Privacy Policy";
+                Error = "Minecraft EULA was not accepted.";
                 return null;
             }
 
@@ -165,11 +155,11 @@ namespace WindowsGSM.GameServer
 
                     if (matches.Count <= 0)
                     {
-                        Error = "could not find BedrockServer versions";
+                        Error = "No Bedrock server found in the download list of minecraft.net.";
                         return null;
                     }
 
-                    string downloadUrl = matches[0].Value; //https://minecraft.azureedge.net/bin-win/bedrock-server-1.14.21.0.zip
+                    string downloadUrl = matches[0].Value; //https://www.minecraft.net/bedrockdedicatedserver/bin-win/bedrock-server-1.14.21.0.zip
                     string fileName = matches[0].Groups[1].Value; //bedrock-server-1.14.21.0.zip
                     string version = matches[0].Groups[2].Value; //1.14.21.0
 
@@ -183,9 +173,9 @@ namespace WindowsGSM.GameServer
                     File.WriteAllText(Functions.ServerPath.GetServersServerFiles(_serverData.ServerID, "MCBE-version.txt"), version);
                 }
             }
-            catch
+            catch (Exception e)
             {
-                //ignore
+                Error = e.Message;
             }
 
             return null;
@@ -205,11 +195,11 @@ namespace WindowsGSM.GameServer
 
                     if (matches.Count <= 0)
                     {
-                        Error = "Fail to get latest build from https://minecraft.azureedge.net";
+                        Error = "No Bedrock server found in the download list of minecraft.net.";
                         return null;
                     }
 
-                    string downloadUrl = matches[0].Value; //https://minecraft.azureedge.net/bin-win/bedrock-server-1.14.21.0.zip
+                    string downloadUrl = matches[0].Value; //https://www.minecraft.net/bedrockdedicatedserver/bin-win/bedrock-server-1.14.21.0.zip
                     string fileName = matches[0].Groups[1].Value; //bedrock-server-1.14.21.0.zip
                     string version = matches[0].Groups[2].Value; //1.14.21.0
 
@@ -293,7 +283,7 @@ namespace WindowsGSM.GameServer
 
         public bool IsImportValid(string path)
         {
-            Error = $"Invalid Path! Fail to find {StartPath}";
+            Error = $"The folder is missing {StartPath}";
             return File.Exists(Path.Combine(path, StartPath));
         }
 
@@ -306,7 +296,7 @@ namespace WindowsGSM.GameServer
             }
             else
             {
-                Error = $"Fail to get local build";
+                Error = $"Failed to get local build";
                 return string.Empty;
             }
         }
@@ -333,7 +323,7 @@ namespace WindowsGSM.GameServer
                 //ignore
             }
 
-            Error = $"Fail to get remote build";
+            Error = $"Failed to get remote build";
             return string.Empty;
         }
     }

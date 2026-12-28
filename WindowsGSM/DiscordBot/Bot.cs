@@ -1,4 +1,5 @@
 ﻿using Discord;
+using Discord.Net;
 using Discord.Rest;
 using Discord.WebSocket;
 using System;
@@ -17,6 +18,8 @@ namespace WindowsGSM.DiscordBot
         private CancellationTokenSource _cancellationTokenSource;
         private Interactions _interactions;
         private bool _profileSet;
+        private int _session; // Changes with every start and stop
+        private string _connectionProblem;
 
         public Bot()
         {
@@ -34,39 +37,92 @@ namespace WindowsGSM.DiscordBot
             UseInteractionSnowflakeDate = false
         };
 
-        /// <summary>Why the last start failed</summary>
-        public string StartError { get; private set; }
+        /// <summary>Called with the reason when the bot gives up, because Discord does not accept its token</summary>
+        public Action<string> GaveUp;
 
-        public async Task<bool> Start()
+        private const string BAD_TOKEN = "Discord does not accept the bot token.";
+
+        /// <summary>Starts connecting. Without a network the bot keeps trying until it is stopped.</summary>
+        public async Task Start()
+        {
+            // The setting in the Discord Developer Portal may have been changed since the last start
+            Connection.GatewayIntents |= GatewayIntents.MessageContent;
+            Interlocked.Increment(ref _session);
+            await Connect();
+        }
+
+        private async Task Connect()
         {
             // Always create a new client instance
             _client = new DiscordSocketClient(Connection);
             _client.Ready += On_Bot_Ready;
+            _client.Disconnected += On_Bot_Disconnected;
             _interactions = new Interactions(_client);
             _profileSet = false;
+            _connectionProblem = null;
+
+            // Listen Commands
+            new Commands(_client);
 
             try
             {
+                TokenUtils.ValidateToken(TokenType.Bot, Configs.GetBotToken());
                 await _client.LoginAsync(TokenType.Bot, Configs.GetBotToken());
                 await _client.StartAsync();
             }
             catch (Exception ex)
             {
-                // Without a connection the token may be fine
-                bool badToken = ex is ArgumentException || (ex as Discord.Net.HttpException)?.HttpCode == System.Net.HttpStatusCode.Unauthorized;
-                StartError = badToken ? "Bot Token is invalid." : ex.Message;
-                await _client.DisposeAsync();
-                return false;
+                await GiveUp(ex is ArgumentException ? BAD_TOKEN : ex.Message);
+            }
+        }
+
+        private async Task GiveUp(string reason)
+        {
+            await Stop();
+            GaveUp?.Invoke(reason);
+        }
+
+        private const int AuthenticationFailed = 4004;
+        private const int DisallowedIntents = 4014;
+
+        // Not in the event itself: the connection waits for it, and it can't be closed from inside
+        private Task On_Bot_Disconnected(Exception ex)
+        {
+            int session = _session;
+            int? closeCode = (ex as WebSocketClosedException ?? ex?.InnerException as WebSocketClosedException)?.CloseCode;
+            var refusal = ex as HttpException ?? ex?.InnerException as HttpException;
+
+            if (closeCode == AuthenticationFailed || refusal?.HttpCode == System.Net.HttpStatusCode.Unauthorized)
+            {
+                _ = Task.Run(() => session == _session ? GiveUp(BAD_TOKEN) : Task.CompletedTask);
+            }
+            else if (closeCode == DisallowedIntents && (Connection.GatewayIntents & GatewayIntents.MessageContent) != 0)
+            {
+                // Discord refuses the whole connection if the bot asks for something that is switched off in the Developer Portal.
+                // Without the content of messages the text commands don't work, but the slash commands do.
+                Connection.GatewayIntents &= ~GatewayIntents.MessageContent;
+                Log("\"Message Content Intent\" is off, so only slash commands work. To use text commands as well, turn it on in the Discord Developer Portal under Bot and restart the bot.");
+                _ = Task.Run(async () =>
+                {
+                    await Disconnect();
+                    if (session == _session) { await Connect(); } // Not if it was switched off in the meantime
+                });
+            }
+            else if (ex != null && !(ex is GatewayReconnectException) && _connectionProblem == null)
+            {
+                // Once per problem, the client tries again by itself
+                _connectionProblem = (ex.InnerException ?? ex).Message;
+                Log($"No connection to Discord, the bot keeps trying. Reason: {_connectionProblem}");
             }
 
-            // Listen Commands
-            new Commands(_client);
-
-            return true;
+            return Task.CompletedTask;
         }
 
         private async Task On_Bot_Ready()
         {
+            if (!_profileSet || _connectionProblem != null) { Log($"Discord Bot connected as {_client.CurrentUser.Username}."); }
+            _connectionProblem = null;
+
             try
             {
                 await _interactions.Register();
@@ -156,7 +212,13 @@ namespace WindowsGSM.DiscordBot
             }
         }
 
-        public async Task Stop()
+        public Task Stop()
+        {
+            Interlocked.Increment(ref _session);
+            return Disconnect();
+        }
+
+        private async Task Disconnect()
         {
             if (_client != null)
             {
@@ -170,6 +232,7 @@ namespace WindowsGSM.DiscordBot
                 }
 
                 _client.Ready -= On_Bot_Ready;
+                _client.Disconnected -= On_Bot_Disconnected;
 
                 try
                 {

@@ -56,6 +56,9 @@ namespace WindowsGSM
         [DllImport("user32.dll")]
         private static extern bool IsWindow(IntPtr hWnd);
 
+        [DllImport("user32.dll")]
+        private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
+
         private static class RegistryKeyName
         {
             public const string HardWareAcceleration = "HardWareAcceleration";
@@ -224,20 +227,20 @@ namespace WindowsGSM
 
             e.Cancel = true;
 
+            var dialog = await this.GetCurrentDialogAsync<BaseMetroDialog>();
+            if (dialog != null && (ShowDialogsOverTitleBar || !dialog.DialogSettings.OwnerCanCloseWithDialog))
+            {
+                return;
+            }
+
             var servers = ServerGrid.Items.Cast<ServerTable>().ToList();
             if (_closing)
             {
                 string waiting = string.Join("\n", servers.Where(s => GetServerMetadata(s.ID).ServerStatus != ServerStatus.Stopped).Select(s => $"{s.Name} ({s.Status})"));
-                if (MessageBox.Show(this, string.Format(CLOSE_NOW_TEXT, waiting), CLOSE_NOW_TITLE, MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes)
+                if (await Ask(CLOSE_NOW_TITLE, string.Format(CLOSE_NOW_TEXT, waiting), "Close now", "Keep waiting", true))
                 {
                     await CloseNow();
                 }
-                return;
-            }
-
-            var dialog = await this.GetCurrentDialogAsync<BaseMetroDialog>();
-            if (dialog != null && (ShowDialogsOverTitleBar || !dialog.DialogSettings.OwnerCanCloseWithDialog))
-            {
                 return;
             }
 
@@ -245,7 +248,7 @@ namespace WindowsGSM
             if (busy.Count > 0)
             {
                 string names = string.Join("\n", busy.Select(s => $"{s.Name} ({s.Status})"));
-                if (MessageBox.Show(this, string.Format(CLOSE_BUSY_TEXT, names), CLOSE_BUSY_TITLE, MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
+                if (!await Ask(CLOSE_BUSY_TITLE, string.Format(CLOSE_BUSY_TEXT, names), "Close anyway", "Keep open", true))
                 {
                     return;
                 }
@@ -255,7 +258,7 @@ namespace WindowsGSM
             if (running > 0)
             {
                 string message = running == 1 ? CLOSE_RUNNING_ONE_TEXT : string.Format(CLOSE_RUNNING_TEXT, running);
-                if (MessageBox.Show(this, message, CLOSE_RUNNING_TITLE, MessageBoxButton.OKCancel, MessageBoxImage.Warning) == MessageBoxResult.Cancel)
+                if (!await Ask(CLOSE_RUNNING_TITLE, message, "Stop and close", "Cancel"))
                 {
                     return;
                 }
@@ -272,6 +275,21 @@ namespace WindowsGSM
             while (ServerGrid.Items.Cast<ServerTable>().Any(s => GetServerMetadata(s.ID).ServerStatus != ServerStatus.Stopped && !busy.Contains(s)));
 
             await CloseNow();
+        }
+
+        /// <summary>
+        /// A question with buttons that say what they do. The message boxes of Windows put "Ja" and "Nein" under an English question.
+        /// </summary>
+        /// <param name="careful">Enter answers with no</param>
+        private async Task<bool> Ask(string title, string text, string yes, string no, bool careful = false)
+        {
+            var settings = new MetroDialogSettings
+            {
+                AffirmativeButtonText = yes,
+                NegativeButtonText = no,
+                DefaultButtonFocus = careful ? MessageDialogResult.Negative : MessageDialogResult.Affirmative
+            };
+            return await this.ShowMessageAsync(title, text, MessageDialogStyle.AffirmativeAndNegative, settings) == MessageDialogResult.Affirmative;
         }
 
         private static bool IsWorkingOnFiles(ServerStatus status)
@@ -503,6 +521,9 @@ namespace WindowsGSM
             LoadPlugins(shouldAwait: false).GetAwaiter().GetResult();
             AddGamesToComboBox();
 
+            ServerConfig.SaveFailed = (serverId, error) => Dispatcher.Invoke(() => Log(serverId, error));
+            _ = Task.Run(() => DirectoryManagement.DeleteLeftovers(Path.Combine(WGSM_PATH, "servers")));
+
             LoadServerTable();
 
             if (ServerGrid.Items.Count > 0)
@@ -512,6 +533,9 @@ namespace WindowsGSM
 
             foreach (var server in ServerGrid.Items.Cast<ServerTable>().ToList())
             {
+                var lastState = ServerCache.GetState(server.ID);
+                if (lastState == ServerCache.State.Crashed) { SetServerStatus(server, "Crashed"); }
+
                 int pid = ServerCache.GetPID(server.ID);
                 if (pid != -1)
                 {
@@ -520,13 +544,13 @@ namespace WindowsGSM
                     {
                         p = Process.GetProcessById(pid);
                     }
-                    catch
+                    catch (ArgumentException)
                     {
-                        continue;
+                        // No such process
                     }
 
                     string pName = ServerCache.GetProcessName(server.ID);
-                    if (!string.IsNullOrWhiteSpace(pName) && p.ProcessName == pName)
+                    if (p != null && !string.IsNullOrWhiteSpace(pName) && p.ProcessName == pName)
                     {
                         _serverMetadata[int.Parse(server.ID)].Process = p;
                         _serverMetadata[int.Parse(server.ID)].PickedUp = true;
@@ -534,20 +558,19 @@ namespace WindowsGSM
                         _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Started;
                         SetServerStatus(server, "Started");
 
-                        /*// Get Console process - untested
-                        Process console = GetConsoleProcess(pid);
-                        if (console != null)
-                        {
-                            ReadConsoleOutput(server.ID, console);
-                        }
-                        */
-
                         _serverMetadata[int.Parse(server.ID)].MainWindow = ServerCache.GetWindowsIntPtr(server.ID);
                         p.Exited += (sender, e) => OnGameServerExited(server, p);
+                        ResumeConsole(server, p);
 
                         StartAutoUpdateCheck(server);
                         StartRestartCrontabCheck(server);
                         StartQuery(server);
+                    }
+                    else if (lastState == ServerCache.State.Running)
+                    {
+                        // Nobody saw how it ended: a crash, a shutdown by the game itself or a restart of the computer
+                        SetServerStatus(server, "Stopped");
+                        Log(server.ID, "[NOTICE] The server was running when WindowsGSM was last open. It has ended since then.");
                     }
                 }
             }
@@ -569,43 +592,24 @@ namespace WindowsGSM
             StartAutpIpUpdate();
         }
 
-        private Process GetConsoleProcess(int processId)
+        /// <summary>
+        /// Some games write their console into a file. For them the output goes on after WindowsGSM was restarted,
+        /// and commands reach the console window.
+        /// </summary>
+        private void ResumeConsole(ServerTable server, Process p)
         {
             try
             {
-                ManagementObjectSearcher mos = new ManagementObjectSearcher($"Select * From Win32_Process Where ParentProcessID={processId}");
-                foreach (ManagementObject mo in mos.Get())
+                var config = new ServerConfig(server.ID);
+                if (config.EmbedConsole && GameServer.Data.Class.Get(server.Game, config, PluginsList) is IConsoleResume game && game.ResumeConsole(p))
                 {
-                    Process p = Process.GetProcessById(Convert.ToInt32(mo["ProcessID"]));
-                    if (Equals(p, "conhost"))
-                    {
-                        return p;
-                    }
+                    _serverMetadata[int.Parse(server.ID)].PickedUp = false;
                 }
             }
-            catch
+            catch (Exception e)
             {
-                // ignore
+                Log(server.ID, $"[NOTICE] The console output could not be continued. {e.Message}");
             }
-
-            return null;
-        }
-
-        // Read console redirect output - not tested
-        private async void ReadConsoleOutput(string serverId, Process p)
-        {
-            await Task.Run(() =>
-            {
-                var reader = p.StandardOutput;
-                while (!reader.EndOfStream)
-                {
-                    string line = reader.ReadLine();
-                    System.Windows.Application.Current?.Dispatcher.Invoke(() =>
-                    {
-                        GetServerMetadata(serverId).ServerConsole.Add(line);
-                    });
-                }
-            });
         }
 
         public void AddGamesToComboBox()
@@ -1778,8 +1782,8 @@ namespace WindowsGSM
 
             if (GetServerMetadata(server.ID).ServerStatus != ServerStatus.Stopped) { return; }
 
-            MessageBoxResult result = MessageBox.Show("Delete this server?\nIts files are deleted for good.", "Delete server", MessageBoxButton.YesNo, MessageBoxImage.Question);
-            if (result != MessageBoxResult.Yes) { return; }
+            if (!await Ask("Delete server", $"Delete {server.Name}?\nIts files are deleted for good.", "Delete", "Cancel", true)) { return; }
+            if (GetServerMetadata(server.ID).ServerStatus != ServerStatus.Stopped) { return; }
 
             await GameServer_Delete(server);
         }
@@ -1926,7 +1930,7 @@ namespace WindowsGSM
                     Process stopping = GetServerMetadata(server.ID).StoppingProcess;
                     if (stopping != null)
                     {
-                        Log(server.ID, "Actions: Kill");
+                        Log(server.ID, "Action: Kill process");
                         _serverMetadata[int.Parse(server.ID)].StoppingProcess = null;
                         ServerStop.Kill(stopping);
                         break;
@@ -1935,7 +1939,7 @@ namespace WindowsGSM
                     Process p = GetServerMetadata(server.ID).Process;
                     if (!ServerStop.HasExited(p))
                     {
-                        Log(server.ID, "Actions: Kill");
+                        Log(server.ID, "Action: Kill process");
                         ServerStop.Kill(p);
 
                         _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Stopped;
@@ -2021,8 +2025,7 @@ namespace WindowsGSM
 
             if (GetServerMetadata(server.ID).ServerStatus != ServerStatus.Stopped) { return; }
 
-            MessageBoxResult result = System.Windows.MessageBox.Show("Update this server now?", "Update", MessageBoxButton.YesNo, MessageBoxImage.Question);
-            if (result != MessageBoxResult.Yes) { return; }
+            if (!await Ask("Update", $"Update {server.Name} now?", "Update", "Cancel")) { return; }
 
             await GameServer_Update(server);
         }
@@ -2034,8 +2037,7 @@ namespace WindowsGSM
 
             if (GetServerMetadata(server.ID).ServerStatus != ServerStatus.Stopped) { return; }
 
-            MessageBoxResult result = System.Windows.MessageBox.Show("Check all server files and repair them? This can take a while.", "Update Validate", MessageBoxButton.YesNo, MessageBoxImage.Question);
-            if (result != MessageBoxResult.Yes) { return; }
+            if (!await Ask("Check and repair files", $"Check all files of {server.Name} and repair them? This can take a while.", "Check and repair", "Cancel")) { return; }
 
             await GameServer_Update(server, notes: " | Validate", validate: true);
         }
@@ -2047,8 +2049,7 @@ namespace WindowsGSM
 
             if (GetServerMetadata(server.ID).ServerStatus != ServerStatus.Stopped) { return; }
 
-            MessageBoxResult result = System.Windows.MessageBox.Show("Back up this server now?", "Backup", MessageBoxButton.YesNo, MessageBoxImage.Question);
-            if (result != MessageBoxResult.Yes) { return; }
+            if (!await Ask("Backup", $"Back up {server.Name} now?", "Back up", "Cancel")) { return; }
 
             await GameServer_Backup(server);
         }
@@ -2089,8 +2090,8 @@ namespace WindowsGSM
             if (listbox_RestoreBackup.SelectedIndex >= 0)
             {
                 string backup = listbox_RestoreBackup.SelectedItem.ToString();
-                MessageBoxResult result = MessageBox.Show($"Restore this backup?\n\n{backup}\n\nThe files and folders of {server.Name} that are in this backup are replaced with their state from the backup. Files created or changed after the backup are lost.", "Restore backup", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
-                if (result != MessageBoxResult.Yes) { return; }
+                if (!await Ask("Restore backup", $"Restore this backup?\n\n{backup}\n\nThe files and folders of {server.Name} that are in this backup are replaced with their state from the backup. Files created or changed after the backup are lost.", "Restore", "Cancel", true)) { return; }
+                if (GetServerMetadata(server.ID).ServerStatus != ServerStatus.Stopped) { return; }
 
                 MahAppFlyout_RestoreBackup.IsOpen = false;
                 await GameServer_RestoreBackup(server, backup);
@@ -2226,7 +2227,7 @@ namespace WindowsGSM
             if (gameServer == null)
             {
                 _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Stopped;
-                Log(server.ID, "Server: Fail to start");
+                Log(server.ID, "Server: Failed to start");
                 Log(server.ID, "[ERROR] " + $"The plugin for {server.Game} is missing or failed to load. Check it under Plugins.");
                 SetServerStatus(server, "Stopped");
                 return null;
@@ -2240,7 +2241,7 @@ namespace WindowsGSM
                 && !GetServerMetadata(server.ID).AutoFirewall)
             {
                 _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Stopped;
-                Log(server.ID, "Server: Fail to start | Automatic firewall rule could not be removed");
+                Log(server.ID, "Server: Failed to start | Automatic firewall rule could not be removed");
                 SetServerStatus(server, "Stopped");
                 return null;
             }
@@ -2259,11 +2260,11 @@ namespace WindowsGSM
                 startError = e.Message;
             }
 
-            //Fail to start
+            //Failed to start
             if (p == null)
             {
                 _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Stopped;
-                Log(server.ID, "Server: Fail to start");
+                Log(server.ID, "Server: Failed to start");
                 Log(server.ID, "[ERROR] " + (startError ?? (string)gameServer.Error));
                 SetServerStatus(server, "Stopped");
 
@@ -2283,7 +2284,7 @@ namespace WindowsGSM
                 _serverMetadata[int.Parse(server.ID)].Process = null;
 
                 _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Stopped;
-                Log(server.ID, "Server: Fail to start");
+                Log(server.ID, "Server: Failed to start");
                 Log(server.ID, "[ERROR] Exit Code: " + p.ExitCode.ToString());
                 SetServerStatus(server, "Stopped");
 
@@ -2307,7 +2308,7 @@ namespace WindowsGSM
             }
             catch (Exception e)
             {
-                Log(server.ID, $"[NOTICE] Fail to set affinity. ({e.Message})");
+                Log(server.ID, $"[NOTICE] Failed to set affinity. ({e.Message})");
             }
 
             // Save Cache
@@ -2358,6 +2359,30 @@ namespace WindowsGSM
             metadata.CrashGuard.ReportCrash(DateTime.UtcNow - metadata.StartedAt);
         }
 
+        /// <summary>
+        /// Most games get their stop command typed into their console window, and Windows only finds visible windows.
+        /// When WindowsGSM was restarted while the console was hidden, the command went nowhere and the server was ended
+        /// after its time limit. Minimized is visible enough.
+        /// </summary>
+        private static void MakeWindowFindable(Process p, IntPtr window)
+        {
+            try
+            {
+                if (p.HasExited || p.MainWindowHandle != IntPtr.Zero) { return; }
+                if (window == IntPtr.Zero || !IsWindow(window)) { return; }
+
+                // The stored handle could belong to another program by now
+                GetWindowThreadProcessId(window, out uint owner);
+                if (owner != (uint)p.Id) { return; }
+
+                ShowWindow(window, WindowShowStyle.ShowMinNoActivate);
+                p.Refresh();
+                _ = p.MainWindowHandle; // Looks for the window now and keeps the result
+            }
+            catch (InvalidOperationException) { }
+            catch (System.ComponentModel.Win32Exception) { }
+        }
+
         /// <param name="afterHang">The server hangs. That counts like a crash, so the row of crashes goes on.</param>
         public async Task<bool> Server_BeginStop(ServerTable server, Process p, bool afterHang = false)
         {
@@ -2365,6 +2390,7 @@ namespace WindowsGSM
             if (!afterHang) { _serverMetadata[serverId].CrashGuard.Reset(); }
             _serverMetadata[serverId].Process = null;
             _serverMetadata[serverId].StoppingProcess = p;
+            MakeWindowFindable(p, _serverMetadata[serverId].MainWindow);
 
             // Pass the server's config: the game classes need it to find their log and RCON settings
             var serverConfig = new ServerConfig(server.ID);
@@ -2523,7 +2549,7 @@ namespace WindowsGSM
 
             if (error != string.Empty)
             {
-                Log(server.ID, "Server: Fail to start");
+                Log(server.ID, "Server: Failed to start");
                 Log(server.ID, "[ERROR]" + error);
 
                 return;
@@ -2555,7 +2581,7 @@ namespace WindowsGSM
             if (gameServer == null)
             {
                 _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Stopped;
-                Log(server.ID, "Server: Fail to start");
+                Log(server.ID, "Server: Failed to start");
                 SetServerStatus(server, "Stopped");
                 return;
             }
@@ -2682,19 +2708,19 @@ namespace WindowsGSM
                     }
                     else
                     {
-                        Log(server.ID, "Server: Fail to update");
+                        Log(server.ID, "Server: Failed to update");
                         Log(server.ID, "[ERROR] " + updateError);
                     }
                 }
                 else
                 {
-                    Log(server.ID, "Server: Fail to update");
+                    Log(server.ID, "Server: Failed to update");
                     Log(server.ID, "[ERROR] " + gameServer.Error);
                 }
             }
             catch (Exception e)
             {
-                Log(server.ID, "Server: Fail to update");
+                Log(server.ID, "Server: Failed to update");
                 Log(server.ID, "[ERROR] " + e.Message);
             }
 
@@ -2732,7 +2758,7 @@ namespace WindowsGSM
             }
 
             result.Notices.ForEach(notice => Log(server.ID, "[NOTICE] " + notice));
-            Log(server.ID, result.Success ? "Server: Backed up" : "Server: Fail to back up");
+            Log(server.ID, result.Success ? "Server: Backed up" : "Server: Failed to back up");
             if (!result.Success) { Log(server.ID, "[ERROR] " + result.Error); }
 
             _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Stopped;
@@ -2768,7 +2794,7 @@ namespace WindowsGSM
             }
 
             result.Notices.ForEach(notice => Log(server.ID, "[NOTICE] " + notice));
-            Log(server.ID, result.Success ? "Server: Restored" : "Server: Fail to restore backup");
+            Log(server.ID, result.Success ? "Server: Restored" : "Server: Failed to restore backup");
             if (!result.Success) { Log(server.ID, "[ERROR] " + result.Error); }
 
             _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Stopped;
@@ -2788,19 +2814,10 @@ namespace WindowsGSM
             Log(server.ID, "Action: Delete");
             SetServerStatus(server, "Deleting");
 
-            //Remove firewall rule
-            var firewall = new WindowsFirewall(null, ServerPath.GetServers(server.ID));
-            firewall.RemoveRuleEx();
+            var portRules = new List<ServerFirewall.PortRule>();
             try
             {
-                foreach (var rule in ServerFirewall.GetPortRules(new ServerConfig(server.ID), false))
-                {
-                    var portFirewall = new WindowsFirewall(rule.Name, string.Empty);
-                    if (!await portFirewall.SetPortEnabled(rule, false))
-                    {
-                        Log(server.ID, $"[ERROR] {portFirewall.Error}");
-                    }
-                }
+                portRules = ServerFirewall.GetPortRules(new ServerConfig(server.ID), false).ToList();
             }
             catch (Exception ex)
             {
@@ -2813,40 +2830,32 @@ namespace WindowsGSM
             await Task.Delay(1000);
 
             string serverPath = ServerPath.GetServers(server.ID);
-
-            await Task.Run(() =>
-            {
-                try
-                {
-                    if (Directory.Exists(serverPath))
-                    {
-                        Directory.Delete(serverPath, true);
-                    }
-                }
-                catch
-                {
-
-                }
-            });
-
-            await Task.Delay(1000);
-
+            string error = await Task.Run(() => DirectoryManagement.DeleteCompletely(serverPath));
             if (Directory.Exists(serverPath))
             {
-                string wgsmCfgPath = ServerPath.GetServersConfigs(server.ID, "WindowsGSM.cfg");
-                if (File.Exists(wgsmCfgPath))
+                Log(server.ID, "Server: Failed to delete");
+                Log(server.ID, $"[ERROR] Nothing was deleted, because a program still uses a file or folder of this server. Close it and try again. Details: {error}");
+
+                _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Stopped;
+                SetServerStatus(server, "Stopped");
+                return false;
+            }
+
+            if (error != null) { Log(server.ID, $"[NOTICE] Some files could not be deleted yet. WindowsGSM tries again at its next start. Details: {error}"); }
+
+            //Remove firewall rule
+            var firewall = new WindowsFirewall(null, serverPath);
+            firewall.RemoveRuleEx();
+            foreach (var rule in portRules)
+            {
+                var portFirewall = new WindowsFirewall(rule.Name, string.Empty);
+                if (!await portFirewall.SetPortEnabled(rule, false))
                 {
-                    Log(server.ID, "Server: Fail to delete server");
-                    Log(server.ID, "[ERROR] Directory is not accessible");
-
-                    _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Stopped;
-                    SetServerStatus(server, "Stopped");
-
-                    return false;
+                    Log(server.ID, $"[ERROR] {portFirewall.Error}");
                 }
             }
 
-            Log(server.ID, "Server: Deleted server");
+            Log(server.ID, "Server: Deleted");
 
             _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Stopped;
             SetServerStatus(server, "Stopped");
@@ -3055,7 +3064,7 @@ namespace WindowsGSM
                         }
                         else
                         {
-                            Log(server.ID, "Server: Fail to update");
+                            Log(server.ID, "Server: Failed to update");
                             Log(server.ID, "[ERROR] " + updateError);
                         }
 
@@ -3080,11 +3089,11 @@ namespace WindowsGSM
                 }
                 else if (string.IsNullOrWhiteSpace(localVersion))
                 {
-                    Log(server.ID, $"[NOTICE] Fail to get local build.");
+                    Log(server.ID, $"[NOTICE] Failed to get local build.");
                 }
                 else if (string.IsNullOrWhiteSpace(remoteVersion))
                 {
-                    Log(server.ID, $"[NOTICE] Fail to get remote build.");
+                    Log(server.ID, $"[NOTICE] Failed to get remote build.");
                 }
             }
         }
@@ -3160,7 +3169,7 @@ namespace WindowsGSM
                     if (query is QueryTemplate templateQuery)
                     {
                         var playerData = await templateQuery.GetPlayersData();
-                        if (playerData != null && playerData.Count != 0)
+                        if (playerData != null) // Empty when the last player has left
                         {
                             server.PlayerList = playerData;
                         }
@@ -3292,6 +3301,13 @@ namespace WindowsGSM
                 server.PID = string.Empty;
             }
             _serverMetadata[int.Parse(server.ID)].Crashed = status == "Crashed";
+            switch (status)
+            {
+                case "Started": ServerCache.SaveState(server.ID, ServerCache.State.Running); break;
+                case "Stopped": ServerCache.SaveState(server.ID, ServerCache.State.Stopped); break;
+                case "Crashed": ServerCache.SaveState(server.ID, ServerCache.State.Crashed); break;
+                case "Stopping": ServerCache.SaveState(server.ID, ServerCache.State.Unknown); break; // How it ends is not known yet
+            }
             _serverMetadata[int.Parse(server.ID)].NotResponding = status == "Not responding";
 
             if (server.Status != "Started" && server.Maxplayers != null && server.Maxplayers.Contains('/'))
@@ -3638,26 +3654,12 @@ namespace WindowsGSM
 
         private void SetStartOnBoot(bool enable)
         {
-            string taskName = "WindowsGSM";
-            string wgsmPath = Process.GetCurrentProcess().MainModule.FileName;
-
-            Process schtasks = new Process
-            {
-                StartInfo =
-                {
-                    FileName = "schtasks",
-                    Arguments = enable ? $"/create /tn {taskName} /tr \"{wgsmPath}\" /sc onlogon /delay 0000:10 /rl HIGHEST /f" : $"/delete /tn {taskName} /f",
-                    CreateNoWindow = true,
-                    UseShellExecute = false
-                }
-            };
             try
             {
-                schtasks.Start();
+                Autostart.Set(enable, Process.GetCurrentProcess().MainModule.FileName);
             }
             catch (Exception e)
             {
-                // Antivirus software can block schtasks. WindowsGSM keeps running.
                 Log("System", $"[ERROR] Could not {(enable ? "create" : "remove")} the scheduled task for Start with Windows: {e.Message}");
             }
         }
@@ -3769,7 +3771,7 @@ namespace WindowsGSM
             string publicIP = GetPublicIP();
             if (publicIP == null)
             {
-                Log(row.ID, "Fail to check. Reason: Fail to get the public ip.");
+                Log(row.ID, "Failed to check. Reason: Failed to get the public ip.");
                 return;
             }
 
@@ -3786,128 +3788,55 @@ namespace WindowsGSM
 
         private async void Tool_InstallAMXModXMetamodP_Click(object sender, RoutedEventArgs e)
         {
-            var server = (ServerTable)ServerGrid.SelectedItem;
-            if (server == null) { return; }
-
-            bool? existed = InstallAddons.IsAMXModXAndMetaModPExists(server);
-            if (existed == null)
-            {
-                await this.ShowMessageAsync("Install AMX Mod X and MetaMod-P", $"{server.Game} does not support this addon. (Server {server.ID})");
-                return;
-            }
-
-            if (existed == true)
-            {
-                await this.ShowMessageAsync("Install AMX Mod X and MetaMod-P", $"Already installed on server {server.ID}.");
-                return;
-            }
-
-            var result = await this.ShowMessageAsync("Install AMX Mod X and MetaMod-P", $"Install it on server {server.ID}?", MessageDialogStyle.AffirmativeAndNegative);
-            if (result == MessageDialogResult.Affirmative)
-            {
-                ProgressDialogController controller = await this.ShowProgressAsync("Installing...", "Please wait...");
-                controller.SetIndeterminate();
-                bool installed = await InstallAddons.AMXModXAndMetaModP(server);
-                await controller.CloseAsync();
-
-                string message = installed ? $"Installed" : $"Install failed";
-                await this.ShowMessageAsync("Install AMX Mod X and MetaMod-P", $"{message} on server {server.ID}.");
-            }
+            await InstallAddon("Install AMX Mod X and MetaMod-P", InstallAddons.IsAMXModXAndMetaModPExists, InstallAddons.AMXModXAndMetaModP);
         }
 
         private async void Tools_InstallSourcemodMetamod_Click(object sender, RoutedEventArgs e)
         {
-            var server = (ServerTable)ServerGrid.SelectedItem;
-            if (server == null) { return; }
-
-            bool? existed = InstallAddons.IsSourceModAndMetaModExists(server);
-            if (existed == null)
-            {
-                await this.ShowMessageAsync("Install SourceMod and MetaMod", $"{server.Game} does not support this addon. (Server {server.ID})");
-                return;
-            }
-
-            if (existed == true)
-            {
-                await this.ShowMessageAsync("Install SourceMod and MetaMod", $"Already installed on server {server.ID}.");
-                return;
-            }
-
-            var result = await this.ShowMessageAsync("Install SourceMod and MetaMod", $"Install it on server {server.ID}?", MessageDialogStyle.AffirmativeAndNegative);
-            if (result == MessageDialogResult.Affirmative)
-            {
-                var controller = await this.ShowProgressAsync("Installing...", "Please wait...");
-                controller.SetIndeterminate();
-                bool installed = await InstallAddons.SourceModAndMetaMod(server);
-                await controller.CloseAsync();
-
-                var message = installed ? $"Installed" : $"Install failed";
-                await this.ShowMessageAsync("Install SourceMod and MetaMod", $"{message} on server {server.ID}.");
-            }
-        }
-
-        private async void Tools_InstallDayZSALModServer_Click(object sender, RoutedEventArgs e)
-        {
-            var server = (ServerTable)ServerGrid.SelectedItem;
-            if (server == null) { return; }
-
-            bool? existed = InstallAddons.IsDayZSALModServerExists(server);
-            if (existed == null)
-            {
-                await this.ShowMessageAsync("Install DayZSAL Mod Server", $"{server.Game} does not support this addon. (Server {server.ID})");
-                return;
-            }
-
-            if (existed == true)
-            {
-                await this.ShowMessageAsync("Install DayZSAL Mod Server", $"Already installed on server {server.ID}.");
-                return;
-            }
-
-            var result = await this.ShowMessageAsync("Install DayZSAL Mod Server", $"Install it on server {server.ID}?", MessageDialogStyle.AffirmativeAndNegative);
-            if (result == MessageDialogResult.Affirmative)
-            {
-                ProgressDialogController controller = await this.ShowProgressAsync("Installing...", "Please wait...");
-                controller.SetIndeterminate();
-                bool installed = await InstallAddons.DayZSALModServer(server);
-                await controller.CloseAsync();
-
-                string message = installed ? $"Installed" : $"Install failed";
-                await this.ShowMessageAsync("Install DayZSAL Mod Server", $"{message} on server {server.ID}.");
-            }
+            await InstallAddon("Install SourceMod and MetaMod", InstallAddons.IsSourceModAndMetaModExists, InstallAddons.SourceModAndMetaMod);
         }
 
         private async void Tools_InstallOxideMod_Click(object sender, RoutedEventArgs e)
         {
+            await InstallAddon("Install OxideMod", InstallAddons.IsOxideModExists, InstallAddons.OxideMod);
+        }
+
+        /// <param name="exists">null if the game does not support the addon</param>
+        private async Task InstallAddon(string title, Func<ServerTable, bool?> exists, Func<ServerTable, Task> install)
+        {
             var server = (ServerTable)ServerGrid.SelectedItem;
             if (server == null) { return; }
 
-            string messageTitle = "Install OxideMod";
-
-            bool? existed = InstallAddons.IsOxideModExists(server);
-            if (existed == null)
+            bool? existed = exists(server);
+            if (existed != false)
             {
-                await this.ShowMessageAsync(messageTitle, $"{server.Game} does not support this addon. (Server {server.ID})");
+                await this.ShowMessageAsync(title, existed == true ? $"Already installed on {server.Name}." : $"{server.Game} does not support this addon.");
                 return;
             }
 
-            if (existed == true)
+            if (GetServerMetadata(server.ID).ServerStatus != ServerStatus.Stopped)
             {
-                await this.ShowMessageAsync(messageTitle, $"Already installed on server {server.ID}.");
+                await this.ShowMessageAsync(title, $"Stop {server.Name} first.");
                 return;
             }
 
-            var result = await this.ShowMessageAsync(messageTitle, $"Install it on server {server.ID}?", MessageDialogStyle.AffirmativeAndNegative);
-            if (result == MessageDialogResult.Affirmative)
-            {
-                ProgressDialogController controller = await this.ShowProgressAsync("Installing...", "Please wait...");
-                controller.SetIndeterminate();
-                bool installed = await InstallAddons.OxideMod(server);
-                await controller.CloseAsync();
+            if (!await Ask(title, $"Install it on {server.Name}?", "Install", "Cancel")) { return; }
 
-                string message = installed ? $"Installed" : $"Install failed";
-                await this.ShowMessageAsync(messageTitle, $"{message} on server {server.ID}.");
+            ProgressDialogController controller = await this.ShowProgressAsync("Installing...", "Please wait...");
+            controller.SetIndeterminate();
+            string message;
+            try
+            {
+                await install(server);
+                message = $"Installed on {server.Name}.";
             }
+            catch (Exception ex)
+            {
+                message = $"The addon could not be installed on {server.Name}.\n\nDetails: {ex.Message}";
+            }
+
+            await controller.CloseAsync();
+            await this.ShowMessageAsync(title, message);
         }
         #endregion
 
@@ -4148,14 +4077,9 @@ namespace WindowsGSM
             bool enabled = switch_autofirewall.IsOn;
             if (metadata.AutoFirewall == enabled) { return; }
 
-            try
-            {
-                ServerConfig.SetSetting(server.ID, ServerConfig.SettingName.AutoFirewall, enabled ? "1" : "0");
-            }
-            catch (Exception ex)
+            if (!ServerConfig.SetSetting(server.ID, ServerConfig.SettingName.AutoFirewall, enabled ? "1" : "0"))
             {
                 switch_autofirewall.IsOn = metadata.AutoFirewall;
-                Log(server.ID, $"[ERROR] Firewall rules: {ex.Message}");
                 await this.ShowMessageAsync("Firewall rules", "The setting could not be saved. Check the server configuration file permissions.");
                 return;
             }
@@ -4304,20 +4228,28 @@ namespace WindowsGSM
         {
             if (!switch_DiscordBot.IsEnabled) { return; }
 
+            switch_DiscordBot.IsEnabled = false;
+            button_DiscordBotInvite.IsEnabled = switch_DiscordBot.IsOn;
             if (switch_DiscordBot.IsOn)
             {
-                switch_DiscordBot.IsEnabled = false;
-                button_DiscordBotInvite.IsEnabled = switch_DiscordBot.IsOn = await g_DiscordBot.Start();
-                DiscordBotLog("Discord Bot " + (switch_DiscordBot.IsOn ? "started." : $"failed to start. Reason: {g_DiscordBot.StartError}"));
-                switch_DiscordBot.IsEnabled = true;
+                g_DiscordBot.GaveUp = reason => Dispatcher.Invoke(() =>
+                {
+                    DiscordBotLog($"Discord Bot stopped. Reason: {reason}");
+                    bool enabled = switch_DiscordBot.IsEnabled;
+                    switch_DiscordBot.IsEnabled = false; // It is already stopped
+                    switch_DiscordBot.IsOn = button_DiscordBotInvite.IsEnabled = false;
+                    switch_DiscordBot.IsEnabled = enabled;
+                });
+                DiscordBotLog("Discord Bot is connecting.");
+                await g_DiscordBot.Start();
             }
             else
             {
-                button_DiscordBotInvite.IsEnabled = switch_DiscordBot.IsEnabled = false;
                 await g_DiscordBot.Stop();
                 DiscordBotLog("Discord Bot stopped.");
-                switch_DiscordBot.IsEnabled = true;
             }
+
+            switch_DiscordBot.IsEnabled = true;
         }
 
         private void Button_DiscordBotPrefixEdit_Click(object sender, RoutedEventArgs e)
@@ -4395,16 +4327,34 @@ namespace WindowsGSM
                 AffirmativeButtonText = "Add"
             };
 
-            string newAdminID = await this.ShowInputAsync("Add admin", "Enter the Discord user ID of the admin.\n\nEnter 0 to give default permissions to everyone who can write in the bot channel.", settings);
-            if (newAdminID == null) { return; } //If pressed cancel
+            string newAdminID = (await this.ShowInputAsync("Add admin", "Enter the Discord user ID of the admin. In the next step you choose the servers.\n\nEnter 0 to give permissions to everyone who can write in the bot channel.", settings))?.Trim();
+            if (string.IsNullOrEmpty(newAdminID)) { return; } //If pressed cancel
 
+            if (!newAdminID.All(char.IsAsciiDigit))
+            {
+                await this.ShowMessageAsync("Add admin", "A Discord user ID consists of digits only. In Discord, turn on Developer Mode, right-click the user and choose \"Copy User ID\".");
+                return;
+            }
+
+            // A new admin controls no server until some are entered here
             var adminList = DiscordBot.Configs.GetBotAdminList();
-            adminList.Add((newAdminID, "0"));
-            DiscordBot.Configs.SetBotAdminList(adminList);
-            Refresh_DiscordBotAdminList(listBox_DiscordBotAdminList.SelectedIndex);
+            int index = adminList.FindIndex(admin => admin.Item1 == newAdminID);
+            if (index < 0)
+            {
+                adminList.Add((newAdminID, string.Empty));
+                DiscordBot.Configs.SetBotAdminList(adminList);
+                index = adminList.Count - 1;
+            }
+            Refresh_DiscordBotAdminList(index);
+            await EditAdminServers();
         }
 
         private async void Button_DiscordBotEditServerID_Click(object sender, RoutedEventArgs e)
+        {
+            await EditAdminServers();
+        }
+
+        private async Task EditAdminServers()
         {
             var adminListItem = (DiscordBot.AdminListItem)listBox_DiscordBotAdminList.SelectedItem;
             if (adminListItem == null) { return; }
@@ -4415,8 +4365,7 @@ namespace WindowsGSM
                 DefaultText = adminListItem.ServerIds
             };
 
-            string example = "0 gives access to all servers.\n\nExamples:\n0\n1,2,3,4,5\n";
-            string newServerIds = await this.ShowInputAsync($"Servers of admin {adminListItem.AdminId}", $"Enter the IDs of the servers this admin may control, separated by commas.\n{example}", settings);
+            string newServerIds = await this.ShowInputAsync($"Servers of admin {adminListItem.AdminId}", "Enter the IDs of the servers this admin may control, separated by commas, for example 1,2,5.\n\n0 gives access to all servers. Leave it empty for no server.", settings);
             if (newServerIds == null) { return; } //If pressed cancel
 
             var adminList = DiscordBot.Configs.GetBotAdminList();
@@ -4444,7 +4393,7 @@ namespace WindowsGSM
                 }
                 catch
                 {
-                    Console.WriteLine($"Fail to delete item {listBox_DiscordBotAdminList.SelectedIndex} in adminIDs.txt");
+                    Console.WriteLine($"Failed to delete item {listBox_DiscordBotAdminList.SelectedIndex} in adminIDs.txt");
                 }
                 DiscordBot.Configs.SetBotAdminList(adminList);
 

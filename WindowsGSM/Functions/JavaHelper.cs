@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Threading.Tasks;
 
@@ -164,6 +165,23 @@ namespace WindowsGSM.Functions
             return javaVersion;
         }
 
+        /// <summary>Compares by number, so 9 is older than 21. The parts are separated by dots, _ and +.</summary>
+        internal static readonly Comparer<string> VersionOrder = Comparer<string>.Create((left, right) =>
+        {
+            int[] a = GetVersionNumbers(left), b = GetVersionNumbers(right);
+            for (int i = 0; i < Math.Max(a.Length, b.Length); i++)
+            {
+                int difference = (i < a.Length ? a[i] : 0).CompareTo(i < b.Length ? b[i] : 0);
+                if (difference != 0) { return difference; }
+            }
+            return 0;
+        });
+
+        private static int[] GetVersionNumbers(string version)
+        {
+            return System.Text.RegularExpressions.Regex.Matches(version, "\\d+").Select(number => int.TryParse(number.Value, out int value) ? value : int.MaxValue).ToArray();
+        }
+
         private class JavaExecutable : IComparable<JavaExecutable>
         {
             public readonly string javaExecutableAbsolutePath;
@@ -177,7 +195,7 @@ namespace WindowsGSM.Functions
 
             public int CompareTo(JavaExecutable other)
             {
-                return String.Compare(javaVersionString, other.javaVersionString, true, System.Globalization.CultureInfo.InvariantCulture);
+                return VersionOrder.Compare(javaVersionString, other.javaVersionString);
             }
 
             public override bool Equals(object obj)

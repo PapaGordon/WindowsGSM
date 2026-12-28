@@ -165,7 +165,7 @@ namespace WindowsGSM.GameServer
         public bool IsImportValid(string path)
         {
             string importPath = Path.Combine(path, StartPath);
-            Error = $"Invalid Path! Fail to find {Path.GetFileName(StartPath)}";
+            Error = $"The folder is missing {Path.GetFileName(StartPath)}";
             return File.Exists(importPath);
         }
 

@@ -135,7 +135,7 @@ namespace WindowsGSM.GameServer
         public bool IsImportValid(string path)
         {
             string importPath = Path.Combine(path, "SquadGameServer.exe");
-            Error = $"Invalid Path! Fail to find {Path.GetFileName(importPath)}";
+            Error = $"The folder is missing {Path.GetFileName(importPath)}";
             return File.Exists(importPath);
         }
 
