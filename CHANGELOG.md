@@ -2,8 +2,8 @@
 
 ## 1.25.4.15 - 2026-12-28
 
-- ATM10 and NeoForge servers save before they stop. **Stop**, **Restart** and the restart crontab send `save-all flush`, wait for `Saved the game` in the log and only then send `stop`. WindowsGSM ends the process only after three minutes in total, and at least one minute after `stop`. Before, a big modded world could be cut off after 30 seconds while it was still saving.
-- If WindowsGSM was restarted while an ATM10 or NeoForge server kept running with the embedded console, the stop now goes over RCON (from `server.properties`). Before, such a server was ended at once without saving.
+- ATM10 and NeoForge servers save before they stop. **Stop**, **Restart** and the restart crontab now send `save-all flush`, wait up to two minutes for `Saved the game` in `logs/latest.log` and then send `stop`. The process is only ended when the server still runs three minutes after the stop began, and never sooner than one minute after `stop`. Before, it was ended 30 seconds after `stop`, which could cut off a big modded world while it was still saving.
+- An ATM10 or NeoForge server that kept running while WindowsGSM was updated is picked up without the embedded console. Stopping it now sends `save-all flush` and `stop` over RCON, with the settings from `server.properties`. Before, such a server was ended at once without saving. Without RCON and without its own console window that is still the case.
 
 ## 1.25.4.14 - 2026-12-19
 
