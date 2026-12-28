@@ -2,6 +2,7 @@
 
 ## 1.25.4.16 - 2026-12-28
 
+- Fixed a bug in 1.25.4.15: **Stop**, **Restart** and scheduled restarts of ATM10 and NeoForge servers ended the server process immediately without saving, because the stop didn't get the server's settings. Progress since the last world save (autosave) could be lost. 1.25.4.14 and older were not affected. The server now saves first (`save-all flush`, waits for `Saved the game`) and then stops.
 - WindowsGSM no longer crashes at start when Microsoft Defender blocks the command behind **Start WindowsGSM on Login** (`schtasks /create ... /sc onlogon`, reported as `Trojan:Win32/Commando.C!ml` since a signature update on 28 December 2026). Before, the scheduled task was rewritten on every start, and with the switch on a blocked command ended WindowsGSM with "Access is denied".
 - The task is now created or removed only when you flip the switch. An existing task stays as it is. If the command is blocked, WindowsGSM keeps running and writes an error to its log.
 

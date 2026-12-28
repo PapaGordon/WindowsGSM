@@ -2183,7 +2183,8 @@ namespace WindowsGSM
         {
             _serverMetadata[int.Parse(server.ID)].Process = null;
 
-            dynamic gameServer = GameServer.Data.Class.Get(server.Game, pluginList: PluginsList);
+            // Pass the server's config: ATM10 and NeoForge need it to find their log and RCON settings
+            dynamic gameServer = GameServer.Data.Class.Get(server.Game, new ServerConfig(server.ID), PluginsList);
             try
             {
                 await gameServer.Stop(p);
