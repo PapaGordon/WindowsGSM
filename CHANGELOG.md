@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.25.5.0 - unreleased
+## 1.25.5.0 - 2026-12-28
 
 - This fork is now called **WindowsGSM Evolved**. The title bar, **About**, the tray icon, the file properties and the name in Discord messages show the new name. Versions up to 1.25.4.16 were called WindowsGSM - MeFriendos.
 - `WindowsGSM.exe`, the folders, the registry path, the scheduled task, `WindowsGSM.cfg` and the plugin interface keep their names. You update by replacing the EXE as before, and WindowsGSM plugins keep working.
