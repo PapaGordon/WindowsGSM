@@ -36,7 +36,7 @@ Set RAM and other Java options in `user_jvm_args.txt`. Extra start parameters in
 
 **Stop**, **Restart** and the restart crontab first send `save-all flush` and wait until `logs/latest.log` shows `Saved the game`, for up to two minutes. Then they send `stop` and give the server time to close on its own. WindowsGSM only ends the process when the server is still running three minutes after the stop began, or at least one minute after `stop` was sent. Before, the process was ended after 30 seconds, even when the server was still saving.
 
-If WindowsGSM was restarted while the server kept running, it can only send commands when the server has its own console window. With **Embed Console** on, such a server is ended at once, so stop it before you close WindowsGSM.
+If WindowsGSM was restarted while the server kept running, it has no access to the embedded console any more. It then sends the commands over RCON, using `enable-rcon`, `rcon.port`, `rcon.password` and `server-ip` from `server.properties`. Without RCON and without its own console window, the server is ended at once, so keep RCON on or stop the server before you close WindowsGSM.
 
 ## Updates
 
