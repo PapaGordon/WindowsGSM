@@ -10,7 +10,7 @@
 - The public IP is only looked up when a server has Discord alerts with **Auto Ip Update** on. Before, WindowsGSM asked ipinfo.io every two minutes on every installation. The server stats of the Discord bot and **Global Server List Check** still look it up when you use them.
 - The Patreon button, **Donor Connect** and its key check at windowsgsm.com are removed. Everyone can pick a theme color in the settings.
 - **Website**, **Discord** and **Online Documentation** open mefriendos.de/windowsgsm, the MeFriendos Discord and the docs in this repository.
-- **About** names the original WindowsGSM by TatLead and Raziel7893's fork. **License** shows the full MIT license with all copyright holders, **Original project** opens the original's GitHub page.
+- **About** names the original WindowsGSM by TatLead and Raziel7893's fork. **Licenses** opens a window with the full license texts of the program, the built-in plugins and all included libraries, plus the notes on images. **Original project** opens the original's GitHub page.
 - Discord alerts load the avatar and the status pictures from this repository. The status pictures are new.
 - Removed an unused function that could download an updater EXE from the original project's repository.
 

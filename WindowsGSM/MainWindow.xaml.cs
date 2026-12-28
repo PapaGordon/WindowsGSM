@@ -3507,7 +3507,7 @@ namespace WindowsGSM
             var settings = new MetroDialogSettings
             {
                 AffirmativeButtonText = "OK",
-                NegativeButtonText = "License",
+                NegativeButtonText = "Licenses",
                 FirstAuxiliaryButtonText = "Original project",
                 DefaultButtonFocus = MessageDialogResult.Affirmative
             };
@@ -3521,17 +3521,9 @@ namespace WindowsGSM
             }
             else if (result == MessageDialogResult.Negative)
             {
-                await this.ShowMessageAsync("License", GetLicenseText());
-            }
-        }
-
-        // The license is part of the EXE, so it also comes with a download of the EXE alone
-        private static string GetLicenseText()
-        {
-            using (var stream = System.Reflection.Assembly.GetExecutingAssembly().GetManifestResourceStream("WindowsGSM.Licenses.LICENSE.txt"))
-            using (var reader = new StreamReader(stream))
-            {
-                return reader.ReadToEnd();
+                var window = new LicensesWindow { Owner = this };
+                ThemeManager.Current.ChangeTheme(window, $"{(MahAppSwitch_DarkTheme.IsOn ? "Dark" : "Light")}.{comboBox_Themes.SelectedItem ?? DEFAULT_THEME}");
+                window.ShowDialog();
             }
         }
         #endregion

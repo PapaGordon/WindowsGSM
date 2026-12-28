@@ -31,7 +31,6 @@
     <Compile Remove="Plugins\ArkSurvivalAscended.cs" />
     <Compile Remove="Plugins\ArmaReforger.cs" />
     <Compile Remove="Plugins\Automobilista2.cs" />
-    <Compile Remove="Plugins\BoB.cs" />
     <Compile Remove="Plugins\Brink.cs" />
     <Compile Remove="Plugins\CoreKeeper.cs" />
     <Compile Remove="Plugins\ForgeMC.cs" />

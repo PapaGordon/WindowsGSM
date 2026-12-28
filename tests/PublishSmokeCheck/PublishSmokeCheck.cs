@@ -142,6 +142,11 @@ internal static class StartupHook
             }
             if (app.GetManifestResourceStream("WindowsGSM.Licenses.NeoForge-art-attribution.txt") == null)
                 throw new Exception("NeoForge artwork credit is missing.");
+            foreach (string license in new[] { "LICENSE", "Original-artwork", "WindowsGSM.DayZ", "Library.DotNet", "Library.DotNet-ThirdPartyNotices", "Library.MahApps.Metro", "Library.NCrontab" })
+            {
+                if (app.GetManifestResourceStream("WindowsGSM.Licenses." + license + ".txt") == null)
+                    throw new Exception("License text is missing from the EXE: " + license);
+            }
             Console.WriteLine("PASS The official NeoForge icon decodes through WPF and its artwork credit is embedded.");
             Type manager = app.GetType("WindowsGSM.Functions.PluginManagement", true);
             object instance = Activator.CreateInstance(manager);

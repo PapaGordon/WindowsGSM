@@ -342,6 +342,12 @@
     <EmbeddedResource Include="..\licenses\NeoForge-art-*.txt">
       <LogicalName>WindowsGSM.Licenses.%(Filename)%(Extension)</LogicalName>
     </EmbeddedResource>
+    <EmbeddedResource Include="..\licenses\libraries\*.txt">
+      <LogicalName>WindowsGSM.Licenses.Library.%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="..\licenses\Original-artwork.txt">
+      <LogicalName>WindowsGSM.Licenses.%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
     <EmbeddedResource Include="..\licenses\Native-game-artwork.txt">
       <LogicalName>WindowsGSM.Licenses.%(Filename)%(Extension)</LogicalName>
     </EmbeddedResource>

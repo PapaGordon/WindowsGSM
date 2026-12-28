@@ -30,8 +30,8 @@ The MeFriendos versions are maintained by PapaGordon. Imported code is credited 
 | Valheim | **Sarpendon**, [original plugin](https://github.com/Sarpendon/WindowsGSM.Valheim). See [license](licenses/WindowsGSM.Valheim.txt). |
 | ATM10 | **PapaGordon / MeFriendos**, [WindowsGSM.ATM10](https://github.com/PapaGordon/WindowsGSM.ATM10). The modpack itself is by the **All the Mods Team** and its mod authors. See [plugin license](licenses/WindowsGSM.ATM10.txt). |
 | Farming Simulator 22 and 25 | **PapaGordon / MeFriendos**, [FS22 plugin](https://github.com/PapaGordon/WindowsGSM.FarmingSimulator22) and [FS25 plugin](https://github.com/PapaGordon/WindowsGSM.FarmingSimulator25). See [FS22 license](licenses/WindowsGSM.FarmingSimulator22.txt) and [FS25 license](licenses/WindowsGSM.FarmingSimulator25.txt). |
-| Minecraft NeoForge | **PapaGordon / MeFriendos**, [WindowsGSM.Minecraft_NeoForge](https://github.com/PapaGordon/WindowsGSM.Minecraft_NeoForge). The NeoForge loader and installer are by the **NeoForged team and contributors**. |
-| DayZ and Vanilla Minecraft | Original WindowsGSM server support, with the current MeFriendos implementations and integration maintained by **PapaGordon**. See [DayZ](https://github.com/PapaGordon/WindowsGSM.DayZ) and the [built-in Vanilla module](docs/servers/minecraft-java.md). |
+| Minecraft NeoForge | **PapaGordon / MeFriendos**, [WindowsGSM.Minecraft_NeoForge](https://github.com/PapaGordon/WindowsGSM.Minecraft_NeoForge). The NeoForge loader and installer are by the **NeoForged team and contributors**. See [license](licenses/WindowsGSM.Minecraft_NeoForge.txt). |
+| DayZ and Vanilla Minecraft | Original WindowsGSM server support, with the current MeFriendos implementations and integration maintained by **PapaGordon**. See [DayZ](https://github.com/PapaGordon/WindowsGSM.DayZ) with its [license](licenses/WindowsGSM.DayZ.txt), and the [built-in Vanilla module](docs/servers/minecraft-java.md). |
 
 Import revisions and links to the maintained plugins are recorded in the [built-in servers guide](docs/servers/built-in-servers.md). Other server modules and plugin examples inherited from WindowsGSM remain credited through their source and upstream history.
 
@@ -51,7 +51,7 @@ Game names, logos and icons belong to their respective creators and rights holde
 | Minecraft | **Mojang Studios / Microsoft** and the respective artwork creators. |
 | Valheim | **Iron Gate Studio** and the respective artwork rights holders. |
 
-The remaining game icons inherited from WindowsGSM keep the rights of their original creators. No affiliation or endorsement by a game developer, publisher or upstream project is implied.
+The app logo, the menu and toolbar icons and the remaining game icons come from the original WindowsGSM. [Images from WindowsGSM](licenses/Original-artwork.txt) lists them and names the status pictures made by MeFriendos. The game icons inherited from WindowsGSM keep the rights of their original creators. No affiliation or endorsement by a game developer, publisher or upstream project is implied.
 
 ## Libraries and tools
 
@@ -62,11 +62,12 @@ Thanks to the authors and maintainers of the libraries used by WindowsGSM:
 - **Discord.Net** for the Discord integration.
 - **MahApps.Metro and ControlzEx** for the desktop interface.
 - **LiveCharts** for charts.
-- **NCrontab** for cron schedules.
+- **NCrontab** for cron schedules. This product includes software developed by the OpenSymphony Group (http://www.opensymphony.com/).
 - **SharpZipLib** for archive support.
 - **Newtonsoft.Json** for JSON handling.
+- **Humanizer**, **System.Reactive** and **Microsoft XAML Behaviors**, which come in with other libraries.
 
-Package references are recorded in [WindowsGSM.csproj](WindowsGSM/WindowsGSM.csproj). Package authors and license details are also recorded in the packages themselves, including their dependencies. These libraries keep their own licenses and notices.
+Package references are recorded in [WindowsGSM.csproj](WindowsGSM/WindowsGSM.csproj). The full license texts of these libraries, including .NET, are in [licenses/libraries](licenses/libraries/). The program shows them under **About** > **Licenses**. The libraries keep their own licenses and notices.
 
 Valve provides **SteamCMD and Steam Workshop**. Mojang provides the **Minecraft server software**, and the NeoForged team provides the **NeoForge installer**. The games, modpacks and individual mods remain the work of their own developers and contributors.
 

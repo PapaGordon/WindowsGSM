@@ -1,0 +1,42 @@
+Images from WindowsGSM
+
+Most images in WindowsGSM Evolved come from the original WindowsGSM
+project. They are part of its repository, which is published under
+the MIT License, Copyright (c) 2019 TatLead. The full license text is
+in the LICENSE file and under About > Licenses in the program.
+
+From the original WindowsGSM
+
+  - The app logo and app icons: WindowsGSM.png, WindowsGSM.ico,
+    WindowsGSM-Icon.ico, WindowsGSM-Icon-Border.ico and
+    SplashScreen.png.
+  - The menu and toolbar icons in Images and Images/HMenu, and the
+    default plugin picture Images/Plugins/User.png.
+  - Most of the game icons in Images/Games.
+
+The Git history records Battlefield Duck as the author of the commits
+that added these files. Kyle Carlson added the icons for Eco, Post
+Scriptum and Risk of Rain 2.
+
+From MeFriendos
+
+Only the status pictures for Discord alerts in Images/Alerts are by
+MeFriendos. They fall under the MIT License of this project.
+
+Game icons added in this fork
+
+The icons for Arma 3, ATM10, Enshrouded, Farming Simulator 22 and 25,
+Minecraft NeoForge, Project Zomboid, SCP: Secret Laboratory and
+Valheim were added in this fork. Sources are recorded for four of
+them: "Game artwork" (Native-game-artwork.txt) covers ATM10, Project
+Zomboid and SCP: Secret Laboratory, and "NeoForge icon"
+(NeoForge-art-attribution.txt) covers the NeoForge icon.
+
+Names and logos of games and tools
+
+Game names and game logos belong to their respective rights holders.
+The same applies to the logos of SteamCMD (Valve), AMX Mod X,
+SourceMod, Oxide and DayZ SA Launcher. These images only show which
+game or tool an entry refers to. They are not covered by the MIT
+License. No affiliation with or endorsement by a rights holder is
+implied.
