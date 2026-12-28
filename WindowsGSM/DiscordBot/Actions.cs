@@ -407,8 +407,8 @@ namespace WindowsGSM.DiscordBot
             embed.AddField("Active Players", GetActivePlayersString(activePlayers), true);
 
             embed.WithFooter(new EmbedFooterBuilder()
-                .WithIconUrl("https://github.com/WindowsGSM/WindowsGSM/raw/master/WindowsGSM/Images/WindowsGSM.png")
-                .WithText($"WindowsGSM {MainWindow.WGSM_VERSION} | System Metrics"));
+                .WithIconUrl(AppInfo.LogoUrl)
+                .WithText($"{AppInfo.Name} {MainWindow.WGSM_VERSION} | System Metrics"));
             embed.WithCurrentTimestamp();
 
             return embed;

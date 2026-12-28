@@ -19,8 +19,8 @@
     <WebPage>publish.htm</WebPage>
 	<IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <ApplicationRevision>1</ApplicationRevision>
-    <ApplicationVersion>1.25.4.16</ApplicationVersion>
-    <Version>1.25.4.16</Version>
+    <ApplicationVersion>1.25.5.0</ApplicationVersion>
+    <Version>1.25.5.0</Version>
     <UseApplicationTrust>false</UseApplicationTrust>
     <CreateDesktopShortcut>true</CreateDesktopShortcut>
     <PublishWizardCompleted>true</PublishWizardCompleted>
@@ -129,18 +129,6 @@
   </ItemGroup>
   <ItemGroup>
     <Resource Include="Images\Games\gta5.png" />
-  </ItemGroup>
-  <ItemGroup>
-    <Resource Include="Images\WindowsGSM-BRONZE.ico" />
-    <Resource Include="Images\WindowsGSM-GOLD.ico" />
-  </ItemGroup>
-  <ItemGroup>
-    <Resource Include="Images\WindowsGSM-EMERALD.ico" />
-  </ItemGroup>
-  <ItemGroup>
-    <Resource Include="Images\WindowsGSM-BRONZE.png" />
-    <Resource Include="Images\WindowsGSM-EMERALD.png" />
-    <Resource Include="Images\WindowsGSM-GOLD.png" />
   </ItemGroup>
   <ItemGroup>
     <Resource Include="Images\Games\7dtd.png" />
@@ -345,6 +333,9 @@
     <Resource Include="Images\Games\valheim.png" />
   </ItemGroup>
   <ItemGroup>
+    <EmbeddedResource Include="..\LICENSE">
+      <LogicalName>WindowsGSM.Licenses.LICENSE.txt</LogicalName>
+    </EmbeddedResource>
     <EmbeddedResource Include="..\licenses\WindowsGSM.*.txt">
       <LogicalName>WindowsGSM.Licenses.%(Filename)%(Extension)</LogicalName>
     </EmbeddedResource>

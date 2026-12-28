@@ -7,12 +7,12 @@ using System.Windows;
 // General Information about an assembly is controlled through the following
 // set of attributes. Change these attribute values to modify the information
 // associated with an assembly.
-[assembly: AssemblyTitle("WindowsGSM")]
+[assembly: AssemblyTitle(WindowsGSM.AppInfo.Name)]
 [assembly: AssemblyDescription("A Game Server Manager works on Windows Platform")]
 [assembly: AssemblyConfiguration("")]
-[assembly: AssemblyCompany("TatLead")]
-[assembly: AssemblyProduct("WindowsGSM")]
-[assembly: AssemblyCopyright("Copyright ©  2019")]
+[assembly: AssemblyCompany("MeFriendos")]
+[assembly: AssemblyProduct(WindowsGSM.AppInfo.Name)]
+[assembly: AssemblyCopyright("Copyright © 2019 TatLead, 2024-2026 Raziel7893, 2026 PapaGordon / MeFriendos")]
 [assembly: AssemblyTrademark("")]
 [assembly: AssemblyCulture("")]
 
@@ -51,7 +51,7 @@ using System.Windows;
 // You can specify all the values or you can default the Build and Revision Numbers
 // by using the '*' as shown below:
 // [assembly: AssemblyVersion("1.0.*")]
-[assembly: AssemblyVersion("1.25.4.16")]
-[assembly: AssemblyFileVersion("1.25.4.16")]
+[assembly: AssemblyVersion("1.25.5.0")]
+[assembly: AssemblyFileVersion("1.25.5.0")]
 [assembly: NeutralResourcesLanguage("en")]
 

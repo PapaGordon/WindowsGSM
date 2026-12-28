@@ -1,6 +1,6 @@
 ---
 name: Bug report
-about: Something in WindowsGSM doesn't work as expected
+about: Something in WindowsGSM Evolved doesn't work as expected
 title: ''
 labels: ''
 assignees: ''
@@ -18,7 +18,7 @@ Describe the problem in a few sentences.
 3.
 
 **Your setup**
-- WindowsGSM version (shown in the title bar):
+- Version (shown in the title bar, for example WindowsGSM Evolved v1.25.5.0):
 - Game server, and whether it's built in or a plugin:
 - Windows version:
 

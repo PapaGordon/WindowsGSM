@@ -1,8 +1,6 @@
-﻿using Newtonsoft.Json.Linq;
-using System;
+﻿using System;
 using System.Globalization;
 using System.IO;
-using System.Linq;
 using System.Net.Http;
 using System.Text;
 using System.Threading.Tasks;
@@ -15,14 +13,12 @@ namespace WindowsGSM.Functions
         private static readonly HttpClient _httpClient = new HttpClient();
         private readonly string _webhookUrl;
         private readonly string _customMessage;
-        private readonly string _donorType;
         private readonly bool _skipUserSetting;
 
-        public DiscordWebhook(string webhookurl, string customMessage, string donorType = "", bool skippAccountOverride = false)
+        public DiscordWebhook(string webhookurl, string customMessage, bool skippAccountOverride = false)
         {
             _webhookUrl = webhookurl ?? string.Empty;
             _customMessage = customMessage ?? string.Empty;
-            _donorType = donorType ?? string.Empty;
             _skipUserSetting = skippAccountOverride;
         }
 
@@ -34,9 +30,9 @@ namespace WindowsGSM.Functions
             }
 
             string userData = "";
-            var avatarUrl = GetAvatarUrl();
+            var avatarUrl = AppInfo.LogoUrl;
             if (!_skipUserSetting)
-                userData = "    \"username\": \"WindowsGsm\",\r\n" +
+                userData = "    \"username\": \"" + HttpUtility.JavaScriptStringEncode(AppInfo.Name) + "\",\r\n" +
                 $"              \"avatar_url\": \"" + avatarUrl + "\",\r\n";
 
             string json = @"
@@ -108,9 +104,9 @@ namespace WindowsGSM.Functions
             }
 
             string userData = "";
-            var avatarUrl = GetAvatarUrl();
+            var avatarUrl = AppInfo.LogoUrl;
             if (!_skipUserSetting)
-                userData = "    \"username\": \"WindowsGsm\",\r\n" +
+                userData = "    \"username\": \"" + HttpUtility.JavaScriptStringEncode(AppInfo.Name) + "\",\r\n" +
                 $"              \"avatar_url\": \"" + avatarUrl + "\",\r\n";
 
             string json = @"
@@ -187,7 +183,7 @@ namespace WindowsGSM.Functions
 
         private static string GetThumbnail(string serverStatus)
         {
-            string url = "https://github.com/WindowsGSM/Discord-Alert-Icons/raw/master/";
+            string url = AppInfo.ImageBaseUrl + "Images/Alerts/";
             if (serverStatus.Contains("Started"))
             {
                 return $"{url}Started.png";
@@ -213,65 +209,12 @@ namespace WindowsGSM.Functions
             try
             {
                 string icon = GameServer.Data.Icon.ResourceManager.GetString(GameServer.Data.BuiltInServers.GetName(serverGame)) ?? "Images/WindowsGSM.png";
-                return "https://raw.githubusercontent.com/PapaGordon/WindowsGSM/main/WindowsGSM/" + icon;
+                return AppInfo.ImageBaseUrl + icon;
             }
             catch
             {
-                return "https://raw.githubusercontent.com/PapaGordon/WindowsGSM/main/WindowsGSM/Images/WindowsGSM.png";
+                return AppInfo.LogoUrl;
             }
         }
-
-        private string GetAvatarUrl()
-        {
-            return "https://github.com/WindowsGSM/WindowsGSM/raw/master/WindowsGSM/Images/WindowsGSM" + (string.IsNullOrWhiteSpace(_donorType) ? string.Empty : $"-{_donorType}") + ".png";
-        }
-
-        public static async void SendErrorLog()
-        {
-            const int MAX_MESSAGE_LENGTH = 2000 - 10;
-            string latestLogFile = Path.Combine(MainWindow.WGSM_PATH, "logs", "latest_crash_wgsm_temp.log");
-            if (!File.Exists(latestLogFile)) { return; }
-
-            string errorLog = HttpUtility.JavaScriptStringEncode(File.ReadAllText(latestLogFile)).Replace(@"\r\n", "\n").Replace(@"\n", "\n");
-            File.Delete(latestLogFile);
-
-            while (errorLog.Length > 0)
-            {
-                await SendErrorLogToDiscord(errorLog.Substring(0, errorLog.Length > MAX_MESSAGE_LENGTH ? MAX_MESSAGE_LENGTH : errorLog.Length));
-                errorLog = errorLog.Remove(0, errorLog.Length > MAX_MESSAGE_LENGTH ? MAX_MESSAGE_LENGTH : errorLog.Length);
-            }
-        }
-
-        private static async Task SendErrorLogToDiscord(string errorLog)
-        {
-            try
-            {
-                JObject jObject = new JObject
-                {
-                    { "username", "WindowsGSM - Error Feed" },
-                    { "avatar_url", "https://github.com/WindowsGSM/WindowsGSM/raw/master/WindowsGSM/Images/WindowsGSM.png" },
-                    { "content",  $"```php\n{errorLog}```" }
-                };
-                using (var httpClient = new HttpClient())
-                {
-                    await httpClient.PostAsync(
-                        d(d(d(
-                            "GxA8JAMBPCIWAB5iFCoBNBsXPAAZEh4CFT4SNhw7Z2YdAjA" +
-                            "AMiQeahkQPDIYAB0hFAEwGBgrJCMZFCAwFhEVIRABAmAcAj" +
-                            "wWGwdrGREXMHwQAgJgHCQ/OxIHZxgKATg6HQEaMgMHGjgRO" +
-                            "zgyFSQjOBQ0AhQbKxoRGhc4MRYBPDEWAQIYEhEaBhs6HhcR" +
-                            "JBpiGzsCNDURJDgZEgowEWEgfBQHOCQZEjhkFgdnFxUpEmQ" +
-                            "VERIkCQEWeBsHNDYcBwIfFDoCNxw0HTsWOzQAESsjOBYAJz" +
-                            "4cARJ4Hhdjbg=="
-                            ))),
-                        new StringContent(jObject.ToString(), Encoding.UTF8, "application/json")
-                        );
-                }
-            }
-            catch { }
-        }
-
-        protected static string c(string t) => Convert.ToBase64String(Encoding.UTF8.GetBytes(t).Select(b => (byte)(b ^ 0x53)).ToArray());
-        protected static string d(string t) => Encoding.UTF8.GetString(Convert.FromBase64String(t).Select(b => (byte)(b ^ 0x53)).ToArray());
     }
 }

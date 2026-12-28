@@ -14,7 +14,6 @@ namespace WindowsGSM.DiscordBot
     class Bot
     {
         private DiscordSocketClient _client;
-        private string _donorType;
         private SocketTextChannel _dashboardTextChannel;
         private RestUserMessage _dashboardMessage;
         private CancellationTokenSource _cancellationTokenSource;
@@ -65,7 +64,7 @@ namespace WindowsGSM.DiscordBot
                 Stream stream = DiscordBot.Configs.GetBotCustomImage();
                 if (stream == null)
                     stream = Application.GetResourceStream(
-                        new Uri($"pack://application:,,,/Images/WindowsGSM{(string.IsNullOrWhiteSpace(_donorType) ? string.Empty : $"-{_donorType}")}.png")
+                        new Uri("pack://application:,,,/Images/WindowsGSM.png")
                     ).Stream;
 
                 await _client.CurrentUser.ModifyAsync(x =>
@@ -122,11 +121,6 @@ namespace WindowsGSM.DiscordBot
                     break;
                 }
             }
-        }
-
-        public void SetDonorType(string donorType)
-        {
-            _donorType = donorType;
         }
 
         public async Task Stop()

@@ -16,7 +16,7 @@ namespace WindowsGSM.DiscordBot
             var namePath = Path.Combine(_botPath, "name.txt");
 
             if (!File.Exists(namePath))
-                File.WriteAllText(namePath, "WindowsGSM");
+                File.WriteAllText(namePath, AppInfo.Name);
 
         }
 

@@ -51,7 +51,7 @@ namespace WindowsGSM
                     if (process.Id != Process.GetCurrentProcess().Id)
                     {
                         System.Media.SystemSounds.Beep.Play();
-                        MessageBox.Show("Another instance is already running", "WindowsGSM already running", MessageBoxButton.OK, MessageBoxImage.Warning);
+                        MessageBox.Show("Another instance is already running", $"{AppInfo.ShortName} already running", MessageBoxButton.OK, MessageBoxImage.Warning);
                         SetForegroundWindow(process.MainWindowHandle);
                         Process.GetCurrentProcess().Kill();
                     }
@@ -65,10 +65,8 @@ namespace WindowsGSM
                 Directory.CreateDirectory(logPath);
 
                 string logFile = Path.Combine(logPath, $"CRASH_{DateTime.Now.ToString("yyyyMMdd")}.log");
-                File.AppendAllText(logFile, $"WindowsGSM v{version}\n\n" + args.ExceptionObject);
+                File.AppendAllText(logFile, $"{AppInfo.Name} v{version}\n\n" + args.ExceptionObject);
 #if !DEBUG
-                string latestLogFile = Path.Combine(logPath, "latest_crash_wgsm_temp.log");
-                File.AppendAllText(latestLogFile, $"WindowsGSM v{version}\n\n" + args.ExceptionObject);
                 RegistryKey key = Registry.CurrentUser.OpenSubKey(@"SOFTWARE\WindowsGSM");
                 if (key != null && (key.GetValue("RestartOnCrash") ?? false).ToString() == "True")
                 {
@@ -78,7 +76,7 @@ namespace WindowsGSM
                         {
                             WorkingDirectory = Path.GetDirectoryName(Process.GetCurrentProcess().MainModule.FileName),
                             FileName = "cmd.exe",
-                            Arguments = "/C echo WindowsGSM will auto restart after 10 seconds... & echo Close this windows to cancel... & ping 0 -w 1000 -n 10 > NUL & start WindowsGSM.exe /ForceStart /ShowCrashHint",
+                            Arguments = $"/C echo {AppInfo.ShortName} will auto restart after 10 seconds... & echo Close this windows to cancel... & ping 0 -w 1000 -n 10 > NUL & start WindowsGSM.exe /ForceStart /ShowCrashHint",
                             UseShellExecute = false
                         }
                     };

@@ -50,7 +50,9 @@ Some folders have their own README with details. Before a release, run at least 
    - `LICENSE`, `CREDITS.md` and `licenses/`
 5. Extract the ZIP into an empty folder and check the EXE, the docs and the Steam helper.
 6. Create `WindowsGSM-v<version>-SHA256SUMS.txt` with one line per file: the SHA-256 hash in lower case, two spaces, the file name.
-7. Commit, tag `v<version>` on `main`, push, and publish a release named `WindowsGSM v<version>` on [GitHub](https://github.com/PapaGordon/WindowsGSM/releases) with the EXE, the ZIP and the checksum file.
+7. Commit, tag `v<version>` on `main`, push, and publish a release named `WindowsGSM Evolved v<version>` on [GitHub](https://github.com/PapaGordon/WindowsGSM/releases) with the EXE, the ZIP and the checksum file.
+
+The name shown in the app and its links (website, Discord, repository) are set in `WindowsGSM/AppInfo.cs`.
 
 Use `/` as the folder separator inside the ZIP. `Compress-Archive` in Windows PowerShell 5.1 writes `\` instead, which some programs unpack as part of the file name.
 

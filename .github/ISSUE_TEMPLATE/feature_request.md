@@ -1,6 +1,6 @@
 ---
 name: Feature request
-about: Suggest an idea for WindowsGSM
+about: Suggest an idea for WindowsGSM Evolved
 title: ''
 labels: ''
 assignees: ''

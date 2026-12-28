@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.25.5.0 - unreleased
+
+- This fork is now called **WindowsGSM Evolved**. The title bar, **About**, the tray icon, the file properties and the name in Discord messages show the new name. Versions up to 1.25.4.16 were called WindowsGSM - MeFriendos.
+- `WindowsGSM.exe`, the folders, the registry path, the scheduled task, `WindowsGSM.cfg` and the plugin interface keep their names. You update by replacing the EXE as before, and WindowsGSM plugins keep working.
+- **Send Statistics** is removed, with all of its code. With the switch on, which was the default, WindowsGSM sent the Windows version, CPU, RAM and disk size at every start, and the game and name of each running server every five minutes, to a Google Analytics account of the original project. The stored setting is now set to off, so an older version doesn't begin sending again, and the stored random client ID is deleted.
+- Crash reports are removed. After a crash, the next start posted the crash log (error text and stack trace) to a Discord channel. The address was hidden in the code, there was no setting for it and nothing in the app mentioned it. This came with the original code and we don't know who reads that channel. Crash logs now stay in the local `logs` folder as `CRASH_<date>.log`.
+- The leftover file `logs\latest_crash_wgsm_temp.log` is deleted at start, so an older version can't send it later.
+- The public IP is only looked up when a server has Discord alerts with **Auto Ip Update** on. Before, WindowsGSM asked ipinfo.io every two minutes on every installation. The server stats of the Discord bot and **Global Server List Check** still look it up when you use them.
+- The Patreon button, **Donor Connect** and its key check at windowsgsm.com are removed. Everyone can pick a theme color in the settings.
+- **Website**, **Discord** and **Online Documentation** open mefriendos.de/windowsgsm, the MeFriendos Discord and the docs in this repository.
+- **About** names the original WindowsGSM by TatLead and Raziel7893's fork. **License** shows the full MIT license with all copyright holders, **Original project** opens the original's GitHub page.
+- Discord alerts load the avatar and the status pictures from this repository. The status pictures are new.
+- Removed an unused function that could download an updater EXE from the original project's repository.
+
 ## 1.25.4.16 - 2026-12-28
 
 - Fixed a bug in 1.25.4.15: **Stop**, **Restart** and scheduled restarts of ATM10 and NeoForge servers ended the server process immediately without saving, because the stop didn't get the server's settings. Progress since the last world save (autosave) could be lost. 1.25.4.14 and older were not affected. The server now saves first (`save-all flush`, waits for `Saved the game`) and then stops.

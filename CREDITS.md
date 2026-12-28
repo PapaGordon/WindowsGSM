@@ -1,6 +1,6 @@
-# WindowsGSM - MeFriendos credits
+# WindowsGSM Evolved credits
 
-This is the **MeFriendos fork of WindowsGSM**, owned and maintained by [PapaGordon](https://github.com/PapaGordon) for [MeFriendos](https://mefriendos.de).
+**WindowsGSM Evolved** is the MeFriendos fork of WindowsGSM, owned and maintained by [PapaGordon](https://github.com/PapaGordon) for [MeFriendos](https://mefriendos.de).
 
 PapaGordon maintains the MeFriendos changes, server integrations and standalone plugins. The original WindowsGSM code, upstream improvements, imported plugin code and artwork keep their own authors and copyright notices.
 

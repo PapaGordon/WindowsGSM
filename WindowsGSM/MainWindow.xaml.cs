@@ -64,9 +64,7 @@ namespace WindowsGSM
             public const string StartOnBoot = "StartOnBoot";
             public const string MinimizedOnStart = "MinimizeOnStart";
             public const string RestartOnCrash = "RestartOnCrash";
-            public const string DonorTheme = "DonorTheme";
-            public const string DonorColor = "DonorColor";
-            public const string DonorAuthKey = "DonorAuthKey";
+            public const string ThemeColor = "DonorColor"; // Value name from the original, kept so a chosen color survives
             public const string SendStatistics = "SendStatistics";
             public const string Height = "Height";
             public const string Width = "Width";
@@ -150,6 +148,14 @@ namespace WindowsGSM
         public static readonly string WGSM_PATH = Path.GetDirectoryName(Process.GetCurrentProcess().MainModule.FileName);
         public static readonly string DEFAULT_THEME = "Cyan";
 
+        // {0} name, {1} version, {2} original project, {3} parent fork, {4} this project
+        private const string ABOUT_TEXT = "{0} {1}\n\n" +
+            "Built on WindowsGSM by TatLead and the fork by Raziel7893.\nDeveloped further by MeFriendos.\n\n" +
+            "Original project: {2}\n" +
+            "Parent fork: {3}\n" +
+            "This version: {4}\n\n" +
+            "Free software under the MIT License.";
+
         private readonly NotifyIcon notifyIcon;
         private Process Installer;
 
@@ -159,8 +165,6 @@ namespace WindowsGSM
         public List<PluginMetadata> PluginsList = new List<PluginMetadata>();
 
         private readonly List<System.Windows.Controls.CheckBox> _checkBoxes = new List<System.Windows.Controls.CheckBox>();
-
-        public string g_DonorType = string.Empty;
 
         private readonly DiscordBot.Bot g_DiscordBot = new DiscordBot.Bot();
 
@@ -247,12 +251,12 @@ namespace WindowsGSM
             //Add SplashScreen
             var splashScreen = new SplashScreen("Images/SplashScreen.png");
             splashScreen.Show(false, true);
-            DiscordWebhook.SendErrorLog();
 
             InitializeComponent();
             this.SourceInitialized += new EventHandler(OnSourceInitialized);
 
-            Title = $"WindowsGSM {WGSM_VERSION} - MeFriendos";
+            Title = $"{AppInfo.Name} {WGSM_VERSION}";
+            ApplyAppName();
 
             //Close SplashScreen
             splashScreen.Close(new TimeSpan(0, 0, 1));
@@ -280,14 +284,13 @@ namespace WindowsGSM
                 key.SetValue(RegistryKeyName.StartOnBoot, "False");
                 key.SetValue(RegistryKeyName.MinimizedOnStart, "False");
                 key.SetValue(RegistryKeyName.RestartOnCrash, "False");
-                key.SetValue(RegistryKeyName.DonorTheme, "False");
-                key.SetValue(RegistryKeyName.DonorColor, DEFAULT_THEME);
-                key.SetValue(RegistryKeyName.DonorAuthKey, "");
-                key.SetValue(RegistryKeyName.SendStatistics, "True");
+                key.SetValue(RegistryKeyName.ThemeColor, DEFAULT_THEME);
                 key.SetValue(RegistryKeyName.Height, Height);
                 key.SetValue(RegistryKeyName.Width, Width);
                 key.SetValue(RegistryKeyName.DiscordBotAutoStart, "False");
             }
+
+            RemoveOldReporting();
 
             MahAppSwitch_HardWareAcceleration.IsOn = (key.GetValue(RegistryKeyName.HardWareAcceleration) ?? true).ToString() == "True";
             MahAppSwitch_UIAnimation.IsOn = (key.GetValue(RegistryKeyName.UIAnimation) ?? true).ToString() == "True";
@@ -298,26 +301,11 @@ namespace WindowsGSM
             MahAppSwitch_StartOnBoot.Toggled += StartOnLogin_IsCheckedChanged;
             MahAppSwitch_MinimizeOnStart.IsOn = (key.GetValue(RegistryKeyName.MinimizedOnStart) ?? false).ToString() == "True";
             MahAppSwitch_RestartOnCrash.IsOn = (key.GetValue(RegistryKeyName.RestartOnCrash) ?? false).ToString() == "True";
-            MahAppSwitch_DonorConnect.Toggled -= DonorConnect_IsCheckedChanged;
-            MahAppSwitch_DonorConnect.IsOn = (key.GetValue(RegistryKeyName.DonorTheme) ?? false).ToString() == "True";
-            MahAppSwitch_DonorConnect.Toggled += DonorConnect_IsCheckedChanged;
-            MahAppSwitch_SendStatistics.IsOn = (key.GetValue(RegistryKeyName.SendStatistics) ?? true).ToString() == "True";
             MahAppSwitch_DiscordBotAutoStart.IsOn = (key.GetValue(RegistryKeyName.DiscordBotAutoStart) ?? false).ToString() == "True";
-            string color = (key.GetValue(RegistryKeyName.DonorColor) ?? string.Empty).ToString();
+            string color = (key.GetValue(RegistryKeyName.ThemeColor) ?? string.Empty).ToString();
             comboBox_Themes.SelectionChanged -= ComboBox_Themes_SelectionChanged;
             comboBox_Themes.SelectedItem = comboBox_Themes.Items.Contains(color) ? color : DEFAULT_THEME;
             comboBox_Themes.SelectionChanged += ComboBox_Themes_SelectionChanged;
-
-            if (MahAppSwitch_DonorConnect.IsOn)
-            {
-                string authKey = (key.GetValue(RegistryKeyName.DonorAuthKey) == null) ? string.Empty : key.GetValue(RegistryKeyName.DonorAuthKey).ToString();
-                if (!string.IsNullOrWhiteSpace(authKey))
-                {
-#pragma warning disable 4014
-                    AuthenticateDonor(authKey);
-#pragma warning restore
-                }
-            }
 
             //double.parse can throw when the user changes locale after WindowsGsm setup
             //Height = (key.GetValue(RegistryKeyName.Height) == null) ? Height : double.Parse(key.GetValue(RegistryKeyName.Height).ToString());
@@ -397,9 +385,9 @@ namespace WindowsGSM
 
             notifyIcon = new NotifyIcon
             {
-                BalloonTipTitle = "WindowsGSM",
-                BalloonTipText = "WindowsGSM is running in the background",
-                Text = "WindowsGSM",
+                BalloonTipTitle = AppInfo.Name,
+                BalloonTipText = $"{AppInfo.ShortName} is running in the background",
+                Text = AppInfo.Name,
                 BalloonTipIcon = ToolTipIcon.Info,
                 Visible = true
             };
@@ -456,7 +444,6 @@ namespace WindowsGSM
 
                         StartAutoUpdateCheck(server);
                         StartRestartCrontabCheck(server);
-                        StartSendHeartBeat(server);
                         StartQuery(server);
                     }
                 }
@@ -465,15 +452,10 @@ namespace WindowsGSM
             if (showCrashHint)
             {
                 string logFile = $"CRASH_{DateTime.Now:yyyyMMdd}.log";
-                Log("System", $"WindowsGSM crashed unexpectedly, please view the crash log {logFile}");
+                Log("System", $"{AppInfo.ShortName} crashed unexpectedly, please view the crash log {logFile}");
             }
 
             AutoStartServer();
-
-            if (MahAppSwitch_SendStatistics.IsOn)
-            {
-                SendGoogleAnalytics();
-            }
 
             StartConsoleRefresh();
 
@@ -699,7 +681,7 @@ namespace WindowsGSM
             // If a server is installing or import => return
             if (progressbar_InstallProgress.IsIndeterminate || progressbar_ImportProgress.IsIndeterminate)
             {
-                MessageBox.Show("WindowsGSM is currently installing/importing server!", "ERROR", MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBox.Show($"{AppInfo.ShortName} is currently installing/importing server!", "ERROR", MessageBoxButton.OK, MessageBoxImage.Error);
                 return;
             }
 
@@ -753,7 +735,7 @@ namespace WindowsGSM
             // If a server is installing or import => return
             if (progressbar_InstallProgress.IsIndeterminate || progressbar_ImportProgress.IsIndeterminate)
             {
-                MessageBox.Show("WindowsGSM is currently installing/importing server!", "ERROR", MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBox.Show($"{AppInfo.ShortName} is currently installing/importing server!", "ERROR", MessageBoxButton.OK, MessageBoxImage.Error);
                 return;
             }
 
@@ -941,7 +923,7 @@ namespace WindowsGSM
                     {
                         if (GetServerMetadata(serverId).DiscordAlert && GetServerMetadata(serverId).AutoStartAlert)
                         {
-                            var webhook = new DiscordWebhook(GetServerMetadata(serverId).DiscordWebhook, GetServerMetadata(serverId).DiscordMessage, g_DonorType, GetServerMetadata(serverId).SkipUserSetup);
+                            var webhook = new DiscordWebhook(GetServerMetadata(serverId).DiscordWebhook, GetServerMetadata(serverId).DiscordMessage, GetServerMetadata(serverId).SkipUserSetup);
                             await webhook.Send(server.ID, server.Game, "Started | Auto Start", server.Name, server.IP, server.Port);
                             _latestWebhookSend = GetServerMetadata(serverId).ServerStatus;
                         }
@@ -953,6 +935,9 @@ namespace WindowsGSM
 
         private async Task SendCurrentPublicIPs()
         {
+            // Only ask ipinfo.io when a server uses the alert
+            if (!_serverMetadata.Values.Any(m => m.DiscordAlert && m.AutoIpUpdateAlert)) { return; }
+
             string currentPublicIp = GetPublicIP();
             foreach (ServerTable server in ServerGrid.Items.Cast<ServerTable>().ToList())
             {
@@ -967,7 +952,7 @@ namespace WindowsGSM
                         {
                             if (_serverMetadata[serverId].CurrentPublicIp == string.Empty || _serverMetadata[serverId].CurrentPublicIp != currentPublicIp)
                             {
-                                var webhook = new DiscordWebhook(GetServerMetadata(serverId).DiscordWebhook, GetServerMetadata(serverId).DiscordMessage, g_DonorType, GetServerMetadata(serverId).SkipUserSetup);
+                                var webhook = new DiscordWebhook(GetServerMetadata(serverId).DiscordWebhook, GetServerMetadata(serverId).DiscordMessage, GetServerMetadata(serverId).SkipUserSetup);
                                 await webhook.Send(server.ID, server.Game, "Current Public IP", server.Name, currentPublicIp, server.Port);
                                 _serverMetadata[serverId].CurrentPublicIp = currentPublicIp;
                             }
@@ -1086,7 +1071,7 @@ namespace WindowsGSM
             }
             catch (Exception e)
             {
-                Log("0", $"Failed to gather Google Analytics data {e.Message}");
+                Log("0", $"Failed to refresh the dashboard: {e.Message}");
                 throw;
             }
         }
@@ -1148,20 +1133,34 @@ namespace WindowsGSM
             }
         }
 
-        private async void SendGoogleAnalytics()
+        private void ApplyAppName()
         {
+            MahAppFlyout_Settings.Header = $"{AppInfo.ShortName} Settings";
+            MahAppSwitch_StartOnBoot.Header = $"Start {AppInfo.ShortName} on Login";
+            MahAppSwitch_RestartOnCrash.Header = $"Auto Restart {AppInfo.ShortName} on Crash";
+            label_Theme.Content = $"{AppInfo.ShortName} Theme";
+            menuItem_About.Header = $"About {AppInfo.Name}";
+        }
+
+        // Statistics are gone from this version. Older versions and the original use the same settings
+        // and send when the value is missing, so it is set to off instead of being deleted.
+        private static void RemoveOldReporting()
+        {
+            using (var key = Registry.CurrentUser.OpenSubKey(@"SOFTWARE\WindowsGSM", true))
+            {
+                key?.SetValue(RegistryKeyName.SendStatistics, "False");
+                key?.DeleteValue("ClientID", false);
+            }
+
+            // Older versions post this file to a Discord channel on their next start.
+            // The same crash is also in logs\CRASH_<date>.log, which stays.
             try
             {
-                var analytics = new GoogleAnalytics();
-                analytics.SendWindowsOS();
-                analytics.SendWindowsGSMVersion();
-                analytics.SendProcessorName();
-                analytics.SendRAM();
-                analytics.SendDisk();
+                File.Delete(Path.Combine(WGSM_PATH, "logs", "latest_crash_wgsm_temp.log"));
             }
             catch (Exception e)
             {
-                // i basically just don't care when google analytics fail
+                Debug.WriteLine(e);
             }
         }
 
@@ -1331,7 +1330,7 @@ namespace WindowsGSM
                 ComboBox_InstallGameServer_SelectionChanged(sender, null);
 
                 var newServerConfig = new ServerConfig(null);
-                textbox_InstallServerName.Text = $"WindowsGSM - Server #{newServerConfig.ServerID}";
+                textbox_InstallServerName.Text = $"{AppInfo.ShortName} - Server #{newServerConfig.ServerID}";
             }
         }
 
@@ -1437,19 +1436,6 @@ namespace WindowsGSM
                 textbox_InstallServerName.IsEnabled = true;
                 comboBox_InstallGameServer.IsEnabled = true;
                 progressbar_InstallProgress.IsIndeterminate = false;
-
-                if (MahAppSwitch_SendStatistics.IsOn)
-                {
-                    try
-                    {
-                        var analytics = new GoogleAnalytics();
-                        analytics.SendGameServerInstall(newServerConfig.ServerID, servergame);
-                    }
-                    catch (Exception)
-                    {
-                        // i basically just don't care when google analytics fail
-                    }
-                }
             }
             else
             {
@@ -1536,7 +1522,7 @@ namespace WindowsGSM
                 button_Import.Content = "Import";
 
                 var newServerConfig = new ServerConfig(null);
-                textbox_ImportServerName.Text = $"WindowsGSM - Server #{newServerConfig.ServerID}";
+                textbox_ImportServerName.Text = $"{AppInfo.ShortName} - Server #{newServerConfig.ServerID}";
             }
         }
 
@@ -1701,7 +1687,7 @@ namespace WindowsGSM
             int serverId = int.Parse(server.ID);
             if (!GetServerMetadata(serverId).DiscordAlert) { return; }
 
-            var webhook = new DiscordWebhook(GetServerMetadata(serverId).DiscordWebhook, GetServerMetadata(serverId).DiscordMessage, g_DonorType, GetServerMetadata(serverId).SkipUserSetup);
+            var webhook = new DiscordWebhook(GetServerMetadata(serverId).DiscordWebhook, GetServerMetadata(serverId).DiscordMessage, GetServerMetadata(serverId).SkipUserSetup);
             await webhook.Send(server.ID, server.Game, "Webhook Test Alert", server.Name, server.IP, server.Port);
         }
 
@@ -2154,22 +2140,7 @@ namespace WindowsGSM
 
             StartRestartCrontabCheck(server);
 
-            StartSendHeartBeat(server);
-
             StartQuery(server);
-
-            if (MahAppSwitch_SendStatistics.IsOn)
-            {
-                try
-                {
-                    var analytics = new GoogleAnalytics();
-                    analytics.SendGameServerStart(server.ID, server.Game);
-                }
-                catch (Exception e)
-                {
-                    // i basically just don't care when google analytics fail
-                }
-            }
 
             return gameServer;
         }
@@ -2882,7 +2853,7 @@ namespace WindowsGSM
                     {
                         if (CheckWebhookThreshold(ref _lastCrashTime) || _latestWebhookSend != ServerStatus.Crashed)
                         {
-                            var webhook = new DiscordWebhook(GetServerMetadata(serverId).DiscordWebhook, GetServerMetadata(serverId).DiscordMessage, g_DonorType, GetServerMetadata(serverId).SkipUserSetup);
+                            var webhook = new DiscordWebhook(GetServerMetadata(serverId).DiscordWebhook, GetServerMetadata(serverId).DiscordMessage, GetServerMetadata(serverId).SkipUserSetup);
                             await webhook.Send(server.ID, server.Game, "Crashed", server.Name, server.IP, server.Port);
                             _latestWebhookSend = ServerStatus.Crashed;
                         }
@@ -2924,7 +2895,7 @@ namespace WindowsGSM
                             //Only send Webhook_Start if there wasn't a retry in the last X min
                             if (CheckWebhookThreshold(ref _lastAutoRestartTime))
                             {
-                                var webhook = new DiscordWebhook(GetServerMetadata(serverId).DiscordWebhook, GetServerMetadata(serverId).DiscordMessage, g_DonorType, GetServerMetadata(serverId).SkipUserSetup);
+                                var webhook = new DiscordWebhook(GetServerMetadata(serverId).DiscordWebhook, GetServerMetadata(serverId).DiscordMessage, GetServerMetadata(serverId).SkipUserSetup);
                                 await webhook.Send(server.ID, server.Game, "Restarted | Auto Restart", server.Name, server.IP, server.Port);
                                 _latestWebhookSend = GetServerMetadata(serverId).ServerStatus;
                             }
@@ -3024,7 +2995,7 @@ namespace WindowsGSM
 
                             if (GetServerMetadata(serverId).DiscordAlert && GetServerMetadata(serverId).AutoUpdateAlert)
                             {
-                                var webhook = new DiscordWebhook(GetServerMetadata(serverId).DiscordWebhook, GetServerMetadata(serverId).DiscordMessage, g_DonorType, GetServerMetadata(serverId).SkipUserSetup);
+                                var webhook = new DiscordWebhook(GetServerMetadata(serverId).DiscordWebhook, GetServerMetadata(serverId).DiscordMessage, GetServerMetadata(serverId).SkipUserSetup);
                                 await webhook.Send(server.ID, server.Game, "Updated | Auto Update", server.Name, server.IP, server.Port);
                                 _latestWebhookSend = GetServerMetadata(serverId).ServerStatus;
                             }
@@ -3064,30 +3035,6 @@ namespace WindowsGSM
             var crontabManager = new CrontabManager(this, server, GetServerMetadata(server.ID).Process);
 
             await crontabManager.MainLoop();
-        }
-
-        private async void StartSendHeartBeat(ServerTable server)
-        {
-            //Save the process of game server
-            Process p = GetServerMetadata(server.ID).Process;
-
-            while (p != null && !p.HasExited)
-            {
-                if (MahAppSwitch_SendStatistics.IsOn)
-                {
-                    try
-                    {
-                        var analytics = new GoogleAnalytics();
-                        analytics.SendGameServerHeartBeat(server.Game, server.Name);
-                    }
-                    catch (Exception e)
-                    {
-                        // i basically just don't care when google analytics fail
-                    }
-                }
-
-                await Task.Delay(300000);
-            }
         }
 
         private async void StartQuery(ServerTable server)
@@ -3385,17 +3332,12 @@ namespace WindowsGSM
         #region Top Bar Button
         private void Button_Website_Click(object sender, RoutedEventArgs e)
         {
-            Process.Start(new ProcessStartInfo("https://windowsgsm.com/") { UseShellExecute = true });
+            Process.Start(new ProcessStartInfo(AppInfo.Website) { UseShellExecute = true });
         }
 
         private void Button_Discord_Click(object sender, RoutedEventArgs e)
         {
-            Process.Start(new ProcessStartInfo("https://discord.gg/bGc7t2R") { UseShellExecute = true });
-        }
-
-        private void Button_Patreon_Click(object sender, RoutedEventArgs e)
-        {
-            Process.Start(new ProcessStartInfo("https://www.patreon.com/WindowsGSM/") { UseShellExecute = true });
+            Process.Start(new ProcessStartInfo(AppInfo.Discord) { UseShellExecute = true });
         }
 
         private void Button_Settings_Click(object sender, RoutedEventArgs e)
@@ -3469,14 +3411,6 @@ namespace WindowsGSM
             }
         }
 
-        private void SendStatistics_IsCheckedChanged(object sender, EventArgs e)
-        {
-            using (var key = Registry.CurrentUser.OpenSubKey(@"SOFTWARE\WindowsGSM", true))
-            {
-                key?.SetValue(RegistryKeyName.SendStatistics, MahAppSwitch_SendStatistics.IsOn.ToString());
-            }
-        }
-
         private void SetStartOnBoot(bool enable)
         {
             string taskName = "WindowsGSM";
@@ -3499,120 +3433,17 @@ namespace WindowsGSM
             catch (Exception e)
             {
                 // Antivirus software can block schtasks. WindowsGSM keeps running.
-                Log("System", $"[ERROR] Could not {(enable ? "create" : "remove")} the scheduled task for Start WindowsGSM on Login: {e.Message}");
+                Log("System", $"[ERROR] Could not {(enable ? "create" : "remove")} the scheduled task for Start {AppInfo.ShortName} on Login: {e.Message}");
             }
         }
         #endregion
 
-        #region Donor Connect
-        private async void DonorConnect_IsCheckedChanged(object sender, EventArgs e)
-        {
-            RegistryKey key = Registry.CurrentUser.OpenSubKey(@"SOFTWARE\WindowsGSM", true);
-
-            //If switch is checked
-            if (!MahAppSwitch_DonorConnect.IsOn)
-            {
-                g_DonorType = string.Empty;
-                comboBox_Themes.SelectedItem = DEFAULT_THEME;
-                comboBox_Themes.IsEnabled = false;
-
-                //Set theme
-                ThemeManager.Current.ChangeTheme(this, $"{(MahAppSwitch_DarkTheme.IsOn ? "Dark" : "Light")}.{comboBox_Themes.SelectedItem}");
-
-                key.SetValue(RegistryKeyName.DonorTheme, MahAppSwitch_DonorConnect.IsOn.ToString());
-                key.SetValue(RegistryKeyName.DonorColor, DEFAULT_THEME);
-                key.Close();
-                return;
-            }
-
-            //If switch is not checked
-            key = Registry.CurrentUser.OpenSubKey(@"SOFTWARE\WindowsGSM", true);
-            string authKey = (key.GetValue(RegistryKeyName.DonorAuthKey) == null) ? string.Empty : key.GetValue(RegistryKeyName.DonorAuthKey).ToString();
-
-            var settings = new MetroDialogSettings
-            {
-                AffirmativeButtonText = "Activate",
-                DefaultText = authKey
-            };
-
-            authKey = await this.ShowInputAsync("Donor Connect (Patreon)", "Please enter the activation key.", settings);
-
-            //If pressed cancel or key is null or whitespace
-            if (string.IsNullOrWhiteSpace(authKey))
-            {
-                MahAppSwitch_DonorConnect.IsOn = false;
-                key.Close();
-                return;
-            }
-
-            ProgressDialogController controller = await this.ShowProgressAsync("Authenticating...", "Please wait...");
-            controller.SetIndeterminate();
-            (bool success, string name) = await AuthenticateDonor(authKey);
-            await controller.CloseAsync();
-
-            if (success)
-            {
-                key.SetValue(RegistryKeyName.DonorTheme, "True");
-                key.SetValue(RegistryKeyName.DonorAuthKey, authKey);
-                await this.ShowMessageAsync("Success!", $"Thanks for your donation {name}, your support help us a lot!\nYou can choose any theme you like on the Settings!");
-            }
-            else
-            {
-                key.SetValue(RegistryKeyName.DonorTheme, "False");
-                key.SetValue(RegistryKeyName.DonorAuthKey, "");
-                await this.ShowMessageAsync("Fail to activate.", "Please visit https://windowsgsm.com/patreon/ to get the key.");
-
-                MahAppSwitch_DonorConnect.IsOn = false;
-            }
-            key.Close();
-        }
-
-        private async Task<(bool, string)> AuthenticateDonor(string authKey)
-        {
-            try
-            {
-                using (WebClient webClient = new WebClient())
-                {
-                    string json = await webClient.DownloadStringTaskAsync($"https://windowsgsm.com/patreon/patreonAuth.php?auth={authKey}");
-                    bool success = JObject.Parse(json)["success"].ToString() == "True";
-
-                    if (success)
-                    {
-                        string name = JObject.Parse(json)["name"].ToString();
-                        string type = JObject.Parse(json)["type"].ToString();
-
-                        g_DonorType = type;
-
-                        g_DiscordBot.SetDonorType(g_DonorType);
-                        comboBox_Themes.IsEnabled = true;
-
-                        ThemeManager.Current.ChangeTheme(this, $"{(MahAppSwitch_DarkTheme.IsOn ? "Dark" : "Light")}.{comboBox_Themes.SelectedItem}");
-
-                        return (true, name);
-                    }
-
-                    MahAppSwitch_DonorConnect.IsOn = false;
-
-                    //Set theme
-                    ThemeManager.Current.ChangeTheme(this, $"{(MahAppSwitch_DarkTheme.IsOn ? "Dark" : "Light")}.{comboBox_Themes.SelectedItem}");
-                }
-            }
-            catch
-            {
-                // ignore
-            }
-
-            //Set theme
-            ThemeManager.Current.ChangeTheme(this, $"{(MahAppSwitch_DarkTheme.IsOn ? "Dark" : "Light")}.{comboBox_Themes.SelectedItem}");
-
-            return (false, string.Empty);
-        }
-
+        #region Theme
         private void ComboBox_Themes_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             using (var key = Registry.CurrentUser.OpenSubKey(@"SOFTWARE\WindowsGSM", true))
             {
-                key?.SetValue(RegistryKeyName.DonorColor, comboBox_Themes.SelectedItem.ToString());
+                key?.SetValue(RegistryKeyName.ThemeColor, comboBox_Themes.SelectedItem.ToString());
             }
 
             //Set theme
@@ -3623,12 +3454,12 @@ namespace WindowsGSM
         #region Menu - Help
         private void Help_OnlineDocumentation_Click(object sender, RoutedEventArgs e)
         {
-            Process.Start(new ProcessStartInfo("https://docs.windowsgsm.com") { UseShellExecute = true });
+            Process.Start(new ProcessStartInfo(AppInfo.Documentation) { UseShellExecute = true });
         }
 
         private void Help_ReportIssue_Click(object sender, RoutedEventArgs e)
         {
-            Process.Start(new ProcessStartInfo("https://github.com/PapaGordon/WindowsGSM/issues") { UseShellExecute = true });
+            Process.Start(new ProcessStartInfo(AppInfo.Issues) { UseShellExecute = true });
         }
 
         private async void Help_SoftwareUpdates_Click(object sender, RoutedEventArgs e)
@@ -3646,11 +3477,11 @@ namespace WindowsGSM
 
             if (latestVersion == WGSM_VERSION)
             {
-                await this.ShowMessageAsync("Software Updates", "WindowsGSM is up to date.");
+                await this.ShowMessageAsync("Software Updates", $"{AppInfo.Name} is up to date.");
                 return;
             }
 
-            await this.ShowMessageAsync("Software Updates", $"Version {latestVersion} is available, please update manually by replacing the exe found in https://github.com/PapaGordon/WindowsGSM/releases");
+            await this.ShowMessageAsync("Software Updates", $"Version {latestVersion} is available, please update manually by replacing the exe found in {AppInfo.Releases}");
         }
 
         private async Task<string> GetLatestVersion()
@@ -3671,39 +3502,36 @@ namespace WindowsGSM
             }
         }
 
-        private async Task<bool> DownloadWindowsGSMUpdater()
-        {
-            string filePath = ServerPath.GetBin("WindowsGSM-Updater.exe");
-
-            try
-            {
-                using (WebClient webClient = new WebClient())
-                {
-                    await webClient.DownloadFileTaskAsync("https://github.com/WindowsGSM/WindowsGSM-Updater/releases/latest/download/WindowsGSM-Updater.exe", filePath);
-                }
-            }
-            catch (Exception e)
-            {
-                Debug.WriteLine($"Github.WindowsGSM-Updater.exe {e}");
-            }
-
-            return File.Exists(filePath);
-        }
-
         private async void Help_AboutWindowsGSM_Click(object sender, RoutedEventArgs e)
         {
             var settings = new MetroDialogSettings
             {
-                AffirmativeButtonText = "Patreon",
-                NegativeButtonText = "Ok",
-                DefaultButtonFocus = MessageDialogResult.Negative
+                AffirmativeButtonText = "OK",
+                NegativeButtonText = "License",
+                FirstAuxiliaryButtonText = "Original project",
+                DefaultButtonFocus = MessageDialogResult.Affirmative
             };
 
-            var result = await this.ShowMessageAsync("About WindowsGSM", $"Product:\t\tWindowsGSM\nVersion:\t\t{WGSM_VERSION.Substring(1)}\nCreator:\t\tTatLead\n\nIf you like WindowsGSM, consider becoming a Patron!", MessageDialogStyle.AffirmativeAndNegative, settings);
+            string text = string.Format(ABOUT_TEXT, AppInfo.Name, WGSM_VERSION.Substring(1), AppInfo.OriginalRepository, AppInfo.ParentRepository, AppInfo.Repository);
+            var result = await this.ShowMessageAsync($"About {AppInfo.Name}", text, MessageDialogStyle.AffirmativeAndNegativeAndSingleAuxiliary, settings);
 
-            if (result == MessageDialogResult.Affirmative)
+            if (result == MessageDialogResult.FirstAuxiliary)
             {
-                Process.Start(new ProcessStartInfo("https://www.patreon.com/WindowsGSM/") { UseShellExecute = true });
+                Process.Start(new ProcessStartInfo(AppInfo.OriginalRepository) { UseShellExecute = true });
+            }
+            else if (result == MessageDialogResult.Negative)
+            {
+                await this.ShowMessageAsync("License", GetLicenseText());
+            }
+        }
+
+        // The license is part of the EXE, so it also comes with a download of the EXE alone
+        private static string GetLicenseText()
+        {
+            using (var stream = System.Reflection.Assembly.GetExecutingAssembly().GetManifestResourceStream("WindowsGSM.Licenses.LICENSE.txt"))
+            using (var reader = new StreamReader(stream))
+            {
+                return reader.ReadToEnd();
             }
         }
         #endregion
@@ -4105,7 +3933,7 @@ namespace WindowsGSM
                 if (gameServer == null || !await UpdateServerFirewall(server, (string)gameServer.StartPath))
                 {
                     await this.ShowMessageAsync("Auto Firewall",
-                        $"The setting was saved, but the automatic firewall rule for {server.Name} could not be {(enabled ? "enabled" : "removed")}. Run WindowsGSM as administrator and check the server log.");
+                        $"The setting was saved, but the automatic firewall rule for {server.Name} could not be {(enabled ? "enabled" : "removed")}. Run {AppInfo.ShortName} as administrator and check the server log.");
                 }
             }
             catch (Exception ex)

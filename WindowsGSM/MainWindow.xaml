@@ -20,7 +20,6 @@
       <mah:WindowCommands>
          <Button x:Name="button_Website" Content="Website" Click="Button_Website_Click"/>
          <Button x:Name="button_Discord" Content="Discord" Click="Button_Discord_Click"/>
-         <Button x:Name="button_Patreon" Content="Patreon" Click="Button_Patreon_Click"/>
          <!--<Button x:Name="button_Settings" Content="Settings" Click="Button_Settings_Click"/>-->
          <Button x:Name="button_Hide" Content="Hide" Click="Button_Hide_Click"/>
       </mah:WindowCommands>
@@ -84,20 +83,18 @@
                </ScrollViewer>
             </DockPanel>
          </mah:Flyout>
-         <mah:Flyout x:Name="MahAppFlyout_Settings" Header="WindowsGSM Settings" Position="Right" Width="300" Theme="Dark" IsModal="True">
+         <mah:Flyout x:Name="MahAppFlyout_Settings" Header="Settings" Position="Right" Width="300" Theme="Dark" IsModal="True">
             <ScrollViewer VerticalScrollBarVisibility="Auto">
                <StackPanel>
                   <mah:ToggleSwitch x:Name="MahAppSwitch_HardWareAcceleration" Header="Hardware Acceleration" Margin="20,10,0,15" Toggled="HardWareAcceleration_IsCheckedChanged"/>
                   <mah:ToggleSwitch x:Name="MahAppSwitch_UIAnimation" Header="UI Animation" Margin="20,0,0,15" Toggled="UIAnimation_IsCheckedChanged"/>
                   <mah:ToggleSwitch x:Name="MahAppSwitch_DarkTheme" Header="Dark Theme" Margin="20,0,0,15" Toggled="DarkTheme_IsCheckedChanged"/>
-                  <mah:ToggleSwitch x:Name="MahAppSwitch_StartOnBoot" Header="Start WindowsGSM on Login" Margin="20,0,0,15" Toggled="StartOnLogin_IsCheckedChanged"/>
+                  <mah:ToggleSwitch x:Name="MahAppSwitch_StartOnBoot" Header="Start on Login" Margin="20,0,0,15" Toggled="StartOnLogin_IsCheckedChanged"/>
                   <mah:ToggleSwitch x:Name="MahAppSwitch_MinimizeOnStart" Header="Minimize on Start" Margin="20,0,0,15" Toggled="MinimizeOnStart_IsCheckedChanged"/>
-                  <mah:ToggleSwitch x:Name="MahAppSwitch_RestartOnCrash" Header="Auto Restart WindowsGSM on Crash" Margin="20,0,0,15" Toggled="RestartOnCrash_IsCheckedChanged"/>
-                  <mah:ToggleSwitch x:Name="MahAppSwitch_SendStatistics" Header="Send Statistics" Margin="20,0,0,15" Toggled="SendStatistics_IsCheckedChanged"/>
-                  <mah:ToggleSwitch x:Name="MahAppSwitch_DonorConnect" Header="Donor Connect (Patreon)" Margin="20,0,0,15" Toggled="DonorConnect_IsCheckedChanged"/>
+                  <mah:ToggleSwitch x:Name="MahAppSwitch_RestartOnCrash" Header="Auto Restart on Crash" Margin="20,0,0,15" Toggled="RestartOnCrash_IsCheckedChanged"/>
                   <DockPanel Margin="20,0,20,20">
-                     <Label Content="WindowsGSM Theme (Donor Only)" FontSize="13.5" Padding="0" DockPanel.Dock="Top"></Label>
-                     <ComboBox x:Name="comboBox_Themes" Margin="0,5,0,0" Height="25" DockPanel.Dock="Top" SelectionChanged="ComboBox_Themes_SelectionChanged" IsEnabled="False"></ComboBox>
+                     <Label x:Name="label_Theme" Content="Theme" FontSize="13.5" Padding="0" DockPanel.Dock="Top"></Label>
+                     <ComboBox x:Name="comboBox_Themes" Margin="0,5,0,0" Height="25" DockPanel.Dock="Top" SelectionChanged="ComboBox_Themes_SelectionChanged"></ComboBox>
                   </DockPanel>
                </StackPanel>
             </ScrollViewer>
@@ -657,7 +654,7 @@
                      </MenuItem.Icon>
                   </MenuItem>
                   <Separator/>
-                  <MenuItem Header="About WindowsGSM" Click="Help_AboutWindowsGSM_Click">
+                  <MenuItem x:Name="menuItem_About" Header="About" Click="Help_AboutWindowsGSM_Click">
                      <MenuItem.Icon>
                         <Image Source="/WindowsGSM;component/Images/WindowsGSM-Icon.ico" Width="23" Margin="3"/>
                      </MenuItem.Icon>

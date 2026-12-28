@@ -1,4 +1,4 @@
-# WindowsGSM - MeFriendos docs
+# WindowsGSM Evolved docs
 
 These guides cover what's different in our version of WindowsGSM. For download, supported games and plugins, see the [project README](../README.md).
 

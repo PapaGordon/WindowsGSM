@@ -1,6 +1,8 @@
-# WindowsGSM - MeFriendos
+# WindowsGSM Evolved
 
-WindowsGSM installs, updates and runs dedicated game servers on Windows, all from one app. This is the version we use for the [MeFriendos](https://mefriendos.de/) community servers. It builds on [Raziel7893's fork](https://github.com/Raziel7893/WindowsGSM) and adds our own server integrations and fixes.
+Built on [WindowsGSM](https://github.com/WindowsGSM/WindowsGSM) by TatLead and [the fork](https://github.com/Raziel7893/WindowsGSM) by Raziel7893. Developed further by [MeFriendos](https://mefriendos.de/).
+
+WindowsGSM Evolved installs, updates and runs dedicated game servers on Windows, all from one app. We run the MeFriendos community servers with it and add our own server integrations and fixes. The program file is still `WindowsGSM.exe`, and WindowsGSM plugins work as before. Versions up to 1.25.4.16 were called WindowsGSM - MeFriendos.
 
 [Download](#download) | [What's different](#whats-different-in-our-version) | [MeFriendos add-ons](#mefriendos-add-ons) | [Supported servers](#supported-servers) | [Docs](#documentation) | [Credits](#credits)
 
@@ -25,6 +27,7 @@ Download the ZIP for Windows x64 from the [latest release](https://github.com/Pa
 - **Minecraft** comes as Vanilla, NeoForge and ATM10. Vanilla can stay on one Minecraft release, NeoForge on one version family, and ATM10 keeps your extra mods when the pack updates.
 - **Garry's Mod and other Source servers** keep their own console window and show their output in WindowsGSM as well. [Source console](docs/operations/source-console.md)
 - **Auto Firewall** can be switched on or off per server and is applied whenever you change it and before the server starts.
+- **Usage statistics and crash reports** are removed as of 1.25.5.0. Up to 1.25.4.16, WindowsGSM sent statistics to a Google Analytics account by default and posted crash logs to a Discord channel. Both came with the original code. Crash logs now stay in your `logs` folder. WindowsGSM still goes online for its actual work: Steam, GitHub and the mod sites for downloads and updates, Discord if you set up alerts or the bot, and ipinfo.io when a feature needs your public IP.
 
 Everything else from WindowsGSM is still there: backups and restores, automatic updates and restarts, scheduled commands, starting servers when you sign in, Discord alerts and remote control, CPU priority and affinity, and mod and plugin management.
 

@@ -194,7 +194,7 @@ namespace WindowsGSM.Functions
                     var server = WindowsGSM.GetServerTableById(_serverId);
                     if (WindowsGSM.GetServerMetadata(_serverId).DiscordAlert && JoinCodeAlertsEnabled(WindowsGSM))
                     {
-                        var webhook = new DiscordWebhook(WindowsGSM.GetServerMetadata(_serverId).DiscordWebhook, WindowsGSM.GetServerMetadata(_serverId).DiscordMessage, WindowsGSM.g_DonorType, WindowsGSM.GetServerMetadata(_serverId).SkipUserSetup);
+                        var webhook = new DiscordWebhook(WindowsGSM.GetServerMetadata(_serverId).DiscordWebhook, WindowsGSM.GetServerMetadata(_serverId).DiscordMessage, WindowsGSM.GetServerMetadata(_serverId).SkipUserSetup);
                         await webhook.SendPlain($"Server {_serverId}, {server.Name}:  Join Code Found: {text}");
                     }
                 }
