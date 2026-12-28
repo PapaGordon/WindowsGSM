@@ -26,7 +26,7 @@ namespace WindowsGSM.GameServer.Bundled
         {
             FullName = ServerName;
             Plugin = new Plugin { name = "WindowsGSM.NeoForge", author = "MeFriendos",
-                description = "Minecraft NeoForge server without a bundled modpack", version = "0.1.0",
+                description = "Minecraft NeoForge server without a bundled modpack", version = "0.1.1",
                 url = "https://github.com/PapaGordon/WindowsGSM", color = "#D77D42" };
         }
 

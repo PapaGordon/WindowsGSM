@@ -32,7 +32,7 @@ The tests are small console programs under `tests/`. Most of them need the Relea
 | `SourceConsole` | Embedded console for Source servers |
 | `Minecraft` | Vanilla Minecraft versions, downloads and updates. Run with `dotnet run --project tests/Minecraft/MinecraftChecks.csproj` (.NET 10 SDK). |
 | `NeoForge` | NeoForge versions, Java selection, import and updates |
-| `ATM10` | ATM10 pack updates |
+| `ATM10` | ATM10 pack updates and the save before a stop. Runs on any OS with `dotnet run --project tests/ATM10/UpdateSafety.csproj`. |
 | `PluginCompatibility` | Compiles our standalone plugins against the WindowsGSM plugin API |
 | `PublishSmokeCheck` | Checks the published `WindowsGSM.exe` itself |
 

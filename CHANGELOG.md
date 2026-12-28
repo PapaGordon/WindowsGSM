@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.25.4.15 - 2026-12-28
+
+- ATM10 and NeoForge servers save before they stop. **Stop**, **Restart** and the restart crontab send `save-all flush`, wait for `Saved the game` in the log and only then send `stop`. WindowsGSM ends the process only after three minutes in total, and at least one minute after `stop`. Before, a big modded world could be cut off after 30 seconds while it was still saving.
+
 ## 1.25.4.14 - 2026-12-19
 
 - The `console.log` of Garry's Mod and other Source servers with the embedded console gets a dated name such as `console-20261218-233005.log` before each start. Before, all runs went into one file that kept growing and could never expire by age. The file of a running server is locked and stays as it is.

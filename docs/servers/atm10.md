@@ -12,6 +12,12 @@ Pick **Minecraft: All the Mods 10 (ATM10)** under **Install** or **Import**. Win
 
 WindowsGSM keeps game port, query port and player limit in `server.properties` in sync. The default port is `25565`. Players need the same ATM10 version as the server.
 
+## Stopping and restarting
+
+**Stop**, **Restart** and the restart crontab first send `save-all flush` and wait until `logs/latest.log` shows `Saved the game`, for up to two minutes. Then they send `stop` and give the server time to close on its own. WindowsGSM only ends the process when the server is still running three minutes after the stop began, or at least one minute after `stop` was sent. Before, the process was ended after 30 seconds, even when the server was still saving.
+
+If WindowsGSM was restarted while the server kept running, it can only send commands when the server has its own console window. With **Embed Console** on, such a server is ended at once, so stop it before you close WindowsGSM.
+
 ## Updates
 
 1. Stop the server and back up your world.

@@ -32,6 +32,12 @@ WindowsGSM asks you to accept the Minecraft EULA, downloads the installer from t
 
 Set RAM and other Java options in `user_jvm_args.txt`. Extra start parameters in WindowsGSM are passed to the game, not to Java. WindowsGSM keeps ports and player slots in `server.properties` in sync and leaves your MOTD alone. With **Auto Firewall** on, each server gets a TCP rule for the game and a UDP rule for the query port.
 
+## Stopping and restarting
+
+**Stop**, **Restart** and the restart crontab first send `save-all flush` and wait until `logs/latest.log` shows `Saved the game`, for up to two minutes. Then they send `stop` and give the server time to close on its own. WindowsGSM only ends the process when the server is still running three minutes after the stop began, or at least one minute after `stop` was sent. Before, the process was ended after 30 seconds, even when the server was still saving.
+
+If WindowsGSM was restarted while the server kept running, it can only send commands when the server has its own console window. With **Embed Console** on, such a server is ended at once, so stop it before you close WindowsGSM.
+
 ## Updates
 
 Stop the server before you update. You need enough free space for a second complete copy of the server. Updates stop with an error if `eula.txt` doesn't contain `eula=true`.
