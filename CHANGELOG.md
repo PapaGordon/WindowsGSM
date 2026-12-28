@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.25.6.0 - unreleased
+
+- **Restart after a crash** now gives up on a server that keeps crashing. After 3 crashes in a row, with less than 10 minutes of running after each restart, the server stays off with the status Crashed and its log says why. Before, WindowsGSM restarted a broken server forever.
+- With **Discord alerts** on and **Crash** on under **What to report**, Discord gets a message with the status "Crashed repeatedly, not restarted".
+- The count begins anew when you start, stop or restart the server, and after a scheduled restart or an automatic update. A crash after more than 10 minutes of running counts as the first of a new row.
+- From the second crash in a row, **Backup on start** is skipped and the log notes it. Only the newest few backups are kept, so the backups of a broken server would push out the good ones.
+- WindowsGSM now notices a server that hangs. When a running server has answered queries since its last start and then gives no answer for 5 minutes, the list shows **Not responding** and the server log gets a line. When it answers again, the status goes back to Started.
+- Discord gets "Not responding, process running" and later "Responding again". Both belong to **Crash** under **What to report**.
+- New switch **Restart when it hangs** for each server, off by default. With it on, WindowsGSM restarts a server after 5 minutes without an answer. The server gets its normal stop time to save first. The value is stored as `restartonhang` in the server's `WindowsGSM.cfg`.
+- Such a restart counts like a crash for the limit of 3. At the limit WindowsGSM leaves the hanging server running and writes that to its log.
+- A server that is still loading, or whose query port is wrong or blocked, is never reported as hanging, because WindowsGSM only judges a server that has already answered.
+- Games that WindowsGSM can't query are not checked, and neither are plugins that query through Epic Online Services, because that asks a service of Epic Games and not the server. The switch is disabled for them.
+
 ## 1.25.5.0 - 2026-12-28
 
 - This fork is now called **WindowsGSM Evolved**. The title bar, **About**, the tray icon, the file properties and the name in Discord messages show the new name. Versions up to 1.25.4.16 were called WindowsGSM - MeFriendos.
@@ -47,7 +60,7 @@
   - **Process Priority** is now **Priority**, **Set Affinity** is now **CPU cores**, **Embed Console** is now **Console inside WindowsGSM**, **Log** is now **WindowsGSM log**.
   - Menus: **Install GameServer**, **Import GameServer** and **Delete GameServer** are now **Install server**, **Import server** and **Delete server**. **Start All Servers**, **Stop All Servers** and **Restart All Servers** are now **Start all**, **Stop all** and **Restart all**. **Global Server List Check** is now **Steam server list check**, **Online Documentation** is now **Documentation**, **Software Updates** is now **Check for updates**.
   - **Settings**: **Start WindowsGSM on Login** is now **Start with Windows**, **Minimize on Start** is now **Start in tray**, **Auto Restart WindowsGSM on Crash** is now **Reopen after a crash**, **UI Animation** is now **Window animation**, **WindowsGSM Theme** is now **Accent color**.
-  - **What to report** (was **Discord Alert Settings**): **Auto Start Alert**, **Auto Restart Alert**, **Auto Update Alert**, **Restart Crontab Alert** and **Crash Alert** are now **Auto start**, **Restart after a crash**, **Auto update**, **Scheduled restart** and **Crash**. **Auto Ip Update** is now **Public IP**, **Skip User Setup** is now **Keep webhook name**, **Send Join Codes** is now **Join codes**.
+  - **What to report** (was **Discord Alert Settings**): **Auto Start Alert**, **Auto Restart Alert**, **Auto Update Alert**, **Restart Crontab Alert** and **Crash** are now **Auto start**, **Restart after a crash**, **Auto update**, **Scheduled restart** and **Crash**. **Auto Ip Update** is now **Public IP**, **Skip User Setup** is now **Keep webhook name**, **Send Join Codes** is now **Join codes**.
   - **Edit config** (was **Edit WindowsGSM.cfg**): the fields lost the word "Server", so **Server Port** is now **Port**. **Server Maxplayer** is now **Max players**, **Server Start Param** is now **Start parameters**.
   - Install and import: **Set Account** is now **Steam account**, **Send Token** is now **Send code**, **Old Server Directory** is now **Server folder**.
   - Discord bot: **Bot Prefix** is now **Command prefix**, **Admin List** is now **Admins**, **Add Admin ID** is now **Add admin**, **Edit Server ID** is now **Edit servers**.

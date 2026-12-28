@@ -24,6 +24,7 @@ namespace WindowsGSM.Functions
             public const string AutoUpdate = "autoupdate";
             public const string UpdateOnStart = "updateonstart";
             public const string BackupOnStart = "backuponstart";
+            public const string RestartOnHang = "restartonhang";
             public const string AutoFirewall = "autofirewall";
             public const string DiscordAlert = "discordalert";
             public const string DiscordMessage = "discordmessage";
@@ -65,6 +66,7 @@ namespace WindowsGSM.Functions
         public bool AutoUpdate;
         public bool UpdateOnStart;
         public bool BackupOnStart;
+        public bool RestartOnHang;
         public bool AutoFirewall = true;
         public bool DiscordAlert;
         public string DiscordMessage;
@@ -149,6 +151,7 @@ namespace WindowsGSM.Functions
                             case SettingName.AutoUpdate: AutoUpdate = keyvalue[1] == "1"; break;
                             case SettingName.UpdateOnStart: UpdateOnStart = keyvalue[1] == "1"; break;
                             case SettingName.BackupOnStart: BackupOnStart = keyvalue[1] == "1"; break;
+                            case SettingName.RestartOnHang: RestartOnHang = keyvalue[1] == "1"; break;
                             case SettingName.AutoFirewall: AutoFirewall = keyvalue[1] == "1"; break;
                             case SettingName.DiscordAlert: DiscordAlert = keyvalue[1] == "1"; break;
                             case SettingName.DiscordMessage: DiscordMessage = keyvalue[1]; break;
@@ -197,6 +200,7 @@ namespace WindowsGSM.Functions
             AutoUpdate = false;
             UpdateOnStart = false;
             BackupOnStart = false;
+            RestartOnHang = false;
             AutoFirewall = true;
             DiscordAlert = false;
             DiscordMessage = string.Empty;
@@ -249,6 +253,7 @@ namespace WindowsGSM.Functions
                     textwriter.WriteLine($"{SettingName.StopTimeout}=\"{StopTimeout}\"");
                     textwriter.WriteLine($"{SettingName.UpdateOnStart}=\"0\"");
                     textwriter.WriteLine($"{SettingName.BackupOnStart}=\"0\"");
+                    textwriter.WriteLine($"{SettingName.RestartOnHang}=\"0\"");
                     textwriter.WriteLine($"{SettingName.AutoFirewall}=\"{(AutoFirewall ? "1" : "0")}\"");
                     textwriter.WriteLine(string.Empty);
                     textwriter.WriteLine($"{SettingName.DiscordAlert}=\"0\"");

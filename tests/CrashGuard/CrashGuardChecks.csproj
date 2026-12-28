@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Made by PapaGordon -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="CrashGuardChecks.cs" />
+    <Compile Include="..\..\WindowsGSM\Functions\CrashGuard.cs" />
+    <Compile Include="..\..\WindowsGSM\Functions\HangWatch.cs" />
+  </ItemGroup>
+</Project>

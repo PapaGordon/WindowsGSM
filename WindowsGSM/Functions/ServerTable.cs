@@ -36,10 +36,10 @@ namespace WindowsGSM.Functions
 
                 string[] parts = Maxplayers.Split('/');
                 string limit = parts[parts.Length - 1].Trim();
-                if (Status != "Started") { return $"0 / {limit}"; }
+                if (Status != "Started" && Status != "Not responding") { return $"0 / {limit}"; }
 
                 // A running server that doesn't answer queries may have players
-                return parts.Length == 2 ? $"{parts[0].Trim()} / {limit}" : $"– / {limit}";
+                return parts.Length == 2 && Status == "Started" ? $"{parts[0].Trim()} / {limit}" : $"– / {limit}";
             }
         }
 

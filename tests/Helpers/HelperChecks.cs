@@ -185,6 +185,8 @@ static class HelperChecks
         Equal("2 / 40", row.PlayersText);
         row.Maxplayers = "40";
         Equal("– / 40", row.PlayersText);
+        row.Status = "Not responding"; row.Maxplayers = "3/40";
+        Equal("– / 40", row.PlayersText);
         row.Status = "Stopped";
         Equal("0 / 40", row.PlayersText);
         row.Status = "Crashed"; row.Maxplayers = "3/40";

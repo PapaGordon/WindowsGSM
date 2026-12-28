@@ -383,6 +383,41 @@ switch ($Game) {
             $text = (Wgsm-Log).Substring($from); Write-Host $text
             Report ($done -and $text -match 'did not close within 20 seconds' -and $process.HasExited -and $seconds -ge 20 -and $seconds -le 30) "A server that hangs is ended after the limit, and the log says so (after ${seconds}s)"
         }
+        Step 'Crash loop' {
+            # Every restart gets killed again, after the third crash the server has to stay off
+            Stop-Process -Id $script:Wgsm.Id -Force; Set-Setting 1 'autorestart' '1'; Set-Setting 1 'stoptimeout' ''; Start-Wgsm
+            Start-Server $java
+            $from = (Wgsm-Log).Length; $old = 0
+            foreach ($crash in 1..3) {
+                $process = Wait-Until { $p = Server-Process 1; if ($p -and $p.ProcessId -ne $old) { $p } } 120
+                if (-not $process) { throw "No process before crash $crash." }
+                $old = $process.ProcessId
+                if (-not (Wait-Until { Row-Has $java.Name 'Started' } 60)) { throw "Not started before crash $crash." }
+                Start-Sleep 2
+                Stop-Process -Id $old -Force
+            }
+            $done = Wait-Log 1 '\[NOTICE\] The server crashed 3 times in a row' $from 60
+            Start-Sleep 10
+            $text = (Wgsm-Log).Substring($from); Write-Host $text
+            Report ($done -and -not (Server-Process 1) -and (Row-Has $java.Name 'Crashed') -and [regex]::Matches($text, 'Server: Started \| Auto Restart').Count -eq 2) 'After 3 crashes in a row the server stays off'
+            Start-Server $java; Stop-Server $java 'stop after a crash loop'
+        }
+        Step 'Hanging server' {
+            Stop-Process -Id $script:Wgsm.Id -Force; Set-Setting 1 'stoptimeout' '20'; Add-Content "$Work\servers\1\configs\WindowsGSM.cfg" 'restartonhang="1"'; Start-Wgsm
+            Start-Server $java
+            if (-not (Wait-Until { -not (Row-Has $java.Name ([string][char]0x2013 + ' / 10')) } 60)) { throw 'The server does not answer queries.' }
+            Start-Sleep 10
+            $process = Get-Process -Id (Server-Process 1).ProcessId; $old = $process.Id; $from = (Wgsm-Log).Length; $watch = [Diagnostics.Stopwatch]::StartNew()
+            [Nt]::NtSuspendProcess($process.Handle) | Out-Null
+            $done = Wait-Log 1 '\[NOTICE\] The server has not answered queries for 5 minutes' $from 400
+            $minutes = [math]::Round($watch.Elapsed.TotalMinutes, 1); Shot 'not-responding'
+            $new = Wait-Until { $p = Server-Process 1; if ($p -and $p.ProcessId -ne $old) { $p } } 120
+            Write-Host (Wgsm-Log).Substring($from)
+            Report ($done -and $new -and $minutes -ge 4.9 -and $minutes -le 6) "A server that stops answering is restarted (noticed after $minutes minutes)"
+            Wait-Ready $java
+            Stop-Server $java 'stop after a hang'
+            Set-Setting 1 'autorestart' '0'
+        }
         Step 'Backup and restore' {
             $marker = "$($java.Files)\world\marker.txt"; $extra = "$($java.Files)\world\extra.txt"
             Set-Content $marker 'before'; $level = (Get-FileHash "$($java.Files)\world\level.dat").Hash

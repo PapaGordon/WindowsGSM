@@ -16,7 +16,7 @@
         xmlns:themes="clr-namespace:WindowsGSM.Themes"
         Icon="Images\WindowsGSM-Icon-Border.ico"
         ResizeMode="CanResizeWithGrip"
-        MinHeight="650"
+        MinHeight="690"
         MinWidth="1000"
         WindowStartupLocation="CenterScreen" Activated="Window_Activated">
    <mah:MetroWindow.Resources>
@@ -712,7 +712,7 @@
             <Grid.RowDefinitions>
                <RowDefinition x:Name="row_list" Height="41*" MinHeight="90"/>
                <RowDefinition Height="5"/>
-               <RowDefinition x:Name="row_details" Height="50*" MinHeight="350"/>
+               <RowDefinition x:Name="row_details" Height="50*" MinHeight="387"/>
             </Grid.RowDefinitions>
 
             <DataGrid x:Name="ServerGrid"
@@ -788,6 +788,7 @@
                               <RowDefinition Height="Auto"/>
                               <RowDefinition Height="Auto"/>
                               <RowDefinition Height="Auto"/>
+                              <RowDefinition Height="Auto"/>
                            </Grid.RowDefinitions>
                            <mah:ToggleSwitch x:Name="switch_autostart" Style="{StaticResource Home.Switch}" AutomationProperties.Name="Auto start" OnContent="Starts with WindowsGSM" OffContent="Starts with WindowsGSM" Toggled="Button_AutoStart_Click" Grid.Row="0" Grid.Column="0"/>
                            <mah:ToggleSwitch x:Name="switch_autorestart" Style="{StaticResource Home.Switch}" AutomationProperties.Name="Restart after a crash" OnContent="" OffContent="" Toggled="Button_AutoRestart_Click" Grid.Row="0" Grid.Column="2"/>
@@ -795,6 +796,7 @@
                            <mah:ToggleSwitch x:Name="switch_autoupdate" Style="{StaticResource Home.Switch}" AutomationProperties.Name="Auto update" OnContent="Restarts for new updates" OffContent="Restarts for new updates" Toggled="Button_AutoUpdate_Click" Grid.Row="1" Grid.Column="2"/>
                            <mah:ToggleSwitch x:Name="switch_backuponstart" Style="{StaticResource Home.Switch}" AutomationProperties.Name="Backup on start" OnContent="Saves a copy first" OffContent="Saves a copy first" Toggled="Button_BackupOnStart_Click" Grid.Row="2" Grid.Column="0"/>
                            <mah:ToggleSwitch x:Name="switch_autofirewall" Style="{StaticResource Home.Switch}" AutomationProperties.Name="Firewall rules" OnContent="Opens Windows Firewall" OffContent="Opens Windows Firewall" Toggled="Button_AutoFirewall_Click" Grid.Row="2" Grid.Column="2" ToolTip="WindowsGSM adds Windows Firewall rules for this server, for its program or its ports. Turning this off removes those rules and adds no new ones. Rules you made yourself stay as they are."/>
+                           <mah:ToggleSwitch x:Name="switch_restartonhang" Style="{StaticResource Home.Switch}" AutomationProperties.Name="Restart when it hangs" OnContent="No answer for 5 minutes" OffContent="No answer for 5 minutes" Toggled="Button_RestartOnHang_Click" Grid.Row="3" Grid.Column="0" ToolTip="A server counts as hanging when it has answered queries since its last start and then gives no answer for 5 minutes while its process keeps running. WindowsGSM then restarts it and gives it the usual stop time to save first."/>
                         </Grid>
 
                         <Border Style="{StaticResource Home.Separator}"/>

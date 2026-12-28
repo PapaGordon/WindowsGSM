@@ -13,6 +13,10 @@ namespace WindowsGSM.Functions
         // Shown in Discord when a server didn't close in time and had to be ended
         public const string FORCED_STOP_STATUS = "Stop timed out, process ended";
 
+        public const string GAVE_UP_STATUS = "Crashed repeatedly, not restarted";
+        public const string NOT_RESPONDING_STATUS = "Not responding, process running";
+        public const string RESPONDING_STATUS = "Responding again";
+
         private static readonly HttpClient _httpClient = new HttpClient { Timeout = TimeSpan.FromSeconds(10) }; // An alert must not hold up the restart after a crash
         private readonly string _webhookUrl;
         private readonly string _customMessage;
@@ -139,7 +143,7 @@ namespace WindowsGSM.Functions
 
         private static string GetColor(string serverStatus)
         {
-            if (serverStatus.Contains("Started"))
+            if (serverStatus.Contains("Started") || serverStatus == RESPONDING_STATUS)
             {
                 return "65280"; //Green
             }
@@ -151,7 +155,7 @@ namespace WindowsGSM.Functions
             {
                 return "16711680"; //Red
             }
-            else if (serverStatus.Contains("Updated"))
+            else if (serverStatus.Contains("Updated") || serverStatus == NOT_RESPONDING_STATUS)
             {
                 return "16564292"; //Gold
             }
@@ -161,7 +165,7 @@ namespace WindowsGSM.Functions
 
         private static string GetStatusWithEmoji(string serverStatus)
         {
-            if (serverStatus.Contains("Started"))
+            if (serverStatus.Contains("Started") || serverStatus == RESPONDING_STATUS)
             {
                 return ":green_circle: " + serverStatus;
             }
@@ -173,7 +177,7 @@ namespace WindowsGSM.Functions
             {
                 return ":red_circle: " + serverStatus;
             }
-            if (serverStatus.Contains("Updated"))
+            if (serverStatus.Contains("Updated") || serverStatus == NOT_RESPONDING_STATUS)
             {
                 return ":orange_circle: " + serverStatus;
             }
@@ -184,7 +188,7 @@ namespace WindowsGSM.Functions
         private static string GetThumbnail(string serverStatus)
         {
             string url = AppInfo.ImageBaseUrl + "Images/Alerts/";
-            if (serverStatus.Contains("Started"))
+            if (serverStatus.Contains("Started") || serverStatus == RESPONDING_STATUS)
             {
                 return $"{url}Started.png";
             }
