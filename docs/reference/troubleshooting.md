@@ -63,6 +63,16 @@ A server only shows up when its folder contains `configs/WindowsGSM.cfg` and Win
 
 WindowsGSM is already open, possibly hidden in the notification area next to the clock. Click its icon there.
 
+## "Start with Windows" doesn't start WindowsGSM
+
+The switch runs the Windows command `schtasks` to create a scheduled task named `WindowsGSM`. Since a signature update on 28 December 2026, Microsoft Defender can block that command and report it as `Trojan:Win32/Commando.C!ml`. WindowsGSM keeps running then and writes `[ERROR] Could not create the scheduled task for Start with Windows` to its log. The task isn't created, although the switch still shows on.
+
+- Open the Windows **Task Scheduler** and look for a task named `WindowsGSM`. If it's there, WindowsGSM starts about ten seconds after you sign in, whatever the switch shows.
+- A task that already exists keeps working. WindowsGSM only creates or removes it when you flip the switch, not at every start.
+- Turning the switch off removes the task. If your task works, leave the switch alone, because turning it on again may be blocked.
+
+Versions before 1.25.4.16 closed at start with "Access is denied" in this case.
+
 ## WindowsGSM itself crashed
 
 WindowsGSM writes the details to `CRASH_<date>.log` in the `logs` folder. Your game servers keep running through such a crash, and WindowsGSM finds them again at its next start.

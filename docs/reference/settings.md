@@ -7,7 +7,7 @@ These settings belong to WindowsGSM Evolved itself and apply to all servers. Ope
 | **Hardware acceleration** | On means the graphics card draws the window, off means Windows draws it by software. Only touch it if the window flickers or looks wrong. |
 | **Window animation** | Turns the window's fade effects on or off. |
 | **Dark theme** | Switches between a light and a dark window. |
-| **Start with Windows** | Starts WindowsGSM about ten seconds after you sign in to Windows. It creates a scheduled task named `WindowsGSM` for that. |
+| **Start with Windows** | Starts WindowsGSM about ten seconds after you sign in to Windows. It creates a scheduled task named `WindowsGSM` for that. Antivirus software can block this, see [Common problems](troubleshooting.md#start-with-windows-doesnt-start-windowsgsm). |
 | **Start in tray** | Starts WindowsGSM hidden in the notification area next to the clock. |
 | **Reopen after a crash** | Starts WindowsGSM again after ten seconds if the program itself crashes. Your game servers keep running in the meantime. |
 | **Accent color** | The color of buttons and highlights. |
