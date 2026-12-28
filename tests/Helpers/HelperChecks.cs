@@ -50,6 +50,7 @@ static class HelperChecks
             Run("Plugin ZIP can't write outside its folder", PluginOutside);
             Run("Game update replaces the program and keeps worlds", UpdateKeeps);
             Run("Game update that fails halfway changes nothing", UpdateFails);
+            Run("Players column: running, stopped, no answer", PlayersColumn);
             Run("Processor selection keeps the last bits", Processors);
             Run("Player list with challenge", () => Players(1));
             Run("Player list without challenge", () => Players(0));
@@ -175,6 +176,21 @@ static class HelperChecks
         if (!refused && !OperatingSystem.IsWindows() && Environment.UserName == "root") { Console.WriteLine("     (as root nothing is refused, checked on Windows)"); return; }
         Equal(true, refused);
         Equal(before, Tree(target));
+    }
+
+    // ---- Server list ----
+    static void PlayersColumn()
+    {
+        var row = new ServerTable { Status = "Started", Maxplayers = "2/40" };
+        Equal("2 / 40", row.PlayersText);
+        row.Maxplayers = "40";
+        Equal("– / 40", row.PlayersText);
+        row.Status = "Stopped";
+        Equal("0 / 40", row.PlayersText);
+        row.Status = "Crashed"; row.Maxplayers = "3/40";
+        Equal("0 / 40", row.PlayersText);
+        row.Maxplayers = "";
+        Equal("", row.PlayersText);
     }
 
     // ---- Processors ----

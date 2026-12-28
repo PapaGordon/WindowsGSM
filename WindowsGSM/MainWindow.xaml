@@ -752,7 +752,7 @@
                   <DataGridTextColumn Header="Port" IsReadOnly="True" Binding="{Binding Path=Port}" ElementStyle="{StaticResource Home.CellText}" Width="58"/>
                   <DataGridTextColumn Header="Query port" IsReadOnly="True" Binding="{Binding Path=QueryPort}" ElementStyle="{StaticResource Home.CellText}" Width="90"/>
                   <DataGridTextColumn Header="Map" IsReadOnly="True" Binding="{Binding Path=Defaultmap}" ElementStyle="{StaticResource Home.CellText}" Width="3*" MinWidth="108"/>
-                  <DataGridTextColumn Header="Players" IsReadOnly="True" Binding="{Binding Path=PlayersText, Mode=OneWay}" SortMemberPath="Maxplayers" ElementStyle="{StaticResource Home.CellText}" Width="82"/>
+                  <DataGridTextColumn Header="Players" IsReadOnly="True" Binding="{Binding Path=PlayersText, Mode=OneWay}" SortMemberPath="Maxplayers" ElementStyle="{StaticResource Home.CellText}" Width="76"/>
                   <DataGridTextColumn Header="Uptime" IsReadOnly="True" Binding="{Binding Path=Uptime}" ElementStyle="{StaticResource Home.CellText}" Width="88"/>
                   <DataGridTextColumn Header="PID" IsReadOnly="True" Binding="{Binding Path=PID}" ElementStyle="{StaticResource Home.CellText}" Width="62"/>
                </DataGrid.Columns>

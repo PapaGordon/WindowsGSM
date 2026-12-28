@@ -26,7 +26,7 @@
 - A line next to the buttons says how many servers are running and how many players are online.
 - A crashed server now shows as **Crashed** in the list, in red, and the line next to the buttons names it. A click on that line selects the server, the first one if several crashed. Before, the list only said Stopped. The status stays until you start, update or back up the server.
 - With **Restart after a crash** on, a crashed server shows Restarting and then Started. If that restart fails, it shows Crashed. Before, a failed automatic restart left "Restarting" in the list for good.
-- Each status has a colored dot, and stopped servers are paler. Players show as "2 / 40", or as "up to 40" while the server is stopped or doesn't answer queries yet. Uptime shows as "10 h 23 min". The PID column moved to the end.
+- Each status has a colored dot, and stopped servers are paler. Players show as "2 / 40". While a running server doesn't answer queries, the list shows "– / 40". Uptime shows as "10 h 23 min". The PID column moved to the end.
 - The settings of the selected server start with its name and **Edit config**. Below are the switches for starting and updating, then **Scheduled restart**, **Discord alerts** and **Console inside WindowsGSM** with **Priority** and **CPU cores**. Labels are short. Where the name alone doesn't say enough, a gray line below explains it.
 - These settings fit without scrolling, also in the smallest window. The divider between the list and the lower half stays where you put it, also after a restart.
 - The restart schedule is shown in words below **Scheduled restart**, for example "Every 8 hours", with the next time. Point at it to see the crontab line. A schedule without a simple description shows as "Custom schedule".

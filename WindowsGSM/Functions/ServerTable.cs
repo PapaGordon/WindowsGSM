@@ -35,9 +35,11 @@ namespace WindowsGSM.Functions
                 if (string.IsNullOrWhiteSpace(Maxplayers)) { return string.Empty; }
 
                 string[] parts = Maxplayers.Split('/');
-                return Status == "Started" && parts.Length == 2
-                    ? $"{parts[0].Trim()} / {parts[1].Trim()}"
-                    : $"up to {parts[parts.Length - 1].Trim()}";
+                string limit = parts[parts.Length - 1].Trim();
+                if (Status != "Started") { return $"0 / {limit}"; }
+
+                // A running server that doesn't answer queries may have players
+                return parts.Length == 2 ? $"{parts[0].Trim()} / {limit}" : $"– / {limit}";
             }
         }
 
