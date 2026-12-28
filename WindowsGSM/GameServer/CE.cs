@@ -14,6 +14,7 @@ namespace WindowsGSM.GameServer
         public const string FullName = "Conan Exiles Dedicated Server";
         public string StartPath = @"ConanSandbox\Binaries\Win64\ConanSandboxServer-Win64-Shipping.exe";
         public bool AllowsEmbedConsole = true;
+        public int StopSeconds = 120; // Time to save and close before WindowsGSM ends the process
         public int PortIncrements = 2;
         public dynamic QueryMethod = new Query.A2S();
 
@@ -103,18 +104,7 @@ namespace WindowsGSM.GameServer
 
         public async Task Stop(Process p)
         {
-            await Task.Run(() =>
-            {
-                if (p.StartInfo.CreateNoWindow)
-                {
-                    p.CloseMainWindow();
-                }
-                else
-                {
-                    Functions.ServerConsole.SetMainWindow(p.MainWindowHandle);
-                    Functions.ServerConsole.SendWaitToMainWindow("^c");
-                }
-            });
+            await Task.Run(() => Functions.ServerStop.RequestOrKill(p));
         }
 
         public async Task<Process> Install()

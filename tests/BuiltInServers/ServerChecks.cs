@@ -227,6 +227,11 @@ internal static class ServerChecks
         Check(File.ReadAllText(Path.Combine(secondRoot, "serverDZ.cfg")).Contains("Other instance") && !File.ReadAllText(path).Contains("Other instance"), "DayZ instances keep separate configurations");
     }
 
+    private static int ServerStopSeconds(object gameServer)
+    {
+        return (int)Fork.GetType("WindowsGSM.Functions.ServerStop", true).GetMethod("GetSeconds").Invoke(null, new object[] { "", gameServer });
+    }
+
     private static void CheckFirewallIntegration(string id)
     {
         Type planner = Fork.GetType("WindowsGSM.Functions.ServerFirewall", true);
@@ -358,6 +363,13 @@ internal static class ServerChecks
         Check(result[0] == "-Xms6G -Xmx6G" && result[1] == "-servername test", "Project Zomboid uses a single memory value for both limits");
         result = run("-Xmx -servername -Xmx8gb");
         Check(result[0] == "-Xms16g -Xmx16g" && result[1] == "-Xmx -servername -Xmx8gb", "Project Zomboid ignores malformed memory values");
+        var file = type.GetMethod("GetSettingsFile", BindingFlags.NonPublic | BindingFlags.Static);
+        Func<string, string> ini = text => (string)file.Invoke(null, new object[] { @"C:\WGSM\servers\7", text });
+        Check(ini("") == @"C:\WGSM\servers\7\Zomboid\Server\servertest.ini", "Project Zomboid finds the RCON settings of a server without a name");
+        Check(ini("-Xmx8g -servername MyServer -adminusername a") == @"C:\WGSM\servers\7\Zomboid\Server\MyServer.ini", "Project Zomboid finds the RCON settings by server name");
+        Check(ini("-servername \"My Server\"") == @"C:\WGSM\servers\7\Zomboid\Server\My Server.ini", "Project Zomboid finds the RCON settings of a quoted server name");
+        Check(ini("-cachedir=D:\\PZ -servername test") == @"D:\PZ\Server\test.ini", "Project Zomboid finds the RCON settings in a custom folder");
+        Check(ServerStopSeconds(pz) == 120, "Project Zomboid gets 120 seconds to save by default");
         var settings = Settings(id);
         settings.ServerPort = "16261";
         settings.ServerParam = "-Xmx8g -servername test";

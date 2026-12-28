@@ -43,21 +43,6 @@ namespace WindowsGSM.GameServer.Bundled
         public string Maxplayers = "16";
         public string Additional = "";
 
-        private const uint CTRL_C_EVENT = 0;
-        private delegate bool ConsoleCtrlDelegate(uint ctrlType);
-
-        [DllImport("kernel32.dll", SetLastError = true)]
-        private static extern bool AttachConsole(uint processId);
-
-        [DllImport("kernel32.dll", SetLastError = true, ExactSpelling = true)]
-        private static extern bool FreeConsole();
-
-        [DllImport("kernel32.dll", SetLastError = true)]
-        private static extern bool GenerateConsoleCtrlEvent(uint ctrlEvent, uint processGroupId);
-
-        [DllImport("kernel32.dll", SetLastError = true)]
-        private static extern bool SetConsoleCtrlHandler(ConsoleCtrlDelegate handler, bool add);
-
         public async void CreateServerCFG()
         {
             await Task.Run(() => EnsureSteamAppIdFile());
@@ -175,47 +160,8 @@ namespace WindowsGSM.GameServer.Bundled
             if (process == null)
                 return;
 
-            await Task.Run(() =>
-            {
-                try
-                {
-                    process.Refresh();
-                    if (process.HasExited)
-                        return;
-                }
-                catch
-                {
-                    return;
-                }
-
-                if (TrySendCtrlC(process, 30000))
-                    return;
-
-                try
-                {
-                    process.Refresh();
-                    if (!process.HasExited && process.MainWindowHandle != IntPtr.Zero)
-                    {
-                        process.CloseMainWindow();
-                        if (process.WaitForExit(10000))
-                            return;
-                    }
-                }
-                catch
-                {
-                }
-
-                // Only force it down if the normal shutdown paths failed.
-                try
-                {
-                    process.Refresh();
-                    if (!process.HasExited)
-                        process.Kill();
-                }
-                catch
-                {
-                }
-            });
+            // CTRL+C lets the server save. WindowsGSM waits for it and only ends it after the time limit.
+            await Task.Run(() => ServerStop.RequestOrKill(process));
         }
 
         private bool EnsureSteamAppIdFile()
@@ -234,46 +180,6 @@ namespace WindowsGSM.GameServer.Bundled
             catch
             {
                 return false;
-            }
-        }
-
-        private static bool TrySendCtrlC(Process process, int timeoutMilliseconds)
-        {
-            bool attached = false;
-
-            try
-            {
-                if (process == null || process.HasExited)
-                    return true;
-
-                attached = AttachConsole((uint)process.Id);
-                if (!attached)
-                    return false;
-
-                SetConsoleCtrlHandler(null, true);
-
-                if (!GenerateConsoleCtrlEvent(CTRL_C_EVENT, 0))
-                    return false;
-
-                return process.WaitForExit(timeoutMilliseconds);
-            }
-            catch
-            {
-                return false;
-            }
-            finally
-            {
-                if (attached)
-                {
-                    try
-                    {
-                        SetConsoleCtrlHandler(null, false);
-                        FreeConsole();
-                    }
-                    catch
-                    {
-                    }
-                }
             }
         }
     }

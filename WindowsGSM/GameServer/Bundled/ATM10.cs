@@ -155,7 +155,8 @@ namespace WindowsGSM.GameServer.Bundled
             }
         }
 
-        // Shutdown: save everything first, then stop. Kill only after the time limit.
+        // Shutdown: save everything first, then stop. Both together get at least three minutes.
+        public int StopSeconds = StopTimeoutMs / 1000;
         protected const int SaveTimeoutMs = 120000;
         protected const int StopTimeoutMs = 180000;
         protected const int MinimumStopWaitMs = 60000;
@@ -179,25 +180,16 @@ namespace WindowsGSM.GameServer.Bundled
                     if (SendCommand(p, root, "save-all flush") && offset >= 0)
                         WaitForSaveResult(p, log, offset, SaveTimeoutMs);
 
-                    // Without console and RCON there is nothing to wait for
+                    // Without console and RCON: Java saves and closes on CTRL+C
                     if (!p.HasExited && !SendCommand(p, root, "stop"))
-                    {
-                        p.Kill();
-                        return;
-                    }
+                        ServerStop.RequestOrKill(p);
 
-                    int left = Math.Max(MinimumStopWaitMs, StopTimeoutMs - (int)watch.ElapsedMilliseconds);
-                    if (!p.WaitForExit(left))
-                        p.Kill();
+                    // WindowsGSM ends the process when it is still running after its own time limit
+                    ServerStop.WaitForExit(p, Math.Max(MinimumStopWaitMs, StopTimeoutMs - (int)watch.ElapsedMilliseconds));
                 }
-                catch
+                catch (Exception)
                 {
-                    try
-                    {
-                        if (!p.HasExited)
-                            p.Kill();
-                    }
-                    catch { }
+                    ServerStop.RequestOrKill(p);
                 }
             });
         }
@@ -238,96 +230,7 @@ namespace WindowsGSM.GameServer.Bundled
         // Fallback for servers without console access: RCON from server.properties
         protected static bool SendRconCommand(string root, string command)
         {
-            if (string.IsNullOrEmpty(root))
-                return false;
-            try
-            {
-                var settings = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-                string properties = Path.Combine(root, "server.properties");
-                if (!File.Exists(properties))
-                    return false;
-                foreach (string line in File.ReadAllLines(properties))
-                {
-                    int split = line.IndexOf('=');
-                    if (split > 0 && !line.TrimStart().StartsWith("#"))
-                        settings[line.Substring(0, split).Trim()] = line.Substring(split + 1).Trim();
-                }
-
-                string enabled, portText, password;
-                int port;
-                if (!settings.TryGetValue("enable-rcon", out enabled) || !enabled.Equals("true", StringComparison.OrdinalIgnoreCase))
-                    return false;
-                if (!settings.TryGetValue("rcon.password", out password) || password.Length == 0)
-                    return false;
-                if (!settings.TryGetValue("rcon.port", out portText) || !int.TryParse(portText, out port))
-                    port = 25575;
-
-                // RCON listens on server-ip when it is set, otherwise on all addresses
-                string host, address = "127.0.0.1";
-                if (settings.TryGetValue("server-ip", out host) && host.Length > 0)
-                    address = host;
-
-                using (var client = new System.Net.Sockets.TcpClient())
-                {
-                    if (!client.ConnectAsync(address, port).Wait(5000))
-                        return false;
-                    client.ReceiveTimeout = 10000;
-                    client.SendTimeout = 5000;
-                    var stream = client.GetStream();
-
-                    WriteRconPacket(stream, 1, 3, password);
-                    int id;
-                    // Login: reply ID -1 means a wrong password
-                    do { id = ReadRconPacket(stream); } while (id != 1 && id != -1);
-                    if (id == -1)
-                        return false;
-
-                    WriteRconPacket(stream, 2, 2, command);
-                    try { ReadRconPacket(stream); }
-                    catch (IOException) { } // stop may close the connection before replying
-                    return true;
-                }
-            }
-            catch (Exception)
-            {
-                return false;
-            }
-        }
-
-        private static void WriteRconPacket(Stream stream, int id, int type, string body)
-        {
-            byte[] text = Encoding.UTF8.GetBytes(body);
-            var packet = new byte[14 + text.Length];
-            BitConverter.GetBytes(10 + text.Length).CopyTo(packet, 0);
-            BitConverter.GetBytes(id).CopyTo(packet, 4);
-            BitConverter.GetBytes(type).CopyTo(packet, 8);
-            text.CopyTo(packet, 12);
-            stream.Write(packet, 0, packet.Length);
-            stream.Flush();
-        }
-
-        // Returns the request ID of the next packet and skips its body
-        private static int ReadRconPacket(Stream stream)
-        {
-            int length = BitConverter.ToInt32(ReadExactly(stream, 4), 0);
-            if (length < 10 || length > 1 << 20)
-                throw new IOException("Invalid RCON packet");
-            byte[] rest = ReadExactly(stream, length);
-            return BitConverter.ToInt32(rest, 0);
-        }
-
-        private static byte[] ReadExactly(Stream stream, int count)
-        {
-            var buffer = new byte[count];
-            int read = 0;
-            while (read < count)
-            {
-                int n = stream.Read(buffer, read, count - read);
-                if (n <= 0)
-                    throw new IOException("RCON connection closed");
-                read += n;
-            }
-            return buffer;
+            return SourceRcon.SendToMinecraft(root, command);
         }
 
         // Sends a line to the server console. Re-attached processes have no readable StartInfo.

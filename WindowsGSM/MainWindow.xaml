@@ -171,9 +171,15 @@
                         <Label Content="Server Start Map"></Label>
                         <TextBox x:Name="textbox_EC_ServerMap" Height="23" Width="500" FontFamily="Consolas" TextWrapping="Wrap" Text="" VerticalAlignment="Top"/>
                      </StackPanel>
-                     <StackPanel Margin="0,0,0,10">
-                        <Label Content="Server GSLT"></Label>
-                        <TextBox x:Name="textbox_EC_ServerGSLT" Height="23" Width="500" FontFamily="Consolas" TextWrapping="Wrap" Text="" VerticalAlignment="Top"/>
+                     <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                        <StackPanel>
+                           <Label Content="Server GSLT"></Label>
+                           <TextBox x:Name="textbox_EC_ServerGSLT" Height="23" Width="330" FontFamily="Consolas" TextWrapping="Wrap" Text="" VerticalAlignment="Top"/>
+                        </StackPanel>
+                        <StackPanel Margin="5,0,0,0">
+                           <Label x:Name="label_EC_StopTimeout" Content="Stop Time Limit (s)"></Label>
+                           <mah:NumericUpDown x:Name="numericUpDown_EC_StopTimeout" Minimum="10" Maximum="1800" FontFamily="Consolas" Interval="10" Height="5" Width="165" ToolTip="Seconds the server gets to save and close when it is stopped, restarted or updated, or when WindowsGSM closes. If it is still running after that, WindowsGSM ends its process. Allowed values: 10 to 1800. Leave the field empty to use the default for this game, which it then shows."/>
+                        </StackPanel>
                      </StackPanel>
                      <StackPanel>
                         <Label Content="Server Start Param"></Label>

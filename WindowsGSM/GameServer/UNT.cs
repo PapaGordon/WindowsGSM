@@ -100,9 +100,10 @@ namespace WindowsGSM.GameServer
         {
             await Task.Run(() =>
             {
+                // The embedded console takes no commands, the server window does
                 if (p.StartInfo.CreateNoWindow)
                 {
-                    p.Kill();
+                    Functions.ServerStop.RequestOrKill(p);
                 }
                 else
                 {

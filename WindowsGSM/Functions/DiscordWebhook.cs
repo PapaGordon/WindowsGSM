@@ -10,6 +10,9 @@ namespace WindowsGSM.Functions
 {
     class DiscordWebhook
     {
+        // Shown in Discord when a server didn't close in time and had to be ended
+        public const string FORCED_STOP_STATUS = "Stop timed out, process ended";
+
         private static readonly HttpClient _httpClient = new HttpClient();
         private readonly string _webhookUrl;
         private readonly string _customMessage;
@@ -147,7 +150,7 @@ namespace WindowsGSM.Functions
             {
                 return "65535"; //Cyan
             }
-            else if (serverStatus.Contains("Crashed"))
+            else if (serverStatus.Contains("Crashed") || serverStatus == FORCED_STOP_STATUS)
             {
                 return "16711680"; //Red
             }
@@ -169,7 +172,7 @@ namespace WindowsGSM.Functions
             {
                 return ":blue_circle: " + serverStatus;
             }
-            if (serverStatus.Contains("Crashed"))
+            if (serverStatus.Contains("Crashed") || serverStatus == FORCED_STOP_STATUS)
             {
                 return ":red_circle: " + serverStatus;
             }
@@ -192,7 +195,7 @@ namespace WindowsGSM.Functions
             {
                 return $"{url}Restarted.png";
             }
-            if (serverStatus.Contains("Crashed"))
+            if (serverStatus.Contains("Crashed") || serverStatus == FORCED_STOP_STATUS)
             {
                 return $"{url}Crashed.png";
             }

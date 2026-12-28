@@ -46,6 +46,7 @@ namespace WindowsGSM.Functions
             public const string CPUPriority = "cpupriority";
             public const string CPUAffinity = "cpuaffinity";
             public const string AutoScroll = "autoscroll";
+            public const string StopTimeout = "stoptimeout";
         }
 
         public string ServerID;
@@ -82,6 +83,7 @@ namespace WindowsGSM.Functions
         public string CPUPriority;
         public string CPUAffinity;
         public bool AutoScroll;
+        public string StopTimeout; // Seconds, empty = default of the game
         public string RconPort;
         public string RconIp;
         public string RconPassword;
@@ -165,6 +167,7 @@ namespace WindowsGSM.Functions
                             case SettingName.CPUPriority: CPUPriority = keyvalue[1]; break;
                             case SettingName.CPUAffinity: CPUAffinity = keyvalue[1]; break;
                             case SettingName.AutoScroll: AutoScroll = keyvalue[1] == "1"; break;
+                            case SettingName.StopTimeout: StopTimeout = keyvalue[1]; break;
                             case SettingName.RconIp: RconIp = keyvalue[1]; break;
                             case SettingName.RconPort: RconPort = keyvalue[1]; break;
                             case SettingName.RconPassword: RconPassword = keyvalue[1]; break;
@@ -242,6 +245,7 @@ namespace WindowsGSM.Functions
                     textwriter.WriteLine($"{SettingName.AutoRestart}=\"0\"");
                     textwriter.WriteLine($"{SettingName.AutoStart}=\"0\"");
                     textwriter.WriteLine($"{SettingName.AutoUpdate}=\"0\"");
+                    textwriter.WriteLine($"{SettingName.StopTimeout}=\"{StopTimeout}\"");
                     textwriter.WriteLine($"{SettingName.UpdateOnStart}=\"0\"");
                     textwriter.WriteLine($"{SettingName.BackupOnStart}=\"0\"");
                     textwriter.WriteLine($"{SettingName.AutoFirewall}=\"{(AutoFirewall ? "1" : "0")}\"");

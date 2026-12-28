@@ -19,7 +19,6 @@ namespace WindowsGSM.GameServer.Bundled
         private const uint WM_CLOSE = 0x0010;
         private const int SW_HIDE = 0;
         private const int SW_SHOWNORMAL = 1;
-        private static readonly object ConsoleAttachLock = new object();
 
         private delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
 
@@ -561,7 +560,7 @@ namespace WindowsGSM.GameServer.Bundled
             if (process == null)
                 return IntPtr.Zero;
 
-            lock (ConsoleAttachLock)
+            lock (ServerStop.ConsoleLock)
             {
                 try
                 {
@@ -1059,31 +1058,11 @@ namespace WindowsGSM.GameServer.Bundled
         {
             await Task.Run(() =>
             {
-                if (p == null)
+                if (p == null || ServerStop.HasExited(p))
                     return;
 
-                try
-                {
-                    if (p.HasExited)
-                        return;
-
-                    if (RequestConsoleClose(p) && p.WaitForExit(20000))
-                        return;
-                }
-                catch
-                {
-                    // Fall back to process termination below.
-                }
-
-                try
-                {
-                    if (!p.HasExited)
-                        p.Kill();
-                }
-                catch
-                {
-                    // Process may have exited between the checks.
-                }
+                if (!RequestConsoleClose(p))
+                    ServerStop.RequestOrKill(p);
             });
         }
     }

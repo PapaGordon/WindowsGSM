@@ -81,10 +81,7 @@ namespace WindowsGSM.GameServer
 
         public async Task Stop(Process p)
         {
-            await Task.Run(() =>
-            {
-                p.Kill();
-            });
+            await Task.Run(() => Functions.ServerStop.RequestOrKill(p));
         }
 
         public async Task<Process> Install()

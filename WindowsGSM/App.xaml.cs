@@ -86,6 +86,8 @@ namespace WindowsGSM
 #endif
             };
 
+            Functions.ServerStop.AllowCtrlCForServers();
+
             MainWindow mainwindow = new MainWindow(showCrashHint);
 
             if (mainwindow.MahAppSwitch_MinimizeOnStart.IsOn)

@@ -14,6 +14,7 @@ namespace WindowsGSM.GameServer
         public const string FullName = "Avorion Dedicated Server";
         public string StartPath = @"bin\AvorionServer.exe";
         public bool AllowsEmbedConsole = true;
+        public int StopSeconds = 120; // Time to save and close before WindowsGSM ends the process
         public int PortIncrements = 1;
         public dynamic QueryMethod = null;
 
@@ -101,14 +102,14 @@ namespace WindowsGSM.GameServer
             {
                 if (p.StartInfo.RedirectStandardInput)
                 {
-                    p.Kill();
+                    p.StandardInput.WriteLine("/save");
+                    await Task.Delay(5000);
+                    p.StandardInput.WriteLine("/stop");
                 }
                 else
                 {
                     Functions.ServerConsole.SendMessageToMainWindow(p.MainWindowHandle, "/save");
-
                     await Task.Delay(5000);
-
                     Functions.ServerConsole.SendMessageToMainWindow(p.MainWindowHandle, "/stop");
                 }
             });

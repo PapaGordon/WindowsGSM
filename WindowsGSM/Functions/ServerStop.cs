@@ -1,0 +1,180 @@
+// Made by PapaGordon
+using System;
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Threading;
+
+namespace WindowsGSM.Functions
+{
+    /// <summary>
+    /// Asks a server to close and leaves it the time to save.
+    /// MainWindow.Server_BeginStop does the waiting and only ends the process after the time limit.
+    /// </summary>
+    public static class ServerStop
+    {
+        public const int DefaultSeconds = 60;
+        public const int MinimumSeconds = 10;
+        public const int MaximumSeconds = 1800;
+
+        // Time a server always gets after its stop command, however long saving took before
+        public const int MinimumAfterStopMs = 10000;
+
+        // Longest time a stop function may run beyond the limit
+        public const int HangingStopMs = 240000;
+
+        // WindowsGSM can only be attached to one console at a time, so stops of several servers take turns here
+        public static readonly object ConsoleLock = new object();
+
+        // The event has to reach all processes of that console while WindowsGSM ignores it and is attached
+        private const int DeliveryMs = 1500;
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool AttachConsole(uint processId);
+
+        [DllImport("kernel32.dll", SetLastError = true, ExactSpelling = true)]
+        private static extern bool FreeConsole();
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool GenerateConsoleCtrlEvent(uint ctrlEvent, uint processGroupId);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool SetConsoleCtrlHandler(ConsoleCtrlDelegate handler, bool add);
+
+        private delegate bool ConsoleCtrlDelegate(uint ctrlType);
+
+        // A handler of our own instead of SetConsoleCtrlHandler(null, true): Windows passes that ignore flag on to
+        // new processes, and a server started in this moment would never react to CTRL+C.
+        private static readonly ConsoleCtrlDelegate IgnoreHandler = ctrlType => ctrlType == 0;
+
+        /// <summary>Clears an ignore flag that WindowsGSM itself was started with, otherwise all servers would inherit it.</summary>
+        public static void AllowCtrlCForServers()
+        {
+            SetConsoleCtrlHandler(null, false);
+        }
+
+        /// <summary>
+        /// Time limit for a stop. The setting of the server counts first, then the field StopSeconds
+        /// of the game class (plugins can have one too), then the default.
+        /// </summary>
+        public static int GetSeconds(string setting, object gameServer)
+        {
+            int seconds;
+            if (int.TryParse(setting, out seconds) && seconds > 0)
+                return Math.Min(MaximumSeconds, Math.Max(MinimumSeconds, seconds));
+
+            return GetDefaultSeconds(gameServer);
+        }
+
+        public static int GetDefaultSeconds(object gameServer)
+        {
+            var field = gameServer == null ? null : gameServer.GetType().GetField("StopSeconds");
+            if (field != null && field.FieldType == typeof(int))
+                return Math.Min(MaximumSeconds, Math.Max(MinimumSeconds, (int)field.GetValue(gameServer)));
+
+            return DefaultSeconds;
+        }
+
+        /// <summary>Sends CTRL+C to the console of the server. True when it was sent or the server is already closed.</summary>
+        public static bool SendCtrlC(Process process)
+        {
+            lock (ConsoleLock)
+            {
+                bool attached = false, ignored = false;
+                try
+                {
+                    if (process == null || process.HasExited)
+                        return true;
+
+                    attached = AttachConsole((uint)process.Id);
+                    if (!attached)
+                        return false;
+
+                    ignored = SetConsoleCtrlHandler(IgnoreHandler, true);
+                    if (!ignored || !GenerateConsoleCtrlEvent(0, 0))
+                        return false;
+
+                    Thread.Sleep(DeliveryMs);
+                    return true;
+                }
+                catch (InvalidOperationException)
+                {
+                    return HasExited(process);
+                }
+                catch (Win32Exception)
+                {
+                    return false;
+                }
+                catch (DllNotFoundException)
+                {
+                    return false; // Tests outside Windows
+                }
+                finally
+                {
+                    if (attached)
+                        FreeConsole();
+                    if (ignored)
+                        SetConsoleCtrlHandler(IgnoreHandler, false);
+                }
+            }
+        }
+
+        /// <summary>CTRL+C first, otherwise the close button of the window. False when neither is possible.</summary>
+        public static bool Request(Process process)
+        {
+            if (SendCtrlC(process))
+                return true;
+
+            try
+            {
+                process.Refresh();
+                return process.HasExited || process.CloseMainWindow();
+            }
+            catch (InvalidOperationException)
+            {
+                return HasExited(process);
+            }
+        }
+
+        /// <summary>For servers that take neither CTRL+C nor a close button there is nothing to wait for.</summary>
+        public static void RequestOrKill(Process process)
+        {
+            if (!Request(process))
+                Kill(process);
+        }
+
+        public static void Kill(Process process)
+        {
+            try
+            {
+                if (!process.HasExited)
+                    process.Kill();
+            }
+            catch (InvalidOperationException) { }
+            catch (Win32Exception) { }
+        }
+
+        /// <summary>True when the server closed within the time.</summary>
+        public static bool WaitForExit(Process process, int milliseconds)
+        {
+            try { return process == null || process.WaitForExit(milliseconds); }
+            catch (InvalidOperationException) { return true; }
+            catch (Win32Exception) { return false; }
+        }
+
+        public static bool HasExited(Process process)
+        {
+            try { return process == null || process.HasExited; }
+            catch (InvalidOperationException) { return true; }
+            catch (Win32Exception) { return false; }
+        }
+
+        /// <summary>Process.Kill ends a process with exit code -1. Shows when a game class or plugin ended the server itself.</summary>
+        public static bool WasKilled(Process process)
+        {
+            try { return process != null && process.HasExited && process.ExitCode == -1; }
+            catch (InvalidOperationException) { return false; }
+            catch (Win32Exception) { return false; }
+        }
+    }
+}

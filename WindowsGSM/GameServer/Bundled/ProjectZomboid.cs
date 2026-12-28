@@ -2,7 +2,6 @@
 using System;
 using System.Diagnostics;
 using System.IO;
-using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
@@ -15,19 +14,6 @@ namespace WindowsGSM.GameServer.Bundled
     // MeFriendos build based on WindowsGSM.ProjectZomboid by Richard Beard.
 	public class ProjectZomboid : SteamCMDAgent // Project Zomboid is installed and updated through SteamCMD.
     {
-        #region preparation of the WindowsAPI to send process shutdown signals
-        internal const int CTRL_C_EVENT = 0;
-        [DllImport("kernel32.dll")]
-        internal static extern bool GenerateConsoleCtrlEvent(uint dwCtrlEvent, uint dwProcessGroupId);
-        [DllImport("kernel32.dll", SetLastError = true)]
-        internal static extern bool AttachConsole(uint dwProcessId);
-        [DllImport("kernel32.dll", SetLastError = true, ExactSpelling = true)]
-        internal static extern bool FreeConsole();
-        [DllImport("kernel32.dll")]
-        static extern bool SetConsoleCtrlHandler(ConsoleCtrlDelegate HandlerRoutine, bool Add);
-        delegate Boolean ConsoleCtrlDelegate(uint CtrlType);
-        #endregion
-
 		// - Plugin details
         public Plugin Plugin = new Plugin
 		{
@@ -157,40 +143,74 @@ namespace WindowsGSM.GameServer.Bundled
             }
         }
 
-        // - Stop server function
-        public async Task Stop(Process p)
-		{
-			await Task.Run(() =>
-			{
-                if (!SendStopSignal(p))
-                {
-                    p.Kill();
-                }
-            });
-		}
+        // - Time to save and close, big modded worlds need longer than other games
+        public int StopSeconds = 120;
 
-        //sends the stop signal to the process
-        public static bool SendStopSignal(Process p)
+        // - Stop server function: save, then quit. CTRL+C only when neither the console nor RCON is available.
+        public async Task Stop(Process p)
         {
-            if (AttachConsole((uint)p.Id))
+            await Task.Run(() =>
             {
-                SetConsoleCtrlHandler(null, true);
-                try
+                if (p == null || ServerStop.HasExited(p))
+                    return;
+
+                if (SendToConsole(p, "save", "quit"))
+                    return;
+
+                if (SendRconCommand("save"))
                 {
-                    if (!GenerateConsoleCtrlEvent(CTRL_C_EVENT, 0))
-                    {
-                        return false;
-                    }
-                    p.WaitForExit(10000);
+                    SendRconCommand("quit");
+                    return;
                 }
-                finally
-                {
-                    SetConsoleCtrlHandler(null, false);
-                    FreeConsole();
-                }
+
+                ServerStop.RequestOrKill(p);
+            });
+        }
+
+        // The server reads commands from the embedded console
+        private static bool SendToConsole(Process p, params string[] commands)
+        {
+            try
+            {
+                if (!p.StartInfo.RedirectStandardInput)
+                    return false;
+
+                foreach (string command in commands)
+                    p.StandardInput.WriteLine(command);
+                p.StandardInput.Flush();
                 return true;
             }
-            return false;
+            catch (InvalidOperationException) { return false; } // Picked up while running, without its console
+            catch (IOException) { return false; }
+        }
+
+        private bool SendRconCommand(string command)
+        {
+            var settings = SourceRcon.ReadSettings(GetSettingsFile(ServerPath.GetServers(serverData.ServerID), serverData.ServerParam));
+            string password, portText;
+            int port;
+            if (!settings.TryGetValue("RCONPassword", out password) || password.Length == 0)
+                return false;
+            if (!settings.TryGetValue("RCONPort", out portText) || !int.TryParse(portText, out port))
+                port = 27015;
+
+            return SourceRcon.Send("127.0.0.1", port, password, command);
+        }
+
+        // <Zomboid folder>\Server\<server name>.ini, both can be changed in the start parameters
+        internal static string GetSettingsFile(string serverFolder, string parameters)
+        {
+            string name = GetParameter(parameters, "servername") ?? "servertest";
+            string folder = GetParameter(parameters, "cachedir") ?? Path.Combine(serverFolder, "Zomboid");
+            return Path.Combine(folder, "Server", name + ".ini");
+        }
+
+        private static string GetParameter(string parameters, string name)
+        {
+            var match = Regex.Match(parameters ?? string.Empty,
+                "(?:^|\\s)\"?-" + name + "(?:=|\\s+)(?:\"([^\"]+)\"|([^\\s\"]+))", RegexOptions.IgnoreCase);
+            if (!match.Success) return null;
+            return match.Groups[1].Success ? match.Groups[1].Value : match.Groups[2].Value;
         }
     }
 }

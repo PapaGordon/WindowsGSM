@@ -14,6 +14,7 @@ namespace WindowsGSM.GameServer
         public const string FullName = "ARK: Survival Evolved Dedicated Server";
         public string StartPath = @"ShooterGame\Binaries\Win64\ShooterGameServer.exe";
         public bool AllowsEmbedConsole = false;
+        public int StopSeconds = 120; // Time to save and close before WindowsGSM ends the process
         public int PortIncrements = 2;
         public dynamic QueryMethod = new Query.A2S();
 
@@ -71,10 +72,7 @@ namespace WindowsGSM.GameServer
 
         public async Task Stop(Process p)
         {
-            await Task.Run(() =>
-            {
-                p.Kill();
-            });
+            await Task.Run(() => Functions.ServerStop.RequestOrKill(p));
         }
 
         public async Task<Process> Install()

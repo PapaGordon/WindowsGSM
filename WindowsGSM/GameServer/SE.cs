@@ -138,41 +138,7 @@ namespace WindowsGSM.GameServer
 
         public async Task Stop(Process p)
         {
-            await Task.Run(() =>
-            {
-                if (p.StartInfo.RedirectStandardOutput)
-                {
-                    /*  Base on https://www.spaceengineersgame.com/dedicated-servers.html
-                     * 
-                     *  C:\WINDOWS\system32 > TASKKILL /pid 26500
-                     *  SUCCESS: Sent termination signal to the process with PID 26500.
-                     * 
-                     *  But the process still exist... Therefore, p.Kill(); is used
-                     * 
-
-                    Process taskkill = new Process
-                    {
-                        StartInfo =
-                        {
-                            FileName = "TASKKILL",
-                            Arguments = $"/PID {p.Id}",
-                            Verb = "runas",
-                            UseShellExecute = false,
-                            CreateNoWindow = true
-                        }
-                    };
-                    taskkill.Start();
-                    */
-
-                    p.Kill();
-                }
-                else
-                {
-                    Functions.ServerConsole.SetMainWindow(p.MainWindowHandle);
-                    Functions.ServerConsole.SendWaitToMainWindow("^(c)");
-                    Functions.ServerConsole.SendWaitToMainWindow("^(c)");
-                }
-            });
+            await Task.Run(() => Functions.ServerStop.RequestOrKill(p));
         }
 
         public async Task<Process> Install()

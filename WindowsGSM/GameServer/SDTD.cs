@@ -36,6 +36,7 @@ namespace WindowsGSM.GameServer
         public override string StartPath => "7DaysToDieServer.exe";
         public override bool loginAnonymous => true;
         public bool AllowsEmbedConsole = true;
+        public int StopSeconds = 120; // Time to save and close before WindowsGSM ends the process
         public int PortIncrements = 1;
         public dynamic QueryMethod = new A2S();
 
@@ -192,18 +193,8 @@ namespace WindowsGSM.GameServer
 
         public async Task Stop(Process p)
         {
-            await Task.Run(async () =>
-            {
-                Functions.ServerConsole.SetMainWindow(p.MainWindowHandle);
-                Functions.ServerConsole.SendWaitToMainWindow("^c");
-                Thread.Sleep(500);
-                Functions.ServerConsole.SendWaitToMainWindow("{ENTER}");
-
-                p.CloseMainWindow();
-                Thread.Sleep(1000);
-                if (!p.HasExited)
-                    p.Kill();
-            });
+            // Closing the window right after CTRL+C would cut off the save
+            await Task.Run(() => Functions.ServerStop.RequestOrKill(p));
         }
     }
 }

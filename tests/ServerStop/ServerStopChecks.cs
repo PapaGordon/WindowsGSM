@@ -1,0 +1,159 @@
+// Made by PapaGordon
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Threading;
+using WindowsGSM.Functions;
+
+// Prüft den gemeinsamen Stopp: Wartezeit, STRG+C an echte Konsolen und die Kill-Erkennung.
+// Die Konsolen-Tests laufen nur unter Windows. Der Ersatz-Server ist dieses Programm selbst.
+static class ServerStopChecks
+{
+    [DllImport("kernel32.dll")]
+    static extern bool FreeConsole();
+
+    static int _failed;
+
+    class WithField { public int StopSeconds = 180; }
+    class TooSmall { public int StopSeconds = 1; }
+    class WrongType { public string StopSeconds = "180"; }
+
+    static int Main(string[] args)
+    {
+        if (args.Length > 0 && args[0] == "--fake-server") return FakeServer(args[1], int.Parse(args[2]));
+
+        Test("server setting wins over the game default", () => Check(ServerStop.GetSeconds("300", new WithField()) == 300));
+        Test("an empty or broken setting uses the game default", () => Check(
+            ServerStop.GetSeconds("", new WithField()) == 180 && ServerStop.GetSeconds(null, new WithField()) == 180 && ServerStop.GetSeconds("abc", new WithField()) == 180));
+        Test("games and plugins without the field get the general default", () => Check(
+            ServerStop.GetSeconds("", new object()) == 60 && ServerStop.GetSeconds("", null) == 60 && ServerStop.GetSeconds("", new WrongType()) == 60));
+        Test("values stay between 10 seconds and 30 minutes", () => Check(
+            ServerStop.GetSeconds("3", null) == 10 && ServerStop.GetSeconds("99999", null) == 1800 && ServerStop.GetSeconds("0", null) == 60 && ServerStop.GetSeconds("", new TooSmall()) == 10));
+        Test("a missing process counts as closed", () => Check(ServerStop.HasExited(null) && ServerStop.SendCtrlC(null) && !ServerStop.WasKilled(null)));
+
+        if (!OperatingSystem.IsWindows())
+        {
+            Console.WriteLine("SKIP Console checks need Windows.");
+            return _failed;
+        }
+
+        // WindowsGSM ist ein Fensterprogramm ohne eigene Konsole. Ausgabe deshalb umleiten, z. B. mit | more
+        Console.Out.Flush();
+        FreeConsole();
+
+        foreach (bool embedded in new[] { true, false })
+        {
+            Test("CTRL+C lets the server save and close, " + (embedded ? "embedded" : "own window"), () =>
+            {
+                string file = TempFile();
+                using (var p = StartServer(file, 3000, embedded))
+                {
+                    Check(ServerStop.SendCtrlC(p), "CTRL+C was not sent");
+                    Check(!p.HasExited, "The server was closed before it could save");
+                    Check(ServerStop.WaitForExit(p, 15000) && p.ExitCode == 0 && File.ReadAllText(file) == "saved", "The server did not save");
+                    Check(!ServerStop.WasKilled(p), "A clean exit counted as killed");
+                }
+            });
+        }
+
+        Test("two servers can be stopped at the same moment", () =>
+        {
+            string a = TempFile(), b = TempFile();
+            using (var first = StartServer(a, 2000, true))
+            using (var second = StartServer(b, 2000, true))
+            {
+                bool one = false, two = false;
+                var threads = new[] { new Thread(() => one = ServerStop.Request(first)), new Thread(() => two = ServerStop.Request(second)) };
+                foreach (var t in threads) t.Start();
+                foreach (var t in threads) t.Join();
+                Check(one && two, "One server could not be asked to close");
+                Check(ServerStop.WaitForExit(first, 15000) && ServerStop.WaitForExit(second, 15000), "A server did not close");
+                Check(File.ReadAllText(a) == "saved" && File.ReadAllText(b) == "saved", "A server did not save");
+            }
+        });
+
+        Test("a server started during another stop still reacts to CTRL+C", () =>
+        {
+            string a = TempFile(), b = TempFile();
+            using (var first = StartServer(a, 100, true))
+            {
+                var stop = new Thread(() => ServerStop.SendCtrlC(first));
+                stop.Start();
+                Thread.Sleep(400);
+                using (var second = StartServer(b, 100, true))
+                {
+                    stop.Join();
+                    Check(ServerStop.SendCtrlC(second) && ServerStop.WaitForExit(second, 10000), "CTRL+C is ignored by the new server");
+                    Check(File.ReadAllText(b) == "saved", "The new server did not save");
+                }
+            }
+        });
+
+        Test("a server that WindowsGSM picked up is stopped by its process ID", () =>
+        {
+            string file = TempFile();
+            using (var own = StartServer(file, 1000, true))
+            using (var picked = Process.GetProcessById(own.Id))
+            {
+                Check(ServerStop.Request(picked) && ServerStop.WaitForExit(picked, 10000) && File.ReadAllText(file) == "saved", "Not saved");
+            }
+        });
+
+        Test("a killed server is recognized", () =>
+        {
+            using (var p = StartServer(TempFile(), 100, true))
+            {
+                ServerStop.Kill(p);
+                p.WaitForExit();
+                Check(ServerStop.WasKilled(p), "Exit code " + p.ExitCode);
+            }
+        });
+
+        foreach (string file in Files) try { File.Delete(file); } catch (IOException) { }
+        Console.WriteLine(_failed == 0 ? "All stop checks passed." : _failed + " stop checks failed.");
+        return _failed;
+    }
+
+    static readonly List<string> Files = new List<string>();
+
+    static string TempFile()
+    {
+        string file = Path.Combine(Path.GetTempPath(), "wgsm-stop-" + Guid.NewGuid().ToString("N") + ".txt");
+        Files.Add(file);
+        return file;
+    }
+
+    // Eigene Konsole wie bei WindowsGSM, das selbst ein Fensterprogramm ohne Konsole ist
+    static Process StartServer(string file, int saveMs, bool embedded)
+    {
+        var server = Process.Start(new ProcessStartInfo(Environment.ProcessPath, "--fake-server \"" + file + "\" " + saveMs)
+        { UseShellExecute = !embedded, CreateNoWindow = embedded, WindowStyle = ProcessWindowStyle.Minimized });
+        string ready = file + ".ready";
+        Files.Add(ready);
+        for (int i = 0; i < 100 && !File.Exists(ready); i++) Thread.Sleep(100);
+        Check(File.Exists(ready), "The fake server did not start");
+        return server;
+    }
+
+    static int FakeServer(string file, int saveMs)
+    {
+        var stop = new ManualResetEventSlim();
+        Console.CancelKeyPress += (s, e) => { e.Cancel = true; stop.Set(); };
+        File.WriteAllText(file + ".ready", "");
+        if (!stop.Wait(60000)) return 7;
+        Thread.Sleep(saveMs);
+        File.WriteAllText(file, "saved");
+        return 0;
+    }
+
+    static void Check(bool condition, string message = "Wrong value")
+    { if (!condition) throw new Exception(message); }
+
+    static void Test(string name, Action action)
+    {
+        try { action(); Console.WriteLine("PASS " + name); }
+        catch (Exception e) { _failed++; Console.WriteLine("FAIL " + name + ": " + e.Message); }
+    }
+}

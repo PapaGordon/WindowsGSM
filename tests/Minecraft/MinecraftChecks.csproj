@@ -10,6 +10,8 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="$(PluginSource)" Link="Minecraft_Java.cs" />
+    <Compile Include="../../WindowsGSM/Functions/ServerStop.cs" Link="ServerStop.cs" />
+    <Compile Include="../../WindowsGSM/Functions/SourceRcon.cs" Link="SourceRcon.cs" />
     <Reference Include="Newtonsoft.Json"><HintPath>$(MSBuildSDKsPath)/../Newtonsoft.Json.dll</HintPath></Reference>
   </ItemGroup>
 </Project>

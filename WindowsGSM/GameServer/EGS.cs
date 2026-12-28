@@ -151,10 +151,7 @@ namespace WindowsGSM.GameServer
 
         public async Task Stop(Process p)
         {
-            await Task.Run(() =>
-            {
-                ProcessManagement.StopProcess(p);
-            });
+            await Task.Run(() => Functions.ServerStop.RequestOrKill(p));
         }
     }
 }

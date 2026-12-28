@@ -37,6 +37,7 @@ namespace WindowsGSM.GameServer.Bundled
 
         public string FullName = "Valheim Dedicated Server";
         public bool AllowsEmbedConsole = true;
+        public int StopSeconds = 120; // Time to save and close before WindowsGSM ends the process
         public int PortIncrements = 2;
         public object QueryMethod = new A2S();
 
@@ -48,21 +49,6 @@ namespace WindowsGSM.GameServer.Bundled
         // Steam backend only. Crossplay is intentionally not enabled in this MeFriendos build.
         // Change the placeholder password before starting the server.
         public string Additional = "-password \"CHANGE_ME\" -savedir \".\\save-data\" -public 1 -saveinterval 1800 -backups 4 -backupshort 7200 -backuplong 43200";
-
-        private const uint CTRL_C_EVENT = 0;
-        private delegate bool ConsoleCtrlDelegate(uint ctrlType);
-
-        [DllImport("kernel32.dll", SetLastError = true)]
-        private static extern bool AttachConsole(uint processId);
-
-        [DllImport("kernel32.dll", SetLastError = true, ExactSpelling = true)]
-        private static extern bool FreeConsole();
-
-        [DllImport("kernel32.dll", SetLastError = true)]
-        private static extern bool GenerateConsoleCtrlEvent(uint ctrlEvent, uint processGroupId);
-
-        [DllImport("kernel32.dll", SetLastError = true)]
-        private static extern bool SetConsoleCtrlHandler(ConsoleCtrlDelegate handler, bool add);
 
         public Task<Process> Start()
         {
@@ -148,51 +134,8 @@ namespace WindowsGSM.GameServer.Bundled
             if (process == null)
                 return;
 
-            try
-            {
-                process.Refresh();
-                if (process.HasExited)
-                    return;
-            }
-            catch
-            {
-                return;
-            }
-
-            await Task.Run(() =>
-            {
-                if (TrySendCtrlC(process, 20000))
-                    return;
-
-                // Fallback to the same console keystroke approach used by the original
-                // WindowsGSM.Valheim plugin when a normal console window is available.
-                try
-                {
-                    process.Refresh();
-                    if (!process.HasExited && process.MainWindowHandle != IntPtr.Zero)
-                    {
-                        ServerConsole.SetMainWindow(process.MainWindowHandle);
-                        ServerConsole.SendWaitToMainWindow("^c");
-                        if (process.WaitForExit(10000))
-                            return;
-                    }
-                }
-                catch
-                {
-                }
-
-                // Last resort only. Valheim's official guidance prefers CTRL+C because
-                // it gives the server a chance to save and shut down cleanly.
-                try
-                {
-                    process.Refresh();
-                    if (!process.HasExited)
-                        process.Kill();
-                }
-                catch
-                {
-                }
-            });
+            // CTRL+C lets the server save. WindowsGSM waits for it and only ends it after the time limit.
+            await Task.Run(() => ServerStop.RequestOrKill(process));
         }
 
         private bool ValidateConfiguration(out string error)
@@ -274,47 +217,6 @@ namespace WindowsGSM.GameServer.Bundled
             );
 
             return Regex.Replace(cleaned, @"\s{2,}", " ").Trim();
-        }
-
-        private static bool TrySendCtrlC(Process process, int timeoutMilliseconds)
-        {
-            bool attached = false;
-
-            try
-            {
-                if (process == null || process.HasExited)
-                    return true;
-
-                attached = AttachConsole((uint)process.Id);
-                if (!attached)
-                    return false;
-
-                // Ignore CTRL+C in WindowsGSM itself while forwarding it to the server console.
-                SetConsoleCtrlHandler(null, true);
-
-                if (!GenerateConsoleCtrlEvent(CTRL_C_EVENT, 0))
-                    return false;
-
-                return process.WaitForExit(timeoutMilliseconds);
-            }
-            catch
-            {
-                return false;
-            }
-            finally
-            {
-                if (attached)
-                {
-                    try
-                    {
-                        SetConsoleCtrlHandler(null, false);
-                        FreeConsole();
-                    }
-                    catch
-                    {
-                    }
-                }
-            }
         }
 
         private static bool IsPlaceholderPassword(string password)

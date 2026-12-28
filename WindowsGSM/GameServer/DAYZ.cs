@@ -20,7 +20,6 @@ namespace WindowsGSM.GameServer
     public class DAYZ : SteamCMDAgent
     {
         private readonly ServerConfig _serverData;
-        private static readonly object ConsoleLock = new object();
         public const string FullName = "DayZ Dedicated Server";
         public override string AppId => "223350";
         public override bool loginAnonymous => false;
@@ -535,7 +534,7 @@ namespace WindowsGSM.GameServer
                 return false;
             }, IntPtr.Zero);
             if (window != IntPtr.Zero) return window;
-            lock (ConsoleLock)
+            lock (ServerStop.ConsoleLock)
             {
                 // Keep any console WindowsGSM already owns attached.
                 if (GetConsoleWindow() != IntPtr.Zero || !AttachConsole((uint)process.Id)) return IntPtr.Zero;
@@ -616,34 +615,12 @@ namespace WindowsGSM.GameServer
             if (process == null) return;
             await Task.Run(() =>
             {
-                // Give DayZ time to handle CTRL+C before WindowsGSM's final fallback.
-                lock (ConsoleLock)
-                {
-                    bool attached = false, ignored = false;
-                    try
-                    {
-                        if (process.HasExited) return;
-                        attached = AttachConsole((uint)process.Id);
-                        if (attached)
-                        {
-                            ignored = SetConsoleCtrlHandler(null, true);
-                            if (ignored && GenerateConsoleCtrlEvent(0, 0) && process.WaitForExit(30000)) return;
-                        }
-                    }
-                    finally
-                    {
-                        if (attached) FreeConsole();
-                        if (ignored) SetConsoleCtrlHandler(null, false);
-                    }
-                }
-                if (!process.HasExited && process.CloseMainWindow()) process.WaitForExit(10000);
+                if (ServerStop.SendCtrlC(process) && ServerStop.WaitForExit(process, 30000)) return;
+                if (!ServerStop.HasExited(process)) process.CloseMainWindow();
             });
         }
 
         [DllImport("kernel32.dll", SetLastError = true)] private static extern bool AttachConsole(uint processId);
         [DllImport("kernel32.dll", SetLastError = true, ExactSpelling = true)] private static extern bool FreeConsole();
-        [DllImport("kernel32.dll", SetLastError = true)] private static extern bool GenerateConsoleCtrlEvent(uint ctrlEvent, uint processGroupId);
-        private delegate bool ConsoleCtrlDelegate(uint ctrlType);
-        [DllImport("kernel32.dll", SetLastError = true)] private static extern bool SetConsoleCtrlHandler(ConsoleCtrlDelegate handler, bool add);
     }
 }

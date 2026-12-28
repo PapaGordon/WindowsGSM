@@ -121,13 +121,15 @@ namespace WindowsGSM.GameServer
                         p.StandardInput.Flush();
                     }
                     else ServerConsole.SendMessageToMainWindow(p.MainWindowHandle, "stop");
-                    if (!p.WaitForExit(30000)) p.Kill();
                 }
-                catch
+                catch (Exception)
                 {
-                    try { if (!p.HasExited) p.Kill(); }
-                    catch { }
+                    // WindowsGSM picked up a running server and has no console for it
+                    if (!SourceRcon.SendToMinecraft(ServerPath.GetServersServerFiles(_serverData.ServerID), "stop"))
+                        ServerStop.RequestOrKill(p);
                 }
+                // WindowsGSM waits longer if needed. This also lets the server finish when it doesn't.
+                ServerStop.WaitForExit(p, 30000);
             });
         }
 

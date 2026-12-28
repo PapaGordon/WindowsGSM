@@ -75,6 +75,7 @@ namespace WindowsGSM
         {
             public ServerStatus ServerStatus = ServerStatus.Stopped;
             public Process Process;
+            public Process StoppingProcess; // Set while the server saves and closes
             public IntPtr MainWindow;
             public ServerConsole ServerConsole;
 
@@ -155,6 +156,11 @@ namespace WindowsGSM
             "Parent fork: {3}\n" +
             "This version: {4}\n\n" +
             "Free software under the MIT License.";
+
+        // {0} seconds
+        private const string STOP_WAITING_TEXT = "[NOTICE] Waiting for the server to save and close (time limit: {0} seconds)";
+        private const string STOP_TIMEOUT_TEXT = "[NOTICE] The server did not close within {0} seconds, so WindowsGSM ended its process. Changes since the last save may be lost.";
+        private const string STOP_KILLED_TEXT = "[NOTICE] The server did not shut down normally. Its process was ended by force. Changes since the last save may be lost.";
 
         private readonly NotifyIcon notifyIcon;
         private Process Installer;
@@ -1777,6 +1783,16 @@ namespace WindowsGSM
                 case ServerStatus.Started:
                 case ServerStatus.Starting:
                 case ServerStatus.Stopping:
+                    // While the server saves and closes, the running stop or restart finishes by itself after the kill
+                    Process stopping = GetServerMetadata(server.ID).StoppingProcess;
+                    if (stopping != null)
+                    {
+                        Log(server.ID, "Actions: Kill");
+                        _serverMetadata[int.Parse(server.ID)].StoppingProcess = null;
+                        ServerStop.Kill(stopping);
+                        break;
+                    }
+
                     Process p = GetServerMetadata(server.ID).Process;
                     if (p != null && !p.HasExited)
                     {
@@ -2152,38 +2168,112 @@ namespace WindowsGSM
 
         public async Task<bool> Server_BeginStop(ServerTable server, Process p)
         {
-            _serverMetadata[int.Parse(server.ID)].Process = null;
+            int serverId = int.Parse(server.ID);
+            _serverMetadata[serverId].Process = null;
+            _serverMetadata[serverId].StoppingProcess = p;
 
-            // Pass the server's config: ATM10 and NeoForge need it to find their log and RCON settings
-            dynamic gameServer = GameServer.Data.Class.Get(server.Game, new ServerConfig(server.ID), PluginsList);
+            // Pass the server's config: the game classes need it to find their log and RCON settings
+            var serverConfig = new ServerConfig(server.ID);
+            object gameServer = GameServer.Data.Class.Get(server.Game, serverConfig, PluginsList);
+            int seconds = ServerStop.GetSeconds(serverConfig.StopTimeout, gameServer);
+            bool timedOut = false;
+            var watch = Stopwatch.StartNew();
+
             try
             {
-                await gameServer.Stop(p);
-                for (int i = 0; i < 10; i++)
+                Task stop;
+                try
                 {
-                    if (p == null || p.HasExited) { break; }
-                    await Task.Delay(1000);
+                    stop = ((dynamic)gameServer).Stop(p);
                 }
+                catch (Exception)
+                {
+                    stop = Task.Run(() => ServerStop.RequestOrKill(p)); //no stop function most likely, try windows graceful shutdown
+                }
+
+                bool noticeSent = false;
+                long stopSentAt = -1;
+                while (!ServerStop.HasExited(p))
+                {
+                    if (stop.IsFaulted)
+                    {
+                        // Most likely a server that WindowsGSM picked up while it was running: its console can't be used
+                        stop = Task.Run(() => ServerStop.RequestOrKill(p));
+                    }
+
+                    if (stop.IsCompleted && stopSentAt < 0)
+                    {
+                        stopSentAt = watch.ElapsedMilliseconds;
+                    }
+
+                    if (!noticeSent && watch.ElapsedMilliseconds > 15000)
+                    {
+                        Log(server.ID, string.Format(STOP_WAITING_TEXT, seconds));
+                        noticeSent = true;
+                    }
+
+                    // A save that takes long must not use up the time for closing
+                    bool limitReached = stopSentAt >= 0 && watch.ElapsedMilliseconds >= Math.Max(seconds * 1000L, stopSentAt + ServerStop.MinimumAfterStopMs);
+
+                    // A plugin whose stop function never returns must not block the server forever
+                    if (limitReached || watch.ElapsedMilliseconds >= seconds * 1000L + ServerStop.HangingStopMs)
+                    {
+                        timedOut = true;
+                        break;
+                    }
+
+                    await Task.Delay(500);
+                }
+
+                // The stop routine may still be attached to the server's console
+                await Task.WhenAny(stop, Task.Delay(5000));
             }
-            catch (Exception)
+            finally
             {
-                ProcessManagement.StopProcess(p);//no stop function most likely, try windows graceful shutdown
+                _serverMetadata[serverId].ServerConsole.Clear();
+
+                // Save Cache
+                ServerCache.SavePID(server.ID, -1);
+                ServerCache.SaveProcessName(server.ID, string.Empty);
+                ServerCache.SaveWindowsIntPtr(server.ID, (IntPtr)0);
             }
 
-            _serverMetadata[int.Parse(server.ID)].ServerConsole.Clear();
-
-            // Save Cache
-            ServerCache.SavePID(server.ID, -1);
-            ServerCache.SaveProcessName(server.ID, string.Empty);
-            ServerCache.SaveWindowsIntPtr(server.ID, (IntPtr)0);
-
-            if (p != null && !p.HasExited)
+            if (timedOut)
             {
-                p.Kill();
+                ServerStop.Kill(p);
+            }
+
+            bool killedByUser = _serverMetadata[serverId].StoppingProcess == null;
+            _serverMetadata[serverId].StoppingProcess = null;
+
+            if (killedByUser)
+            {
+                return false;
+            }
+
+            if (timedOut)
+            {
+                Log(server.ID, string.Format(STOP_TIMEOUT_TEXT, seconds));
+                await SendForcedStopAlert(server);
+                return false;
+            }
+
+            if (ServerStop.WasKilled(p))
+            {
+                Log(server.ID, STOP_KILLED_TEXT);
                 return false;
             }
 
             return true;
+        }
+
+        private async Task SendForcedStopAlert(ServerTable server)
+        {
+            var metadata = GetServerMetadata(server.ID);
+            if (!metadata.DiscordAlert || !metadata.CrashAlert) { return; }
+
+            var webhook = new DiscordWebhook(metadata.DiscordWebhook, metadata.DiscordMessage, metadata.SkipUserSetup);
+            await webhook.Send(server.ID, server.Game, DiscordWebhook.FORCED_STOP_STATUS, server.Name, server.IP, server.Port);
         }
 
         private async Task<(Process, string, dynamic)> Server_BeginUpdate(ServerTable server, bool silenceCheck, bool forceUpdate, bool validate = false, string custum = null)
@@ -2293,13 +2383,9 @@ namespace WindowsGSM
             Log(server.ID, "Action: Stop");
             SetServerStatus(server, "Stopping");
 
-            bool stopGracefully = await Server_BeginStop(server, p);
+            await Server_BeginStop(server, p);
 
             Log(server.ID, "Server: Stopped");
-            if (!stopGracefully)
-            {
-                Log(server.ID, "[NOTICE] Server fail to stop gracefully");
-            }
             _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Stopped;
             SetServerStatus(server, "Stopped");
         }
@@ -3773,6 +3859,10 @@ namespace WindowsGSM
             textbox_EC_ServerMap.Text = serverConfig.ServerMap;
             textbox_EC_ServerGSLT.Text = serverConfig.ServerGSLT;
             textbox_EC_ServerParam.Text = serverConfig.ServerParam;
+
+            // Empty means the default of the game, shown as a hint in the field
+            numericUpDown_EC_StopTimeout.Value = int.TryParse(serverConfig.StopTimeout, out var stopTimeout) && stopTimeout > 0 ? stopTimeout : (double?)null;
+            TextBoxHelper.SetWatermark(numericUpDown_EC_StopTimeout, ServerStop.GetDefaultSeconds((object)gameServer).ToString());
             return true;
         }
 
@@ -3790,6 +3880,7 @@ namespace WindowsGSM
             ServerConfig.SetSetting(server.ID, ServerConfig.SettingName.ServerMap, textbox_EC_ServerMap.Text.Trim());
             ServerConfig.SetSetting(server.ID, ServerConfig.SettingName.ServerGSLT, textbox_EC_ServerGSLT.Text.Trim());
             ServerConfig.SetSetting(server.ID, ServerConfig.SettingName.ServerParam, textbox_EC_ServerParam.Text.Trim());
+            ServerConfig.SetSetting(server.ID, ServerConfig.SettingName.StopTimeout, numericUpDown_EC_StopTimeout.Value.HasValue ? ((int)numericUpDown_EC_StopTimeout.Value.Value).ToString() : string.Empty);
 
             LoadServerTable();
             MahAppFlyout_EditConfig.IsOpen = false;

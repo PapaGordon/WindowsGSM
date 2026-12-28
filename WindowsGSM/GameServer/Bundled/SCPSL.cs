@@ -160,8 +160,8 @@ namespace WindowsGSM.GameServer.Bundled
                         process.StandardInput.WriteLine("exit");
                         process.StandardInput.Flush();
 
-                        if (process.WaitForExit(20000))
-                            return;
+                        // WindowsGSM does the waiting
+                        return;
                     }
                 }
                 catch
@@ -175,24 +175,14 @@ namespace WindowsGSM.GameServer.Bundled
                     if (!process.HasExited && process.MainWindowHandle != IntPtr.Zero)
                     {
                         ServerConsole.SendMessageToMainWindow(process.MainWindowHandle, "exit");
-                        if (process.WaitForExit(20000))
-                            return;
+                        return;
                     }
                 }
                 catch
                 {
                 }
 
-                // Last resort only. LocalAdmin's official "exit" command is always attempted first.
-                try
-                {
-                    process.Refresh();
-                    if (!process.HasExited)
-                        process.Kill();
-                }
-                catch
-                {
-                }
+                ServerStop.RequestOrKill(process);
             });
         }
 

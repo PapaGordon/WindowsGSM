@@ -134,14 +134,14 @@ namespace WindowsGSM.GameServer
         {
             await Task.Run(() =>
             {
-                Functions.ServerConsole.SetMainWindow(p.MainWindowHandle);
-                Functions.ServerConsole.SendWaitToMainWindow("stop");
-                Functions.ServerConsole.SendWaitToMainWindow("{ENTER}");
-                p.WaitForExit(4000);
-                p.CloseMainWindow();
-                p.WaitForExit(500);
-                if (!p.HasExited)
-                    p.Kill();
+                if (p.StartInfo.RedirectStandardInput)
+                {
+                    p.StandardInput.WriteLine("stop");
+                }
+                else
+                {
+                    Functions.ServerConsole.SendMessageToMainWindow(p.MainWindowHandle, "stop");
+                }
             });
         }
 

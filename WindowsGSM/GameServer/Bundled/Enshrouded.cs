@@ -41,10 +41,9 @@ namespace WindowsGSM.GameServer.Bundled
 
         private readonly ServerConfig _serverData;
         private const string ConfigName = "enshrouded_server.json";
-        private static readonly object ConsoleLock = new object();
-
         public string FullName = "Enshrouded Dedicated Server";
         public bool AllowsEmbedConsole = true;
+        public int StopSeconds = 120; // Time to save and close before WindowsGSM ends the process
         public int PortIncrements = 1;
         public object QueryMethod = new A2S();
 
@@ -54,20 +53,6 @@ namespace WindowsGSM.GameServer.Bundled
         public string Defaultmap = "Dedicated";
         public string Maxplayers = "16";
         public string Additional = "-log";
-
-        [DllImport("kernel32.dll", SetLastError = true)]
-        private static extern bool AttachConsole(uint processId);
-
-        [DllImport("kernel32.dll", SetLastError = true, ExactSpelling = true)]
-        private static extern bool FreeConsole();
-
-        [DllImport("kernel32.dll", SetLastError = true)]
-        private static extern bool GenerateConsoleCtrlEvent(uint ctrlEvent, uint processGroupId);
-
-        private delegate bool ConsoleCtrlDelegate(uint ctrlType);
-
-        [DllImport("kernel32.dll", SetLastError = true)]
-        private static extern bool SetConsoleCtrlHandler(ConsoleCtrlDelegate handler, bool add);
 
         public void CreateServerCFG()
         {
@@ -305,65 +290,8 @@ namespace WindowsGSM.GameServer.Bundled
             if (process == null)
                 return;
 
-            await Task.Run(() =>
-            {
-                if (TrySendCtrlC(process, 30000))
-                    return;
-
-                try
-                {
-                    process.Refresh();
-                    if (!process.HasExited && process.MainWindowHandle != IntPtr.Zero)
-                    {
-                        ServerConsole.SetMainWindow(process.MainWindowHandle);
-                        ServerConsole.SendWaitToMainWindow("^c");
-                        if (process.WaitForExit(10000))
-                            return;
-                    }
-                }
-                catch (InvalidOperationException)
-                {
-                    return;
-                }
-
-                Notice = "Enshrouded did not exit after CTRL+C. WindowsGSM may force termination; check the server log before restarting.";
-            });
-        }
-
-        private static bool TrySendCtrlC(Process process, int timeoutMilliseconds)
-        {
-            // Console attachment is process-wide, including when two instances stop at once.
-            lock (ConsoleLock)
-            {
-                bool attached = false;
-                bool ignoringCtrlC = false;
-                try
-                {
-                    if (process.HasExited)
-                        return true;
-
-                    attached = AttachConsole((uint)process.Id);
-                    if (!attached)
-                        return false;
-
-                    ignoringCtrlC = SetConsoleCtrlHandler(null, true);
-                    if (!ignoringCtrlC || !GenerateConsoleCtrlEvent(0, 0))
-                        return false;
-
-                    return process.WaitForExit(timeoutMilliseconds);
-                }
-                catch (InvalidOperationException)
-                {
-                    return true;
-                }
-                finally
-                {
-                    if (attached)
-                        FreeConsole();
-                    if (ignoringCtrlC)
-                        SetConsoleCtrlHandler(null, false);
-                }
-            }
+            // CTRL+C lets the server save. WindowsGSM waits for it and only ends it after the time limit.
+            await Task.Run(() => ServerStop.RequestOrKill(process));
         }
     }
 }
