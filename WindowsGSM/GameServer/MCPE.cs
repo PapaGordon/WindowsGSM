@@ -177,35 +177,24 @@ namespace WindowsGSM.GameServer
 
         public async Task<Process> Update()
         {
-            //Delete PocketMine-MP.phar
+            //Download PocketMine-MP.phar to a second file first, so a failed download never costs the installed one
             string fileName = "PocketMine-MP.phar";
             string PMMPPath = Functions.ServerPath.GetServersServerFiles(_serverData.ServerID, fileName);
-            try
-            {
-                if (File.Exists(PMMPPath))
-                {
-                    File.Delete(PMMPPath);
-                }
-            }
-            catch
-            {
-                Error = $"Fail to delete {fileName}";
-                return null;
-            }
-
-            //Download PocketMine-MP.phar
+            string newPath = PMMPPath + ".new";
             string installUrl = "https://jenkins.pmmp.io/job/PocketMine-MP/lastStableBuild/artifact/PocketMine-MP.phar";
             try
             {
                 using (WebClient webClient = new WebClient())
                 {
-                    await webClient.DownloadFileTaskAsync(installUrl, PMMPPath);
+                    await webClient.DownloadFileTaskAsync(installUrl, newPath);
                 }
+
+                File.Move(newPath, PMMPPath, true);
             }
-            catch
+            catch (System.Exception e)
             {
-                Error = $"Fail to download {fileName}";
-                return null;
+                Error = $"Failed to update {fileName}. The installed file was kept. {e.Message}";
+                try { File.Delete(newPath); } catch { }
             }
 
             return null;

@@ -148,16 +148,17 @@ namespace WindowsGSM.GameServer
                 using (WebClient webClient = new WebClient())
                 {
                     string html = await webClient.DownloadStringTaskAsync("https://runtime.fivem.net/artifacts/fivem/build_server_windows/master/");
-                    Regex regex = new Regex(@"[0-9]{4}-[ -~][^\s]{39}");
+                    Regex regex = new Regex(@"[0-9]{4,}-[0-9a-f]{40}");
                     var matches = regex.Matches(html);
 
                     if (matches.Count <= 0)
                     {
+                        Error = "No FiveM server build found at runtime.fivem.net. The download page may have changed.";
                         return null;
                     }
 
                     //Match 1 is the latest recommended
-                    string recommended = regex.Match(html).ToString();
+                    string recommended = matches[0].Value;
 
                     //Download server.zip and extract then delete server.zip
                     string serverPath = Functions.ServerPath.GetServersServerFiles(_serverData.ServerID, "server");
@@ -189,8 +190,9 @@ namespace WindowsGSM.GameServer
 
                 return null;
             }
-            catch
+            catch (System.Exception e)
             {
+                Error = e.Message;
                 return null;
             }
         }
@@ -202,42 +204,31 @@ namespace WindowsGSM.GameServer
                 using (WebClient webClient = new WebClient())
                 {
                     string remoteBuild = await GetRemoteBuild();
-
-                    //Download server.zip and extract then delete server.zip
-                    string serverPath = Functions.ServerPath.GetServersServerFiles(_serverData.ServerID, "server");
-                    await Task.Run(() =>
+                    if (string.IsNullOrWhiteSpace(remoteBuild))
                     {
-                        try
-                        {
-                            Directory.Delete(serverPath, true);
-                        }
-                        catch
-                        {
-                            //ignore
-                        }
-                    });
-
-                    if (Directory.Exists(serverPath))
-                    {
-                        Error = $"Unable to delete server folder. Path: {serverPath}";
                         return null;
                     }
 
-                    Directory.CreateDirectory(serverPath);
-                    string zipPath = Path.Combine(serverPath, "server.zip");
-                    await webClient.DownloadFileTaskAsync($"https://runtime.fivem.net/artifacts/fivem/build_server_windows/master/{remoteBuild}/server.zip", zipPath);
-                    await Task.Run(() =>
+                    //Download and extract to a second folder first, so a failed download never costs the installed server
+                    string updatePath = Functions.ServerPath.GetServers(_serverData.ServerID, "__update");
+                    string newServer = Path.Combine(updatePath, "server");
+                    string zipPath = Functions.ServerPath.GetServers(_serverData.ServerID, "__update.zip");
+                    try
                     {
-                        try
+                        if (Directory.Exists(updatePath)) { Directory.Delete(updatePath, true); }
+                        Directory.CreateDirectory(newServer);
+                        await webClient.DownloadFileTaskAsync($"https://runtime.fivem.net/artifacts/fivem/build_server_windows/master/{remoteBuild}/server.zip", zipPath);
+                        await Task.Run(() =>
                         {
-                            ZipFile.ExtractToDirectory(zipPath, serverPath);
-                        }
-                        catch
-                        {
-                            Error = "Path too long";
-                        }
-                    });
-                    await Task.Run(() => File.Delete(zipPath));
+                            ZipFile.ExtractToDirectory(zipPath, newServer);
+                            if (!File.Exists(Path.Combine(newServer, "FXServer.exe"))) { throw new IOException("The download contains no FXServer.exe. The installed server was not changed."); }
+                            Functions.DirectoryManagement.ReplaceContent(updatePath, Functions.ServerPath.GetServersServerFiles(_serverData.ServerID));
+                        });
+                    }
+                    finally
+                    {
+                        File.Delete(zipPath);
+                    }
 
                     //Create FiveM-version.txt and write the downloaded version with hash
                     File.WriteAllText(Functions.ServerPath.GetServersServerFiles(_serverData.ServerID, "FiveM-version.txt"), remoteBuild);
@@ -245,8 +236,9 @@ namespace WindowsGSM.GameServer
 
                 return null;
             }
-            catch
+            catch (System.Exception e)
             {
+                Error = e.Message;
                 return null;
             }
         }
@@ -282,10 +274,9 @@ namespace WindowsGSM.GameServer
                 using (WebClient webClient = new WebClient())
                 {
                     string html = await webClient.DownloadStringTaskAsync("https://runtime.fivem.net/artifacts/fivem/build_server_windows/master/");
-                    Regex regex = new Regex(@"[0-9]{4}-[ -~][^\s]{39}");
+                    Regex regex = new Regex(@"[0-9]{4,}-[0-9a-f]{40}");
                     var matches = regex.Matches(html);
-
-                    return matches[0].Value;
+                    if (matches.Count > 0) { return matches[0].Value; }
                 }
             }
             catch

@@ -27,6 +27,7 @@ namespace WindowsGSM.Functions
         private const int MAX_LINE = ConsoleLines.MaxLines;
         private readonly ConsoleLines _consoleList = new ConsoleLines();
         private readonly List<string> _recorderConsoleList = new List<string>();
+        private bool _recording;
         private readonly string _serverId;
         private int _lineNumber = 0;
 
@@ -156,13 +157,16 @@ namespace WindowsGSM.Functions
                 }
             }
 
-            if (_recorderConsoleList.Any())
+            lock (_recorderConsoleList)
             {
-                _recorderConsoleList.Add(text);
-
-                if (_recorderConsoleList.Count > MAX_LINE)
+                if (_recording)
                 {
-                    _recorderConsoleList.RemoveAt(0);
+                    _recorderConsoleList.Add(text);
+
+                    if (_recorderConsoleList.Count > MAX_LINE)
+                    {
+                        _recorderConsoleList.RemoveAt(0);
+                    }
                 }
             }
 
@@ -295,15 +299,22 @@ namespace WindowsGSM.Functions
 
         public void StartRecorder()
         {
-            _recorderConsoleList.Clear();
-            _recorderConsoleList.Add("Start:");
+            lock (_recorderConsoleList)
+            {
+                _recorderConsoleList.Clear();
+                _recording = true;
+            }
         }
 
         public string StopRecorder()
         {
-            var text = string.Join(Environment.NewLine, _recorderConsoleList.ToArray());
-            _recorderConsoleList.Clear();
-            return text;
+            lock (_recorderConsoleList)
+            {
+                _recording = false;
+                var text = string.Join(Environment.NewLine, _recorderConsoleList);
+                _recorderConsoleList.Clear();
+                return text;
+            }
         }
 
         private bool JoinCodeAlertsEnabled(MainWindow WindowsGSM)

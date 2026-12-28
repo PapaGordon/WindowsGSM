@@ -1,5 +1,6 @@
 ﻿using System;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Net.Sockets;
 
@@ -130,7 +131,7 @@ namespace WindowsGSM.Functions
                     string[] keyvalue = line.Split(new[] { '=' }, 2);
                     if (keyvalue.Length == 2)
                     {
-                        keyvalue[1] = keyvalue[1].Substring(1, keyvalue[1].Length - 2);
+                        keyvalue[1] = Unquote(keyvalue[1]);
 
                         switch (keyvalue[0])
                         {
@@ -308,11 +309,18 @@ namespace WindowsGSM.Functions
 
         public string GetIPAddress()
         {
-            using (Socket socket = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, 0))
+            try
             {
-                socket.Connect("8.8.8.8", 65530);
-                IPEndPoint endPoint = socket.LocalEndPoint as IPEndPoint;
-                return endPoint.Address.ToString();
+                using (Socket socket = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, 0))
+                {
+                    socket.Connect("8.8.8.8", 65530);
+                    IPEndPoint endPoint = socket.LocalEndPoint as IPEndPoint;
+                    return endPoint.Address.ToString();
+                }
+            }
+            catch (SocketException)
+            {
+                return "0.0.0.0"; // No network right now: listen on every address
             }
         }
 
@@ -325,7 +333,7 @@ namespace WindowsGSM.Functions
             for (int i = 0; i < WindowsGSM.ServerGrid.Items.Count; i++)
             {
                 ServerTable row = WindowsGSM.ServerGrid.Items[i] as ServerTable;
-                portlist[i] = int.Parse(string.IsNullOrWhiteSpace(row.Port) ? "0" : row.Port);
+                portlist[i] = int.TryParse(row.Port, out int used) ? used : 0;
             }
 
             Array.Sort(portlist);
@@ -357,6 +365,13 @@ namespace WindowsGSM.Functions
             return RconPassword;
         }
 
+        // The file can be edited by hand, so the quotes may be missing
+        private static string Unquote(string value)
+        {
+            value = value.Trim();
+            return value.Length >= 2 && value.StartsWith("\"") && value.EndsWith("\"") ? value.Substring(1, value.Length - 2) : value.Trim('"');
+        }
+
         public static string GetSetting(string serverId, string settingName)
         {
             string configFile = ServerPath.GetServersConfigs(serverId, "WindowsGSM.cfg");
@@ -374,7 +389,7 @@ namespace WindowsGSM.Functions
                     {
                         if (settingName == keyvalue[0])
                         {
-                            return keyvalue[1].Substring(1, keyvalue[1].Length - 2);
+                            return Unquote(keyvalue[1]);
                         }
                     }
                 }
@@ -393,33 +408,20 @@ namespace WindowsGSM.Functions
 
                 //Read the config lines
                 string[] lines = File.ReadAllLines(configFile);
-
-                //Overwrite the config file
-                File.Create(configFile).Dispose();
-
-                //Create the TextWriter
-                using (TextWriter textwriter = new StreamWriter(configFile))
+                for (int i = 0; i < lines.Length; i++)
                 {
-                    //Write lines
-                    foreach (string line in lines)
+                    string[] keyvalue = lines[i].Split(new[] { '=' }, 2);
+                    if (keyvalue.Length == 2 && settingName == keyvalue[0])
                     {
-                        string[] keyvalue = line.Split(new[] { '=' }, 2);
-                        if (keyvalue.Length == 2 && settingName == keyvalue[0])
-                        {
-                            textwriter.WriteLine($"{settingName}=\"{data}\"");
-                            saved = true;
-                        }
-                        else
-                        {
-                            textwriter.WriteLine(line);
-                        }
-                    }
-
-                    if (!saved)
-                    {
-                        textwriter.WriteLine($"{settingName}=\"{data}\"");
+                        lines[i] = $"{settingName}=\"{data}\"";
+                        saved = true;
                     }
                 }
+
+                //Write a second file first, so a full disk or a crash can't leave an empty config
+                string newFile = configFile + ".new";
+                File.WriteAllLines(newFile, saved ? lines : lines.Append($"{settingName}=\"{data}\""));
+                File.Move(newFile, configFile, true);
             }
         }
     }

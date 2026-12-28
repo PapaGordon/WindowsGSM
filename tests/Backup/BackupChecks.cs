@@ -1,0 +1,376 @@
+// Made by PapaGordon
+// Checks backup and restore with real files in a temporary folder, including everything that can go wrong halfway.
+using System;
+using System.IO;
+using System.IO.Compression;
+using System.Linq;
+using WindowsGSM.Functions;
+
+static class BackupChecks
+{
+    static readonly string Root = Path.Combine(Path.GetTempPath(), "wgsm-backup-checks-" + Guid.NewGuid().ToString("N"));
+    static readonly string Server = Path.Combine(Root, "servers", "1");
+    static readonly string Files = Path.Combine(Server, "serverfiles");
+    static readonly string Backups = Path.Combine(Root, "backups", "1");
+    static int failed;
+
+    static int Main()
+    {
+        try
+        {
+            Run("Folder: files, dates and empty folders come back", FolderRoundTrip);
+            Run("Files added after the backup are gone after the restore", ExtraFilesGone);
+            Run("Several folders and a single file", SeveralLocations);
+            Run("Single file that is still there", SingleFileExists);
+            Run("Folder with only one file stays a folder", OneFileFolder);
+            Run("Failed backup keeps the older ones", FailedBackupKeepsOld);
+            Run("Only the newest backups stay", KeepsMaximum);
+            Run("Other servers' backups stay", OtherServers);
+            Run("Missing folder is reported and never emptied by a restore", MissingFolder);
+            Run("Nothing found means no backup", NothingFound);
+            Run("Backup folder inside the saved folder", BackupsInside);
+            Run("Damaged archive changes nothing", DamagedArchive);
+            Run("Error halfway puts everything back", ErrorHalfway);
+            Run("Archive with a path outside the folder is refused", OutsidePath);
+            Run("Old archive with an empty entry leaves the folder alone", OldEmptyEntry);
+            Run("Whole server folder", WholeServer);
+            Run("Read-only files can be replaced", ReadOnly);
+            Run("Open log file can be backed up", OpenFile);
+            Run("Link to a parent folder does not loop", LinkLoop);
+            Run("Server folder behind a link stays behind the link", LinkedFolder);
+            if (OperatingSystem.IsWindows()) Run("Folder in use: restore changes nothing", FolderInUse);
+        }
+        finally
+        {
+            try { Clean(); } catch { }
+        }
+
+        Console.WriteLine(failed == 0 ? "All checks passed" : failed + " checks failed");
+        return failed == 0 ? 0 : 1;
+    }
+
+    static void Run(string name, Action check)
+    {
+        Clean();
+        Directory.CreateDirectory(Files);
+        try
+        {
+            check();
+            Console.WriteLine("PASS " + name);
+        }
+        catch (Exception e)
+        {
+            failed++;
+            Console.WriteLine($"FAIL {name}: {e.Message}");
+        }
+    }
+
+    static void FolderRoundTrip()
+    {
+        string world = Write("serverfiles/world/level.dat", "first");
+        File.SetLastWriteTime(world, new DateTime(2026, 5, 4, 3, 2, 0));
+        Write("serverfiles/Ümläut & (1).txt", "names");
+        Directory.CreateDirectory(Path.Combine(Files, "empty", "deeper"));
+        Backup(Files);
+        File.WriteAllText(world, "second");
+        Directory.Delete(Path.Combine(Files, "empty"), true);
+        Restore();
+        Equal("first", File.ReadAllText(world));
+        Equal(new DateTime(2026, 5, 4, 3, 2, 0), File.GetLastWriteTime(world));
+        Equal("names", File.ReadAllText(Path.Combine(Files, "Ümläut & (1).txt")));
+        True(Directory.Exists(Path.Combine(Files, "empty", "deeper")), "empty folder is missing");
+        NoLeftovers();
+    }
+
+    static void ExtraFilesGone()
+    {
+        Write("serverfiles/a.txt", "a");
+        Backup(Files);
+        string extra = Write("serverfiles/new/b.txt", "b");
+        Restore();
+        True(!File.Exists(extra), "the new file is still there");
+        NoLeftovers();
+    }
+
+    static void SeveralLocations()
+    {
+        string a = Write("serverfiles/a.txt", "a"), saves = Write("saves/s.txt", "s"), ini = Write("other/settings.ini", "i");
+        Backup(Files, Path.Combine(Server, "saves"), ini);
+        File.WriteAllText(a, "x"); File.WriteAllText(saves, "x"); File.Delete(ini);
+        string neighbor = Write("other/neighbor.txt", "n");
+        Restore();
+        Equal("a", File.ReadAllText(a)); Equal("s", File.ReadAllText(saves)); Equal("i", File.ReadAllText(ini));
+        Equal("n", File.ReadAllText(neighbor));
+        NoLeftovers();
+    }
+
+    static void SingleFileExists()
+    {
+        string ini = Write("other/settings.ini", "old"), neighbor = Write("other/neighbor.txt", "n");
+        Backup(ini);
+        File.WriteAllText(ini, "new"); File.WriteAllText(neighbor, "changed");
+        Restore();
+        True(File.Exists(ini), "the file is missing or a folder");
+        Equal("old", File.ReadAllText(ini)); Equal("changed", File.ReadAllText(neighbor));
+        NoLeftovers();
+    }
+
+    static void OneFileFolder()
+    {
+        string file = Write("saves/saves", "s");
+        Backup(Path.Combine(Server, "saves"));
+        File.WriteAllText(file, "x");
+        Restore();
+        Equal("s", File.ReadAllText(file));
+    }
+
+    static void FailedBackupKeepsOld()
+    {
+        Write("serverfiles/a.txt", "a");
+        string first = Backup(Files);
+        Directory.Delete(Files, true);
+        var result = ServerBackup.Create("1", Server, Backups, new[] { Files }, 1);
+        True(!result.Success, "the backup should have failed");
+        True(File.Exists(first), "the old backup is gone");
+        Equal(1, Directory.GetFileSystemEntries(Backups).Length);
+    }
+
+    static void KeepsMaximum()
+    {
+        Write("serverfiles/a.txt", "a");
+        for (int i = 1; i <= 4; i++)
+        {
+            string old = Path.Combine(Backups, $"WGSM-Backup-Server-1-2026010{i}000000.zip");
+            Directory.CreateDirectory(Backups);
+            File.WriteAllText(old, "old");
+            File.SetLastWriteTime(old, new DateTime(2026, 1, i));
+        }
+
+        Backup(Files);
+        var names = ServerBackup.GetBackups(Backups, "1").Select(f => f.Name).ToList();
+        Equal(3, names.Count);
+        True(names[1].Contains("20260104") && names[2].Contains("20260103"), "wrong backups were kept: " + string.Join(", ", names));
+    }
+
+    static void OtherServers()
+    {
+        Write("serverfiles/a.txt", "a");
+        string other = Path.Combine(Backups, "WGSM-Backup-Server-11-20260101000000.zip"), own = Path.Combine(Backups, "my-world.zip");
+        Directory.CreateDirectory(Backups);
+        File.WriteAllText(other, "x"); File.WriteAllText(own, "x");
+        True(ServerBackup.Create("1", Server, Backups, new[] { Files }, 1).Success, "backup failed");
+        System.Threading.Thread.Sleep(1100);
+        True(ServerBackup.Create("1", Server, Backups, new[] { Files }, 1).Success, "backup failed");
+        True(File.Exists(other) && File.Exists(own), "a file of someone else was deleted");
+        Equal(1, ServerBackup.GetBackups(Backups, "1").Count);
+    }
+
+    static void MissingFolder()
+    {
+        Write("serverfiles/a.txt", "a");
+        string later = Path.Combine(Server, "saves");
+        var result = ServerBackup.Create("1", Server, Backups, new[] { Files, later }, 3);
+        True(result.Success && result.Notices.Count == 1, "the missing folder was not reported");
+        string save = Write("saves/s.txt", "s");
+        Restore();
+        Equal("s", File.ReadAllText(save));
+    }
+
+    static void NothingFound()
+    {
+        var result = ServerBackup.Create("1", Server, Backups, new[] { Path.Combine(Root, "nope") }, 3);
+        True(!result.Success, "an empty backup counted as a success");
+        Equal(0, Directory.GetFileSystemEntries(Backups).Length);
+    }
+
+    static void BackupsInside()
+    {
+        string inside = Path.Combine(Files, "backups"), a = Write("serverfiles/a.txt", "a");
+        for (int i = 0; i < 2; i++)
+        {
+            True(ServerBackup.Create("1", Server, inside, new[] { Files }, 3).Success, "backup failed");
+            System.Threading.Thread.Sleep(1100);
+        }
+
+        FileInfo newest = ServerBackup.GetBackups(inside, "1")[0];
+        using (var zip = ZipFile.OpenRead(newest.FullName)) True(!zip.Entries.Any(e => e.Name.EndsWith(".zip")), "backups contain backups");
+        File.WriteAllText(a, "x");
+        True(!ServerBackup.Restore(newest.FullName, Server).Success, "the restore would have deleted the backups");
+        True(File.Exists(newest.FullName) && File.ReadAllText(a) == "x", "something was changed");
+    }
+
+    static void DamagedArchive()
+    {
+        string a = Write("serverfiles/a.txt", "a");
+        string zip = Backup(Files);
+        using (var stream = File.OpenWrite(zip)) stream.SetLength(stream.Length / 2);
+        True(!ServerBackup.Restore(zip, Server).Success, "a damaged archive was accepted");
+        Equal("a", File.ReadAllText(a));
+        NoLeftovers();
+    }
+
+    static void ErrorHalfway()
+    {
+        string a = Write("serverfiles/a.txt", "a"), s = Write("saves/s.txt", new string('s', 200000)), ini = Write("other/x.ini", "i");
+        string zip = Backup(ini, Files, Path.Combine(Server, "saves"));
+
+        // Break the content of the last entry, so the error only shows after the other folders are already restored
+        byte[] bytes = File.ReadAllBytes(zip);
+        byte[] name = System.Text.Encoding.UTF8.GetBytes("save_2/s.txt");
+        int at = Enumerable.Range(0, bytes.Length - name.Length).First(i => bytes.AsSpan(i, name.Length).SequenceEqual(name));
+        for (int i = 0; i < 60; i++) bytes[at + name.Length + 5 + i] ^= 0xA5;
+        File.WriteAllBytes(zip, bytes);
+
+        File.WriteAllText(a, "now"); File.WriteAllText(s, "now"); File.WriteAllText(ini, "now");
+        string extra = Write("serverfiles/new/b.txt", "b");
+        var result = ServerBackup.Restore(zip, Server);
+        True(!result.Success, "the broken entry was accepted");
+        Equal("now", File.ReadAllText(a)); Equal("now", File.ReadAllText(s)); Equal("now", File.ReadAllText(ini)); Equal("b", File.ReadAllText(extra));
+        NoLeftovers();
+    }
+
+    static void OutsidePath()
+    {
+        string a = Write("serverfiles/a.txt", "a"), zip = NewArchive(("backup_manifest.txt", $"0|{Files}\r\n"), ("save_0/../../../evil.txt", "x"));
+        True(!ServerBackup.Restore(zip, Server).Success, "the path was accepted");
+        True(!Directory.GetFiles(Root, "evil.txt", SearchOption.AllDirectories).Any(), "a file was written outside");
+        Equal("a", File.ReadAllText(a));
+        NoLeftovers();
+    }
+
+    static void OldEmptyEntry()
+    {
+        string a = Write("serverfiles/a.txt", "a"), s = Write("saves/s.txt", "s");
+        string zip = NewArchive(("backup_manifest.txt", $"0|{Files}\r\n1|{Path.Combine(Server, "saves")}\r\n"), ("save_0/a.txt", "old"), ("save_1/", null));
+        var result = ServerBackup.Restore(zip, Server);
+        True(result.Success, result.Error);
+        Equal("old", File.ReadAllText(a)); Equal("s", File.ReadAllText(s));
+        Equal(1, result.Notices.Count);
+    }
+
+    static void WholeServer()
+    {
+        string a = Write("serverfiles/a.txt", "a"), cfg = Write("configs/WindowsGSM.cfg", "c");
+        True(ServerBackup.Create("1", Server, Backups, new string[0], 3).Success, "backup failed");
+        File.WriteAllText(a, "x"); File.Delete(cfg);
+        Restore();
+        Equal("a", File.ReadAllText(a)); Equal("c", File.ReadAllText(cfg));
+        NoLeftovers();
+    }
+
+    static void ReadOnly()
+    {
+        string a = Write("serverfiles/deep/a.txt", "a");
+        Backup(Files);
+        File.WriteAllText(a, "x");
+        new FileInfo(a).IsReadOnly = true;
+        Restore();
+        Equal("a", File.ReadAllText(a));
+        NoLeftovers();
+    }
+
+    static void OpenFile()
+    {
+        string log = Write("serverfiles/server.log", "log");
+        using (new FileStream(log, FileMode.Open, FileAccess.Write, FileShare.Read)) Backup(Files);
+    }
+
+    static void LinkLoop()
+    {
+        Write("serverfiles/a.txt", "a");
+        try { Directory.CreateSymbolicLink(Path.Combine(Files, "loop"), Files); }
+        catch (IOException) { return; } // Windows without the right to create links
+        Backup(Files);
+    }
+
+    static void LinkedFolder()
+    {
+        string real = Path.Combine(Root, "other-drive", "1");
+        Directory.CreateDirectory(real);
+        string link = Path.Combine(Server, "linked");
+        try { Directory.CreateSymbolicLink(link, real); }
+        catch (IOException) { return; }
+        File.WriteAllText(Path.Combine(real, "a.txt"), "a");
+        Backup(link);
+        File.WriteAllText(Path.Combine(real, "a.txt"), "x");
+        Restore();
+        Equal("a", File.ReadAllText(Path.Combine(real, "a.txt")));
+        True(new DirectoryInfo(link).LinkTarget != null, "the link is gone");
+    }
+
+    static void FolderInUse()
+    {
+        string a = Write("serverfiles/a.txt", "a"), b = Write("serverfiles/b.txt", "b"), ini = Write("other/x.ini", "i");
+        string zip = Backup(ini, Files);
+        File.WriteAllText(a, "now"); File.WriteAllText(ini, "now");
+        using (new FileStream(b, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            True(!ServerBackup.Restore(zip, Server).Success, "the restore should have failed");
+        }
+
+        Equal("now", File.ReadAllText(a)); Equal("b", File.ReadAllText(b)); Equal("now", File.ReadAllText(ini));
+        NoLeftovers();
+    }
+
+    static string Backup(params string[] locations)
+    {
+        var result = ServerBackup.Create("1", Server, Backups, locations, 3);
+        True(result.Success, "backup failed: " + result.Error);
+        return ServerBackup.GetBackups(Backups, "1")[0].FullName;
+    }
+
+    static void Restore()
+    {
+        var result = ServerBackup.Restore(ServerBackup.GetBackups(Backups, "1")[0].FullName, Server);
+        True(result.Success, "restore failed: " + result.Error);
+    }
+
+    static string NewArchive(params (string Name, string Text)[] entries)
+    {
+        Directory.CreateDirectory(Backups);
+        string file = Path.Combine(Backups, "WGSM-Backup-Server-1-20260101000000.zip");
+        using (var zip = ZipFile.Open(file, ZipArchiveMode.Create))
+        {
+            foreach (var entry in entries)
+            {
+                using (var stream = zip.CreateEntry(entry.Name).Open())
+                {
+                    if (entry.Text != null) stream.Write(System.Text.Encoding.UTF8.GetBytes(entry.Text));
+                }
+            }
+        }
+
+        return file;
+    }
+
+    static string Write(string name, string text)
+    {
+        string path = Path.Combine(Server, name.Replace('/', Path.DirectorySeparatorChar));
+        Directory.CreateDirectory(Path.GetDirectoryName(path));
+        File.WriteAllText(path, text);
+        return path;
+    }
+
+    static void NoLeftovers()
+    {
+        var left = Directory.GetFileSystemEntries(Root, "*", SearchOption.AllDirectories).Where(p => p.Contains("before-restore") || p.EndsWith(".part")).ToList();
+        True(left.Count == 0, "left behind: " + string.Join(", ", left));
+    }
+
+    static void Clean()
+    {
+        if (!Directory.Exists(Root)) return;
+        foreach (var file in new DirectoryInfo(Root).EnumerateFiles("*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint })) file.IsReadOnly = false;
+        Directory.Delete(Root, true);
+    }
+
+    static void True(bool value, string message)
+    {
+        if (!value) throw new Exception(message);
+    }
+
+    static void Equal<T>(T expected, T actual)
+    {
+        if (!Equals(expected, actual)) throw new Exception($"expected {expected}, got {actual}");
+    }
+}

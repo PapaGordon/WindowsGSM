@@ -10,7 +10,7 @@ namespace WindowsGSM.Functions.CPU
         {
             bits = bits ?? string.Empty;
             bits = (bits.Length < Environment.ProcessorCount) ? string.Concat(Enumerable.Repeat("1", Environment.ProcessorCount)) : bits;
-            bits = (bits.Length > Environment.ProcessorCount) ? bits.Take(Environment.ProcessorCount).ToString() : bits;
+            bits = (bits.Length > Environment.ProcessorCount) ? bits.Substring(bits.Length - Environment.ProcessorCount) : bits;
 
             StringBuilder sb = new StringBuilder();
             foreach (char bit in bits)
@@ -31,12 +31,12 @@ namespace WindowsGSM.Functions.CPU
         public static IntPtr GetAffinityIntPtr(string bits)
         {
             string validatedBits = GetAffinityValidatedString(bits);
-            int affinity = 0;
+            long affinity = 0;
             for (int i = 0; i < validatedBits.Length; i++)
             {
                 if (validatedBits[validatedBits.Length - 1 - i] == '1')
                 {
-                    affinity += 1 << i;
+                    affinity |= 1L << i;
                 }
             }
             return (IntPtr)affinity;

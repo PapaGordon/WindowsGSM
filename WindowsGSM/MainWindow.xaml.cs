@@ -118,6 +118,11 @@ namespace WindowsGSM
 
             //runntime member to determine if public Ip changed
             public string CurrentPublicIp;
+
+            // For the pause between two alerts of the same kind
+            public long LastAutoRestartAlert;
+            public long LastCrashAlert;
+            public ServerStatus LatestAlert = ServerStatus.Stopped;
         }
 
         private enum WindowShowStyle : uint
@@ -160,6 +165,14 @@ namespace WindowsGSM
             "This version: {4}\n\n" +
             "Free software under the MIT License.";
 
+        private const string CLOSE_NOW_TITLE = "Servers are still closing";
+        private const string CLOSE_NOW_TEXT = "WindowsGSM closes as soon as these servers are done:\n\n{0}\n\nClose WindowsGSM now without waiting?";
+        private const string CLOSE_BUSY_TITLE = "Still working";
+        private const string CLOSE_BUSY_TEXT = "WindowsGSM is still working on these servers:\n\n{0}\n\nClosing now cuts this off, and server files or a backup can end up incomplete. Close anyway?";
+        private const string CLOSE_RUNNING_TITLE = "Servers running";
+        private const string CLOSE_RUNNING_ONE_TEXT = "One server is running and will be stopped.\nClose anyway?";
+        private const string CLOSE_RUNNING_TEXT = "{0} servers are running and will be stopped.\nClose anyway?";
+
         // {0} seconds
         private const string STOP_WAITING_TEXT = "[NOTICE] Waiting for the server to save and close (time limit: {0} seconds)";
         private const string STOP_TIMEOUT_TEXT = "[NOTICE] The server did not close within {0} seconds, so WindowsGSM ended its process. Changes since the last save may be lost.";
@@ -177,10 +190,7 @@ namespace WindowsGSM
 
         private readonly DiscordBot.Bot g_DiscordBot = new DiscordBot.Bot();
 
-        private long _lastAutoRestartTime = 0;
-        private long _lastCrashTime = 0;
         private const long _webhookThresholdTimeInMs = 6000 * 5;
-        public ServerStatus _latestWebhookSend = ServerStatus.Stopped;
 
         // MahApps fills the area behind an open panel with the text color, which is white in the dark theme
         public override void OnApplyTemplate()
@@ -198,39 +208,96 @@ namespace WindowsGSM
             source.AddHook(new HwndSourceHook(HandleMessages));
         }
 
+        private bool _closing; // The servers are being stopped, then the window closes itself
+        private bool _closed;
+
         protected override async void OnClosing(CancelEventArgs e)
         {
-            if (e.Cancel)
+            if (e.Cancel || _closed)
             {
+                return;
+            }
+
+            e.Cancel = true;
+
+            var servers = ServerGrid.Items.Cast<ServerTable>().ToList();
+            if (_closing)
+            {
+                string waiting = string.Join("\n", servers.Where(s => GetServerMetadata(s.ID).ServerStatus != ServerStatus.Stopped).Select(s => $"{s.Name} ({s.Status})"));
+                if (MessageBox.Show(this, string.Format(CLOSE_NOW_TEXT, waiting), CLOSE_NOW_TITLE, MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes)
+                {
+                    await CloseNow();
+                }
                 return;
             }
 
             var dialog = await this.GetCurrentDialogAsync<BaseMetroDialog>();
             if (dialog != null && (ShowDialogsOverTitleBar || !dialog.DialogSettings.OwnerCanCloseWithDialog))
             {
-                e.Cancel = true;
                 return;
             }
 
-            var runningServers = ServerGrid.Items.Cast<ServerTable>()
-                                .Count(server => GetServerMetadata(server.ID).ServerStatus == ServerStatus.Started);
-
-            if (runningServers > 0)
+            var busy = servers.Where(s => IsWorkingOnFiles(GetServerMetadata(s.ID).ServerStatus)).ToList();
+            if (busy.Count > 0)
             {
-                string message = $"{runningServers} server(s) are running and will be stopped.\nClose anyway?";
-                const string caption = "Servers running";
-                var result = MessageBox.Show(this, message, caption, MessageBoxButton.OKCancel, MessageBoxImage.Warning);
-
-                if (result == MessageBoxResult.Cancel)
+                string names = string.Join("\n", busy.Select(s => $"{s.Name} ({s.Status})"));
+                if (MessageBox.Show(this, string.Format(CLOSE_BUSY_TEXT, names), CLOSE_BUSY_TITLE, MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
                 {
-                    e.Cancel = true;
                     return;
                 }
             }
 
-            e.Cancel = true;
-            // Hide();
-            await StoppAllServers();
+            int running = servers.Count(s => GetServerMetadata(s.ID).ServerStatus == ServerStatus.Started);
+            if (running > 0)
+            {
+                string message = running == 1 ? CLOSE_RUNNING_ONE_TEXT : string.Format(CLOSE_RUNNING_TEXT, running);
+                if (MessageBox.Show(this, message, CLOSE_RUNNING_TITLE, MessageBoxButton.OKCancel, MessageBoxImage.Warning) == MessageBoxResult.Cancel)
+                {
+                    return;
+                }
+            }
+
+            _closing = true;
+            do
+            {
+                await StoppAllServers();
+
+                // A server may still be starting, or stopping since before the click
+                await Task.Delay(500);
+            }
+            while (ServerGrid.Items.Cast<ServerTable>().Any(s => GetServerMetadata(s.ID).ServerStatus != ServerStatus.Stopped && !busy.Contains(s)));
+
+            await CloseNow();
+        }
+
+        private static bool IsWorkingOnFiles(ServerStatus status)
+        {
+            return status == ServerStatus.Updating || status == ServerStatus.Backuping || status == ServerStatus.Restoring || status == ServerStatus.Deleting;
+        }
+
+        private async Task CloseNow()
+        {
+            if (_closed) { return; }
+            _closed = true;
+
+            // A maximized or minimized window keeps the size it had before
+            Rect size = WindowState == WindowState.Normal ? new Rect(0, 0, Width, Height) : RestoreBounds;
+            if (!size.IsEmpty && size.Width > 0 && size.Height > 0)
+            {
+                using (var key = Registry.CurrentUser.OpenSubKey(@"SOFTWARE\WindowsGSM", true))
+                {
+                    key?.SetValue(RegistryKeyName.Height, size.Height.ToString(CultureInfo.InvariantCulture));
+                    key?.SetValue(RegistryKeyName.Width, size.Width.ToString(CultureInfo.InvariantCulture));
+                }
+            }
+
+            // Otherwise the icon stays in the system tray until the mouse moves over it
+            notifyIcon.Visible = false;
+            notifyIcon.Dispose();
+
+            try { await Task.WhenAny(g_DiscordBot.Stop(), Task.Delay(3000)); }
+            catch (Exception) { }
+
             System.Windows.Application.Current.Shutdown();
         }
 
@@ -289,7 +356,7 @@ namespace WindowsGSM
             }
 
             // Set up _serverMetadata
-            for (int i = 0; i < MAX_SERVER; i++)
+            for (int i = 0; i <= MAX_SERVER; i++)
             {
                 _serverMetadata[i] = new ServerMetadata
                 {
@@ -335,9 +402,9 @@ namespace WindowsGSM
             //Height = (key.GetValue(RegistryKeyName.Height) == null) ? Height : double.Parse(key.GetValue(RegistryKeyName.Height).ToString());
             //Width = (key.GetValue(RegistryKeyName.Width) == null) ? Width : double.Parse(key.GetValue(RegistryKeyName.Width).ToString());
             var regValue = 0.0;
-            if (InvariantTryParse(key.GetValue(RegistryKeyName.Height).ToString(), out regValue))
+            if (InvariantTryParse((key.GetValue(RegistryKeyName.Height) ?? string.Empty).ToString(), out regValue) && regValue > 0)
                 Height = regValue;
-            if (InvariantTryParse(key.GetValue(RegistryKeyName.Width).ToString(), out regValue))
+            if (InvariantTryParse((key.GetValue(RegistryKeyName.Width) ?? string.Empty).ToString(), out regValue) && regValue > 0)
                 Width = regValue;
             if (InvariantTryParse((key.GetValue(RegistryKeyName.ListShare) ?? string.Empty).ToString(), out regValue) && regValue > 0 && regValue < 1)
             {
@@ -429,7 +496,7 @@ namespace WindowsGSM
 
             ServerPath.CreateAndFixDirectories();
 
-            LoadPlugins(shouldAwait: false);
+            LoadPlugins(shouldAwait: false).GetAwaiter().GetResult();
             AddGamesToComboBox();
 
             LoadServerTable();
@@ -471,7 +538,7 @@ namespace WindowsGSM
                         */
 
                         _serverMetadata[int.Parse(server.ID)].MainWindow = ServerCache.GetWindowsIntPtr(server.ID);
-                        p.Exited += (sender, e) => OnGameServerExited(server);
+                        p.Exited += (sender, e) => OnGameServerExited(server, p);
 
                         StartAutoUpdateCheck(server);
                         StartRestartCrontabCheck(server);
@@ -548,7 +615,7 @@ namespace WindowsGSM
             int pluginLoaded = 0;
             PluginsList.ForEach(delegate (PluginMetadata plugin)
             {
-                if (plugin.IsLoaded && !GameServer.Data.BuiltInServers.Contains(plugin.FullName))
+                if (plugin.IsLoaded && !GameServer.Data.BuiltInServers.Contains(plugin.FullName) && !sortedList.ContainsKey(plugin.FullName))
                 {
                     pluginLoaded++;
                     sortedList.Add(plugin.FullName, plugin.GameImage == PluginManagement.DefaultPluginImage ? plugin.GameImage.Replace("pack://application:,,,", "/WindowsGSM;component") : plugin.GameImage);
@@ -570,7 +637,7 @@ namespace WindowsGSM
             }
         }
 
-        public async void LoadPlugins(bool shouldAwait = true)
+        public async Task LoadPlugins(bool shouldAwait = true)
         {
             var pm = new PluginManagement();
             PluginsList = await pm.LoadPlugins(shouldAwait);
@@ -578,112 +645,27 @@ namespace WindowsGSM
             int loadedCount = 0;
             PluginsList.ForEach(delegate (PluginMetadata plugin)
             {
-                if (!plugin.IsLoaded)
+                try
                 {
-                    Directory.CreateDirectory(ServerPath.GetLogs(ServerPath.FolderName.Plugins));
-                    string logFile = ServerPath.GetLogs(ServerPath.FolderName.Plugins, $"{plugin.FileName}.log");
-                    File.WriteAllText(ServerPath.GetLogs(logFile), plugin.Error);
-                    Log("Plugins", $"{plugin.FileName} fail to load. Please view the log: {logFile.Replace(WGSM_PATH, string.Empty)}");
+                    if (plugin.IsLoaded) { ShowPlugin(plugin); }
                 }
-                else
+                catch (Exception e)
+                {
+                    // One broken plugin must not keep WindowsGSM from starting
+                    plugin.IsLoaded = false;
+                    plugin.Error = e.ToString();
+                }
+
+                if (plugin.IsLoaded)
                 {
                     loadedCount++;
-                    var converter = new BrushConverter();
-                    Brush brush;
-                    try
-                    {
-                        brush = (Brush)converter.ConvertFromString(plugin.Plugin.color);
-                    }
-                    catch
-                    {
-                        brush = Brushes.DimGray;
-                    }
-
-                    var borderBase = new Border
-                    {
-                        BorderBrush = brush,
-                        BorderThickness = new Thickness(1.5),
-                        CornerRadius = new CornerRadius(5),
-                        Padding = new Thickness(6),
-                        Margin = new Thickness(10, 0, 10, 10)
-                    };
-                    borderBase.SetResourceReference(Border.BackgroundProperty, "Home.ButtonFill");
-                    DockPanel.SetDock(borderBase, Dock.Top);
-                    var dockPanelBase = new DockPanel();
-                    var gameImage = new Border
-                    {
-                        BorderBrush = Brushes.White,
-                        Background = new ImageBrush
-                        {
-                            Stretch = Stretch.Fill,
-                            ImageSource = plugin.GameImage == PluginManagement.DefaultPluginImage ? PluginManagement.GetDefaultPluginBitmapSource() : new BitmapImage(new Uri(plugin.GameImage))
-                        },
-                        BorderThickness = new Thickness(0),
-                        CornerRadius = new CornerRadius(5),
-                        Padding = new Thickness(10),
-                        Width = 63,
-                        Height = 63,
-                        MinWidth = 63,
-                        MinHeight = 63,
-                        Margin = new Thickness(0, 0, 10, 0)
-                    };
-                    dockPanelBase.Children.Add(gameImage);
-
-                    var dockPanel = new DockPanel { Margin = new Thickness(0, 0, 3, 0) };
-                    DockPanel.SetDock(dockPanel, Dock.Top);
-                    var label = new Label { Content = $"v{plugin.Plugin.version}", Padding = new Thickness(0) };
-                    DockPanel.SetDock(label, Dock.Right);
-                    dockPanel.Children.Add(label);
-                    label = new Label { Content = plugin.Plugin.name.Split('.')[1], Padding = new Thickness(0), FontSize = 14, FontWeight = FontWeights.Bold };
-                    DockPanel.SetDock(label, Dock.Left);
-                    dockPanel.Children.Add(label);
-                    dockPanelBase.Children.Add(dockPanel);
-
-                    var textBlock = new TextBlock { Text = plugin.Plugin.description };
-                    DockPanel.SetDock(textBlock, Dock.Top);
-                    dockPanelBase.Children.Add(textBlock);
-
-                    var stackPanelBase = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Bottom };
-                    var authorImage = new Border
-                    {
-                        Background = new ImageBrush
-                        {
-                            Stretch = Stretch.Fill,
-                            ImageSource = plugin.AuthorImage == PluginManagement.DefaultUserImage ? PluginManagement.GetDefaultUserBitmapSource() : new BitmapImage(new Uri(plugin.AuthorImage))
-                        },
-                        BorderThickness = new Thickness(0),
-                        CornerRadius = new CornerRadius(30),
-                        Padding = new Thickness(10),
-                        Width = 25,
-                        Height = 25,
-                        Margin = new Thickness(0, 0, 5, 0)
-                    };
-                    stackPanelBase.Children.Add(authorImage);
-                    var stackPanel = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-                    label = new Label { Content = plugin.Plugin.author, Padding = new Thickness(0) };
-                    DockPanel.SetDock(label, Dock.Top);
-                    stackPanel.Children.Add(label);
-                    label = new Label { Content = "•", Padding = new Thickness(0), Margin = new Thickness(5, 0, 5, 0) };
-                    DockPanel.SetDock(label, Dock.Top);
-                    stackPanel.Children.Add(label);
-                    textBlock = new TextBlock();
-                    var hyperlink = new Hyperlink(new Run(plugin.Plugin.url));
-                    hyperlink.SetResourceReference(TextElement.ForegroundProperty, "Home.Info");
-                    try
-                    {
-                        hyperlink.NavigateUri = new Uri(plugin.Plugin.url);
-                        hyperlink.RequestNavigate += Hyperlink_RequestNavigate;
-                    }
-                    catch { }
-
-                    textBlock.Inlines.Add(hyperlink);
-                    stackPanel.Children.Add(textBlock);
-                    stackPanelBase.Children.Add(stackPanel);
-                    dockPanelBase.Children.Add(stackPanelBase);
-
-                    borderBase.Child = dockPanelBase;
-                    StackPanel_PluginList.Children.Add(borderBase);
+                    return;
                 }
+
+                Directory.CreateDirectory(ServerPath.GetLogs(ServerPath.FolderName.Plugins));
+                string logFile = ServerPath.GetLogs(ServerPath.FolderName.Plugins, $"{plugin.FileName}.log");
+                try { File.WriteAllText(logFile, plugin.Error); } catch (IOException) { }
+                Log("Plugins", $"{plugin.FileName} failed to load. See the log: {logFile.Replace(WGSM_PATH, string.Empty)}");
             });
 
             AddGamesToComboBox();
@@ -693,6 +675,105 @@ namespace WindowsGSM
             Label_PluginFailed.Content = (PluginsList.Count - loadedCount).ToString();
 
             Log("Plugins", $"Installed: {PluginsList.Count}, Loaded: {loadedCount}, Failed: {PluginsList.Count - loadedCount}");
+        }
+
+        private void ShowPlugin(PluginMetadata plugin)
+        {
+            var converter = new BrushConverter();
+            Brush brush;
+            try
+            {
+                brush = (Brush)converter.ConvertFromString(plugin.Plugin.color);
+            }
+            catch
+            {
+                brush = Brushes.DimGray;
+            }
+
+            var borderBase = new Border
+            {
+                BorderBrush = brush,
+                BorderThickness = new Thickness(1.5),
+                CornerRadius = new CornerRadius(5),
+                Padding = new Thickness(6),
+                Margin = new Thickness(10, 0, 10, 10)
+            };
+            borderBase.SetResourceReference(Border.BackgroundProperty, "Home.ButtonFill");
+            DockPanel.SetDock(borderBase, Dock.Top);
+            var dockPanelBase = new DockPanel();
+            var gameImage = new Border
+            {
+                BorderBrush = Brushes.White,
+                Background = new ImageBrush
+                {
+                    Stretch = Stretch.Fill,
+                    ImageSource = plugin.GameImage == PluginManagement.DefaultPluginImage ? PluginManagement.GetDefaultPluginBitmapSource() : new BitmapImage(new Uri(plugin.GameImage))
+                },
+                BorderThickness = new Thickness(0),
+                CornerRadius = new CornerRadius(5),
+                Padding = new Thickness(10),
+                Width = 63,
+                Height = 63,
+                MinWidth = 63,
+                MinHeight = 63,
+                Margin = new Thickness(0, 0, 10, 0)
+            };
+            dockPanelBase.Children.Add(gameImage);
+
+            var dockPanel = new DockPanel { Margin = new Thickness(0, 0, 3, 0) };
+            DockPanel.SetDock(dockPanel, Dock.Top);
+            var label = new Label { Content = $"v{plugin.Plugin.version}", Padding = new Thickness(0) };
+            DockPanel.SetDock(label, Dock.Right);
+            dockPanel.Children.Add(label);
+            label = new Label { Content = plugin.Plugin.name.Split('.').Last(), Padding = new Thickness(0), FontSize = 14, FontWeight = FontWeights.Bold };
+            DockPanel.SetDock(label, Dock.Left);
+            dockPanel.Children.Add(label);
+            dockPanelBase.Children.Add(dockPanel);
+
+            var textBlock = new TextBlock { Text = plugin.Plugin.description };
+            DockPanel.SetDock(textBlock, Dock.Top);
+            dockPanelBase.Children.Add(textBlock);
+
+            var stackPanelBase = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Bottom };
+            var authorImage = new Border
+            {
+                Background = new ImageBrush
+                {
+                    Stretch = Stretch.Fill,
+                    ImageSource = plugin.AuthorImage == PluginManagement.DefaultUserImage ? PluginManagement.GetDefaultUserBitmapSource() : new BitmapImage(new Uri(plugin.AuthorImage))
+                },
+                BorderThickness = new Thickness(0),
+                CornerRadius = new CornerRadius(30),
+                Padding = new Thickness(10),
+                Width = 25,
+                Height = 25,
+                Margin = new Thickness(0, 0, 5, 0)
+            };
+            stackPanelBase.Children.Add(authorImage);
+            var stackPanel = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            label = new Label { Content = plugin.Plugin.author, Padding = new Thickness(0) };
+            DockPanel.SetDock(label, Dock.Top);
+            stackPanel.Children.Add(label);
+            label = new Label { Content = "•", Padding = new Thickness(0), Margin = new Thickness(5, 0, 5, 0) };
+            DockPanel.SetDock(label, Dock.Top);
+            stackPanel.Children.Add(label);
+            textBlock = new TextBlock();
+            var hyperlink = new Hyperlink(new Run(plugin.Plugin.url));
+            hyperlink.SetResourceReference(TextElement.ForegroundProperty, "Home.Info");
+            try
+            {
+                hyperlink.NavigateUri = new Uri(plugin.Plugin.url);
+                hyperlink.RequestNavigate += Hyperlink_RequestNavigate;
+            }
+            catch { }
+
+            textBlock.Inlines.Add(hyperlink);
+            stackPanel.Children.Add(textBlock);
+            stackPanelBase.Children.Add(stackPanel);
+            dockPanelBase.Children.Add(stackPanelBase);
+
+            borderBase.Child = dockPanelBase;
+            StackPanel_PluginList.Children.Add(borderBase);
         }
 
         private void Hyperlink_RequestNavigate(object sender, System.Windows.Navigation.RequestNavigateEventArgs e)
@@ -717,7 +798,7 @@ namespace WindowsGSM
                 return;
             }
 
-            string pluginsDir = ServerPath.FolderName.Plugins;
+            string pluginsDir = ServerPath.GetPlugins();
 
             System.Windows.Forms.OpenFileDialog ofd = new System.Windows.Forms.OpenFileDialog();
             ofd.Filter = "zip files (*.zip)|*.zip";
@@ -733,28 +814,21 @@ namespace WindowsGSM
                 Label_PluginFailed.Content = "-";
                 StackPanel_PluginList.Children.Clear();
 
-                /// This is relying on it keeps the naming shceme of the ZIP files that're downloaed from GitHub releases. Like WindowsGSM.Spigot-1.0.zip,
-                /// Just by following WindowsGSM naming of plugins, and this will be fine!
-                string zipPath = ofd.FileName;
-                string dirName = ofd.SafeFileName.Split('.')[1].Split('-')[0] + ".cs";
-                string knownPattern = ".cs";
-                // Unziping plugin
-                using (ZipArchive zip = System.IO.Compression.ZipFile.OpenRead(zipPath))
+                try
                 {
-                    var result = from entry in zip.Entries
-                                 where Path.GetDirectoryName(entry.FullName).Contains(knownPattern)
-                                 where !String.IsNullOrEmpty(entry.Name)
-                                 select entry;
-
-                    Directory.CreateDirectory(Path.Combine(pluginsDir, dirName));
-                    foreach (ZipArchiveEntry entryFile in result)
+                    int files = PluginPackage.Unpack(ofd.FileName, pluginsDir);
+                    if (files == 0)
                     {
-                        entryFile.ExtractToFile(Path.Combine(pluginsDir, dirName, entryFile.Name), true);
+                        MessageBox.Show("This ZIP file contains no WindowsGSM plugin. A plugin is a folder whose name ends in .cs.", "Import failed", MessageBoxButton.OK, MessageBoxImage.Error);
                     }
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show($"The plugin could not be imported.\n\nDetails: {ex.Message}", "Import failed", MessageBoxButton.OK, MessageBoxImage.Error);
                 }
 
                 await Task.Delay(500);
-                LoadPlugins();
+                await LoadPlugins();
                 LoadServerTable();
 
                 Button_ImportPlugin.IsEnabled = true;
@@ -779,23 +853,18 @@ namespace WindowsGSM
             StackPanel_PluginList.Children.Clear();
 
             await Task.Delay(500);
-            LoadPlugins();
+            await LoadPlugins();
             LoadServerTable();
 
             Button_RefreshPlugins.IsEnabled = true;
             ProgressRing_LoadPlugins.Visibility = Visibility.Collapsed;
         }
 
+        // Running tasks keep the row of their server, so reloading the list must not replace it
+        private readonly Dictionary<string, ServerTable> _rows = new Dictionary<string, ServerTable>();
+
         public void LoadServerTable()
         {
-            string[] livePlayerData = new string[MAX_SERVER + 1];
-            string[] liveUptimeData = new string[MAX_SERVER + 1];
-            foreach (ServerTable item in ServerGrid.Items.Cast<ServerTable>().ToList())
-            {
-                livePlayerData[int.Parse(item.ID)] = item.Maxplayers;
-                liveUptimeData[int.Parse(item.ID)] = item.Uptime;
-            }
-
             var selectedrow = (ServerTable)ServerGrid.SelectedItem;
             ServerGrid.Items.Clear();
 
@@ -866,21 +935,24 @@ namespace WindowsGSM
                     }
                     catch { }
 
-                    var server = new ServerTable
+                    if (!_rows.TryGetValue(serverId, out ServerTable server) || server.Game != serverConfig.ServerGame)
                     {
-                        ID = i.ToString(),
-                        PID = pidString,
-                        Game = serverConfig.ServerGame,
-                        Icon = icon,
-                        Status = status,
-                        Name = serverConfig.ServerName,
-                        IP = serverConfig.ServerIP,
-                        Port = serverConfig.ServerPort,
-                        QueryPort = serverConfig.ServerQueryPort,
-                        Defaultmap = serverConfig.ServerMap,
-                        Maxplayers = (GetServerMetadata(i).ServerStatus != ServerStatus.Started) ? serverConfig.ServerMaxPlayer : livePlayerData[i],
-                        Uptime = liveUptimeData[i]
-                    };
+                        server = new ServerTable { ID = serverId, Game = serverConfig.ServerGame };
+                        _rows[serverId] = server;
+                    }
+
+                    server.PID = pidString;
+                    server.Icon = icon;
+                    server.Status = status;
+                    server.Name = serverConfig.ServerName;
+                    server.IP = serverConfig.ServerIP;
+                    server.Port = serverConfig.ServerPort;
+                    server.QueryPort = serverConfig.ServerQueryPort;
+                    server.Defaultmap = serverConfig.ServerMap;
+                    if (GetServerMetadata(i).ServerStatus != ServerStatus.Started || string.IsNullOrEmpty(server.Maxplayers) || !server.Maxplayers.Contains('/'))
+                    {
+                        server.Maxplayers = serverConfig.ServerMaxPlayer;
+                    }
 
                     SaveServerConfigToServerMetadata(i, serverConfig);
                     ServerGrid.Items.Add(server);
@@ -958,7 +1030,7 @@ namespace WindowsGSM
                         {
                             var webhook = new DiscordWebhook(GetServerMetadata(serverId).DiscordWebhook, GetServerMetadata(serverId).DiscordMessage, GetServerMetadata(serverId).SkipUserSetup);
                             await webhook.Send(server.ID, server.Game, "Started | Auto Start", server.Name, server.IP, server.Port);
-                            _latestWebhookSend = GetServerMetadata(serverId).ServerStatus;
+                            GetServerMetadata(serverId).LatestAlert = GetServerMetadata(serverId).ServerStatus;
                         }
                     }
                 }
@@ -971,7 +1043,9 @@ namespace WindowsGSM
             // Only ask ipinfo.io when a server uses the alert
             if (!_serverMetadata.Values.Any(m => m.DiscordAlert && m.AutoIpUpdateAlert)) { return; }
 
-            string currentPublicIp = GetPublicIP();
+            string currentPublicIp = await Task.Run(() => GetPublicIP());
+            if (string.IsNullOrWhiteSpace(currentPublicIp)) { return; }
+
             foreach (ServerTable server in ServerGrid.Items.Cast<ServerTable>().ToList())
             {
                 try
@@ -1022,10 +1096,9 @@ namespace WindowsGSM
 
         private async void StartDashBoardRefresh()
         {
+            var system = new SystemMetrics();
             try
             {
-                var system = new SystemMetrics();
-
                 // Get CPU info and Set
                 await Task.Run(() => system.GetCPUStaticInfo());
                 dashboard_cpu_type.Content = system.CPUType;
@@ -1038,8 +1111,16 @@ namespace WindowsGSM
                 await Task.Run(() => system.GetDiskStaticInfo());
                 dashboard_disk_name.Content = $"({system.DiskName})";
                 dashboard_disk_type.Content = system.DiskType;
+            }
+            catch (Exception e)
+            {
+                Log("0", $"Failed to refresh the dashboard: {e.Message}");
+            }
 
-                while (true)
+            string lastError = null;
+            while (true)
+            {
+                try
                 {
                     dashboard_cpu_bar.Value = await Task.Run(() => system.GetCPUUsage());
                     dashboard_cpu_bar.Value = (dashboard_cpu_bar.Value > 100.0) ? 100.0 : dashboard_cpu_bar.Value;
@@ -1071,7 +1152,7 @@ namespace WindowsGSM
                     foreach (ServerTable server in ServerGrid.Items.Cast<ServerTable>().ToList())
                     {
                         var serverMetadata = GetServerMetadata(server.ID);
-                        if (serverMetadata.ServerStatus == ServerStatus.Started && serverMetadata.Process != null && !serverMetadata.Process.HasExited)
+                        if (serverMetadata.ServerStatus == ServerStatus.Started && !ServerStop.HasExited(serverMetadata.Process))
                         {
                             try
                             {
@@ -1093,14 +1174,16 @@ namespace WindowsGSM
                     RefreshConsoleHint();
 
                     Refresh_DashBoard_LiveChart();
-
-                    await Task.Delay(1000);
+                    lastError = null;
                 }
-            }
-            catch (Exception e)
-            {
-                Log("0", $"Failed to refresh the dashboard: {e.Message}");
-                throw;
+                catch (Exception e)
+                {
+                    // Try again in a second, but write the same error only once
+                    if (e.Message != lastError) { Log("0", $"Failed to refresh the dashboard: {e.Message}"); }
+                    lastError = e.Message;
+                }
+
+                await Task.Delay(1000);
             }
         }
 
@@ -1119,7 +1202,7 @@ namespace WindowsGSM
             // List<(ServerType, PlayerCount)> Example: ("Ricochet Dedicated Server", 0)
             List<(string, int)> typePlayers = ServerGrid.Items.Cast<ServerTable>()
                 .Where(s => s.Status == "Started" && s.Maxplayers != null && s.Maxplayers.Contains("/"))
-                .Select(s => (type: s.Game, players: int.Parse(s.Maxplayers.Split('/')[0])))
+                .Select(s => (type: s.Game, players: int.TryParse(s.Maxplayers.Split('/')[0], out int count) ? count : 0))
                 .GroupBy(s => s.type)
                 .Select(s => (type: s.Key, players: s.Sum(p => p.players)))
                 .ToList();
@@ -1213,23 +1296,6 @@ namespace WindowsGSM
             {
                 Debug.WriteLine(e);
             }
-        }
-
-        private void Window_Closing(object sender, System.ComponentModel.CancelEventArgs e)
-        {
-            // Save height and width
-            using (var key = Registry.CurrentUser.OpenSubKey(@"SOFTWARE\WindowsGSM", true))
-            {
-                key?.SetValue("Height", Height.ToString());
-                key?.SetValue("Width", Width.ToString());
-            }
-
-            // Get rid of system tray icon
-            notifyIcon.Visible = false;
-            notifyIcon.Dispose();
-
-            // Stop Discord Bot
-            g_DiscordBot.Stop().ConfigureAwait(false);
         }
 
         private void DataGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -1332,8 +1398,9 @@ namespace WindowsGSM
                     textbox_servercommand.IsEnabled = false;
                     button_servercommand.IsEnabled = false;
                 }
-                switch_embedconsole.IsEnabled = gameServer.AllowsEmbedConsole;
-                switch_embedconsole.IsOn = gameServer.AllowsEmbedConsole ? GetServerMetadata(row.ID).EmbedConsole : false;
+                bool allowsEmbedConsole = gameServer != null && gameServer.AllowsEmbedConsole; // null while its plugin is missing
+                switch_embedconsole.IsEnabled = allowsEmbedConsole;
+                switch_embedconsole.IsOn = allowsEmbedConsole && GetServerMetadata(row.ID).EmbedConsole;
                 Button_AutoScroll.Content = GetServerMetadata(row.ID).AutoScroll ? "Auto scroll on" : "Auto scroll off";
 
                 switch_autorestart.IsOn = GetServerMetadata(row.ID).AutoRestart;
@@ -1383,9 +1450,29 @@ namespace WindowsGSM
 
                 ComboBox_InstallGameServer_SelectionChanged(sender, null);
 
-                var newServerConfig = new ServerConfig(null);
+                var newServerConfig = GetFreeServer(log: false) ?? new ServerConfig(null);
                 textbox_InstallServerName.Text = $"{AppInfo.ShortName} - Server #{newServerConfig.ServerID}";
             }
+        }
+
+        // Never takes a folder that already holds files, even if they don't belong to a listed server
+        private ServerConfig GetFreeServer(bool log = true)
+        {
+            for (int id = 1; id <= MAX_SERVER; id++)
+            {
+                if (File.Exists(ServerPath.GetServersConfigs(id.ToString(), "WindowsGSM.cfg"))) { continue; }
+
+                string serverFiles = ServerPath.GetServersServerFiles(id.ToString());
+                if (Directory.Exists(serverFiles) && Directory.EnumerateFileSystemEntries(serverFiles).Any())
+                {
+                    if (log) Log(id.ToString(), "[NOTICE] This server folder holds files but has no WindowsGSM.cfg, so it is not in the list. WindowsGSM leaves it as it is and uses the next free ID.");
+                    continue;
+                }
+
+                return new ServerConfig(id.ToString());
+            }
+
+            return null;
         }
 
         private async void Button_Install_Click(object sender, RoutedEventArgs e)
@@ -1399,27 +1486,10 @@ namespace WindowsGSM
             var selectedgame = (Images.Row)comboBox_InstallGameServer.SelectedItem;
             if (string.IsNullOrWhiteSpace(textbox_InstallServerName.Text) || selectedgame == null) { return; }
 
-            var newServerConfig = new ServerConfig(null);
+            ServerConfig newServerConfig = GetFreeServer();
+            if (newServerConfig == null) { return; }
+
             string installPath = ServerPath.GetServersServerFiles(newServerConfig.ServerID);
-
-            if (Directory.Exists(installPath))
-            {
-                Log(newServerConfig.ServerID, "[ERROR] Server folder already exists, but does not seem to be loaded in WGSM. " +
-                    "You either have messed up the Windowsgsm.cfg, or changed the plugin of the server." +
-                    " Please Back it up manually and maybe remove it and reinstall the server.");
-                for (int i = int.Parse(newServerConfig.ServerID); i < 100; i++)
-                {
-                    newServerConfig = new ServerConfig(i.ToString());
-                    installPath = ServerPath.GetServersServerFiles(newServerConfig.ServerID);
-                    if (!Directory.Exists(installPath))
-                    {
-                        break;
-                    }
-                }
-
-                Log(newServerConfig.ServerID, "[Notice] Found a free ServerID");
-            }
-
             Directory.CreateDirectory(installPath);
 
             //Installation start
@@ -1436,17 +1506,32 @@ namespace WindowsGSM
             newServerConfig.CreateServerDirectory();
 
             dynamic gameServer = GameServer.Data.Class.Get(servergame, newServerConfig, PluginsList);
-            Installer = await gameServer.Install();
+            string installError = null;
+            try
+            {
+                Installer = await gameServer.Install();
+            }
+            catch (Exception ex)
+            {
+                installError = ex.Message;
+            }
 
             if (Installer != null)
             {
                 //Wait installer exit. Example: steamcmd.exe
                 await Task.Run(() =>
                 {
-                    var reader = Installer.StandardOutput;
-                    while (!reader.EndOfStream)
+                    Process installer = Installer;
+                    if (!installer.StartInfo.RedirectStandardOutput)
                     {
-                        var nextLine = reader.ReadLine();
+                        installer.WaitForExit();
+                        return;
+                    }
+
+                    var reader = installer.StandardOutput;
+                    string nextLine;
+                    while ((nextLine = reader.ReadLine()) != null)
+                    {
                         if (nextLine.Contains("Logging in user "))
                         {
                             nextLine += Environment.NewLine + "Enter your Steam Guard code below and click Send code.";
@@ -1459,15 +1544,12 @@ namespace WindowsGSM
                         });
                     }
 
-                    Installer?.WaitForExit();
+                    installer.WaitForExit();
                 });
             }
 
-            if (gameServer.IsInstallValid())
+            if (installError == null && gameServer.IsInstallValid())
             {
-                newServerConfig.ServerIP = newServerConfig.GetIPAddress();
-                newServerConfig.ServerPort = newServerConfig.GetAvailablePort(gameServer.Port, gameServer.PortIncrements);
-
                 // Create WindowsGSM.cfg
                 newServerConfig.SetData(servergame, servername, gameServer);
                 newServerConfig.CreateWindowsGSMConfig();
@@ -1505,7 +1587,7 @@ namespace WindowsGSM
                 }
                 else
                 {
-                    textblock_InstallProgress.Text = $"Install failed. {gameServer.Error}";
+                    textblock_InstallProgress.Text = $"Install failed. {installError ?? gameServer.Error}";
                 }
             }
         }
@@ -1549,9 +1631,13 @@ namespace WindowsGSM
 
         private void Button_SendToken_Click(object sender, RoutedEventArgs e)
         {
-            if (Installer != null)
+            try
             {
-                Installer.StandardInput.WriteLine(textBox_InstallToken.Text);
+                if (!ServerStop.HasExited(Installer)) { Installer.StandardInput.WriteLine(textBox_InstallToken.Text); }
+            }
+            catch (Exception ex) when (ex is IOException || ex is InvalidOperationException)
+            {
+                // The installer has just closed
             }
 
             textBox_InstallToken.Text = string.Empty;
@@ -1575,13 +1661,15 @@ namespace WindowsGSM
                 textblock_ImportProgress.Text = string.Empty;
                 button_Import.Content = "Import";
 
-                var newServerConfig = new ServerConfig(null);
+                var newServerConfig = GetFreeServer(log: false) ?? new ServerConfig(null);
                 textbox_ImportServerName.Text = $"{AppInfo.ShortName} - Server #{newServerConfig.ServerID}";
             }
         }
 
         private async void Button_Import_Click(object sender, RoutedEventArgs e)
         {
+            if (progressbar_ImportProgress.IsIndeterminate) { return; }
+
             var selectedgame = (Images.Row)comboBox_ImportGameServer.SelectedItem;
             label_ServerDirWarn.Content = Directory.Exists(textbox_ServerDir.Text) ? string.Empty : "This folder does not exist";
             if (string.IsNullOrWhiteSpace(textbox_ImportServerName.Text) || selectedgame == null) { return; }
@@ -1589,7 +1677,9 @@ namespace WindowsGSM
             string servername = textbox_ImportServerName.Text;
             string servergame = selectedgame.Name;
 
-            var newServerConfig = new ServerConfig(null);
+            ServerConfig newServerConfig = GetFreeServer();
+            if (newServerConfig == null) { return; }
+
             dynamic gameServer = GameServer.Data.Class.Get(servergame, newServerConfig, PluginsList);
 
             if (!gameServer.IsImportValid(textbox_ServerDir.Text))
@@ -1599,18 +1689,6 @@ namespace WindowsGSM
             }
 
             string importPath = ServerPath.GetServersServerFiles(newServerConfig.ServerID);
-            if (Directory.Exists(importPath))
-            {
-                try
-                {
-                    Directory.Delete(importPath, true);
-                }
-                catch
-                {
-                    System.Windows.Forms.MessageBox.Show(importPath + " could not be removed. Close the programs that use this folder and try again.", "Import failed", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                    return;
-                }
-            }
 
             //Import start
             textbox_ImportServerName.IsEnabled = false;
@@ -1637,6 +1715,8 @@ namespace WindowsGSM
                 }
                 catch (Exception ex)
                 {
+                    // Only the unfinished copy, the folder was empty before
+                    try { Directory.Delete(importPath, true); } catch (Exception) { }
                     return ex.Message;
                 }
             });
@@ -1842,10 +1922,10 @@ namespace WindowsGSM
                     }
 
                     Process p = GetServerMetadata(server.ID).Process;
-                    if (p != null && !p.HasExited)
+                    if (!ServerStop.HasExited(p))
                     {
                         Log(server.ID, "Actions: Kill");
-                        p.Kill();
+                        ServerStop.Kill(p);
 
                         _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Stopped;
                         Log(server.ID, "Server: Killed");
@@ -1971,14 +2051,13 @@ namespace WindowsGSM
             if (GetServerMetadata(server.ID).ServerStatus != ServerStatus.Stopped) { return; }
 
             listbox_RestoreBackup.Items.Clear();
-            var backupConfig = new BackupConfig(server.ID);
-            if (Directory.Exists(backupConfig.BackupLocation))
+            try
             {
-                string zipFileName = $"WGSM-Backup-Server-{server.ID}-";
-                foreach (var fi in new DirectoryInfo(backupConfig.BackupLocation).GetFiles("*.zip").Where(x => x.Name.Contains(zipFileName)).OrderByDescending(x => x.LastWriteTime))
-                {
-                    listbox_RestoreBackup.Items.Add(fi.Name);
-                }
+                ServerBackup.GetBackups(new BackupConfig(server.ID).BackupLocation, server.ID).ForEach(backup => listbox_RestoreBackup.Items.Add(backup.Name));
+            }
+            catch (Exception ex)
+            {
+                Log(server.ID, "[ERROR] " + ex.Message);
             }
 
             if (listbox_RestoreBackup.Items.Count > 0)
@@ -2130,7 +2209,14 @@ namespace WindowsGSM
         public async Task<dynamic> Server_BeginStart(ServerTable server)
         {
             dynamic gameServer = GameServer.Data.Class.Get(server.Game, new ServerConfig(server.ID), PluginsList);
-            if (gameServer == null) { return null; }
+            if (gameServer == null)
+            {
+                _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Stopped;
+                Log(server.ID, "Server: Fail to start");
+                Log(server.ID, "[ERROR] " + $"The plugin for {server.Game} is missing or failed to load. Check it under Plugins.");
+                SetServerStatus(server, "Stopped");
+                return null;
+            }
 
             //End All Running Process
             await EndAllRunningProcess(server.ID);
@@ -2148,14 +2234,23 @@ namespace WindowsGSM
             _serverMetadata[int.Parse(server.ID)].MainWindow = IntPtr.Zero;
             ServerCache.SaveWindowsIntPtr(server.ID, IntPtr.Zero);
             gameServer.AllowsEmbedConsole = GetServerMetadata(server.ID).EmbedConsole;
-            Process p = await gameServer.Start();
+            Process p = null;
+            string startError = null;
+            try
+            {
+                p = await gameServer.Start();
+            }
+            catch (Exception e)
+            {
+                startError = e.Message;
+            }
 
             //Fail to start
             if (p == null)
             {
                 _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Stopped;
                 Log(server.ID, "Server: Fail to start");
-                Log(server.ID, "[ERROR] " + gameServer.Error);
+                Log(server.ID, "[ERROR] " + (startError ?? (string)gameServer.Error));
                 SetServerStatus(server, "Stopped");
 
                 return null;
@@ -2163,12 +2258,12 @@ namespace WindowsGSM
 
             _serverMetadata[int.Parse(server.ID)].Process = p;
             _serverMetadata[int.Parse(server.ID)].PickedUp = false;
-            p.Exited += (sender, e) => OnGameServerExited(server);
+            p.Exited += (sender, e) => OnGameServerExited(server, p);
 
             var task = RegisterNativeWindow(p, server.ID, server.Name);
 
             //An error may occur on ShowWindow if not adding this
-            if (p == null || p.HasExited)
+            if (ServerStop.HasExited(p))
             {
                 _serverMetadata[int.Parse(server.ID)].Process = null;
 
@@ -2181,7 +2276,14 @@ namespace WindowsGSM
             }
 
             // Set Priority
-            p = Functions.CPU.Priority.SetProcessWithPriority(p, Functions.CPU.Priority.GetPriorityInteger(GetServerMetadata(server.ID).CPUPriority));
+            try
+            {
+                Functions.CPU.Priority.SetProcessWithPriority(p, Functions.CPU.Priority.GetPriorityInteger(GetServerMetadata(server.ID).CPUPriority));
+            }
+            catch (Exception e)
+            {
+                Log(server.ID, $"[NOTICE] The priority could not be set. ({e.Message})");
+            }
 
             // Set Affinity
             try
@@ -2195,11 +2297,18 @@ namespace WindowsGSM
 
             // Save Cache
             ServerCache.SavePID(server.ID, p.Id);
-            ServerCache.SaveProcessName(server.ID, p.ProcessName);
+            try
+            {
+                ServerCache.SaveProcessName(server.ID, p.ProcessName);
 
-            SetWindowText(p.MainWindowHandle, server.Name);
+                SetWindowText(p.MainWindowHandle, server.Name);
 
-            ShowWindow(p.MainWindowHandle, _serverMetadata[int.Parse(server.ID)].ShowConsole ? WindowShowStyle.ShowNormal : WindowShowStyle.Hide);
+                ShowWindow(p.MainWindowHandle, _serverMetadata[int.Parse(server.ID)].ShowConsole ? WindowShowStyle.ShowNormal : WindowShowStyle.Hide);
+            }
+            catch (InvalidOperationException)
+            {
+                // The server has already closed again, see NoticeEarlyExit
+            }
 
             StartAutoUpdateCheck(server);
 
@@ -2208,6 +2317,13 @@ namespace WindowsGSM
             StartQuery(server);
 
             return gameServer;
+        }
+
+        /// <summary>A server that closes again while it is still "Starting" has to be noticed after it was set to "Started".</summary>
+        public void NoticeEarlyExit(ServerTable server)
+        {
+            Process p = GetServerMetadata(server.ID).Process;
+            if (p != null && ServerStop.HasExited(p)) { OnGameServerExited(server, p); }
         }
 
         private bool InvariantTryParse(string input, out double value)
@@ -2328,6 +2444,7 @@ namespace WindowsGSM
         private async Task<(Process, string, dynamic)> Server_BeginUpdate(ServerTable server, bool silenceCheck, bool forceUpdate, bool validate = false, string custum = null)
         {
             dynamic gameServer = GameServer.Data.Class.Get(server.Game, new ServerConfig(server.ID), PluginsList);
+            if (gameServer == null) { throw new InvalidOperationException($"The plugin for {server.Game} is missing or failed to load. Check it under Plugins."); }
 
             string localVersion = gameServer.GetLocalBuild();
             if (string.IsNullOrWhiteSpace(localVersion) && !silenceCheck)
@@ -2418,6 +2535,7 @@ namespace WindowsGSM
                 Log(server.ID, "[Notice] " + gameServer.Notice);
             }
             SetServerStatus(server, "Started", ServerCache.GetPID(server.ID).ToString());
+            NoticeEarlyExit(server);
         }
 
         private async Task GameServer_Stop(ServerTable server)
@@ -2483,6 +2601,7 @@ namespace WindowsGSM
                 Log(server.ID, "[Notice] " + gameServer.Notice);
             }
             SetServerStatus(server, "Started", ServerCache.GetPID(server.ID).ToString());
+            NoticeEarlyExit(server);
         }
 
         public async Task<bool> GameServer_Update(ServerTable server, string notes = "", bool validate = false)
@@ -2498,44 +2617,52 @@ namespace WindowsGSM
             SetServerStatus(server, "Updating");
 
             bool updated = false;
-            var (p, remoteVersion, gameServer) = await Server_BeginUpdate(server, silenceCheck: validate, forceUpdate: true, validate: validate);
-
-            if (p == null && string.IsNullOrEmpty(gameServer.Error)) // Update success (non-steamcmd server)
+            try
             {
-                remoteVersion = ServerUpdateVersion.InstalledOrReported(gameServer, remoteVersion);
-                Log(server.ID, $"Server: Updated {(validate ? "Validate " : string.Empty)}({remoteVersion})");
-                updated = true;
-            }
-            else if (p != null) // p stores process of steamcmd
-            {
-                await Task.Run(() => { p.WaitForExit(); });
+                var (p, remoteVersion, gameServer) = await Server_BeginUpdate(server, silenceCheck: validate, forceUpdate: true, validate: validate);
 
-                var manifest = SteamAppManifest.For(server.ID, (object)gameServer);
-                if (validate && manifest != null && manifest.RetireIfStuck())
-                {
-                    Log(server.ID, "[NOTICE] Steam no longer provides the installed build. Checking all files against the current build.");
-                    (p, remoteVersion, gameServer) = await Server_BeginUpdate(server, silenceCheck: true, forceUpdate: true, validate: true);
-                    if (p != null) { await Task.Run(() => { p.WaitForExit(); }); }
-                    manifest.FinishRepair();
-                }
-
-                string updateError = p == null ? (string)gameServer.Error : manifest?.GetUpdateError();
-                if (string.IsNullOrEmpty(updateError))
+                if (p == null && string.IsNullOrEmpty(gameServer.Error)) // Update success (non-steamcmd server)
                 {
                     remoteVersion = ServerUpdateVersion.InstalledOrReported(gameServer, remoteVersion);
                     Log(server.ID, $"Server: Updated {(validate ? "Validate " : string.Empty)}({remoteVersion})");
                     updated = true;
                 }
+                else if (p != null) // p stores process of steamcmd
+                {
+                    await Task.Run(() => { p.WaitForExit(); });
+
+                    var manifest = SteamAppManifest.For(server.ID, (object)gameServer);
+                    if (validate && manifest != null && manifest.RetireIfStuck())
+                    {
+                        Log(server.ID, "[NOTICE] Steam no longer provides the installed build. Checking all files against the current build.");
+                        (p, remoteVersion, gameServer) = await Server_BeginUpdate(server, silenceCheck: true, forceUpdate: true, validate: true);
+                        if (p != null) { await Task.Run(() => { p.WaitForExit(); }); }
+                        manifest.FinishRepair();
+                    }
+
+                    string updateError = p == null ? (string)gameServer.Error : manifest?.GetUpdateError();
+                    if (string.IsNullOrEmpty(updateError))
+                    {
+                        remoteVersion = ServerUpdateVersion.InstalledOrReported(gameServer, remoteVersion);
+                        Log(server.ID, $"Server: Updated {(validate ? "Validate " : string.Empty)}({remoteVersion})");
+                        updated = true;
+                    }
+                    else
+                    {
+                        Log(server.ID, "Server: Fail to update");
+                        Log(server.ID, "[ERROR] " + updateError);
+                    }
+                }
                 else
                 {
                     Log(server.ID, "Server: Fail to update");
-                    Log(server.ID, "[ERROR] " + updateError);
+                    Log(server.ID, "[ERROR] " + gameServer.Error);
                 }
             }
-            else
+            catch (Exception e)
             {
                 Log(server.ID, "Server: Fail to update");
-                Log(server.ID, "[ERROR] " + gameServer.Error);
+                Log(server.ID, "[ERROR] " + e.Message);
             }
 
             _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Stopped;
@@ -2555,164 +2682,29 @@ namespace WindowsGSM
             Log(server.ID, "Action: Backup" + notes);
             SetServerStatus(server, "Backing up");
 
-            await EndAllRunningProcess(server.ID);
-            await Task.Delay(1000);
-
-            var backupConfig = new BackupConfig(server.ID);
-            string backupLocation = string.IsNullOrWhiteSpace(backupConfig.BackupLocation) ? ServerPath.GetBackups(server.ID) : backupConfig.BackupLocation;
+            ServerBackup.Result result;
             try
             {
-                Directory.CreateDirectory(backupLocation);
+                await EndAllRunningProcess(server.ID);
+                await Task.Delay(1000);
+
+                var backupConfig = new BackupConfig(server.ID);
+                string backupLocation = string.IsNullOrWhiteSpace(backupConfig.BackupLocation) ? ServerPath.GetBackups(server.ID) : backupConfig.BackupLocation;
+                string serverFolder = ServerPath.GetServers(server.ID);
+                result = await Task.Run(() => ServerBackup.Create(server.ID, serverFolder, backupLocation, backupConfig.SavesLocations, backupConfig.MaximumBackups));
             }
-            catch (Exception ex)
+            catch (Exception e)
             {
-                _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Stopped;
-                Log(server.ID, "Server: Fail to backup");
-                Log(server.ID, "[ERROR] Backup location not accessible: " + ex.Message);
-                SetServerStatus(server, "Stopped");
-                return false;
+                result = new ServerBackup.Result { Error = e.Message };
             }
 
-            string zipFileNamePrefix = $"WGSM-Backup-Server-{server.ID}-";
-            string zipFile = Path.Combine(backupLocation, $"{zipFileNamePrefix}{DateTime.Now.ToString("yyyyMMddHHmmss")}.zip");
-
-            try
-            {
-                int maxKeep = backupConfig.MaximumBackups <= 0 ? 1 : backupConfig.MaximumBackups;
-                var toRemove = new DirectoryInfo(backupLocation)
-                    .GetFiles("*.zip")
-                    .Where(x => x.Name.Contains(zipFileNamePrefix))
-                    .OrderByDescending(x => x.LastWriteTime)
-                    .Skip(maxKeep - 1)
-                    .ToList();
-
-                foreach (var f in toRemove)
-                {
-                    try { f.Delete(); } catch { }
-                }
-            }
-            catch { }
-            var saves = (backupConfig.SavesLocations ?? Enumerable.Empty<string>()).ToList();
-            if (saves.Count == 0)
-            {
-                string startPath = ServerPath.GetServers(server.ID);
-                string error = string.Empty;
-                await Task.Run(() =>
-                {
-                    try
-                    {
-                        ZipFile.CreateFromDirectory(startPath, zipFile);
-                    }
-                    catch (Exception e)
-                    {
-                        error = e.Message;
-                    }
-                });
-
-                if (!string.IsNullOrEmpty(error))
-                {
-                    _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Stopped;
-                    Log(server.ID, "Server: Fail to backup");
-                    Log(server.ID, $"[ERROR] {error}");
-                    SetServerStatus(server, "Stopped");
-                    return false;
-                }
-
-                _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Stopped;
-                Log(server.ID, "Server: Backuped");
-                SetServerStatus(server, "Stopped");
-                return true;
-            }
-
-            string timestamp = DateTime.Now.ToString("yyyyMMddHHmmss");
-            string tempRoot = Path.Combine(Path.GetTempPath(), "WindowsGSM_Backup", server.ID, timestamp);
-            try
-            {
-                void DirectoryCopy(string src, string dst)
-                {
-                    var dir = new DirectoryInfo(src);
-                    if (!dir.Exists) return;
-                    Directory.CreateDirectory(dst);
-
-                    foreach (var file in dir.GetFiles())
-                    {
-                        file.CopyTo(Path.Combine(dst, file.Name), true);
-                    }
-
-                    foreach (var sub in dir.GetDirectories())
-                    {
-                        DirectoryCopy(sub.FullName, Path.Combine(dst, sub.Name));
-                    }
-                }
-                Directory.CreateDirectory(tempRoot);
-                var manifest = new List<string>();
-                for (int i = 0; i < saves.Count; i++)
-                {
-                    string original = saves[i] ?? string.Empty;
-                    original = Environment.ExpandEnvironmentVariables(original).Trim();
-                    manifest.Add($"{i}|{original}");
-
-                    string destSub = Path.Combine(tempRoot, $"save_{i}");
-                    if (string.IsNullOrWhiteSpace(original))
-                    {
-                        Directory.CreateDirectory(destSub);
-                        continue;
-                    }
-
-                    if (Directory.Exists(original))
-                    {
-                        DirectoryCopy(original, destSub);
-                    }
-                    else if (File.Exists(original))
-                    {
-                        Directory.CreateDirectory(destSub);
-                        File.Copy(original, Path.Combine(destSub, Path.GetFileName(original)), true);
-                    }
-                    else
-                    {
-                        Directory.CreateDirectory(destSub);
-                    }
-                }
-                File.WriteAllLines(Path.Combine(tempRoot, "backup_manifest.txt"), manifest);
-                string error = string.Empty;
-                await Task.Run(() =>
-                {
-                    try
-                    {
-                        ZipFile.CreateFromDirectory(tempRoot, zipFile);
-                    }
-                    catch (Exception e)
-                    {
-                        error = e.Message;
-                    }
-                });
-                if (!string.IsNullOrEmpty(error))
-                {
-                    _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Stopped;
-                    Log(server.ID, "Server: Fail to backup");
-                    Log(server.ID, $"[ERROR] {error}");
-                    SetServerStatus(server, "Stopped");
-                    return false;
-                }
-            }
-            catch (Exception ex)
-            {
-                _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Stopped;
-                Log(server.ID, "Server: Fail to backup");
-                Log(server.ID, $"[ERROR] {ex.Message}");
-                SetServerStatus(server, "Stopped");
-                try { Directory.Delete(tempRoot, true); } catch { }
-                return false;
-            }
-            finally
-            {
-                try { Directory.Delete(tempRoot, true); } catch { }
-            }
+            result.Notices.ForEach(notice => Log(server.ID, "[NOTICE] " + notice));
+            Log(server.ID, result.Success ? "Server: Backed up" : "Server: Fail to back up");
+            if (!result.Success) { Log(server.ID, "[ERROR] " + result.Error); }
 
             _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Stopped;
-            Log(server.ID, "Server: Backuped");
             SetServerStatus(server, "Stopped");
-            return true;
+            return result.Success;
         }
 
         private async Task<bool> GameServer_RestoreBackup(ServerTable server, string backupFile)
@@ -2722,195 +2714,33 @@ namespace WindowsGSM
                 return false;
             }
 
-            var backupConfig = new BackupConfig(server.ID);
-            string backupLocation = string.IsNullOrWhiteSpace(backupConfig.BackupLocation) ? ServerPath.GetBackups(server.ID) : backupConfig.BackupLocation;
-            string backupPath = Path.Combine(backupLocation, backupFile);
-
-            if (!File.Exists(backupPath))
-            {
-                Log(server.ID, "Server: Fail to restore backup");
-                Log(server.ID, "[ERROR] Backup not found");
-                return false;
-            }
-
             _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Restoring;
             Log(server.ID, "Action: Restore Backup");
             SetServerStatus(server, "Restoring");
 
-            string tempRoot = Path.Combine(Path.GetTempPath(), "WindowsGSM_Backup_Restore", server.ID, DateTime.Now.ToString("yyyyMMddHHmmss"));
-            string error = string.Empty;
-
-            void DirectoryCopy(string src, string dst)
-            {
-                var dir = new DirectoryInfo(src);
-                if (!dir.Exists) return;
-                Directory.CreateDirectory(dst);
-
-                foreach (var file in dir.GetFiles())
-                {
-                    file.CopyTo(Path.Combine(dst, file.Name), true);
-                }
-
-                foreach (var sub in dir.GetDirectories())
-                {
-                    DirectoryCopy(sub.FullName, Path.Combine(dst, sub.Name));
-                }
-            }
+            ServerBackup.Result result;
             try
             {
-                Directory.CreateDirectory(tempRoot);
-                await Task.Run(() =>
-                {
-                    try
-                    {
-                        ZipFile.ExtractToDirectory(backupPath, tempRoot);
-                    }
-                    catch (Exception e)
-                    {
-                        error = e.Message;
-                    }
-                });
+                var backupConfig = new BackupConfig(server.ID);
+                string backupLocation = string.IsNullOrWhiteSpace(backupConfig.BackupLocation) ? ServerPath.GetBackups(server.ID) : backupConfig.BackupLocation;
+                string serverFolder = ServerPath.GetServers(server.ID);
 
-                if (!string.IsNullOrEmpty(error))
-                {
-                    _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Stopped;
-                    Log(server.ID, "Server: Fail to restore backup");
-                    Log(server.ID, $"[ERROR] {error}");
-                    SetServerStatus(server, "Stopped");
-                    try { Directory.Delete(tempRoot, true); } catch { }
-                    return false;
-                }
-
-                string manifestPath = Path.Combine(tempRoot, "backup_manifest.txt");
-                if (!File.Exists(manifestPath))
-                {
-                    string extractPath = ServerPath.GetServers(server.ID);
-
-                    if (Directory.Exists(extractPath))
-                    {
-                        string ex = string.Empty;
-                        await Task.Run(() =>
-                        {
-                            try
-                            {
-                                Directory.Delete(extractPath, true);
-                            }
-                            catch (Exception e)
-                            {
-                                ex = e.Message;
-                            }
-                        });
-
-                        if (!string.IsNullOrEmpty(ex))
-                        {
-                            error = ex;
-                        }
-                    }
-
-                    if (!string.IsNullOrEmpty(error))
-                    {
-                        _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Stopped;
-                        Log(server.ID, "Server: Fail to restore backup");
-                        Log(server.ID, $"[ERROR] {error}");
-                        SetServerStatus(server, "Stopped");
-                        try { Directory.Delete(tempRoot, true); } catch { }
-                        return false;
-                    }
-
-                    error = string.Empty;
-                    await Task.Run(() =>
-                    {
-                        try
-                        {
-                            ZipFile.ExtractToDirectory(backupPath, ServerPath.GetServers(server.ID));
-                        }
-                        catch (Exception e)
-                        {
-                            error = e.Message;
-                        }
-                    });
-
-                    try { Directory.Delete(tempRoot, true); } catch { }
-
-                    if (!string.IsNullOrEmpty(error))
-                    {
-                        _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Stopped;
-                        Log(server.ID, "Server: Fail to restore backup");
-                        Log(server.ID, $"[ERROR] {error}");
-                        SetServerStatus(server, "Stopped");
-                        return false;
-                    }
-
-                    _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Stopped;
-                    Log(server.ID, "Server: Restored");
-                    SetServerStatus(server, "Stopped");
-                    return true;
-                }
-
-                var manifestLines = File.ReadAllLines(manifestPath);
-                foreach (var line in manifestLines)
-                {
-                    if (string.IsNullOrWhiteSpace(line)) continue;
-                    var parts = line.Split(new[] { '|' }, 2);
-                    if (parts.Length != 2) continue;
-                    if (!int.TryParse(parts[0], out int idx)) continue;
-                    string originalPath = parts[1];
-                    if (string.IsNullOrWhiteSpace(originalPath)) continue;
-
-                    originalPath = Environment.ExpandEnvironmentVariables(originalPath).Trim();
-                    string extractedSub = Path.Combine(tempRoot, $"save_{idx}");
-
-                    try
-                    {
-                        // A single file is stored in the backup as a folder that holds only this file
-                        string singleFile = BackupConfig.GetSingleFile(extractedSub, originalPath);
-                        if (singleFile != null)
-                        {
-                            Directory.CreateDirectory(Path.GetDirectoryName(originalPath));
-                            File.Copy(singleFile, originalPath, true);
-                            continue;
-                        }
-
-                        if (Directory.Exists(originalPath))
-                        {
-                            Directory.Delete(originalPath, true);
-                        }
-
-                        if (Directory.Exists(extractedSub))
-                        {
-                            DirectoryCopy(extractedSub, originalPath);
-                        }
-                        else if (File.Exists(extractedSub))
-                        {
-                            Directory.CreateDirectory(Path.GetDirectoryName(originalPath) ?? originalPath);
-                            File.Copy(extractedSub, originalPath, true);
-                        }
-                        else { }
-                    }
-                    catch (Exception e)
-                    {
-                        error = e.Message;
-                        break;
-                    }
-                }
-                try { Directory.Delete(tempRoot, true); } catch { }
+                await EndAllRunningProcess(server.ID);
+                await Task.Delay(1000);
+                result = await Task.Run(() => ServerBackup.Restore(Path.Combine(backupLocation, backupFile), serverFolder));
             }
-            catch (Exception ex)
+            catch (Exception e)
             {
-                error = ex.Message;
+                result = new ServerBackup.Result { Error = e.Message };
             }
-            if (!string.IsNullOrEmpty(error))
-            {
-                _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Stopped;
-                Log(server.ID, "Server: Fail to restore backup");
-                Log(server.ID, $"[ERROR] {error}");
-                SetServerStatus(server, "Stopped");
-                return false;
-            }
+
+            result.Notices.ForEach(notice => Log(server.ID, "[NOTICE] " + notice));
+            Log(server.ID, result.Success ? "Server: Restored" : "Server: Fail to restore backup");
+            if (!result.Success) { Log(server.ID, "[ERROR] " + result.Error); }
+
             _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Stopped;
-            Log(server.ID, "Server: Restored");
             SetServerStatus(server, "Stopped");
-            return true;
+            return result.Success;
         }
 
         private async Task<bool> GameServer_Delete(ServerTable server)
@@ -2988,13 +2818,17 @@ namespace WindowsGSM
             _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Stopped;
             SetServerStatus(server, "Stopped");
 
+            // The next server can get the same ID
+            _serverMetadata[int.Parse(server.ID)].ServerConsole.Clear();
+            _rows.Remove(server.ID);
+
             LoadServerTable();
 
             return true;
         }
         #endregion
 
-        private async void OnGameServerExited(ServerTable server)
+        private async void OnGameServerExited(ServerTable server, Process exited)
         {
             if (System.Windows.Application.Current == null) { return; }
 
@@ -3002,7 +2836,7 @@ namespace WindowsGSM
             {
                 int serverId = int.Parse(server.ID);
 
-                if (GetServerMetadata(server.ID).ServerStatus == ServerStatus.Started)
+                if (GetServerMetadata(server.ID).ServerStatus == ServerStatus.Started && ReferenceEquals(GetServerMetadata(server.ID).Process, exited))
                 {
                     bool autoRestart = GetServerMetadata(serverId).AutoRestart;
                     _serverMetadata[int.Parse(server.ID)].ServerStatus = autoRestart ? ServerStatus.Restarting : ServerStatus.Stopped;
@@ -3011,11 +2845,11 @@ namespace WindowsGSM
 
                     if (GetServerMetadata(serverId).DiscordAlert && GetServerMetadata(serverId).CrashAlert)
                     {
-                        if (CheckWebhookThreshold(ref _lastCrashTime) || _latestWebhookSend != ServerStatus.Crashed)
+                        if (CheckWebhookThreshold(ref GetServerMetadata(serverId).LastCrashAlert) || GetServerMetadata(serverId).LatestAlert != ServerStatus.Crashed)
                         {
                             var webhook = new DiscordWebhook(GetServerMetadata(serverId).DiscordWebhook, GetServerMetadata(serverId).DiscordMessage, GetServerMetadata(serverId).SkipUserSetup);
                             await webhook.Send(server.ID, server.Game, "Crashed", server.Name, server.IP, server.Port);
-                            _latestWebhookSend = ServerStatus.Crashed;
+                            GetServerMetadata(serverId).LatestAlert = ServerStatus.Crashed;
                         }
                     }
 
@@ -3050,15 +2884,16 @@ namespace WindowsGSM
                             Log(server.ID, "[Notice] " + gameServer.Notice);
                         }
                         SetServerStatus(server, "Started", ServerCache.GetPID(server.ID).ToString());
+                        NoticeEarlyExit(server);
 
                         if (GetServerMetadata(serverId).DiscordAlert && GetServerMetadata(serverId).AutoRestartAlert)
                         {
                             //Only send Webhook_Start if there wasn't a retry in the last X min
-                            if (CheckWebhookThreshold(ref _lastAutoRestartTime))
+                            if (CheckWebhookThreshold(ref GetServerMetadata(serverId).LastAutoRestartAlert))
                             {
                                 var webhook = new DiscordWebhook(GetServerMetadata(serverId).DiscordWebhook, GetServerMetadata(serverId).DiscordMessage, GetServerMetadata(serverId).SkipUserSetup);
                                 await webhook.Send(server.ID, server.Game, "Restarted | Auto Restart", server.Name, server.IP, server.Port);
-                                _latestWebhookSend = GetServerMetadata(serverId).ServerStatus;
+                                GetServerMetadata(serverId).LatestAlert = GetServerMetadata(serverId).ServerStatus;
                             }
                         }
                     }
@@ -3070,15 +2905,12 @@ namespace WindowsGSM
         const int IP_UPDATE_INTERVAL_MINUTE = 2;
         private async void StartAutpIpUpdate()
         {
-            await Task.Run(async () =>
+            await Task.Delay(30000); //delay initial check so the servers can start
+            while (true)
             {
-                await Task.Delay(30000); //delay initial check so the servers can start
-                while (true)
-                {
-                    await SendCurrentPublicIPs();
-                    await Task.Delay(60000 * IP_UPDATE_INTERVAL_MINUTE); //check every minute
-                }
-            });
+                await SendCurrentPublicIPs();
+                await Task.Delay(60000 * IP_UPDATE_INTERVAL_MINUTE);
+            }
         }
         private async void StartAutoUpdateCheck(ServerTable server)
         {
@@ -3089,9 +2921,12 @@ namespace WindowsGSM
 
             dynamic gameServer = GameServer.Data.Class.Get(server.Game, new ServerConfig(server.ID), PluginsList);
 
-            string localVersion = gameServer.GetLocalBuild();
+            if (gameServer == null) { return; }
 
-            while (p != null && !p.HasExited)
+            string localVersion = null;
+            try { localVersion = gameServer.GetLocalBuild(); } catch (Exception) { } // Tried again below
+
+            while (!ServerStop.HasExited(p))
             {
                 await Task.Delay(60000 * UPDATE_INTERVAL_MINUTE);
 
@@ -3100,16 +2935,20 @@ namespace WindowsGSM
                     continue;
                 }
 
-                if (p == null || p.HasExited) { break; }
-
-                //Try to get local build again if not found just now
-                if (string.IsNullOrWhiteSpace(localVersion))
-                {
-                    localVersion = gameServer.GetLocalBuild();
-                }
+                if (ServerStop.HasExited(p)) { break; }
 
                 //Get remote build
-                string remoteVersion = await gameServer.GetRemoteBuild();
+                string remoteVersion = null;
+                try
+                {
+                    //Try to get local build again if not found just now
+                    if (string.IsNullOrWhiteSpace(localVersion)) { localVersion = gameServer.GetLocalBuild(); }
+                    remoteVersion = await gameServer.GetRemoteBuild();
+                }
+                catch (Exception e)
+                {
+                    Log(server.ID, $"[NOTICE] {e.Message}");
+                }
 
                 //Continue if success to get localVersion and remoteVersion
                 if (!string.IsNullOrWhiteSpace(localVersion) && !string.IsNullOrWhiteSpace(remoteVersion))
@@ -3132,18 +2971,27 @@ namespace WindowsGSM
                         //Stop the server
                         await Server_BeginStop(server, p);
 
-                        if (p != null && !p.HasExited)
+                        if (!ServerStop.HasExited(p))
                         {
-                            p.Kill();
+                            ServerStop.Kill(p);
                         }
 
                         _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Updating;
                         SetServerStatus(server, "Updating");
 
                         //Update the server
-                        await ServerUpdateVersion.WaitForCompletion((Task)gameServer.Update());
+                        string updateError;
+                        try
+                        {
+                            await ServerUpdateVersion.WaitForCompletion((Task)gameServer.Update());
+                            updateError = gameServer.Error;
+                        }
+                        catch (Exception e)
+                        {
+                            // Whatever went wrong, the server has to come back up
+                            updateError = e.Message;
+                        }
 
-                        string updateError = gameServer.Error;
                         if (string.IsNullOrWhiteSpace(updateError))
                         {
                             updateError = SteamAppManifest.For(server.ID, (object)gameServer)?.GetUpdateError();
@@ -3158,7 +3006,7 @@ namespace WindowsGSM
                             {
                                 var webhook = new DiscordWebhook(GetServerMetadata(serverId).DiscordWebhook, GetServerMetadata(serverId).DiscordMessage, GetServerMetadata(serverId).SkipUserSetup);
                                 await webhook.Send(server.ID, server.Game, "Updated | Auto Update", server.Name, server.IP, server.Port);
-                                _latestWebhookSend = GetServerMetadata(serverId).ServerStatus;
+                                GetServerMetadata(serverId).LatestAlert = GetServerMetadata(serverId).ServerStatus;
                             }
                         }
                         else
@@ -3172,10 +3020,16 @@ namespace WindowsGSM
                         SetServerStatus(server, "Starting");
 
                         var gameServerStart = await Server_BeginStart(server);
-                        if (gameServerStart == null) { return; }
+                        if (gameServerStart == null)
+                        {
+                            _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Stopped;
+                            SetServerStatus(server, "Stopped");
+                            return;
+                        }
 
                         _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Started;
                         SetServerStatus(server, "Started", ServerCache.GetPID(server.ID).ToString());
+                        NoticeEarlyExit(server);
 
                         break;
                     }
@@ -3210,8 +3064,13 @@ namespace WindowsGSM
             // Save the process of game server
             Process p = GetServerMetadata(server.ID).Process;
 
+            // Changes in Edit config only apply after a restart, so keep asking the address this start uses
+            //map "bind to all" ip to localhost
+            string ip = server.IP.Contains("0.0.0.0") ? "127.0.0.1" : server.IP;
+            string portString = (gameServer.QueryMethod is EOS) ? server.Port : server.QueryPort;
+
             // Query server every 5 seconds
-            while (p != null && !p.HasExited)
+            while (!ServerStop.HasExited(p))
             {
                 if (GetServerMetadata(server.ID).ServerStatus == ServerStatus.Stopped)
                 {
@@ -3219,9 +3078,8 @@ namespace WindowsGSM
                 }
 
                 dynamic query = gameServer.QueryMethod;
-                string portString = (query is EOS) ? server.Port : server.QueryPort;
 
-                if (!IsValidIPAddress(server.IP) || !IsValidPort(portString))
+                if (!IsValidIPAddress(ip) || !IsValidPort(portString))
                 {
                     await Task.Delay(5000);
                     continue;
@@ -3229,22 +3087,15 @@ namespace WindowsGSM
 
                 try
                 {
-                    string ip = server.IP;
-                    //map "bind to all" ip to localhost
-                    if (ip.Contains("0.0.0.0"))
-                    {
-                        ip = "127.0.0.1";
-                    }
-
-                    query.SetAddressPort(server.IP, int.Parse(portString));
+                    query.SetAddressPort(ip, int.Parse(portString));
 
                     string players = await query.GetPlayersAndMaxPlayers();
 
-                    if (players != null)
+                    if (players != null && !ServerStop.HasExited(p) && GetServerMetadata(server.ID).ServerStatus == ServerStatus.Started)
                     {
                         server.Maxplayers = players;
 
-                        ShowInList(server);
+                        RefreshSortedList();
                     }
                 }
                 catch
@@ -3319,35 +3170,15 @@ namespace WindowsGSM
             }
             _serverMetadata[int.Parse(server.ID)].Crashed = status == "Crashed";
 
-            if (server.Status != "Started" && server.Maxplayers.Contains('/'))
+            if (server.Status != "Started" && server.Maxplayers != null && server.Maxplayers.Contains('/'))
             {
                 var serverConfig = new ServerConfig(server.ID);
                 server.Maxplayers = serverConfig.ServerMaxPlayer;
             }
 
-            ShowInList(server);
+            RefreshSortedList();
             RefreshSummary();
             DataGrid_RefreshElements();
-        }
-
-        // After the list was reloaded, a running task can still hold the old row of its server
-        private void ShowInList(ServerTable server)
-        {
-            for (int i = 0; i < ServerGrid.Items.Count; i++)
-            {
-                if (server.ID == ((ServerTable)ServerGrid.Items[i]).ID)
-                {
-                    if (!ReferenceEquals(server, ServerGrid.Items[i]))
-                    {
-                        int selectedIndex = ServerGrid.SelectedIndex;
-                        ServerGrid.Items[i] = server;
-                        ServerGrid.SelectedIndex = selectedIndex;
-                    }
-                    break;
-                }
-            }
-
-            RefreshSortedList();
         }
 
         // The rows update themselves. Only a list sorted by a column has to be sorted again.
@@ -3421,12 +3252,13 @@ namespace WindowsGSM
 
         private void ListSplitter_DragCompleted(object sender, System.Windows.Controls.Primitives.DragCompletedEventArgs e)
         {
-            double both = row_list.ActualHeight + row_details.ActualHeight;
+            // The new heights are already set here, but the window only arranges itself after this event
+            double both = row_list.Height.Value + row_details.Height.Value;
             if (both <= 0) { return; }
 
             using (var key = Registry.CurrentUser.OpenSubKey(@"SOFTWARE\WindowsGSM", true))
             {
-                key?.SetValue(RegistryKeyName.ListShare, (row_list.ActualHeight / both).ToString(CultureInfo.InvariantCulture));
+                key?.SetValue(RegistryKeyName.ListShare, (row_list.Height.Value / both).ToString(CultureInfo.InvariantCulture));
             }
         }
 
@@ -3450,11 +3282,19 @@ namespace WindowsGSM
             string logPath = ServerPath.GetLogs();
             Directory.CreateDirectory(logPath);
             string logFile = Path.Combine(logPath, $"L{DateTime.Now.ToString("yyyyMMdd")}.log");
-            File.AppendAllText(logFile, log);
+            AppendLog(logFile, log);
 
             textBox_wgsmlog.AppendText(log);
             textBox_wgsmlog.Text = RemovedOldLog(textBox_wgsmlog.Text);
             textBox_wgsmlog.ScrollToEnd();
+        }
+
+        // The log is only for reading later. A file that is open elsewhere must not end WindowsGSM.
+        private static void AppendLog(string logFile, string text)
+        {
+            try { File.AppendAllText(logFile, text); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
         }
 
         public void DiscordBotLog(string logText)
@@ -3464,7 +3304,7 @@ namespace WindowsGSM
             Directory.CreateDirectory(logPath);
 
             string logFile = Path.Combine(logPath, $"L{DateTime.Now.ToString("yyyyMMdd")}-DiscordBot.log");
-            File.AppendAllText(logFile, log);
+            AppendLog(logFile, log);
 
             textBox_DiscordBotLog.AppendText(log);
             textBox_DiscordBotLog.Text = RemovedOldLog(textBox_DiscordBotLog.Text);
@@ -3491,27 +3331,31 @@ namespace WindowsGSM
             textBox_wgsmlog.Clear();
         }
 
-        public async Task<string> SendCommandAsync(ServerTable server, string command, int waitForDataInMs = 0)
+        /// <summary>Sends a command to the console of a server. The answer is what the server wrote while waiting, or why nothing was sent.</summary>
+        public async Task<(bool Sent, string Answer)> SendCommandAsync(ServerTable server, string command, int waitForDataInMs = 0)
         {
             Process p = GetServerMetadata(server.ID).Process;
             int.TryParse(server.ID, out var id);
-            if (p == null) { return ""; }
+            if (p == null) { return (false, string.Empty); }
 
             var gameServer = GameServer.Data.Class.Get(server.Game, pluginList: PluginsList);
             if (!GameServer.Data.Class.SupportsConsoleInput(gameServer))
-                return "This server console only displays logs.";
+                return (false, "This server console only displays logs.");
             textbox_servercommand.Focusable = false;
-            _serverMetadata[id].ServerConsole.StartRecorder();
+            if (waitForDataInMs != 0)
+            {
+                _serverMetadata[id].ServerConsole.StartRecorder();
+            }
             _serverMetadata[id].ServerConsole.Input(p, command, GetServerMetadata(server.ID).MainWindow);
             textbox_servercommand.Focusable = true;
 
             if (waitForDataInMs != 0)
             {
                 await Task.Delay(waitForDataInMs);
-                return _serverMetadata[id].ServerConsole.StopRecorder();
+                return (true, _serverMetadata[id].ServerConsole.StopRecorder());
             }
-            else
-                return "Sent!";
+
+            return (true, string.Empty);
         }
 
         private static bool IsValidIPAddress(string ip)
@@ -3968,7 +3812,7 @@ namespace WindowsGSM
             }
             else
             {
-                WindowState = WindowState.Normal;
+                if (WindowState == WindowState.Minimized) { WindowState = WindowState.Normal; }
                 Show();
             }
         }
@@ -4329,7 +4173,7 @@ namespace WindowsGSM
             {
                 switch_DiscordBot.IsEnabled = false;
                 button_DiscordBotInvite.IsEnabled = switch_DiscordBot.IsOn = await g_DiscordBot.Start();
-                DiscordBotLog("Discord Bot " + (switch_DiscordBot.IsOn ? "started." : "fail to start. Reason: Bot Token is invalid."));
+                DiscordBotLog("Discord Bot " + (switch_DiscordBot.IsOn ? "started." : $"failed to start. Reason: {g_DiscordBot.StartError}"));
                 switch_DiscordBot.IsEnabled = true;
             }
             else
@@ -4518,38 +4362,10 @@ namespace WindowsGSM
             return list;
         }
 
-        public List<(string, string, string)> GetServerList(string userId)
+        /// <summary>The servers with these IDs, "0" stands for all servers</summary>
+        public List<(string, string, string)> GetServerList(List<string> serverIds)
         {
-            var serverIds = Configs.GetServerIdsByAdminId(userId);
-            var serverList = ServerGrid.Items.Cast<ServerTable>().ToList();
-
-            if (serverIds.Contains("0"))
-            {
-                return serverList
-                    .Select(server => (server.ID, server.Status, server.Name))
-                    .ToList();
-            }
-
-            return serverList
-                .Where(server => serverIds.Contains(server.ID))
-                .Select(server => (server.ID, server.Status, server.Name)).ToList();
-        }
-
-        public List<(string, string, string)> GetServerListByUserId(string userId)
-        {
-            var serverIds = Configs.GetServerIdsByAdminId(userId);
-            var serverList = ServerGrid.Items.Cast<ServerTable>().ToList();
-
-            if (serverIds.Contains("0"))
-            {
-                return serverList
-                    .Select(server => (server.ID, server.Status, server.Name))
-                    .ToList();
-            }
-
-            return serverList
-                .Where(server => serverIds.Contains(server.ID))
-                .Select(server => (server.ID, server.Status, server.Name)).ToList();
+            return GetServerList().Where(server => Permissions.CanControl(serverIds, server.Item1)).ToList();
         }
 
         public bool IsServerExist(string serverId)
@@ -4615,10 +4431,10 @@ namespace WindowsGSM
             return GetServerMetadata(server.ID).ServerStatus == ServerStatus.Started;
         }
 
-        public Task<string> SendCommandById(string serverId, string command, string adminID, string adminName, int waitForDataInMs = 0)
+        public Task<(bool Sent, string Answer)> SendCommandById(string serverId, string command, string adminID, string adminName, int waitForDataInMs = 0)
         {
             var server = GetServerTableById(serverId);
-            if (server == null) { return Task.FromResult(""); }
+            if (server == null) { return Task.FromResult((false, string.Empty)); }
 
             DiscordBotLog($"Discord: Receive SEND action | {adminName} ({adminID}) | {command}");
             return SendCommandAsync(server, command, waitForDataInMs);
@@ -4630,8 +4446,7 @@ namespace WindowsGSM
             if (server == null) { return false; }
 
             DiscordBotLog($"Discord: Receive BACKUP action | {adminName} ({adminID})");
-            await GameServer_Backup(server);
-            return GetServerMetadata(server.ID).ServerStatus == ServerStatus.Stopped;
+            return await GameServer_Backup(server);
         }
 
         public async Task<bool> UpdateServerById(string serverId, string adminID, string adminName)

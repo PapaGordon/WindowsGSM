@@ -161,16 +161,14 @@ $@"// Location where backup archives will be stored
             {
                 SavesLocations = new[] { Path.Combine(MainWindow.WGSM_PATH, "Servers", _serverId, "serverfiles") }.ToList();
             }
-        }
 
-        // Returns the stored file when a backup entry was a single file, or null when it was a folder.
-        // A folder that still exists at the original place always stays a folder.
-        internal static string GetSingleFile(string storedFolder, string originalPath)
-        {
-            if (Directory.Exists(originalPath) || !Directory.Exists(storedFolder)) return null;
-            string[] entries = Directory.GetFileSystemEntries(storedFolder);
-            string file = Path.Combine(storedFolder, Path.GetFileName(originalPath));
-            return entries.Length == 1 && File.Exists(file) ? file : null;
+            // Project Zomboid keeps its worlds next to the server files, so the default folder alone would miss them
+            string zomboidPath = ServerPath.GetServers(_serverId, "Zomboid");
+            if (SavesLocations.Count == 1 && Directory.Exists(zomboidPath)
+                && string.Equals(SavesLocations[0].TrimEnd('\\', '/'), Path.Combine(MainWindow.WGSM_PATH, "Servers", _serverId, "serverfiles"), StringComparison.OrdinalIgnoreCase))
+            {
+                SavesLocations = new List<string> { SavesLocations[0], zomboidPath };
+            }
         }
     }
 }

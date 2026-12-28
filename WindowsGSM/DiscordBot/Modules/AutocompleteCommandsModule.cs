@@ -1,4 +1,4 @@
-﻿using Discord;
+using Discord;
 using Discord.Interactions;
 using Discord.WebSocket;
 using System;
@@ -6,76 +6,61 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
-using WindowsGSM.DiscordBot.Preconditions;
 
 namespace WindowsGSM.DiscordBot.Modules
 {
-    [RequireAdmin]
+    // Without permission the list stays empty, so this needs no precondition
     public class AutocompleteCommandsModule : InteractionModuleBase<SocketInteractionContext>
     {
+        private const int MAX_SUGGESTIONS = 25;
+        private const int MAX_NAME_LENGTH = 100;
+
         [AutocompleteCommand("server", "start")]
-        public async Task StartAutocomplete()
-        {
-            var userInput = (Context.Interaction as SocketAutocompleteInteraction)?.Data.Current.Value.ToString();
-            await GetAutocompleteServerList(userInput);
-        }
+        public Task StartAutocomplete() => SuggestServers();
 
         [AutocompleteCommand("server", "stop")]
-        public async Task StopAutocomplete()
-        {
-            var userInput = (Context.Interaction as SocketAutocompleteInteraction)?.Data.Current.Value.ToString();
-            await GetAutocompleteServerList(userInput);
-        }
+        public Task StopAutocomplete() => SuggestServers();
 
         [AutocompleteCommand("server", "restart")]
-        public async Task RestartAutocomplete()
-        {
-            var userInput = (Context.Interaction as SocketAutocompleteInteraction)?.Data.Current.Value.ToString();
-            await GetAutocompleteServerList(userInput);
-        }
+        public Task RestartAutocomplete() => SuggestServers();
 
         [AutocompleteCommand("server", "send")]
-        public async Task SendAutocomplete()
-        {
-            var userInput = (Context.Interaction as SocketAutocompleteInteraction)?.Data.Current.Value.ToString();
-            await GetAutocompleteServerList(userInput);
-        }
+        public Task SendAutocomplete() => SuggestServers();
+
+        [AutocompleteCommand("server", "sendr")]
+        public Task SendWithResponseAutocomplete() => SuggestServers();
 
         [AutocompleteCommand("server", "update")]
-        public async Task UpdateAutocomplete()
-        {
-            var userInput = (Context.Interaction as SocketAutocompleteInteraction)?.Data.Current.Value.ToString();
-            await GetAutocompleteServerList(userInput);
-        }
+        public Task UpdateAutocomplete() => SuggestServers();
 
         [AutocompleteCommand("server", "backup")]
-        public async Task BackupAutocomplete()
-        {
-            var userInput = (Context.Interaction as SocketAutocompleteInteraction)?.Data.Current.Value.ToString();
-            await GetAutocompleteServerList(userInput);
-        }
+        public Task BackupAutocomplete() => SuggestServers();
 
-        // Retrieve user's server list for autocomplete
-        private async Task GetAutocompleteServerList(string input)
+        private async Task SuggestServers()
         {
+            if (!(Context.Interaction is SocketAutocompleteInteraction interaction)) { return; }
+
+            string input = interaction.Data.Current.Value?.ToString() ?? string.Empty;
+            var serverIds = Permissions.GetServerIds(Context.User.Id.ToString(), Context.Interaction.IsDMInteraction);
+
+            List<(string, string, string)> servers = Application.Current.Dispatcher.Invoke(() =>
+                ((MainWindow)Application.Current.MainWindow).GetServerList(serverIds));
+
             var results = new List<AutocompleteResult>();
-            await Application.Current.Dispatcher.Invoke(async () =>
+            foreach (var (id, status, name) in servers)
             {
-                var WindowsGSM = (MainWindow)Application.Current.MainWindow;
+                if (id != input && name.IndexOf(input, StringComparison.OrdinalIgnoreCase) < 0) { continue; }
 
-                var servers = WindowsGSM.GetServerList(Context.User.Id.ToString());
-
-                foreach (var server in servers)
+                string text = $"{name} (ID: {id}, {status})";
+                if (text.Length > MAX_NAME_LENGTH)
                 {
-                    results.Add(new AutocompleteResult($@"{server.Item3} [{server.Item2}]", server.Item1));
+                    string end = $"… (ID: {id}, {status})";
+                    text = name.Substring(0, MAX_NAME_LENGTH - end.Length) + end;
                 }
+                results.Add(new AutocompleteResult(text, id));
+            }
 
-                // Only send suggestions that starts with user's input; use case insensitive matching
-                results.Where(x => x.Name.StartsWith(input, StringComparison.InvariantCultureIgnoreCase));
-
-                // Max - 25 suggestions at a time
-                await (Context.Interaction as SocketAutocompleteInteraction)?.RespondAsync(results.Take(25));
-            });
+            await interaction.RespondAsync(results.Take(MAX_SUGGESTIONS));
         }
     }
 }

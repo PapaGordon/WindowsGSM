@@ -17,6 +17,7 @@ namespace WindowsGSM.GameServer.Query
 
         private const byte SOURCE_RESPONSE = 0x49;
         private const byte GOLDSOURCE_RESPONSE = 0x6D;
+        private const byte PLAYER_RESPONSE = 0x44;
 
         private IPEndPoint _IPEndPoint;
         private int _timeout;
@@ -185,28 +186,26 @@ namespace WindowsGSM.GameServer.Query
                 {
                     byte[] requestData;
                     byte[] responseData;
+                    int attempts = 0;
                     using (UdpClientHandler udpHandler = new UdpClientHandler(_IPEndPoint))
                     {
-                        // Send A2S_PLAYER request
-                        requestData = new byte[] { 0xFF, 0xFF, 0xFF, 0xFF }
-                            .Concat(A2S_INFO)
-                            .Concat(new byte[] { 0xFF, 0xFF, 0xFF, 0xFF })
-                            .ToArray();
+                        // Ask with an empty challenge. Most servers answer with the challenge to use (0x41), some directly with the players.
+                        byte[] challenge = { 0xFF, 0xFF, 0xFF, 0xFF };
+                        do
+                        {
+                            requestData = new byte[] { 0xFF, 0xFF, 0xFF, 0xFF }
+                                .Concat(A2S_PLAYER)
+                                .Concat(challenge)
+                                .ToArray();
 
-                        responseData = udpHandler.GetResponse(requestData, requestData.Length, _timeout, _timeout)
-                            .Skip(5)
-                            .ToArray();
-
-                        // Send A2S_PLAYER request with challenge
-                        requestData = new byte[] { 0xFF, 0xFF, 0xFF, 0xFF }
-                            .Concat(A2S_PLAYER)
-                            .Concat(responseData)
-                            .ToArray();
-
-                        // Receive response
-                        responseData = udpHandler.GetResponse(requestData, requestData.Length, _timeout, _timeout)
-                            .Skip(4)
-                            .ToArray();
+                            responseData = udpHandler.GetResponse(requestData, requestData.Length, _timeout, _timeout)
+                                .Skip(4)
+                                .ToArray();
+                            if (responseData[0] == PLAYER_RESPONSE) break;
+                            if (responseData[0] != 0x41 || ++attempts > 2) return null;
+                            challenge = responseData.Skip(1).ToArray();
+                        }
+                        while (true);
                     }
 
                     // Store response's data

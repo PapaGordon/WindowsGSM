@@ -1,6 +1,7 @@
 using Discord;
 using Discord.WebSocket;
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
@@ -10,314 +11,239 @@ namespace WindowsGSM.DiscordBot
 {
     public class Actions
     {
-        public async Task<Embed> GetServerList(string userId)
+        // Discord allows 1024 characters in an embed field and 2000 in a message
+        private const int MAX_FIELD_LENGTH = 1024;
+        private const int SEND_LENGTH = 1800;
+        private const int ANSWER_WAIT_IN_MS = 1000;
+
+        private static MainWindow Window => (MainWindow)Application.Current.MainWindow;
+
+        // The server list belongs to the window, so all of this runs on its thread
+        private static Task OnWindow(Func<Task> action) => Application.Current.Dispatcher.Invoke(action);
+
+        public Embed GetServerList(List<string> serverIds)
+        {
+            return CreateServerList(Application.Current.Dispatcher.Invoke(() => Window.GetServerList(serverIds)));
+        }
+
+        /// <summary>ID, status and name side by side. Discord refuses empty and too long fields, so a long list is shortened.</summary>
+        public static Embed CreateServerList(List<(string, string, string)> list)
         {
             var embed = new EmbedBuilder { Color = Color.Teal };
-            await Application.Current.Dispatcher.Invoke(async () =>
+            if (list.Count == 0)
             {
-                var WindowsGSM = (MainWindow)Application.Current.MainWindow;
+                return embed.WithDescription("No servers").Build();
+            }
 
-                var list = WindowsGSM.GetServerListByUserId(userId);
-                if (list == null ||list.Count == 0)
-                {
-                    if(Configs.GetBotAdminIds().Contains("0"))
-                    {
-                        list = WindowsGSM.GetServerListByUserId("0");
-                    }
-                }
+            string ids = string.Empty, status = string.Empty, names = string.Empty;
+            int shown = 0;
+            foreach (var (id, state, name) in list)
+            {
+                string idLine = $"`{id}`\n", statusLine = $"`{state}`\n", nameLine = $"`{name}`\n";
+                if (new[] { ids + idLine, status + statusLine, names + nameLine }.Any(field => field.Length > MAX_FIELD_LENGTH)) { break; }
 
-                var ids = string.Empty;
-                var status = string.Empty;
-                var servers = string.Empty;
+                ids += idLine;
+                status += statusLine;
+                names += nameLine;
+                shown++;
+            }
 
-                foreach (var (id, state, server) in list)
-                {
-                    ids += $"`{id}`\n";
-                    status += $"`{state}`\n";
-                    servers += $"`{server}`\n";
-                }
-
-                embed.AddField("ID", ids, inline: true);
-                embed.AddField("Status", status, inline: true);
-                embed.AddField("Server Name", servers, inline: true);
-            });
+            embed.AddField("ID", ids, inline: true);
+            embed.AddField("Status", status, inline: true);
+            embed.AddField("Server Name", names, inline: true);
+            if (shown < list.Count)
+            {
+                embed.WithFooter($"{shown} of {list.Count} servers shown");
+            }
 
             return embed.Build();
         }
 
-        private async Task<string> GetServerName(string serverId)
+        public string GetServerPermissions(List<string> serverIds)
         {
-            return await Application.Current.Dispatcher.Invoke(async () =>
-            {
-                var WindowsGSM = (MainWindow)Application.Current.MainWindow;
-                return WindowsGSM.GetServerName(serverId);
-            });
+            return Permissions.CanControlAll(serverIds)
+                ? "You have full permission.\nCommands: `check`, `list`, `start`, `stop`, `stopall`, `restart`, `send`, `sendr`, `backup`, `update`, `stats`"
+                : $"You have permission for these servers: `{string.Join(",", serverIds)}`\nCommands: `check`, `list`, `start`, `stop`, `restart`, `send`, `sendr`, `backup`, `update`, `stats`";
         }
 
-        public async Task<string> GetServerPermissions(string userId)
+        public Task StartServer(SocketInteraction interaction, string serverId)
         {
-            var serverIds = Configs.GetServerIdsByAdminId(userId);
-            return serverIds.Contains("0")
-                ? "You have full permission.\nCommands: `check`, `list`, `start`, `stop`, `restart`, `send`, `backup`, `update`, `stats`"
-                : $"You have permission on servers (`{string.Join(",", serverIds.ToArray())}`)\nCommands: `check`, `start`, `stop`, `restart`, `send`, `backup`, `update`, `stats`";
-
-        }
-
-        public async Task StartServer(SocketInteraction interaction, string serverId)
-        {
-            var serverName = await GetServerName(serverId);
-            await Application.Current.Dispatcher.Invoke(async () =>
+            return ForServer(interaction, serverId, async (server, status) =>
             {
-                var WindowsGSM = (MainWindow)Application.Current.MainWindow;
-                var message = string.Empty;
-                if (WindowsGSM.IsServerExist(serverId))
+                string message;
+                if (status == MainWindow.ServerStatus.Stopped)
                 {
-                    var serverStatus = WindowsGSM.GetServerStatus(serverId);
-                    if (serverStatus == MainWindow.ServerStatus.Stopped)
-                    {
-                        var started = await WindowsGSM.StartServerById(serverId, interaction.User.Id.ToString(),
-                            interaction.User.Username);
-                        message = $"Server {serverName}(ID: {serverId}) {(started ? "Started" : "Fail to Start")}.";
-                    }
-                    else if (serverStatus == MainWindow.ServerStatus.Started)
-                    {
-                        message = $"Server {serverName}(ID: {serverId}) already Started.";
-                    }
-                    else
-                    {
-                        message = $"Server {serverName}(ID: {serverId}) currently in {serverStatus.ToString()} state, not able to start.";
-                    }
-
-                    await SendServerEmbed(interaction, message, Color.Green, serverId,
-                        WindowsGSM.GetServerStatus(serverId).ToString(), WindowsGSM.GetServerName(serverId));
+                    bool started = await Window.StartServerById(serverId, interaction.User.Id.ToString(), interaction.User.Username);
+                    message = $"{server} {(started ? "Started" : "failed to start")}.";
+                }
+                else if (status == MainWindow.ServerStatus.Started)
+                {
+                    message = $"{server} is already running.";
                 }
                 else
                 {
-                    await interaction.FollowupAsync($"Server {serverName}(ID: {serverId}) does not exists.");
+                    message = $"{server} can't be started right now. Status: {status}.";
                 }
+
+                await SendServerEmbed(interaction, message, Color.Green, serverId);
             });
         }
 
-        public async Task StopServer(SocketInteraction interaction, string serverId)
+        public Task StopServer(SocketInteraction interaction, string serverId)
         {
-            var serverName = await GetServerName(serverId);
-            await Application.Current.Dispatcher.Invoke(async () =>
+            return ForServer(interaction, serverId, async (server, status) =>
             {
-                var WindowsGSM = (MainWindow)Application.Current.MainWindow;
-                var message = string.Empty;
-                if (WindowsGSM.IsServerExist(serverId))
+                string message;
+                if (status == MainWindow.ServerStatus.Started)
                 {
-                    var serverStatus = WindowsGSM.GetServerStatus(serverId);
-                    if (serverStatus == MainWindow.ServerStatus.Started || serverStatus == MainWindow.ServerStatus.Starting)
-                    {
-                        var started = await WindowsGSM.StopServerById(serverId, interaction.User.Id.ToString(),
-                            interaction.User.Username);
-                        message = $"Server {serverName}(ID: {serverId}) {(started ? "Stopped" : "Fail to Stop")}.";
-                    }
-                    else if (serverStatus == MainWindow.ServerStatus.Stopped)
-                    {
-                        message = $"Server {serverName}(ID: {serverId}) already Stopped.";
-                    }
-                    else
-                    {
-                        message = $"Server {serverName}(ID: {serverId}) currently in {serverStatus.ToString()} state, not able to stop.";
-                    }
-
-                    await SendServerEmbed(interaction, message, Color.Orange, serverId,
-                        WindowsGSM.GetServerStatus(serverId).ToString(), WindowsGSM.GetServerName(serverId));
+                    bool stopped = await Window.StopServerById(serverId, interaction.User.Id.ToString(), interaction.User.Username);
+                    message = $"{server} {(stopped ? "Stopped" : "failed to stop")}.";
+                }
+                else if (status == MainWindow.ServerStatus.Stopped)
+                {
+                    message = $"{server} is already stopped.";
                 }
                 else
                 {
-                    await interaction.FollowupAsync($"Server {serverName}(ID: {serverId}) does not exists.");
+                    message = $"{server} can't be stopped right now. Status: {status}.";
                 }
+
+                await SendServerEmbed(interaction, message, Color.Orange, serverId);
             });
         }
 
-        public async Task StopAllServer(SocketInteraction interaction)
+        public Task StopAllServer(SocketInteraction interaction)
         {
-            await Application.Current.Dispatcher.Invoke(async () =>
-            {
-                MainWindow WindowsGSM = (MainWindow)Application.Current.MainWindow;
-                var serverList = WindowsGSM.GetServerList();
-
-                int stoppedCount = 0;
-                int skippedCount = 0;
-
-                foreach (var server in serverList)
-                {
-                    if (!WindowsGSM.IsServerExist(server.Item1))
-                        continue;
-
-                    var serverStatus = WindowsGSM.GetServerStatus(server.Item1);
-
-                    // skip stopping
-                    if (serverStatus == MainWindow.ServerStatus.Stopped)
-                    {
-                        skippedCount++;
-                        continue;
-                    }
-
-                    // Stop server
-                    if (serverStatus == MainWindow.ServerStatus.Started ||
-                        serverStatus == MainWindow.ServerStatus.Starting)
-                    {
-                        bool success = await WindowsGSM.StopServerById(
-                            server.Item1,
-                            interaction.User.Id.ToString(),
-                            interaction.User.Username
-                        );
-
-                        if (success)
-                            stoppedCount++;
-                    }
-                }
-
-                // Answer command
-                await interaction.FollowupAsync(
-                    $"StopAll: ✅ {stoppedCount} stopped | ⏭️ {skippedCount} already stopped"
-                );
-            });
+            return OnWindow(async () => await Reply(interaction, await StopAll(interaction.User)));
         }
 
-        public async Task RestartServer(SocketInteraction interaction, string serverId)
+        /// <summary>Stops every running server one after the other and returns the summary. Runs on the thread of the window.</summary>
+        public static async Task<string> StopAll(IUser user)
         {
-            var serverName = await GetServerName(serverId);
-            await Application.Current.Dispatcher.Invoke(async () =>
+            int stopped = 0, skipped = 0, failed = 0;
+            foreach (var (id, _, _) in Window.GetServerList())
             {
-                var WindowsGSM = (MainWindow)Application.Current.MainWindow;
-                var message = string.Empty;
-                if (WindowsGSM.IsServerExist(serverId))
-                {
-                    var serverStatus = WindowsGSM.GetServerStatus(serverId);
-                    if (serverStatus == MainWindow.ServerStatus.Started || serverStatus == MainWindow.ServerStatus.Starting)
-                    {
-                        var started = await WindowsGSM.RestartServerById(serverId, interaction.User.Id.ToString(),
-                            interaction.User.Username);
-                        message = $"Server {serverName}(ID: {serverId}) {(started ? "Restarted" : "Fail to Restart")}.";
-                    }
-                    else
-                    {
-                        message = $"Server {serverName}(ID: {serverId}) currently in {serverStatus.ToString()} state, not able to restart.";
-                    }
+                if (!Window.IsServerExist(id)) { continue; }
 
-                    await SendServerEmbed(interaction, message, Color.Blue, serverId,
-                        WindowsGSM.GetServerStatus(serverId).ToString(), WindowsGSM.GetServerName(serverId));
+                if (Window.GetServerStatus(id) == MainWindow.ServerStatus.Stopped)
+                {
+                    skipped++;
+                }
+                else if (await Window.StopServerById(id, user.Id.ToString(), user.Username))
+                {
+                    stopped++;
                 }
                 else
                 {
-                    await interaction.FollowupAsync($"Server {serverName}(ID: {serverId}) does not exists.");
+                    failed++;
+                }
+            }
+
+            return $"StopAll: ✅ {stopped} stopped | ⏭️ {skipped} already stopped" + (failed > 0 ? $" | ⚠️ {failed} not stopped" : string.Empty);
+        }
+
+        public Task RestartServer(SocketInteraction interaction, string serverId)
+        {
+            return ForServer(interaction, serverId, async (server, status) =>
+            {
+                string message;
+                if (status == MainWindow.ServerStatus.Started)
+                {
+                    bool restarted = await Window.RestartServerById(serverId, interaction.User.Id.ToString(), interaction.User.Username);
+                    message = $"{server} {(restarted ? "Restarted" : "failed to restart")}.";
+                }
+                else
+                {
+                    message = $"{server} can't be restarted right now. Status: {status}.";
+                }
+
+                await SendServerEmbed(interaction, message, Color.Blue, serverId);
+            });
+        }
+
+        public Task SendServerCommand(SocketInteraction interaction, string serverId, string command, bool withResponse = false)
+        {
+            return ForServer(interaction, serverId, async (server, status) =>
+            {
+                if (status != MainWindow.ServerStatus.Started && status != MainWindow.ServerStatus.Starting)
+                {
+                    await Reply(interaction, $"{server} can't take commands right now. Status: {status}.");
+                    return;
+                }
+
+                var (sent, answer) = await Window.SendCommandById(serverId, command, interaction.User.Id.ToString(), interaction.User.Username, withResponse ? ANSWER_WAIT_IN_MS : 0);
+                await Reply(interaction, DescribeSentCommand(server, command, sent, answer));
+                if (!sent || !withResponse) { return; }
+
+                foreach (string part in SplitAnswer(answer))
+                {
+                    await Reply(interaction, part);
                 }
             });
         }
 
-        public async Task SendServerCommand(SocketInteraction interaction, string serverId, string command, bool withResponce = false)
+        public static string DescribeSentCommand(string server, string command, bool sent, string answer)
         {
-            var serverName = await GetServerName(serverId);
-            await Application.Current.Dispatcher.Invoke(async () =>
+            // Discord allows commands of up to 6000 characters
+            string shown = command.Length > SEND_LENGTH / 2 ? command.Substring(0, SEND_LENGTH / 2) + "…" : command;
+            return sent ? $"{server} Command sent. | `{shown}`" : $"{server} Command not sent. {answer} | `{shown}`";
+        }
+
+        /// <summary>The answer of a server as code blocks that fit into a message</summary>
+        public static IEnumerable<string> SplitAnswer(string answer)
+        {
+            if (string.IsNullOrWhiteSpace(answer))
             {
-                var WindowsGSM = (MainWindow)Application.Current.MainWindow;
-                if (WindowsGSM.IsServerExist(serverId))
+                yield return "The server didn't answer.";
+                yield break;
+            }
+
+            // Three backticks would end the code block
+            answer = answer.Replace("```", "`");
+            for (int i = 0; i < answer.Length; i += SEND_LENGTH)
+            {
+                yield return $"```\n{answer.Substring(i, Math.Min(SEND_LENGTH, answer.Length - i))}\n```";
+            }
+        }
+
+        public Task BackupServer(SocketInteraction interaction, string serverId)
+        {
+            return ForServer(interaction, serverId, async (server, status) =>
+            {
+                if (status == MainWindow.ServerStatus.Stopped)
                 {
-                    var serverStatus = WindowsGSM.GetServerStatus(serverId);
-                    if (isStarted(serverStatus))
-                    {
-                        var sent = await WindowsGSM.SendCommandById(serverId, command,
-                            interaction.User.Id.ToString(), interaction.User.Username);
-                        await interaction.FollowupAsync(
-                            $"Server {serverName}(ID: {serverId}) {(string.IsNullOrWhiteSpace(sent) ? "Command sent" : "Fail to send command")}. | `{command}`");
-
-                        if (withResponce && string.IsNullOrWhiteSpace(sent))
-                        {
-                            await interaction.FollowupAsync($"LastLog:"); //read last log (2k is the limit for dc messages
-                            const int signsToSend = 1800;
-                            for (int i = 0; i < sent.Length; i += signsToSend)
-                            {
-                                var len = i + signsToSend < sent.Length ? signsToSend : sent.Length - i;
-                                await interaction.FollowupAsync($"```\n{sent.Substring(i, len)}\n```"); //read last log (2k is the limit for dc messages
-                            }
-                        }
-
-                    }
-                    else
-                    {
-                        await interaction.FollowupAsync(
-                            $"Server {serverName}(ID: {serverId}) currently in {serverStatus.ToString()} state, not able to send command.");
-                    }
+                    await Reply(interaction, $"{server} Backup started. This may take a while.");
+                    bool done = await Window.BackupServerById(serverId, interaction.User.Id.ToString(), interaction.User.Username);
+                    await Reply(interaction, $"{server} {(done ? "Backup complete" : "Backup failed")}.");
+                }
+                else if (status == MainWindow.ServerStatus.Backuping)
+                {
+                    await Reply(interaction, $"{server} is already being backed up.");
                 }
                 else
                 {
-                    await interaction.FollowupAsync($"Server {serverName}(ID: {serverId}) does not exists.");
+                    await Reply(interaction, $"{server} can't be backed up right now. Status: {status}.");
                 }
             });
         }
 
-
-        public async Task BackupServer(SocketInteraction interaction, string serverId)
+        public Task UpdateServer(SocketInteraction interaction, string serverId)
         {
-            var serverName = await GetServerName(serverId);
-            await Application.Current.Dispatcher.Invoke(async () =>
+            return ForServer(interaction, serverId, async (server, status) =>
             {
-                var WindowsGSM = (MainWindow)Application.Current.MainWindow;
-                if (WindowsGSM.IsServerExist(serverId))
+                if (status == MainWindow.ServerStatus.Stopped)
                 {
-                    var serverStatus = WindowsGSM.GetServerStatus(serverId);
-                    if (serverStatus == MainWindow.ServerStatus.Stopped)
-                    {
-                        await interaction.FollowupAsync(
-                            $"Server {serverName}(ID: {serverId}) Backup started - this may take some time.");
-                        var backuped = await WindowsGSM.BackupServerById(serverId, interaction.User.Id.ToString(),
-                            interaction.User.Username);
-                        await interaction.FollowupAsync(
-                            $"Server {serverName}(ID: {serverId}) {(backuped ? "Backup Complete" : "Failed to Backup")}.");
-                    }
-                    else if (serverStatus == MainWindow.ServerStatus.Backuping)
-                    {
-                        await interaction.FollowupAsync($"Server {serverName}(ID: {serverId}) already backing up.");
-                    }
-                    else
-                    {
-                        await interaction.FollowupAsync(
-                            $"Server {serverName}(ID: {serverId}) currently in {serverStatus.ToString()} state, not able to backup.");
-                    }
+                    await Reply(interaction, $"{server} Update started. This may take a while.");
+                    bool updated = await Window.UpdateServerById(serverId, interaction.User.Id.ToString(), interaction.User.Username);
+                    await Reply(interaction, $"{server} {(updated ? "Updated" : "failed to update")}.");
+                }
+                else if (status == MainWindow.ServerStatus.Updating)
+                {
+                    await Reply(interaction, $"{server} is already being updated.");
                 }
                 else
                 {
-                    await interaction.FollowupAsync($"Server {serverName}(ID: {serverId}) does not exists.");
-                }
-            });
-        }
-
-        public async Task UpdateServer(SocketInteraction interaction, string serverId)
-        {
-            var serverName = await GetServerName(serverId);
-            await Application.Current.Dispatcher.Invoke(async () =>
-            {
-                var WindowsGSM = (MainWindow)Application.Current.MainWindow;
-                if (WindowsGSM.IsServerExist(serverId))
-                {
-                    var serverStatus = WindowsGSM.GetServerStatus(serverId);
-                    if (serverStatus == MainWindow.ServerStatus.Stopped)
-                    {
-                        await interaction.FollowupAsync(
-                            $"Server {serverName}(ID: {serverId}) Update started - this may take some time.");
-                        var updated = await WindowsGSM.UpdateServerById(serverId, interaction.User.Id.ToString(),
-                            interaction.User.Username);
-                        await interaction.FollowupAsync(
-                            $"Server {serverName}(ID: {serverId}) {(updated ? "Updated" : "Fail to Update")}.");
-                    }
-                    else if (serverStatus == MainWindow.ServerStatus.Updating)
-                    {
-                        await interaction.FollowupAsync($"Server {serverName}(ID: {serverId}) already Updating.");
-                    }
-                    else
-                    {
-                        await interaction.FollowupAsync(
-                            $"Server {serverName}(ID: {serverId}) currently in {serverStatus} state, not able to update.");
-                    }
-                }
-                else
-                {
-                    await interaction.FollowupAsync($"Server {serverName}(ID: {serverId}) does not exists.");
+                    await Reply(interaction, $"{server} can't be updated right now. Status: {status}.");
                 }
             });
         }
@@ -329,18 +255,46 @@ namespace WindowsGSM.DiscordBot
             await Task.Run(() => system.GetRAMStaticInfo());
             await Task.Run(() => system.GetDiskStaticInfo());
 
-            await interaction.RespondAsync(embed: (await GetMessageEmbed(system)).Build());
+            await Reply(interaction, embed: (await GetMessageEmbed(system)).Build());
         }
 
-        private async Task SendServerEmbed(SocketInteraction interaction, string message, Color color, string serverId, string serverStatus,
-            string serverName)
+        /// <summary>Runs the action with name and status of the server, or answers that there is no such server</summary>
+        private static Task ForServer(SocketInteraction interaction, string serverId, Func<string, MainWindow.ServerStatus, Task> action)
         {
+            return OnWindow(async () =>
+            {
+                if (!Window.IsServerExist(serverId))
+                {
+                    await Reply(interaction, $"Server (ID: {serverId}) does not exist.");
+                    return;
+                }
+
+                await action($"Server {Window.GetServerName(serverId)} (ID: {serverId})", Window.GetServerStatus(serverId));
+            });
+        }
+
+        private static Task SendServerEmbed(SocketInteraction interaction, string message, Color color, string serverId)
+        {
+            var server = Window.GetServerTableById(serverId);
             var embed = new EmbedBuilder { Color = color };
             embed.AddField("ID", serverId, inline: true);
-            embed.AddField("Status", serverStatus, inline: true);
-            embed.AddField("Server Name", serverName, inline: true);
+            embed.AddField("Status", server?.Status ?? "-", inline: true);
+            embed.AddField("Server Name", string.IsNullOrWhiteSpace(server?.Name) ? "-" : server.Name, inline: true);
 
-            await interaction.FollowupAsync(text: message, embed: embed.Build());
+            return Reply(interaction, message, embed.Build());
+        }
+
+        /// <summary>Discord takes answers to a command for 15 minutes. An update or a backup may take longer, its result then goes to the channel.</summary>
+        private static async Task Reply(SocketInteraction interaction, string text = null, Embed embed = null)
+        {
+            if (interaction.IsValidToken)
+            {
+                await interaction.FollowupAsync(text, embed: embed);
+            }
+            else if (interaction.Channel != null)
+            {
+                await interaction.Channel.SendMessageAsync(text, embed: embed);
+            }
         }
 
         private static string GetProgressBar(double progress)
@@ -412,11 +366,6 @@ namespace WindowsGSM.DiscordBot
             embed.WithCurrentTimestamp();
 
             return embed;
-        }
-
-        private static bool isStarted(MainWindow.ServerStatus serverStatus)
-        {
-            return serverStatus == MainWindow.ServerStatus.Started || serverStatus == MainWindow.ServerStatus.Starting;
         }
     }
 }

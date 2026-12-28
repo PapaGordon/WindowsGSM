@@ -104,114 +104,67 @@ namespace WindowsGSM.GameServer
 
         public async Task<Process> Install()
         {
-            string version = await GetRemoteBuild();
-            if (version == null) { return null; }
-            string zipName = $"vs_server_win-x64_{version}.zip";
-            string address = $"https://cdn.vintagestory.at/gamefiles/stable/{zipName}";
-            string zipPath = ServerPath.GetServersServerFiles(_serverData.ServerID, zipName);
+            await Download(ServerPath.GetServersServerFiles(_serverData.ServerID));
+            return null;
+        }
 
-            // Download vs_server_win-x64_{version}.zip from https://cdn.vintagestory.at/gamefiles/stable/
+        // Download the latest server from https://cdn.vintagestory.at/gamefiles/stable/ and extract it
+        private async Task<bool> Download(string folder)
+        {
+            string version = await GetRemoteBuild();
+            if (string.IsNullOrWhiteSpace(version))
+            {
+                Error = "Failed to find the latest Vintage Story server version.";
+                return false;
+            }
+
+            string zipName = $"vs_server_win-x64_{version}.zip";
+            string zipPath = Path.Combine(folder, zipName);
             using (WebClient webClient = new WebClient())
             {
-                try { await webClient.DownloadFileTaskAsync(address, zipPath); }
+                try { await webClient.DownloadFileTaskAsync($"https://cdn.vintagestory.at/gamefiles/stable/{zipName}", zipPath); }
                 catch
                 {
                     Error = $"Fail to download {zipName}";
-                    return null;
+                    return false;
                 }
             }
 
-            // Extract vs_server_win-x64_{version}.zip
-            if (!await FileManagement.ExtractZip(zipPath, Directory.GetParent(zipPath).FullName))
+            if (!await FileManagement.ExtractZip(zipPath, folder))
             {
                 Error = $"Fail to extract {zipName}";
-                return null;
+                return false;
             }
 
-            // Delete vs_server_win-x64_{version}.zip, leave it if fail to delete
+            // Leave it if it can't be deleted
             await FileManagement.DeleteAsync(zipPath);
-
-            return null;
+            return true;
         }
 
         public async Task<Process> Update()
         {
-            // Backup the data folder
-            string dataPath = ServerPath.GetServersServerFiles(_serverData.ServerID, "data");
-            string tempPath = ServerPath.GetServers(_serverData.ServerID, "__temp");
-            bool needBackup = Directory.Exists(dataPath);
-            if (needBackup)
+            // Everything goes to a second folder first, so a failed download never costs the installed server.
+            // Only what the download contains is replaced. Worlds stay where they are, also with another --dataPath.
+            string updatePath = ServerPath.GetServers(_serverData.ServerID, "__update");
+            try
             {
-                if (Directory.Exists(tempPath))
-                {
-                    if (!await DirectoryManagement.DeleteAsync(tempPath, true))
-                    {
-                        Error = "Fail to delete the temp folder";
-                        return null;
-                    }
-                }
+                if (Directory.Exists(updatePath)) { Directory.Delete(updatePath, true); }
+                Directory.CreateDirectory(updatePath);
+                if (!await Download(updatePath)) { return null; }
 
-                if (!await Task.Run(() =>
+                if (!File.Exists(Path.Combine(updatePath, StartPath)))
                 {
-                    try
-                    {
-                        Microsoft.VisualBasic.FileIO.FileSystem.CopyDirectory(dataPath, tempPath);
-                        return true;
-                    }
-                    catch (Exception e)
-                    {
-                        Error = e.Message;
-                        return false;
-                    }
-                }))
-                {
-                    return null;
-                }
-            }
-
-            // Delete the serverfiles folder
-            if (!await DirectoryManagement.DeleteAsync(ServerPath.GetServersServerFiles(_serverData.ServerID), true))
-            {
-                Error = "Fail to delete the serverfiles";
-                return null;
-            }
-
-            // Recreate the serverfiles folder
-            Directory.CreateDirectory(ServerPath.GetServersServerFiles(_serverData.ServerID));
-
-            if (needBackup)
-            {
-                // Restore the data folder
-                if (!await Task.Run(() =>
-                {
-                    try
-                    {
-                        Microsoft.VisualBasic.FileIO.FileSystem.CopyDirectory(tempPath, dataPath);
-                        return true;
-                    }
-                    catch (Exception e)
-                    {
-                        Error = e.Message;
-                        return false;
-                    }
-                }))
-                {
+                    Error = $"The download contains no {StartPath}. The installed server was not changed.";
                     return null;
                 }
 
-                await DirectoryManagement.DeleteAsync(tempPath, true);
+                await Task.Run(() => DirectoryManagement.ReplaceContent(updatePath, ServerPath.GetServersServerFiles(_serverData.ServerID)));
             }
-
-            // Update the server by install again
-            await Install();
-
-            // Return is valid
-            if (IsInstallValid())
+            catch (Exception e)
             {
-                return null;
+                Error = e.Message;
             }
 
-            Error = "Update fail";
             return null;
         }
 

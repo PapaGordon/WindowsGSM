@@ -1,5 +1,7 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 
 namespace WindowsGSM.Functions
 {
@@ -23,7 +25,7 @@ namespace WindowsGSM.Functions
             if (_serverGame == GameServer.DAYZ.FullName)
             {
                 string modPath = ServerPath.GetServersConfigs(_serverId, "DayZActivatedMods.cfg");
-                string activatedMods = File.Exists(modPath) ? File.ReadAllText(modPath) : string.Empty;
+                var activatedMods = File.Exists(modPath) ? File.ReadLines(modPath).Select(line => line.Trim()).ToList() : new List<string>();
                 string[] folders = Directory.GetDirectories(ServerPath.GetServersServerFiles(_serverId), "@*", SearchOption.TopDirectoryOnly);
 
                 foreach (string folder in folders)
@@ -35,7 +37,7 @@ namespace WindowsGSM.Functions
                     }
 
                     string folderName = Path.GetFileName(folder);
-                    if (activatedMods.Contains(folderName))
+                    if (activatedMods.Contains(folderName, StringComparer.OrdinalIgnoreCase))
                     {
                         continue;
                     }

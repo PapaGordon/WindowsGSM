@@ -34,22 +34,7 @@ namespace WindowsGSM.Functions
                 var pluginFile = Path.Combine(pluginFolder, Path.GetFileName(pluginFolder));
                 if (File.Exists(pluginFile))
                 {
-                    PluginMetadata plugin = new PluginMetadata();
-                    plugin.IsLoaded = false;
-                    plugin.FileName = "NoValidPlugin";
-                    plugin.FullName = "NoValidPlugin";
-                    try
-                    {
-                        plugin = await LoadPlugin(pluginFile, shouldAwait);
-                    }
-                    catch (Exception ex)
-                    {
-                        File.AppendAllText("logs/pluginsImportError.log", $"error importing plugin {pluginFile}: {ex.Message}, {ex.StackTrace}");
-                    }
-                    if (plugin != null)
-                    {
-                        plugins.Add(plugin);
-                    }
+                    plugins.Add(await LoadPlugin(pluginFile, shouldAwait));
                 }
             }
 
@@ -63,11 +48,10 @@ namespace WindowsGSM.Functions
                 FileName = Path.GetFileName(path)
             };
 
-            var compiler = new RoslynCompiler($"WindowsGSM.Plugins.{Path.GetFileNameWithoutExtension(path)}", File.ReadAllText(path), new[] { typeof(Console), typeof(Console) }, pluginMetadata);
-            var type = compiler.Compile();
-
             try
             {
+                var compiler = new RoslynCompiler($"WindowsGSM.Plugins.{Path.GetFileNameWithoutExtension(path)}", File.ReadAllText(path), new[] { typeof(Console), typeof(Console) }, pluginMetadata);
+                var type = compiler.Compile();
                 pluginMetadata.Type = shouldAwait ? await Task.Run(() => type.Assembly.GetType($"WindowsGSM.Plugins.{Path.GetFileNameWithoutExtension(path)}")) : type.Assembly.GetType($"WindowsGSM.Plugins.{Path.GetFileNameWithoutExtension(path)}");
                 var plugin = GetPluginClass(pluginMetadata);
                 pluginMetadata.FullName = $"{plugin.FullName} [{pluginMetadata.FileName}]";
@@ -96,9 +80,9 @@ namespace WindowsGSM.Functions
             }
             catch (Exception e)
             {
-                pluginMetadata.Error = e.Message;
+                // The compiler has already listed all its errors with their lines
+                pluginMetadata.Error = pluginMetadata.Error == null ? e.Message : $"{e.Message}\n\n{pluginMetadata.Error}";
                 Console.WriteLine(pluginMetadata.Error);
-                File.AppendAllText("logs/pluginsImportError.log", $"error importing plugin {pluginMetadata.FileName}: {e.Message}, {e.StackTrace}");
                 pluginMetadata.IsLoaded = false;
             }
 

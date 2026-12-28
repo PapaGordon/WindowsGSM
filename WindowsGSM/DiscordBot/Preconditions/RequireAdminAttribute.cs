@@ -2,25 +2,17 @@ using Discord;
 using Discord.Interactions;
 using System;
 using System.Threading.Tasks;
-using System.Windows.Forms;
 
 namespace WindowsGSM.DiscordBot.Preconditions
 {
+    /// <summary>Only for users in the admin list</summary>
     public class RequireAdminAttribute : PreconditionAttribute
     {
-        public override async Task<PreconditionResult> CheckRequirementsAsync(IInteractionContext context, ICommandInfo commandInfo, IServiceProvider services)
+        public override Task<PreconditionResult> CheckRequirementsAsync(IInteractionContext context, ICommandInfo commandInfo, IServiceProvider services)
         {
-            var adminIds = Configs.GetBotAdminIds();
-            if (adminIds.Contains(context.User.Id.ToString()) || adminIds.Contains("0"))
-            {
-
-            }
-            else
-            {
-                return PreconditionResult.FromError("You don't have permission to use this command.");
-            }
-
-            return PreconditionResult.FromSuccess();
+            return Task.FromResult(Permissions.IsAdmin(context.User.Id.ToString(), context.Interaction.IsDMInteraction)
+                ? PreconditionResult.FromSuccess()
+                : PreconditionResult.FromError("You don't have permission to use this command."));
         }
     }
 }

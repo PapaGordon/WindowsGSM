@@ -48,7 +48,7 @@ namespace WindowsGSM.Functions
         private const string ConfigFolder = "Crontab";
         private List<CrontabEntry> crontabSchedules;
         private bool runLoop = true;
-        private List<Task> runningBackgroundTasks = new List<Task>();
+        private string loadedFormat;
 
         public CrontabManager(MainWindow window, ServerTable server, Process process)
         {
@@ -85,7 +85,8 @@ namespace WindowsGSM.Functions
 
             crontabSchedules = new List<CrontabEntry>();
             //add gui entry
-            crontabSchedules.AddEntry(Window.GetServerMetadata(int.Parse(Server.ID)).CrontabFormat, CrontabType.Restart);
+            loadedFormat = Window.GetServerMetadata(int.Parse(Server.ID)).CrontabFormat;
+            crontabSchedules.AddEntry(loadedFormat, CrontabType.Restart);
 
             var files = Directory.GetFiles(configFolder, "*.csv", SearchOption.AllDirectories);
             foreach (var file in files)
@@ -152,13 +153,19 @@ namespace WindowsGSM.Functions
         {
             int serverId = int.Parse(Server.ID);
             runLoop = true;
-            while (Process != null && !Process.HasExited && runLoop)
+            while (!ServerStop.HasExited(Process) && runLoop)
             {
                 //If not enable return
                 if (!Window.GetServerMetadata(serverId).RestartCrontab || crontabSchedules == null)
                 {
                     await Task.Delay(1000);
                     continue;
+                }
+
+                //The schedule was changed while the server is running
+                if (Window.GetServerMetadata(serverId).CrontabFormat != loadedFormat)
+                {
+                    ReloadCrontabConfig();
                 }
 
                 //Try get next DataTime restart
@@ -182,21 +189,35 @@ namespace WindowsGSM.Functions
                     //If now >= crontab time
                     if (DateTime.Compare(DateTime.Now, next.nextOccurrence ?? DateTime.Now) >= 0)
                     {
-                        await ExecuteScedulesAsync(next);
+                        try
+                        {
+                            await ExecuteScedulesAsync(next);
+                        }
+                        catch (Exception e)
+                        {
+                            Window.Log(Server.ID, $"[ERROR] Scheduled task failed: {e.Message}");
+                        }
                     }
                 }
             }
-            foreach (var task in runningBackgroundTasks)
+        }
+
+        private void ReloadCrontabConfig()
+        {
+            try
             {
-                //explicitly kill all running background tasks
-                task.Dispose();
+                LoadCrontabConfig();
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                Window.Log(Server.ID, $"[ERROR] {e.Message}");
             }
         }
 
         private async Task ExecuteScedulesAsync((int index, DateTime? nextOccurrence) next)
         {
             //Update the next crontab
-            if (Process == null || Process.HasExited)
+            if (ServerStop.HasExited(Process))
             {
                 return;
             }
@@ -211,13 +232,13 @@ namespace WindowsGSM.Functions
                 case CrontabType.None:
                     return;
                 case CrontabType.Restart:
+                    runLoop = false; //the restarted server gets its own crontab instance
                     await RestartServer();
                     Window.UpdateCrontabTime(Server.ID, entry.Expression?.GetNextOccurrence(DateTime.Now));
-                    runLoop = false; //thread will be killed soon, so stop this crontab instance
                     return;
                 case CrontabType.Exec:
                     Window.Log(Server.ID, $"Execute Scedules: {entry.Command}, arguments {entry.Payload}");
-                    runningBackgroundTasks.Add(ExecuteWindowsCommand(entry.Command, entry.Payload));
+                    RunInBackground(entry);
                     return;
                 case CrontabType.ServerConsoleCommand:
                     Window.Log(Server.ID, $"Execute Scedules: {entry.Command}");
@@ -225,7 +246,7 @@ namespace WindowsGSM.Functions
                     return;
                 case CrontabType.RconCommand:
                     Window.Log(Server.ID, $"Execute Scedules: {entry.Command}");
-                    if (ServerConfig.GetSetting(Server.ID, ServerConfig.SettingName.RconPort) == "0")
+                    if (!int.TryParse(ServerConfig.GetSetting(Server.ID, ServerConfig.SettingName.RconPort), out int rconPort) || rconPort <= 0)
                     {
                         Window.Log(Server.ID, $"Error Executing RCON Scedule: Please Set Rcon Parameters in the WindowsGSM.cfg of that Server. (click Browse => Server configs)");
                         return;
@@ -233,11 +254,24 @@ namespace WindowsGSM.Functions
 
                     var response = await RconClient.SendCommandAsync(
                         ServerConfig.GetSetting(Server.ID, ServerConfig.SettingName.RconIp),
-                        int.Parse(ServerConfig.GetSetting(Server.ID, ServerConfig.SettingName.RconPort)),
+                        rconPort,
                         ServerConfig.GetSetting(Server.ID, ServerConfig.SettingName.RconPassword),
                         entry.Command);
                     Window.Log(Server.ID, $"RCON response: {response}");
                     return;
+            }
+        }
+
+        // Not awaited, so a program that runs for long doesn't hold up the next schedule
+        private async void RunInBackground(CrontabEntry entry)
+        {
+            try
+            {
+                await ExecuteWindowsCommand(entry.Command, entry.Payload);
+            }
+            catch (Exception e)
+            {
+                Window.Log(Server.ID, $"[ERROR] {entry.Command}: {e.Message}");
             }
         }
 
@@ -271,7 +305,7 @@ namespace WindowsGSM.Functions
                     sb.AppendLine(p.StandardOutput.ReadLine());
                     // do something with line
                 }
-                var file = ServerPath.GetLogs($"Server_{Server.ID}_{command}_execLog.log");
+                var file = ServerPath.GetLogs($"Server_{Server.ID}_{Path.GetFileName(command.Trim(' ', '"'))}_execLog.log");
                 File.AppendAllText(file, sb.ToString());
 #if DEBUG
                 Console.WriteLine($"Executed Exec, consoleData: {sb.ToString()}");
@@ -320,12 +354,13 @@ namespace WindowsGSM.Functions
                     Window.Log(Server.ID, "[Notice] " + gameServer.Notice);
                 }
                 Window.SetServerStatus(Server, "Started", ServerCache.GetPID(Server.ID).ToString());
+                Window.NoticeEarlyExit(Server);
 
                 if (Window.GetServerMetadata(serverId).DiscordAlert && Window.GetServerMetadata(serverId).RestartCrontabAlert)
                 {
                     var webhook = new DiscordWebhook(Window.GetServerMetadata(serverId).DiscordWebhook, Window.GetServerMetadata(serverId).DiscordMessage, Window.GetServerMetadata(serverId).SkipUserSetup);
                     await webhook.Send(Server.ID, Server.Game, "Restarted | Restart Crontab", Server.Name, Server.IP, Server.Port);
-                    Window._latestWebhookSend = ServerStatus.Restarted;
+                    Window.GetServerMetadata(serverId).LatestAlert = ServerStatus.Restarted;
                 }
             }
         }

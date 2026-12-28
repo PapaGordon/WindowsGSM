@@ -18,6 +18,9 @@ namespace WindowsGSM
 
         protected override void OnStartup(StartupEventArgs e)
         {
+            // Started by the task scheduler, the current folder would be system32
+            Directory.SetCurrentDirectory(WindowsGSM.MainWindow.WGSM_PATH);
+
             bool forceStart = false, showCrashHint = false;
             foreach (string arg in e.Args)
             {

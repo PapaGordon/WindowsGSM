@@ -18,8 +18,8 @@ namespace WindowsGSM.Functions
                 return null;
             }
 
-            string MMPath = Functions.ServerPath.GetServersServerFiles(server.ID, gameServer.Game, "addons\\metamod.dll");
-            return Directory.Exists(MMPath);
+            string MMPath = Functions.ServerPath.GetServersServerFiles(server.ID, gameServer.Game, "addons\\metamod\\dlls\\metamod.dll");
+            return File.Exists(MMPath);
         }
 
         public static async Task<bool> AMXModXAndMetaModP(Functions.ServerTable server)

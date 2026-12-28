@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Made by PapaGordon -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <EnableDefaultItems>false</EnableDefaultItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="DiscordBotChecks.cs" />
+    <Compile Include="FakeDiscord.cs" />
+    <Compile Include="FakeWindow.cs" />
+    <Compile Include="..\..\WindowsGSM\AppInfo.cs" />
+    <Compile Include="..\..\WindowsGSM\Functions\ServerTable.cs" />
+    <Compile Include="..\..\WindowsGSM\DiscordBot\**\*.cs" LinkBase="DiscordBot" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Discord.Net.WebSocket" Version="3.17.4" />
+    <PackageReference Include="Discord.Net.Interactions" Version="3.17.4" />
+  </ItemGroup>
+</Project>

@@ -13,7 +13,7 @@ namespace WindowsGSM.Functions
         // Shown in Discord when a server didn't close in time and had to be ended
         public const string FORCED_STOP_STATUS = "Stop timed out, process ended";
 
-        private static readonly HttpClient _httpClient = new HttpClient();
+        private static readonly HttpClient _httpClient = new HttpClient { Timeout = TimeSpan.FromSeconds(10) }; // An alert must not hold up the restart after a crash
         private readonly string _webhookUrl;
         private readonly string _customMessage;
         private readonly bool _skipUserSetting;
@@ -54,12 +54,12 @@ namespace WindowsGSM.Functions
                     },
                     {
                         ""name"": ""Game Server"",
-                        ""value"": """ + servergame + @""",
+                        ""value"": """ + HttpUtility.JavaScriptStringEncode(servergame) + @""",
                         ""inline"": true
                     },
                     {
                         ""name"": ""Server IP:Port"",
-                        ""value"": """ + serverip + ":" + serverport + @""",
+                        ""value"": """ + HttpUtility.JavaScriptStringEncode(serverip + ":" + serverport) + @""",
                         ""inline"": true
                     }],
                     ""author"": {
@@ -70,33 +70,13 @@ namespace WindowsGSM.Functions
                         ""text"": """ + MainWindow.WGSM_VERSION + @" - Discord Alert"",
                         ""icon_url"": """ + avatarUrl + @"""
                     },
-                    ""timestamp"": """ + DateTime.UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss.mssZ", CultureInfo.InvariantCulture) + @""",
+                    ""timestamp"": """ + DateTime.UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture) + @""",
                     ""thumbnail"": {
                         ""url"": """ + GetThumbnail(serverstatus) + @"""
                     }
                 }]
             }";
-            string logsDir = ServerPath.GetLogs();
-            File.WriteAllText(Path.Combine(logsDir, "debugWebhook_Content.log"), json);
-
-            var content = new StringContent(json, Encoding.UTF8, "application/json");
-            File.WriteAllText(Path.Combine(logsDir, "debugWebhook_ContentAfterConversion.log"), content.ReadAsStringAsync().Result);
-
-            try
-            {
-                var response = await _httpClient.PostAsync(_webhookUrl, content);
-                if (response.Content != null)
-                {
-                    File.WriteAllText(Path.Combine(logsDir, "debugWebhook.log"), response.Content.ReadAsStringAsync().Result);
-                    return true;
-                }
-            }
-            catch
-            {
-                System.Diagnostics.Debug.WriteLine($"Fail to send webhook ({_webhookUrl})");
-            }
-
-            return false;
+            return await Post(json);
         }
 
         public async Task<bool> SendPlain(string customMessage)
@@ -118,26 +98,43 @@ namespace WindowsGSM.Functions
                 ""content"": """ + HttpUtility.JavaScriptStringEncode(customMessage) + @"""
             }";
 
-            File.WriteAllText("debugWebhook_Content.log", json);
+            return await Post(json);
+        }
 
-            var content = new StringContent(json, Encoding.UTF8, "application/json");
-            File.WriteAllText("debugWebhook_ContentAfterConversion.log", content.ReadAsStringAsync().Result);
-
+        private async Task<bool> Post(string json)
+        {
+            WriteDebugLog("debugWebhook_Content.log", json);
             try
             {
-                var response = await _httpClient.PostAsync(_webhookUrl, content);
-                if (response.Content != null)
+                using (var content = new StringContent(json, Encoding.UTF8, "application/json"))
+                using (var response = await _httpClient.PostAsync(_webhookUrl, content))
                 {
-                    File.WriteAllText("debugWebhook.log", response.Content.ReadAsStringAsync().Result);
-                    return true;
+                    WriteDebugLog("debugWebhook.log", $"{(int)response.StatusCode} {await response.Content.ReadAsStringAsync()}");
+                    return response.IsSuccessStatusCode;
                 }
             }
-            catch
+            catch (Exception e)
             {
-                System.Diagnostics.Debug.WriteLine($"Fail to send webhook ({_webhookUrl})");
+                // Never the address, whoever has it can post in the channel
+                WriteDebugLog("debugWebhook.log", e.GetType().Name);
+                return false;
             }
+        }
 
-            return false;
+        private static void WriteDebugLog(string name, string text)
+        {
+            try
+            {
+                Directory.CreateDirectory(ServerPath.GetLogs());
+                File.WriteAllText(ServerPath.GetLogs(name), text);
+            }
+            catch (IOException)
+            {
+                // Two alerts at the same time
+            }
+            catch (UnauthorizedAccessException)
+            {
+            }
         }
 
         private static string GetColor(string serverStatus)

@@ -1,6 +1,7 @@
 // Made by PapaGordon
 using NetFwTypeLib;
 using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 
 namespace WindowsGSM
@@ -109,14 +110,20 @@ namespace WindowsGSM
                 {
                     INetFwMgr netFwMgr = (INetFwMgr)Activator.CreateInstance(Type.GetTypeFromProgID("HNetCfg.FwMgr"));
 
-                    foreach (INetFwAuthorizedApplication app in netFwMgr.LocalPolicy.CurrentProfile.AuthorizedApplications)
+                    var applications = netFwMgr.LocalPolicy.CurrentProfile.AuthorizedApplications;
+
+                    // With the backslash, so "servers\1" does not also match "servers\10"
+                    string folder = Path.TrimEnd('\\') + "\\";
+                    var found = new List<string>();
+                    foreach (INetFwAuthorizedApplication app in applications)
                     {
-                        string filename = app.ProcessImageFileName.ToLower();
-                        if (filename.Contains(Path.ToLower()))
+                        if (app.ProcessImageFileName.StartsWith(folder, StringComparison.OrdinalIgnoreCase))
                         {
-                            netFwMgr.LocalPolicy.CurrentProfile.AuthorizedApplications.Remove(app.ProcessImageFileName);
+                            found.Add(app.ProcessImageFileName);
                         }
                     }
+
+                    found.ForEach(file => applications.Remove(file));
                 }
                 catch
                 {

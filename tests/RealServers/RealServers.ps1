@@ -101,6 +101,54 @@ function Click([string]$Id) {
     $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
 }
 
+# Message boxes belong to Windows, so they are answered by their button number: 1 OK, 2 Cancel, 6 Yes, 7 No
+Add-Type @'
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using System.Text;
+public static class Boxes
+{
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string type, string title);
+    [DllImport("user32.dll")] static extern int GetWindowThreadProcessId(IntPtr window, out int process);
+    [DllImport("user32.dll")] static extern IntPtr GetDlgItem(IntPtr window, int id);
+    [DllImport("user32.dll")] static extern bool PostMessage(IntPtr window, int message, IntPtr w, IntPtr l);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr window, StringBuilder text, int length);
+    public static void Close(IntPtr window) { PostMessage(window, 0x10, IntPtr.Zero, IntPtr.Zero); }
+    public static string Answer(int process, int button)
+    {
+        for (IntPtr box = IntPtr.Zero; (box = FindWindowEx(IntPtr.Zero, box, "#32770", null)) != IntPtr.Zero;)
+        {
+            int owner; GetWindowThreadProcessId(box, out owner);
+            if (owner != process || GetDlgItem(box, button) == IntPtr.Zero) continue;
+            var title = new StringBuilder(200); GetWindowText(box, title, 200);
+            PostMessage(box, 0x111, (IntPtr)button, GetDlgItem(box, button));
+            return title.Length > 0 ? title.ToString() : "(no title)";
+        }
+        return null;
+    }
+}
+'@
+
+function Answer([int]$Button) {
+    $title = Wait-Until { [Boxes]::Answer($script:Wgsm.Id, $Button) } 15
+    if (-not $title) { Shot "no-question-$Button"; throw 'WindowsGSM did not ask.' }
+    Write-Host "Answered '$title' with $Button"
+}
+
+function Click-Menu([string]$Menu, [string]$Item) {
+    function By-Name($In, [string]$Name) {
+        $type = New-Object System.Windows.Automation.PropertyCondition $UIA::ControlTypeProperty, ([System.Windows.Automation.ControlType]::MenuItem)
+        foreach ($m in $In.FindAll($Scope::Descendants, $type)) { if ($m.Current.Name -eq $Name) { return $m } }
+    }
+    $top = Wait-Until { By-Name $script:Window $Menu } 10
+    if (-not $top) { throw "The menu $Menu is missing." }
+    $top.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+    $entry = Wait-Until { By-Name $top $Item } 10
+    if (-not $entry) { Shot "menu-$Menu"; throw "$Item is missing in $Menu." }
+    $entry.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+}
+
 function Select-Server([string]$Name) {
     $row = Wait-Until {
         $grid = Find 'ServerGrid'
@@ -335,18 +383,43 @@ switch ($Game) {
             $text = (Wgsm-Log).Substring($from); Write-Host $text
             Report ($done -and $text -match 'did not close within 20 seconds' -and $process.HasExited -and $seconds -ge 20 -and $seconds -le 30) "A server that hangs is ended after the limit, and the log says so (after ${seconds}s)"
         }
+        Step 'Backup and restore' {
+            $marker = "$($java.Files)\world\marker.txt"; $extra = "$($java.Files)\world\extra.txt"
+            Set-Content $marker 'before'; $level = (Get-FileHash "$($java.Files)\world\level.dat").Hash
+            Select-Server $java.Name; $from = (Wgsm-Log).Length
+            Click 'button_Backup'; Answer 6
+            $done = Wait-Log 1 'Server: (Backed up|Fail)' $from 300
+            $file = Get-ChildItem "$Work\backups\1" -Filter '*.zip'
+            Report ($done -and (Wgsm-Log).Substring($from) -match 'Server: Backed up' -and @($file).Count -eq 1) "Backup is written: $($file.Name), $([int]($file.Length / 1MB)) MB"
+
+            # One changed, one new and one damaged file
+            Set-Content $marker 'after'; Set-Content $extra 'new'; Set-Content "$($java.Files)\world\level.dat" 'broken'
+            $from = (Wgsm-Log).Length
+            Click-Menu 'Actions' 'Restore backup'; Start-Sleep 2; Shot 'restore'; Click 'button_RestoreBackup'
+            $done = Wait-Log 1 'Server: (Restored|Fail)' $from 300
+            Report ($done -and (Get-Content $marker) -eq 'before' -and -not (Test-Path $extra) -and (Get-FileHash "$($java.Files)\world\level.dat").Hash -eq $level) 'Restore brings the world back as it was'
+            Write-Host (Wgsm-Log).Substring($from)
+            Report (-not (Get-ChildItem "$Work\servers\1" -Recurse -Filter '*before-restore*')) 'Restore leaves nothing behind'
+            Start-Sleep 1; Start-Server $java; Stop-Server $java 'stop after a restore'
+        }
         Step 'Closing WindowsGSM' {
             Start-Server $neo
             $process = Server-Process 2; $since = Get-Date
-            $script:Wgsm.Refresh()
-            $script:Wgsm.CloseMainWindow() | Out-Null
-            $ok = Wait-Until { $UIA::RootElement.FindFirst($Scope::Descendants, (New-Object System.Windows.Automation.AndCondition (New-Object System.Windows.Automation.PropertyCondition $UIA::ProcessIdProperty, $script:Wgsm.Id), (New-Object System.Windows.Automation.PropertyCondition $UIA::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button), (New-Object System.Windows.Automation.PropertyCondition $UIA::AutomationIdProperty, '1'))) } 15
-            if (-not $ok) { Shot 'close-question'; throw 'WindowsGSM did not ask.' }
-            $ok.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+            [Boxes]::Close([IntPtr]$script:Window.Current.NativeWindowHandle)
+            Answer 1
             $closed = $script:Wgsm.WaitForExit(200000)
             Report ($closed -and -not (Get-Process -Id $process.ProcessId -ErrorAction SilentlyContinue) -and (& $neo.Saved $since)) 'Closing WindowsGSM saves and stops the server first'
         }
         Step 'Light theme' { Set-ItemProperty 'HKCU:\SOFTWARE\WindowsGSM' DarkTheme 'False'; Start-Wgsm; Select-Server $java.Name; Shot 'main-light' }
+        Step 'Delete a server' {
+            $from = (Wgsm-Log).Length
+            Click-Menu 'Servers' 'Delete server'; Answer 7; Start-Sleep 2
+            Report (Test-Path "$Work\servers\1\configs\WindowsGSM.cfg") 'No in the question keeps the server'
+            Click-Menu 'Servers' 'Delete server'; Answer 6
+            $done = Wait-Log 1 'Server: (Deleted|Fail)' $from 120
+            Report ($done -and -not (Test-Path "$Work\servers\1") -and (Test-Path "$($neo.Files)\world\level.dat") -and @(Get-ChildItem "$Work\backups\1" -Filter '*.zip').Count -eq 1) 'Deleting removes only this server, its backups stay'
+            Report (-not (Row-Has $java.Name 'Stopped')) 'The deleted server is gone from the list'
+        }
     }
 
     'Zomboid' {

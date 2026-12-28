@@ -52,15 +52,13 @@ namespace WindowsGSM.Functions
 
         public static async Task<string> SendCommandAsync(string ip, int port, string password, string command)
         {
-            var connection = new RCON(GetEndpoint(ip, port), password);
-
             try
             {
-                await connection.ConnectAsync();
-
-                var response = await connection.SendCommandAsync(command, TimeSpan.FromSeconds(10));
-                connection.Dispose();
-                return response;
+                using (var connection = new RCON(GetEndpoint(ip, port), password))
+                {
+                    await connection.ConnectAsync();
+                    return await connection.SendCommandAsync(command, TimeSpan.FromSeconds(10));
+                }
             }
             catch (Exception e)
             {
