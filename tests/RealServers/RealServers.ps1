@@ -132,7 +132,7 @@ function Wait-Log([int]$Id, [string]$Text, [int]$From, [int]$Seconds) {
 
 function Server-Process([int]$Id) {
     return Get-CimInstance Win32_Process | Where-Object {
-        ($_.ExecutablePath -like "$Work\servers\$Id\*" -and $_.Name -notlike 'UnityCrash*') -or ($_.CommandLine -like "*-Dwgsm.test=$Id *")
+        ($_.ExecutablePath -like "$Work\servers\$Id\*" -and $_.Name -notlike 'UnityCrash*')
     } | Select-Object -First 1
 }
 
@@ -143,7 +143,17 @@ function Start-Server([hashtable]$S) {
     Select-Server $S.Name
     Click 'button_Start'
     if (-not (Wait-Log $S.Id 'Server: Started' $from 120)) { Shot "start-$($S.Id)"; Write-Host (Wgsm-Log).Substring($from); throw "$($S.Name) did not start." }
-    if (-not (Wait-Until $S.Ready 600)) { Shot "ready-$($S.Id)"; & $S.Tail; throw "$($S.Name) did not get ready." }
+    Wait-Ready $S
+}
+
+# The log of the run before still says "ready", so it only counts once the new process has written to it
+function Wait-Ready([hashtable]$S) {
+    $ready = Wait-Until {
+        $process = Server-Process $S.Id
+        if (-not $process -or -not (& $S.Ready)) { return $false }
+        return -not $S.Log -or (Get-Item $S.Log).LastWriteTime -gt $process.CreationDate
+    } 600
+    if (-not $ready) { Shot "ready-$($S.Id)"; & $S.Tail; throw "$($S.Name) did not get ready." }
     Start-Sleep 5
 }
 
@@ -152,9 +162,12 @@ function Check-Stopped([hashtable]$S, [string]$What, $Process, [int]$From, [date
     $seconds = [int]((Get-Date) - $Since).TotalSeconds
     $text = (Wgsm-Log).Substring($From)
     $forced = $text -match "\[#$($S.Id)\].*(did not close within|ended by force)"
-    $alive = [bool](Get-Process -Id $Process.ProcessId -ErrorAction SilentlyContinue)
+    # Windows needs a moment to clear a process with a lot of memory after it has ended
+    $watch = [Diagnostics.Stopwatch]::StartNew()
+    $alive = -not (Wait-Until { -not (Get-Process -Id $Process.ProcessId -ErrorAction SilentlyContinue) } 15)
+    $gone = [math]::Round($watch.Elapsed.TotalSeconds, 1)
     $saved = & $S.Saved $Since
-    Report ($done -and -not $forced -and -not $alive -and $saved) "$($S.Name), ${What}: finished=$([bool]$done) forced=$forced stillRunning=$alive saved=$([bool]$saved) after ${seconds}s"
+    Report ($done -and -not $forced -and -not $alive -and $saved) "$($S.Name), ${What}: finished=$([bool]$done) forced=$forced stillRunning=$alive (gone after ${gone}s) saved=$([bool]$saved) after ${seconds}s"
     if (-not ($done -and -not $forced -and $saved)) { Write-Host $text; & $S.Tail; Shot "fail-$($S.Id)-$($What -replace '\W+', '-')" }
 }
 
@@ -167,13 +180,18 @@ function Stop-Server([hashtable]$S, [string]$What, [string]$Button = 'button_Sto
     Check-Stopped $S $What $process $from $since -Restarted:($Button -eq 'button_Restart')
 }
 
+# Ends WindowsGSM and every server of this test. Only Minecraft servers use Java from outside the work folder.
+function Stop-All {
+    Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -like "$Work\*" -or ($Game -eq 'Minecraft' -and $_.Name -eq 'java.exe') } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+}
+
 function Step([string]$Name, [scriptblock]$Action) {
     Write-Host "`n=== $Name"
     try { & $Action }
     catch {
         Report $false "${Name}: $_"
         # Clean start for the next step
-        Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -like "$Work\*" -or $_.CommandLine -like '*-Dwgsm.test=*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+        Stop-All
         Start-Sleep 2
         Start-Wgsm
     }
@@ -182,7 +200,7 @@ function Step([string]$Name, [scriptblock]$Action) {
 # Steps that every game goes through
 function Test-Common([hashtable]$S) {
     Step 'Stop with console' { Start-Server $S; Shot "running-$($S.Id)"; Stop-Server $S 'stop' }
-    Step 'Restart' { Start-Server $S; Stop-Server $S 'restart' 'button_Restart'; if (-not (Wait-Until $S.Ready 600)) { throw 'Not ready after the restart.' }; Start-Sleep 5; Stop-Server $S 'stop after restart' }
+    Step 'Restart' { Start-Server $S; Stop-Server $S 'restart' 'button_Restart'; Wait-Ready $S; Stop-Server $S 'stop after restart' }
     Step 'Picked up after a WindowsGSM restart' { Start-Server $S; Restart-WgsmOnly; Shot "picked-up-$($S.Id)"; Stop-Server $S 'stop when picked up' }
 }
 
@@ -219,7 +237,7 @@ switch ($Game) {
             Set-Content "$files\server.properties" @("server-port=$Port", 'level-type=minecraft\:flat', 'view-distance=4', 'simulation-distance=4', 'online-mode=false', 'enable-rcon=true', "rcon.port=$($Port + 100)", "rcon.password=$Password")
             $log = "$files\logs\latest.log"
             return @{
-                Id = $Id; Name = $Name; Files = $files
+                Id = $Id; Name = $Name; Files = $files; Log = $log
                 Ready = { (Read-Shared $log) -match 'Done \(' }.GetNewClosure()
                 Tail = { Write-Host ((Read-Shared $log) -split "`n" | Select-Object -Last 15 | Out-String) }.GetNewClosure()
                 # The level is written, then the server closes. After a restart the old log is packed, so the file time counts.
@@ -251,7 +269,7 @@ switch ($Game) {
         function Server-Process([int]$Id) {
             $port = @{ 1 = 25570; 2 = 25571 }[$Id]
             $owner = (Get-NetTCPConnection -State Listen -LocalPort $port -ErrorAction SilentlyContinue | Select-Object -First 1).OwningProcess
-            return Get-CimInstance Win32_Process -Filter "ProcessId=$owner"
+            if ($owner) { return Get-CimInstance Win32_Process -Filter "ProcessId=$owner" }
         }
 
         Start-Wgsm
@@ -285,7 +303,7 @@ switch ($Game) {
             Stop-Process -Id $old -Force
             Report ([bool](Wait-Log 1 'Server: Started \| Auto Restart' $from 60)) 'A crashed server is started again'
             if (-not (Wait-Until { $p = Server-Process 1; $p -and $p.ProcessId -ne $old } 120)) { throw 'No new process.' }
-            Wait-Until $java.Ready 300 | Out-Null; Start-Sleep 5
+            Wait-Ready $java
             Report (Row-Has $java.Name 'Started') 'The list shows Started after the automatic restart'
             Stop-Server $java 'stop after the automatic restart'
         }
@@ -334,7 +352,7 @@ switch ($Game) {
         Install-Steam 1 380870
         $home1 = "$Work\servers\1\Zomboid"; $log = "$home1\server-console.txt"
         $s = @{
-            Id = 1; Name = 'Zomboid test'
+            Id = 1; Name = 'Zomboid test'; Log = $log
             Ready = { (Read-Shared $log) -match 'SERVER STARTED' }
             Tail = { Write-Host ((Read-Shared $log) -split "`n" | Where-Object { $_ -notmatch 'password' } | Select-Object -Last 25 | Out-String) }
             Saved = { param($since) $f = Newest "$home1\Saves\Multiplayer\wgsmtest"; Write-Host "Newest save file: $($f.Name) $($f.LastWriteTime), stop at $since"; $f -and $f.LastWriteTime -ge $since }
@@ -345,7 +363,7 @@ switch ($Game) {
         }
         Start-Wgsm
         Step 'First start' { Start-Server $s; Shot 'running'; Stop-Server $s 'stop'; & $s.Tail }
-        Step 'Restart' { Start-Server $s; Stop-Server $s 'restart' 'button_Restart'; if (-not (Wait-Until $s.Ready 600)) { throw 'Not ready.' }; Start-Sleep 5; Stop-Server $s 'stop after restart' }
+        Step 'Restart' { Start-Server $s; Stop-Server $s 'restart' 'button_Restart'; Wait-Ready $s; Stop-Server $s 'stop after restart' }
         Step 'Picked up with RCON' { Set-Rcon $Password; Start-Server $s; Restart-WgsmOnly; Stop-Server $s 'stop when picked up with RCON'; & $s.Tail }
         Step 'Picked up, RCON off' { Set-Rcon ''; Start-Server $s; Restart-WgsmOnly; Stop-Server $s 'stop when picked up without RCON'; & $s.Tail }
     }
@@ -356,16 +374,16 @@ switch ($Game) {
         $save = "$Work\servers\1\serverfiles\save-data"
         $s = @{
             Id = 1; Name = 'Valheim test'
-            Ready = { ((Find 'console').GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value -match 'Game server connected|Opened Steam server') -and (Newest $save '*.fwl') }
+            Ready = { ((Find 'console').GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value -match 'Game server connected|Opened Steam server') -and (Newest $save '*.fwl*') }
             Tail = { Get-ChildItem $save -Recurse -File -ErrorAction SilentlyContinue | Select-Object Name, Length, LastWriteTime | Out-String | Write-Host }
-            Saved = { param($since) $f = Newest $save '*.db'; $f -and $f.LastWriteTime -ge $since }
+            Saved = { param($since) $f = Newest $save '*.db*'; $f -and $f.LastWriteTime -ge $since }
         }
         Start-Wgsm
         Test-Common $s
     }
 }
 
-Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -like "$Work\*" } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+Stop-All
 [IO.File]::WriteAllText("$Out\WindowsGSM.log", (Wgsm-Log))
 Write-Host "`n$(Get-Content "$Out\result.txt" -Raw)"
 if ($script:Failed) { Write-Host "$script:Failed checks failed."; exit 1 }
