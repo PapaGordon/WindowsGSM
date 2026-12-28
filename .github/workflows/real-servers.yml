@@ -23,7 +23,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        game: [Minecraft, Zomboid, Valheim]
+        game: [Minecraft, Zomboid, Valheim, GMod]
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: actions/setup-dotnet@v6.0.0

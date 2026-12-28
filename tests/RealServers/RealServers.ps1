@@ -3,7 +3,7 @@
 # Meant for a throwaway Windows machine, see .github/workflows/real-servers.yml
 param(
     [Parameter(Mandatory)][string]$Exe,
-    [Parameter(Mandatory)][ValidateSet('Minecraft', 'Zomboid', 'Valheim')][string]$Game,
+    [Parameter(Mandatory)][ValidateSet('Minecraft', 'Zomboid', 'Valheim', 'GMod')][string]$Game,
     [string]$Work = 'C:\wgsm-test',
     [string]$Out = "$PWD\result"
 )
@@ -487,6 +487,20 @@ switch ($Game) {
             Ready = { ((Find 'console').GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value -match 'Game server connected|Opened Steam server') -and (Newest $save '*.fwl*') }
             Tail = { Get-ChildItem $save -Recurse -File -ErrorAction SilentlyContinue | Select-Object Name, Length, LastWriteTime | Out-String | Write-Host }
             Saved = { param($since) $f = Newest $save '*.db*'; $f -and $f.LastWriteTime -ge $since }
+        }
+        Start-Wgsm
+        Test-Common $s
+    }
+
+    # Takes its stop command through the console window, which WindowsGSM hides
+    'GMod' {
+        New-Server 1 'Garry''s Mod Dedicated Server' 'GMod test' 27015 27015 'gm_construct' '-nocrashdialog -tickrate 66 +gamemode sandbox +sv_lan 1'
+        Install-Steam 1 4020
+        $s = @{
+            Id = 1; Name = 'GMod test'
+            Ready = { (Row-Has 'GMod test' 'Started') -and (Row-Has 'GMod test' '0 / 10') }
+            Tail = { Write-Host ((Read-Shared "$Work\servers\1\serverfiles\garrysmod\console.log") -split "`n" | Select-Object -Last 15 | Out-String) }
+            Saved = { $true }
         }
         Start-Wgsm
         Test-Common $s
