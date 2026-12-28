@@ -292,7 +292,10 @@ namespace WindowsGSM
             MahAppSwitch_HardWareAcceleration.IsOn = (key.GetValue(RegistryKeyName.HardWareAcceleration) ?? true).ToString() == "True";
             MahAppSwitch_UIAnimation.IsOn = (key.GetValue(RegistryKeyName.UIAnimation) ?? true).ToString() == "True";
             MahAppSwitch_DarkTheme.IsOn = (key.GetValue(RegistryKeyName.DarkTheme) ?? false).ToString() == "True";
+            // Loading the setting must not rewrite the scheduled task on every start
+            MahAppSwitch_StartOnBoot.Toggled -= StartOnLogin_IsCheckedChanged;
             MahAppSwitch_StartOnBoot.IsOn = (key.GetValue(RegistryKeyName.StartOnBoot) ?? false).ToString() == "True";
+            MahAppSwitch_StartOnBoot.Toggled += StartOnLogin_IsCheckedChanged;
             MahAppSwitch_MinimizeOnStart.IsOn = (key.GetValue(RegistryKeyName.MinimizedOnStart) ?? false).ToString() == "True";
             MahAppSwitch_RestartOnCrash.IsOn = (key.GetValue(RegistryKeyName.RestartOnCrash) ?? false).ToString() == "True";
             MahAppSwitch_DonorConnect.Toggled -= DonorConnect_IsCheckedChanged;
@@ -3488,7 +3491,15 @@ namespace WindowsGSM
                     UseShellExecute = false
                 }
             };
-            schtasks.Start();
+            try
+            {
+                schtasks.Start();
+            }
+            catch (Exception e)
+            {
+                // Antivirus software can block schtasks. WindowsGSM keeps running.
+                Log("System", $"[ERROR] Could not {(enable ? "create" : "remove")} the scheduled task for Start WindowsGSM on Login: {e.Message}");
+            }
         }
         #endregion
 

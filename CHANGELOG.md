@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.25.4.16 - 2026-12-28
+
+- WindowsGSM no longer crashes at start when Microsoft Defender blocks the command behind **Start WindowsGSM on Login** (`schtasks /create ... /sc onlogon`, reported as `Trojan:Win32/Commando.C!ml` since a signature update on 28 December 2026). Before, the scheduled task was rewritten on every start, and with the switch on a blocked command ended WindowsGSM with "Access is denied".
+- The task is now created or removed only when you flip the switch. An existing task stays as it is. If the command is blocked, WindowsGSM keeps running and writes an error to its log.
+
 ## 1.25.4.15 - 2026-12-28
 
 - ATM10 and NeoForge servers save before they stop. **Stop**, **Restart** and the restart crontab now send `save-all flush`, wait up to two minutes for `Saved the game` in `logs/latest.log` and then send `stop`. The process is only ended when the server still runs three minutes after the stop began, and never sooner than one minute after `stop`. Before, it was ended 30 seconds after `stop`, which could cut off a big modded world while it was still saving.
