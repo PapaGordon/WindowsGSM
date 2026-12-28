@@ -63,4 +63,4 @@ The pane shows the log only, DayZ doesn't take commands there. **Console window*
 
 - [Server configuration](https://community.bistudio.com/wiki/DayZ:Server_Configuration)
 - [Server messages](https://community.bistudio.com/wiki/DayZ:Server_Messages)
-- [Installing the server with SteamCMD](https://community.bistudio.com/wiki/DayZ:Hosting_a_Linux_Server)
+- [Hosting a server with SteamCMD (written for Linux)](https://community.bistudio.com/wiki/DayZ:Hosting_a_Linux_Server)

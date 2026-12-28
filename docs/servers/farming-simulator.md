@@ -5,7 +5,7 @@ Pick **Farming Simulator 22 Dedicated Server** or **Farming Simulator 25 Dedicat
 | | FS22 | FS25 |
 | --- | --- | --- |
 | Steam app | `1248130` | `2300320` |
-| Game port | `10823` | `10823` to `10825` (UDP) |
+| Game port | `10823` | `10823` |
 | Port step between servers in WindowsGSM | 1 | 3 |
 
 ## Install
@@ -37,7 +37,7 @@ With **Console inside WindowsGSM** on, the server manager's output appears in Wi
 
 ## Firewall
 
-With **Firewall rules** on, WindowsGSM allows both `dedicatedServer.exe` and the game itself (`x64\FarmingSimulator2022Game.exe` or `x64\FarmingSimulator2025Game.exe`) in the Windows firewall. Router port forwarding is up to you.
+With **Firewall rules** on, WindowsGSM allows both `dedicatedServer.exe` and the game itself (`x64\FarmingSimulator2022Game.exe` or `x64\FarmingSimulator2025Game.exe`) in the Windows firewall. Router port forwarding is up to you. Forward the game port that the web panel shows, for TCP and UDP.
 
 ## More
 

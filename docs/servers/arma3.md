@@ -34,7 +34,7 @@ Add mod folders to the start parameters, for example `-mod=@CBA_A3;@YourMod -ser
 
 ## Ports and firewall
 
-With the default game port Arma uses UDP `2302` (game and voice), `2303` (Steam query), `2304` (Steam master), `2305` (voice) and `2306` (BattlEye). They move together when you change the game port.
+With the default game port Arma uses UDP `2302` (game and voice), `2303` (Steam query), `2304` (Steam master), `2305` (reserved for voice, currently unused) and `2306` (BattlEye). They move together when you change the game port.
 
 With **Firewall rules** on, WindowsGSM allows `arma3server_x64.exe` of this server in the Windows firewall. Router port forwarding is up to you.
 

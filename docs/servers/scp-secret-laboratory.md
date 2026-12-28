@@ -19,7 +19,6 @@ Don't put a port into the start parameters. The server won't start then and tell
 
 ```text
 server_name: MeFriendos | EU | DE/EN | 16+
-server_ip: auto
 max_players: 20
 contact_email: YOUR_CONTACT_EMAIL
 ```
@@ -38,7 +37,7 @@ SCP:SL only needs the game port over UDP. With **Firewall rules** on, WindowsGSM
 
 ## Plugins and verification
 
-Current server builds come with Northwood's LabAPI for server plugins, usually in `%APPDATA%\SCP Secret Laboratory\LabAPI\`. WindowsGSM doesn't install or change it. Server verification by Northwood is something you apply for yourself.
+Current server builds come with Northwood's LabAPI for server plugins. WindowsGSM doesn't install or change it. Server verification by Northwood is something you apply for yourself.
 
 ## More
 

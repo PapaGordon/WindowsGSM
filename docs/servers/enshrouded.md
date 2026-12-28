@@ -10,7 +10,7 @@ Before every start, WindowsGSM writes four values into `serverfiles\enshrouded_s
 | --- | --- | --- |
 | Server Name | | `name`. Must not be empty. |
 | Server IP | | `ip`. Must be an IPv4 address, `0.0.0.0` listens on all interfaces. |
-| Server Query Port | `15637` (UDP) | `queryPort`. Players connect through this port. |
+| Server Query Port | `15637` (UDP) | `queryPort`. This is the port to open in your firewall and on your router. |
 | Server Max Players | `16` | `slotCount`, between 1 and 16 |
 
 **Port** and **Map** have no effect on Enshrouded. Everything else, like game settings, bans or save folders, you change in the JSON file while the server is stopped. The server won't start if the file has an error or one of the four values is invalid.
