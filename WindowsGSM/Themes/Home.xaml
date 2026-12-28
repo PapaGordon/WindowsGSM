@@ -166,6 +166,8 @@
       <Setter Property="BorderBrush" Value="{DynamicResource Home.Splitter}"/>
    </Style>
    <Style x:Key="Home.ListRow" TargetType="DataGridRow" BasedOn="{StaticResource MahApps.Styles.DataGridRow}">
+      <!-- Screen readers and UI tests read the server name, not the class name -->
+      <Setter Property="AutomationProperties.Name" Value="{Binding Name}"/>
       <Setter Property="MinHeight" Value="27"/>
    </Style>
    <Style x:Key="Home.ListCell" TargetType="DataGridCell" BasedOn="{StaticResource MahApps.Styles.DataGridCell}">
