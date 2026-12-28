@@ -54,7 +54,29 @@
       <Setter Property="Margin" Value="0,0,6,0"/>
       <Setter Property="VerticalAlignment" Value="Center"/>
       <Setter Property="Cursor" Value="Hand"/>
-      <Setter Property="mah:ControlsHelper.DisabledVisualElementVisibility" Value="Collapsed"/>
+      <Setter Property="Template">
+         <Setter.Value>
+            <ControlTemplate TargetType="Button">
+               <Grid>
+                  <Border x:Name="back" CornerRadius="3" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                          BorderThickness="{TemplateBinding BorderThickness}" SnapsToDevicePixels="True"/>
+                  <Border x:Name="light" CornerRadius="3" Background="{TemplateBinding Foreground}" Opacity="0"/>
+                  <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="False"/>
+               </Grid>
+               <ControlTemplate.Triggers>
+                  <Trigger Property="IsMouseOver" Value="True">
+                     <Setter TargetName="light" Property="Opacity" Value="0.1"/>
+                  </Trigger>
+                  <Trigger Property="IsPressed" Value="True">
+                     <Setter TargetName="light" Property="Opacity" Value="0.2"/>
+                  </Trigger>
+                  <Trigger Property="IsKeyboardFocused" Value="True">
+                     <Setter TargetName="back" Property="BorderBrush" Value="{DynamicResource Home.Info}"/>
+                  </Trigger>
+               </ControlTemplate.Triggers>
+            </ControlTemplate>
+         </Setter.Value>
+      </Setter>
       <Setter Property="ContentTemplate">
          <Setter.Value>
             <DataTemplate>
@@ -80,7 +102,7 @@
       </Setter>
       <Style.Triggers>
          <Trigger Property="IsEnabled" Value="False">
-            <Setter Property="Opacity" Value="0.55"/>
+            <Setter Property="Opacity" Value="0.45"/>
          </Trigger>
       </Style.Triggers>
    </Style>

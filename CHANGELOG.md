@@ -30,7 +30,7 @@
 - The settings of the selected server are in four groups: **Starting and updating**, **Scheduled restart**, **Discord alerts** and **Advanced**. Each switch in the first group has a line that says what it does.
 - The restart schedule is also shown in words, for example "Every 8 hours", with the crontab line and the next time below it. A schedule without a simple description shows as "Custom schedule".
 - **Priority** is a drop-down list. It was a slider.
-- The console header names the selected server. An empty console says why it is empty: no output yet, the server uses its own window, or the game can't be shown there.
+- The console header names the selected server. An empty console says why it is empty: no output yet, the server uses its own window, the game can't be shown there, or the server was already running when WindowsGSM started, for example after you replaced the EXE. In that last case WindowsGSM can't show the output or send commands until the server is started again through WindowsGSM. **Stop** and **Restart** work as usual.
 - New: **Open log folder** above the WindowsGSM log opens the `logs` folder.
 - On a new installation the window opens at 1280 x 800. It was 1000 x 650, which is still the minimum.
 - The list no longer redraws completely every second. Only values that changed are updated. A list sorted by a column is still sorted again each second.

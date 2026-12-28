@@ -45,12 +45,21 @@ jobs:
         shell: powershell
         run: |
           $failed = @()
-          foreach ($project in Get-ChildItem tests -Recurse -Filter *.csproj) {
+          foreach ($project in Get-ChildItem tests\*\*.csproj) {
             $name = $project.Directory.Name
             if ($name -in 'DayZConsole', 'PluginCompatibility', 'PublishSmokeCheck') { continue }
             Write-Host "::group::$name"
-            dotnet run --project $project.FullName -c Release
-            $code = $LASTEXITCODE
+            if ($name -eq 'SourceConsole') {
+              # A window program that writes its results to a file, see its README
+              dotnet build $project.FullName -c Release
+              $report = "$env:RUNNER_TEMP\source-console.txt"
+              $process = Start-Process "tests\SourceConsole\bin\Release\net8.0-windows8.0\SourceConsoleChecks.exe" "`"$report`"" -WindowStyle Hidden -PassThru -Wait
+              Get-Content $report
+              $code = $process.ExitCode
+            } else {
+              dotnet run --project $project.FullName -c Release
+              $code = $LASTEXITCODE
+            }
             Write-Host '::endgroup::'
             Write-Host "$name ended with code $code"
             if ($code -ne 0) { $failed += $name }

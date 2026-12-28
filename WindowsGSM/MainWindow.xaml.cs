@@ -77,6 +77,7 @@ namespace WindowsGSM
             public Process Process;
             public Process StoppingProcess; // Set while the server saves and closes
             public bool Crashed; // Shown in the list until the server is started again
+            public bool PickedUp; // Was already running when WindowsGSM started, so its console is out of reach
             public IntPtr MainWindow;
             public ServerConsole ServerConsole;
 
@@ -441,6 +442,7 @@ namespace WindowsGSM
                     if (!string.IsNullOrWhiteSpace(pName) && p.ProcessName == pName)
                     {
                         _serverMetadata[int.Parse(server.ID)].Process = p;
+                        _serverMetadata[int.Parse(server.ID)].PickedUp = true;
                         _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Started;
                         SetServerStatus(server, "Started");
 
@@ -2151,6 +2153,7 @@ namespace WindowsGSM
             }
 
             _serverMetadata[int.Parse(server.ID)].Process = p;
+            _serverMetadata[int.Parse(server.ID)].PickedUp = false;
             p.Exited += (sender, e) => OnGameServerExited(server);
 
             var task = RegisterNativeWindow(p, server.ID, server.Name);
@@ -3381,6 +3384,14 @@ namespace WindowsGSM
             if (!empty) { return; }
 
             bool embedded = switch_embedconsole.IsOn;
+            var metadata = GetServerMetadata(row.ID);
+            if (embedded && metadata.PickedUp && metadata.ServerStatus == ServerStatus.Started)
+            {
+                textBlock_ConsoleHintTitle.Text = "This server was already running when WindowsGSM started.";
+                textBlock_ConsoleHintText.Text = "WindowsGSM can't show its output or send it commands until you restart it here. Stop and Restart work as usual.";
+                return;
+            }
+
             textBlock_ConsoleHintTitle.Text = embedded ? "No output from this server yet." : "This server uses its own console window.";
             textBlock_ConsoleHintText.Text = embedded
                 ? "Lines appear here as soon as the server writes something." + (_selectedTakesCommands ? " You can type commands below while it is running." : string.Empty)
