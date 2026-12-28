@@ -212,7 +212,7 @@ namespace WindowsGSM.Functions
                     return;
                 case CrontabType.Restart:
                     await RestartServer();
-                    Window.UpdateCrontabTime(Server.ID, entry.Expression?.GetNextOccurrence(DateTime.Now).ToString("ddd, MM/dd/yyyy HH:mm:ss"));
+                    Window.UpdateCrontabTime(Server.ID, entry.Expression?.GetNextOccurrence(DateTime.Now));
                     runLoop = false; //thread will be killed soon, so stop this crontab instance
                     return;
                 case CrontabType.Exec:

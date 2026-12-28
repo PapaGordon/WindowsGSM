@@ -76,6 +76,7 @@ namespace WindowsGSM
             public ServerStatus ServerStatus = ServerStatus.Stopped;
             public Process Process;
             public Process StoppingProcess; // Set while the server saves and closes
+            public bool Crashed; // Shown in the list until the server is started again
             public IntPtr MainWindow;
             public ServerConsole ServerConsole;
 
@@ -270,6 +271,11 @@ namespace WindowsGSM
             // Add all themes to comboBox_Themes
             ThemeManager.Current.Themes.Select(t => Path.GetExtension(t.Name).Trim('.')).Distinct().OrderBy(x => x).ToList().ForEach(delegate (string name) { comboBox_Themes.Items.Add(name); });
 
+            for (int i = 0; i <= 5; i++)
+            {
+                comboBox_ProcessPriority.Items.Add(Functions.CPU.Priority.GetPriorityByInteger(i));
+            }
+
             // Set up _serverMetadata
             for (int i = 0; i < MAX_SERVER; i++)
             {
@@ -326,6 +332,7 @@ namespace WindowsGSM
             RenderOptions.ProcessRenderMode = MahAppSwitch_HardWareAcceleration.IsOn ? System.Windows.Interop.RenderMode.SoftwareOnly : System.Windows.Interop.RenderMode.Default;
             WindowTransitionsEnabled = MahAppSwitch_UIAnimation.IsOn;
             ThemeManager.Current.ChangeTheme(this, $"{(MahAppSwitch_DarkTheme.IsOn ? "Dark" : "Light")}.{comboBox_Themes.SelectedItem}");
+            ApplyHomeColors(MahAppSwitch_DarkTheme.IsOn);
             //Not required - it is set in windows settings
             //SetStartOnBoot(MahAppSwitch_StartOnBoot.IsChecked ?? false);
             if (MahAppSwitch_DiscordBotAutoStart.IsOn)
@@ -792,14 +799,14 @@ namespace WindowsGSM
                 {
                     case ServerStatus.Started: status = "Started"; break;
                     case ServerStatus.Starting: status = "Starting"; break;
-                    case ServerStatus.Stopped: status = "Stopped"; break;
+                    case ServerStatus.Stopped: status = GetServerMetadata(i).Crashed ? "Crashed" : "Stopped"; break;
                     case ServerStatus.Stopping: status = "Stopping"; break;
                     case ServerStatus.Restarted: status = "Restarted"; break;
                     case ServerStatus.Restarting: status = "Restarting"; break;
                     case ServerStatus.Updated: status = "Updated"; break;
                     case ServerStatus.Updating: status = "Updating"; break;
-                    case ServerStatus.Backuped: status = "Backuped"; break;
-                    case ServerStatus.Backuping: status = "Backuping"; break;
+                    case ServerStatus.Backuped: status = "Backed up"; break;
+                    case ServerStatus.Backuping: status = "Backing up"; break;
                     case ServerStatus.Restored: status = "Restored"; break;
                     case ServerStatus.Restoring: status = "Restoring"; break;
                     case ServerStatus.Deleting: status = "Deleting"; break;
@@ -875,6 +882,7 @@ namespace WindowsGSM
 
             grid_action.Visibility = (ServerGrid.Items.Count != 0) ? Visibility.Visible : Visibility.Hidden;
             label_select.Visibility = grid_action.Visibility == Visibility.Hidden ? Visibility.Visible : Visibility.Hidden;
+            RefreshSummary();
         }
 
         private void SaveServerConfigToServerMetadata(object serverId, ServerConfig serverConfig)
@@ -974,7 +982,7 @@ namespace WindowsGSM
             while (true)
             {
                 await Task.Delay(60 * 1000);
-                ServerGrid.Items.Refresh();
+                RefreshSortedList();
             }
         }
 
@@ -1056,7 +1064,7 @@ namespace WindowsGSM
                             try
                             {
                                 var uptime = DateTime.Now - serverMetadata.Process.StartTime;
-                                server.Uptime = $"{(int)uptime.TotalDays}d {uptime.Hours}h {uptime.Minutes}m {uptime.Seconds}s";
+                                server.Uptime = DisplayText.Uptime(uptime);
                             }
                             catch
                             {
@@ -1068,7 +1076,9 @@ namespace WindowsGSM
                             server.Uptime = string.Empty;
                         }
                     }
-                    ServerGrid.Items.Refresh();
+                    RefreshSortedList();
+                    RefreshSummary();
+                    RefreshConsoleHint();
 
                     Refresh_DashBoard_LiveChart();
 
@@ -1137,6 +1147,32 @@ namespace WindowsGSM
                     Values = new ChartValues<int> { item.Item2 }
                 });
             }
+        }
+
+        // Colors of the main view (Themes/Home.xaml), checked for contrast in both themes
+        private void ApplyHomeColors(bool dark)
+        {
+            void Set(string name, string darkColor, string lightColor)
+            {
+                var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(dark ? darkColor : lightColor));
+                brush.Freeze();
+                Resources["Home." + name] = brush;
+            }
+
+            Set("Muted", "#A0A0A6", "#5F5F66");
+            Set("Faint", "#8E8E94", "#6E6E76");
+            Set("Line", "#3F3F44", "#DCDCE1");
+            Set("Splitter", "#55555A", "#C9C9CF");
+            Set("ButtonFill", "#3A3A3E", "#F6F6F8");
+            Set("ButtonBorder", "#55555A", "#BFBFC6");
+            Set("Danger", "#FF8F8F", "#B3261E");
+            Set("DangerBorder", "#A3393C", "#D98A86");
+            Set("CrashRow", "#4A2224", "#FBE0DE");
+            Set("On", "#4CC778", "#1F9D55");
+            Set("Warn", "#F0A83A", "#C77700");
+            Set("Info", "#4AA8E8", "#1F7FC4");
+            Set("Bad", "#F0504A", "#D0342C");
+            Set("Off", "#6A6A70", "#A0A0A6");
         }
 
         private void ApplyAppName()
@@ -1267,8 +1303,7 @@ namespace WindowsGSM
                     button_ManageAddons.IsEnabled = false;
                 }
 
-                slider_ProcessPriority.Value = Functions.CPU.Priority.GetPriorityInteger(GetServerMetadata(row.ID).CPUPriority);
-                textBox_ProcessPriority.Text = Functions.CPU.Priority.GetPriorityByInteger((int)slider_ProcessPriority.Value);
+                comboBox_ProcessPriority.SelectedIndex = Functions.CPU.Priority.GetPriorityInteger(GetServerMetadata(row.ID).CPUPriority);
 
                 textBox_SetAffinity.Text = Functions.CPU.Affinity.GetAffinityValidatedString(GetServerMetadata(row.ID).CPUAffinity);
                 string affinity = new string(textBox_SetAffinity.Text.Reverse().ToArray());
@@ -1277,18 +1312,20 @@ namespace WindowsGSM
                     _checkBoxes[i].IsChecked = affinity[i] == '1';
                 }
 
-                button_Status.Content = row.Status.ToUpper();
-                button_Status.Background = (GetServerMetadata(row.ID).ServerStatus == ServerStatus.Started) ? System.Windows.Media.Brushes.LimeGreen : System.Windows.Media.Brushes.Orange;
+                textBlock_ServerName.Text = row.Name;
+                textBlock_ServerInfo.Text = $"{DisplayText.Game(row.Game)}, server {row.ID}";
+                textBlock_ConsoleServer.Text = textBlock_ServerInfo.Text;
 
                 var gameServer = GameServer.Data.Class.Get(row.Game, pluginList: PluginsList);
-                if (!GameServer.Data.Class.SupportsConsoleInput(gameServer))
+                _selectedTakesCommands = GameServer.Data.Class.SupportsConsoleInput(gameServer);
+                if (!_selectedTakesCommands)
                 {
                     textbox_servercommand.IsEnabled = false;
                     button_servercommand.IsEnabled = false;
                 }
                 switch_embedconsole.IsEnabled = gameServer.AllowsEmbedConsole;
                 switch_embedconsole.IsOn = gameServer.AllowsEmbedConsole ? GetServerMetadata(row.ID).EmbedConsole : false;
-                Button_AutoScroll.Content = GetServerMetadata(row.ID).AutoScroll ? "✔️ AUTO SCROLL" : "❌ AUTO SCROLL";
+                Button_AutoScroll.Content = GetServerMetadata(row.ID).AutoScroll ? "Auto scroll on" : "Auto scroll off";
 
                 switch_autorestart.IsOn = GetServerMetadata(row.ID).AutoRestart;
                 switch_restartcrontab.IsOn = GetServerMetadata(row.ID).RestartCrontab;
@@ -1303,8 +1340,8 @@ namespace WindowsGSM
                 switch_discordalert.IsOn = GetServerMetadata(row.ID).DiscordAlert;
                 button_discordtest.IsEnabled = switch_discordalert.IsOn;
 
-                textBox_restartcrontab.Text = GetServerMetadata(row.ID).CrontabFormat;
-                textBox_nextcrontab.Text = CrontabSchedule.TryParse(textBox_restartcrontab.Text)?.GetNextOccurrence(DateTime.Now).ToString("ddd, MM/dd/yyyy HH:mm:ss");
+                RefreshSchedule(GetServerMetadata(row.ID).CrontabFormat);
+                RefreshConsoleHint();
 
                 MahAppSwitch_AutoStartAlert.IsOn = GetServerMetadata(row.ID).AutoStartAlert;
                 MahAppSwitch_AutoRestartAlert.IsOn = GetServerMetadata(row.ID).AutoRestartAlert;
@@ -2504,7 +2541,7 @@ namespace WindowsGSM
 
             _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Backuping;
             Log(server.ID, "Action: Backup" + notes);
-            SetServerStatus(server, "Backuping");
+            SetServerStatus(server, "Backing up");
 
             await EndAllRunningProcess(server.ID);
             await Task.Delay(1000);
@@ -2933,7 +2970,7 @@ namespace WindowsGSM
                     bool autoRestart = GetServerMetadata(serverId).AutoRestart;
                     _serverMetadata[int.Parse(server.ID)].ServerStatus = autoRestart ? ServerStatus.Restarting : ServerStatus.Stopped;
                     Log(server.ID, "Server: Crashed");
-                    SetServerStatus(server, autoRestart ? "Restarting" : "Stopped");
+                    SetServerStatus(server, autoRestart ? "Restarting" : "Crashed");
 
                     if (GetServerMetadata(serverId).DiscordAlert && GetServerMetadata(serverId).CrashAlert)
                     {
@@ -2965,6 +3002,7 @@ namespace WindowsGSM
                         if (gameServer == null)
                         {
                             _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Stopped;
+                            SetServerStatus(server, "Crashed");
                             return;
                         }
 
@@ -3169,17 +3207,7 @@ namespace WindowsGSM
                     {
                         server.Maxplayers = players;
 
-                        for (int i = 0; i < ServerGrid.Items.Count; i++)
-                        {
-                            if (server.ID == ((ServerTable)ServerGrid.Items[i]).ID)
-                            {
-                                int selectedIndex = ServerGrid.SelectedIndex;
-                                ServerGrid.Items[i] = server;
-                                ServerGrid.SelectedIndex = selectedIndex;
-                                ServerGrid.Items.Refresh();
-                                break;
-                            }
-                        }
+                        ShowInList(server);
                     }
                 }
                 catch
@@ -3248,10 +3276,11 @@ namespace WindowsGSM
             {
                 server.PID = pid;
             }
-            if (status == "Stopped")
+            if (status == "Stopped" || status == "Crashed")
             {
                 server.PID = string.Empty;
             }
+            _serverMetadata[int.Parse(server.ID)].Crashed = status == "Crashed";
 
             if (server.Status != "Started" && server.Maxplayers.Contains('/'))
             {
@@ -3259,19 +3288,102 @@ namespace WindowsGSM
                 server.Maxplayers = serverConfig.ServerMaxPlayer;
             }
 
+            ShowInList(server);
+            RefreshSummary();
+            DataGrid_RefreshElements();
+        }
+
+        // After the list was reloaded, a running task can still hold the old row of its server
+        private void ShowInList(ServerTable server)
+        {
             for (int i = 0; i < ServerGrid.Items.Count; i++)
             {
                 if (server.ID == ((ServerTable)ServerGrid.Items[i]).ID)
                 {
-                    int selectedIndex = ServerGrid.SelectedIndex;
-                    ServerGrid.Items[i] = server;
-                    ServerGrid.SelectedIndex = selectedIndex;
-                    ServerGrid.Items.Refresh();
+                    if (!ReferenceEquals(server, ServerGrid.Items[i]))
+                    {
+                        int selectedIndex = ServerGrid.SelectedIndex;
+                        ServerGrid.Items[i] = server;
+                        ServerGrid.SelectedIndex = selectedIndex;
+                    }
                     break;
                 }
             }
 
-            DataGrid_RefreshElements();
+            RefreshSortedList();
+        }
+
+        // The rows update themselves. Only a list sorted by a column has to be sorted again.
+        private void RefreshSortedList()
+        {
+            if (ServerGrid.Items.SortDescriptions.Count > 0)
+            {
+                ServerGrid.Items.Refresh();
+            }
+        }
+
+        private void RefreshSummary()
+        {
+            var servers = ServerGrid.Items.Cast<ServerTable>().ToList();
+            int players = GetActivePlayers();
+
+            textBlock_Summary.Text = $"{servers.Count(s => s.Status == "Started")} of {servers.Count} servers running, {players} {(players == 1 ? "player" : "players")} online";
+
+            var crashed = servers.Where(s => s.Status == "Crashed").ToList();
+            button_CrashAlert.Content = $"{crashed.Count} {(crashed.Count == 1 ? "server" : "servers")} crashed: {string.Join(", ", crashed.Select(s => s.Name))}";
+            button_CrashAlert.ToolTip = button_CrashAlert.Content + Environment.NewLine + textBlock_Summary.Text;
+            button_CrashAlert.Visibility = crashed.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            textBlock_Summary.Visibility = crashed.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
+        }
+
+        private void Button_CrashAlert_Click(object sender, RoutedEventArgs e)
+        {
+            var server = ServerGrid.Items.Cast<ServerTable>().FirstOrDefault(s => s.Status == "Crashed");
+            if (server == null) { return; }
+
+            ServerGrid.SelectedItem = server;
+            ServerGrid.ScrollIntoView(server);
+        }
+
+        private bool _selectedTakesCommands;
+
+        // Says why the console is empty
+        private void RefreshConsoleHint()
+        {
+            var row = (ServerTable)ServerGrid.SelectedItem;
+            bool empty = row != null && console.Text.Length == 0;
+            panel_ConsoleHint.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
+            if (!empty) { return; }
+
+            bool embedded = switch_embedconsole.IsOn;
+            textBlock_ConsoleHintTitle.Text = embedded ? "No output from this server yet." : "This server uses its own console window.";
+            textBlock_ConsoleHintText.Text = embedded
+                ? "Lines appear here as soon as the server writes something." + (_selectedTakesCommands ? " You can type commands below while it is running." : string.Empty)
+                : switch_embedconsole.IsEnabled
+                    ? "To see its output here, turn on \"Console inside WindowsGSM\". It applies the next time the server starts."
+                    : "WindowsGSM can't show the output of this game here.";
+        }
+
+        private void RefreshSchedule(string crontab, DateTime? next = null)
+        {
+            string nextRun = next?.ToString(DisplayText.NextRunFormat, CultureInfo.GetCultureInfo("en-US")) ?? DisplayText.NextRun(crontab, DateTime.Now);
+
+            textBlock_crontabwords.Text = DisplayText.Schedule(crontab);
+            textBox_restartcrontab.Text = crontab ?? string.Empty;
+            textBox_nextcrontab.Text = nextRun == string.Empty ? string.Empty : $", {(switch_restartcrontab.IsOn ? "next" : "next would be")} {nextRun}";
+        }
+
+        // The settings take the space they need, the log below keeps at least a few lines
+        private void Grid_Settings_SizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            scrollViewer_settings.MaxHeight = Math.Max(120, grid_settings.ActualHeight - 80);
+        }
+
+        private void Button_OpenLogs_Click(object sender, RoutedEventArgs e)
+        {
+            string path = ServerPath.GetLogs();
+            Directory.CreateDirectory(path);
+            Process.Start("explorer", path);
         }
 
         public void Log(string serverId, string logText, bool debug = false)
@@ -3470,6 +3582,7 @@ namespace WindowsGSM
             }
 
             ThemeManager.Current.ChangeTheme(this, $"{(MahAppSwitch_DarkTheme.IsOn ? "Dark" : "Light")}.{comboBox_Themes.SelectedItem ?? DEFAULT_THEME}");
+            ApplyHomeColors(MahAppSwitch_DarkTheme.IsOn);
         }
 
         private void StartOnLogin_IsCheckedChanged(object sender, EventArgs e)
@@ -3534,6 +3647,7 @@ namespace WindowsGSM
 
             //Set theme
             ThemeManager.Current.ChangeTheme(this, $"{(MahAppSwitch_DarkTheme.IsOn ? "Dark" : "Light")}.{comboBox_Themes.SelectedItem}");
+            ApplyHomeColors(MahAppSwitch_DarkTheme.IsOn);
         }
         #endregion
 
@@ -3804,18 +3918,20 @@ namespace WindowsGSM
         }
 
         #region Left Buttom Grid
-        private void Slider_ProcessPriority_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+        private void ComboBox_ProcessPriority_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             var server = (ServerTable)ServerGrid.SelectedItem;
             if (server == null) { return; }
 
-            _serverMetadata[int.Parse(server.ID)].CPUPriority = ((int)slider_ProcessPriority.Value).ToString();
+            int priority = comboBox_ProcessPriority.SelectedIndex;
+            if (priority < 0 || priority == Functions.CPU.Priority.GetPriorityInteger(GetServerMetadata(server.ID).CPUPriority)) { return; }
+
+            _serverMetadata[int.Parse(server.ID)].CPUPriority = priority.ToString();
             ServerConfig.SetSetting(server.ID, ServerConfig.SettingName.CPUPriority, GetServerMetadata(server.ID).CPUPriority);
-            textBox_ProcessPriority.Text = Functions.CPU.Priority.GetPriorityByInteger((int)slider_ProcessPriority.Value);
 
             if (GetServerMetadata(server.ID).Process != null && !GetServerMetadata(server.ID).Process.HasExited)
             {
-                _serverMetadata[int.Parse(server.ID)].Process = Functions.CPU.Priority.SetProcessWithPriority(GetServerMetadata(server.ID).Process, (int)slider_ProcessPriority.Value);
+                _serverMetadata[int.Parse(server.ID)].Process = Functions.CPU.Priority.SetProcessWithPriority(GetServerMetadata(server.ID).Process, priority);
             }
         }
 
@@ -3892,6 +4008,7 @@ namespace WindowsGSM
             if (server == null) { return; }
             _serverMetadata[int.Parse(server.ID)].RestartCrontab = switch_restartcrontab.IsOn;
             ServerConfig.SetSetting(server.ID, ServerConfig.SettingName.RestartCrontab, GetServerMetadata(server.ID).RestartCrontab ? "1" : "0");
+            RefreshSchedule(GetServerMetadata(server.ID).CrontabFormat);
         }
 
         private void Button_EmbedConsole_Click(object sender, RoutedEventArgs e)
@@ -4061,8 +4178,7 @@ namespace WindowsGSM
             _serverMetadata[int.Parse(server.ID)].CrontabFormat = crontabFormat;
             ServerConfig.SetSetting(server.ID, ServerConfig.SettingName.CrontabFormat, crontabFormat);
 
-            textBox_restartcrontab.Text = crontabFormat;
-            textBox_nextcrontab.Text = CrontabSchedule.TryParse(crontabFormat)?.GetNextOccurrence(DateTime.Now).ToString("ddd, MM/dd/yyyy HH:mm:ss") ?? string.Empty;
+            RefreshSchedule(crontabFormat);
         }
         #endregion
 
@@ -4579,8 +4695,8 @@ namespace WindowsGSM
             var server = (ServerTable)ServerGrid.SelectedItem;
             if (server == null) { return; }
 
-            Button_AutoScroll.Content = Button_AutoScroll.Content.ToString() == "✔️ AUTO SCROLL" ? "❌ AUTO SCROLL" : "✔️ AUTO SCROLL";
-            _serverMetadata[int.Parse(server.ID)].AutoScroll = Button_AutoScroll.Content.ToString().Contains("✔️");
+            _serverMetadata[int.Parse(server.ID)].AutoScroll = !GetServerMetadata(server.ID).AutoScroll;
+            Button_AutoScroll.Content = GetServerMetadata(server.ID).AutoScroll ? "Auto scroll on" : "Auto scroll off";
             ServerConfig.SetSetting(server.ID, ServerConfig.SettingName.AutoScroll, GetServerMetadata(server.ID).AutoScroll ? "1" : "0");
         }
 
@@ -4588,14 +4704,13 @@ namespace WindowsGSM
          * Updates the Crontab Gui Element for the next time it a restart scedule will trigger. It is not necesarly the one set in the gui if you set up other restart crontabs
          * You can not call this from any onther thread than the main one. Anything accessing GUI components besides Main thread will immediatly kill that thread without exception or trace
          */
-        public void UpdateCrontabTime(string id, string expression)
+        public void UpdateCrontabTime(string id, DateTime? next)
         {
             var currentRow = (ServerTable)ServerGrid.SelectedItem;
-            if (currentRow.ID == id)
+            if (currentRow?.ID == id)
             {
-                textBox_nextcrontab.Text = CrontabSchedule.TryParse(expression)?.GetNextOccurrence(DateTime.Now).ToString("ddd, MM/dd/yyyy HH:mm:ss");
+                RefreshSchedule(GetServerMetadata(id).CrontabFormat, next);
             }
-
         }
     }
 }

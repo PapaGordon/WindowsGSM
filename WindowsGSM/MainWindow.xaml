@@ -8,14 +8,22 @@
         xmlns:lvc="clr-namespace:LiveCharts.Wpf;assembly=LiveCharts.Wpf"
         mc:Ignorable="d"
         Title="WindowsGSM" 
-        Height="650" 
-        Width="1000" 
+        Height="800" 
+        Width="1280" 
         Icon="Images\WindowsGSM-Icon-Border.ico"
         ResizeMode="CanResizeWithGrip"
         MinHeight="650"
         MinWidth="1000"
         Closing="Window_Closing"
         WindowStartupLocation="CenterScreen" Activated="Window_Activated">
+   <mah:MetroWindow.Resources>
+      <ResourceDictionary>
+         <ResourceDictionary.MergedDictionaries>
+            <ResourceDictionary Source="Themes/Home.xaml"/>
+         </ResourceDictionary.MergedDictionaries>
+      </ResourceDictionary>
+   </mah:MetroWindow.Resources>
+
    <mah:MetroWindow.RightWindowCommands>
       <mah:WindowCommands>
          <Button x:Name="button_Website" Content="Website" Click="Button_Website_Click"/>
@@ -668,27 +676,30 @@
                </MenuItem>
             </Menu>
          </Grid>
-         <Grid Height="1" Background="Black" DockPanel.Dock="Top"/>
-         <Grid Height="40" VerticalAlignment="Top" DockPanel.Dock="Top" Margin="0,0,0,0">
-            <Label x:Name="label_select" Content="Select or Install or Import a server" HorizontalAlignment="Left" Margin="11,4,0,2" VerticalAlignment="Center" Height="34"/>
-            <DockPanel x:Name="grid_action">
-               <!--<Button x:Name="button_Crash" Cursor="Hand" Content="CRASH" HorizontalAlignment="Left" Margin="10,5,0,5" Width="112" Height="26" Background="Purple" Foreground="White" Click="Actions_Crash_Click"/>-->
-               <Button x:Name="button_Start" Cursor="Hand" Content="START" HorizontalAlignment="Left" Margin="10,5,0,5" Width="112" Height="26" Click="Actions_Start_Click" Background="LimeGreen" Foreground="White"/>
-               <Button x:Name="button_Stop" Cursor="Hand" Content="STOP" HorizontalAlignment="Left" Margin="5,5,0,5" Width="112" Height="26" Click="Actions_Stop_Click" Background="Orange" Foreground="White"/>
-               <Button x:Name="button_Restart" Cursor="Hand" Content="RESTART" HorizontalAlignment="Left" Margin="5,5,0,5" Width="112" Height="26" Click="Actions_Restart_Click" Background="DeepSkyBlue" Foreground="White"/>
-               <Button x:Name="button_Kill" Cursor="Hand" Content="KILL" HorizontalAlignment="Left" Margin="5,5,0,5" Width="112" Height="26" Click="Actions_Kill_Click" Background="OrangeRed" Foreground="White"/>
-               <Button x:Name="button_Console" Cursor="Hand" Content="TOGGLE CONSOLE" HorizontalAlignment="Left" Margin="5,5,0,5" Width="112" Height="26" Click="Actions_ToggleConsole_Click"/>
-               <Button x:Name="button_Update" Cursor="Hand" Content="UPDATE" HorizontalAlignment="Left" Margin="5,5,0,5" Width="112" Height="26" Click="Actions_Update_Click"/>
-               <Button x:Name="button_Backup" Cursor="Hand" Content="BACKUP" HorizontalAlignment="Left" Margin="5,5,0,5" Width="112" Height="26" Click="Actions_Backup_Click"/>
-               <Button x:Name="button_ManageAddons" Cursor="Hand" Content="MANAGE ADDONS" HorizontalAlignment="Left" Margin="5,5,0,5" Width="112" Height="26" Click="Actions_ManageAddons_Click"/>
+         <Border Height="1" Background="{DynamicResource Home.Line}" DockPanel.Dock="Top"/>
+         <Grid Height="50" DockPanel.Dock="Top">
+            <Label x:Name="label_select" Content="No servers yet. Install or import one in the Servers menu." HorizontalAlignment="Left" Margin="8,0,0,0" VerticalAlignment="Center"/>
+            <DockPanel x:Name="grid_action" Margin="10,0,10,0" LastChildFill="True">
+               <Button x:Name="button_Kill" DockPanel.Dock="Right" Style="{StaticResource Home.KillButton}" Content="Kill process" Click="Actions_Kill_Click"/>
+               <Button x:Name="button_Start" Style="{StaticResource Home.Button}" Tag="{DynamicResource Home.On}" Content="Start" Click="Actions_Start_Click"/>
+               <Button x:Name="button_Stop" Style="{StaticResource Home.Button}" Tag="{DynamicResource Home.Warn}" Content="Stop" Click="Actions_Stop_Click"/>
+               <Button x:Name="button_Restart" Style="{StaticResource Home.Button}" Tag="{DynamicResource Home.Info}" Content="Restart" Click="Actions_Restart_Click"/>
+               <Button x:Name="button_Console" Style="{StaticResource Home.Button}" Margin="12,0,6,0" Content="Console window" Click="Actions_ToggleConsole_Click"/>
+               <Button x:Name="button_Update" Style="{StaticResource Home.Button}" Content="Update" Click="Actions_Update_Click"/>
+               <Button x:Name="button_Backup" Style="{StaticResource Home.Button}" Content="Backup" Click="Actions_Backup_Click"/>
+               <Button x:Name="button_ManageAddons" Style="{StaticResource Home.Button}" Content="Addons" Click="Actions_ManageAddons_Click"/>
+               <Grid Margin="8,0,12,0">
+                  <TextBlock x:Name="textBlock_Summary" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Home.Muted}" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+                  <Button x:Name="button_CrashAlert" Style="{StaticResource Home.CrashAlert}" Visibility="Collapsed" Click="Button_CrashAlert_Click"/>
+               </Grid>
             </DockPanel>
          </Grid>
-         <Grid Height="1" Background="Black" DockPanel.Dock="Top"/>
+         <Border Height="1" Background="{DynamicResource Home.Line}" DockPanel.Dock="Top"/>
          <Grid DockPanel.Dock="Top">
             <Grid.RowDefinitions>
-               <RowDefinition Height="4*"/>
+               <RowDefinition Height="9*" MinHeight="90"/>
                <RowDefinition Height="5"/>
-               <RowDefinition Height="4*" MinHeight="240"/>
+               <RowDefinition Height="10*" MinHeight="260"/>
             </Grid.RowDefinitions>
 
             <DataGrid x:Name="ServerGrid"
@@ -698,105 +709,152 @@
                           HeadersVisibility="Column"
                           GridLinesVisibility="None"
                           DockPanel.Dock="Top"
+                          ColumnHeaderStyle="{StaticResource Home.ListHeader}"
+                          RowStyle="{StaticResource Home.ListRow}"
+                          CellStyle="{StaticResource Home.ListCell}"
                           SelectionChanged="DataGrid_SelectionChanged"
                           IsSynchronizedWithCurrentItem="True"
                           HorizontalScrollBarVisibility="Disabled">
                <DataGrid.Columns>
-                  <DataGridTextColumn Header="ID" IsReadOnly="True" Binding="{Binding Path=ID}" Width="35" MinWidth="35" MaxWidth="35"/>
-                  <DataGridTextColumn Header="PID" IsReadOnly="True" Binding="{Binding Path=PID}" Width="65" MinWidth="55" MaxWidth="95"/>
-                  <DataGridTemplateColumn Header="MOD" IsReadOnly="True" Width="53" MinWidth="53" MaxWidth="53">
+                  <DataGridTextColumn Header="ID" IsReadOnly="True" Binding="{Binding Path=ID}" ElementStyle="{StaticResource Home.CellText}" Width="42"/>
+                  <DataGridTemplateColumn IsReadOnly="True" Width="36" CanUserSort="False">
                      <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate>
-                           <Image Source="{Binding Icon}" Width="18"/>
+                           <Image Source="{Binding Icon}" Width="18" Height="18" ToolTip="{Binding Game}"/>
                         </DataTemplate>
                      </DataGridTemplateColumn.CellTemplate>
                   </DataGridTemplateColumn>
-                  <DataGridTextColumn Header="Status" IsReadOnly="True" Binding="{Binding Path=Status}" Width="80" MinWidth="80" MaxWidth="80"/>
-                  <DataGridTextColumn Header="Server Name" IsReadOnly="True" Binding="{Binding Path=Name}" Width="10*" MinWidth="105"/>
-                  <DataGridTextColumn Header="IP Address" IsReadOnly="True" Binding="{Binding Path=IP}" Width="4*" MinWidth="88"/>
-                  <DataGridTextColumn Header="Port" IsReadOnly="True" Binding="{Binding Path=Port}" Width="4*" MinWidth="52"/>
-                  <DataGridTextColumn Header="Query Port" IsReadOnly="True" Binding="{Binding Path=QueryPort}" Width="4*" MinWidth="93"/>
-                  <DataGridTextColumn Header="Map" IsReadOnly="True" Binding="{Binding Path=Defaultmap}" Width="7*" MinWidth="50"/>
-                  <DataGridTextColumn Header="Players" IsReadOnly="True" Binding="{Binding Path=Maxplayers}" Width="3*" MinWidth="70"/>
-                  <DataGridTextColumn Header="Uptime" IsReadOnly="True" Binding="{Binding Path=Uptime}" Width="4*" MinWidth="80"/>
-                  <!--<DataGridTextColumn Header="RAM Usage" IsReadOnly="True" Binding="{Binding Path=RamUsage}" Width="4*"/>-->
+                  <DataGridTemplateColumn Header="Status" IsReadOnly="True" Width="104" SortMemberPath="Status">
+                     <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                           <StackPanel Orientation="Horizontal" Margin="4,0,0,0">
+                              <Ellipse Style="{StaticResource Home.StatusDot}"/>
+                              <TextBlock Text="{Binding Status}" VerticalAlignment="Center"/>
+                           </StackPanel>
+                        </DataTemplate>
+                     </DataGridTemplateColumn.CellTemplate>
+                  </DataGridTemplateColumn>
+                  <DataGridTextColumn Header="Server name" IsReadOnly="True" Binding="{Binding Path=Name}" ElementStyle="{StaticResource Home.CellText}" Width="10*" MinWidth="120"/>
+                  <DataGridTextColumn Header="IP address" IsReadOnly="True" Binding="{Binding Path=IP}" ElementStyle="{StaticResource Home.CellText}" Width="112"/>
+                  <DataGridTextColumn Header="Port" IsReadOnly="True" Binding="{Binding Path=Port}" ElementStyle="{StaticResource Home.CellText}" Width="58"/>
+                  <DataGridTextColumn Header="Query port" IsReadOnly="True" Binding="{Binding Path=QueryPort}" ElementStyle="{StaticResource Home.CellText}" Width="90"/>
+                  <DataGridTextColumn Header="Map" IsReadOnly="True" Binding="{Binding Path=Defaultmap}" ElementStyle="{StaticResource Home.CellText}" Width="3*" MinWidth="80"/>
+                  <DataGridTextColumn Header="Players" IsReadOnly="True" Binding="{Binding Path=PlayersText, Mode=OneWay}" SortMemberPath="Maxplayers" ElementStyle="{StaticResource Home.CellText}" Width="82"/>
+                  <DataGridTextColumn Header="Uptime" IsReadOnly="True" Binding="{Binding Path=Uptime}" ElementStyle="{StaticResource Home.CellText}" Width="88"/>
+                  <DataGridTextColumn Header="PID" IsReadOnly="True" Binding="{Binding Path=PID}" ElementStyle="{StaticResource Home.CellText}" Width="62"/>
                </DataGrid.Columns>
             </DataGrid>
-            <GridSplitter Grid.Row="1" Height="5" HorizontalAlignment="Stretch">
-               <GridSplitter.Background>
-                  <SolidColorBrush Color="{DynamicResource {x:Static SystemColors.ControlDarkDarkColorKey}}"/>
-               </GridSplitter.Background>
-            </GridSplitter>
+            <GridSplitter Grid.Row="1" Height="5" HorizontalAlignment="Stretch" Background="{DynamicResource Home.Splitter}"/>
             <Grid Grid.Row="2">
                <Grid.ColumnDefinitions>
-                  <ColumnDefinition Width="475" MaxWidth="475"/>
+                  <ColumnDefinition Width="11*" MinWidth="380" MaxWidth="610"/>
                   <ColumnDefinition Width="5"/>
-                  <ColumnDefinition Width="1*"/>
+                  <ColumnDefinition Width="10*" MinWidth="280"/>
                </Grid.ColumnDefinitions>
 
-               <Grid>
-                  <Button x:Name="button_Status" Content="" HorizontalAlignment="Left" Margin="399,10,0,0" Width="50" Height="11" Background="Orange" Foreground="White" VerticalAlignment="Top" IsHitTestVisible="False" />
+               <Grid x:Name="grid_settings" SizeChanged="Grid_Settings_SizeChanged">
+                  <Grid.RowDefinitions>
+                     <RowDefinition Height="Auto"/>
+                     <RowDefinition Height="*"/>
+                  </Grid.RowDefinitions>
+                  <ScrollViewer x:Name="scrollViewer_settings" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                     <StackPanel Margin="14,10,12,2">
+                        <TextBlock x:Name="textBlock_ServerName" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+                        <TextBlock x:Name="textBlock_ServerInfo" Style="{StaticResource Home.Hint}" Margin="0,1,0,6"/>
 
-                  <Label x:Name="label_ProcessPriority" Content="Process Priority" HorizontalAlignment="Left" Margin="5,10,0,0" VerticalAlignment="Top" Height="26"/>
-                  <Slider x:Name="slider_ProcessPriority" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="101,10,0,0" Width="86" Height="25" Style="{StaticResource MahApps.Styles.Slider}" Minimum="0" Maximum="5" IsSnapToTickEnabled="True" TickPlacement="BottomRight" ValueChanged="Slider_ProcessPriority_ValueChanged"/>
-                  <TextBox x:Name="textBox_ProcessPriority" Height="11" Margin="192,10,0,0" TextWrapping="NoWrap" Text="" VerticalAlignment="Top" IsReadOnly="true" HorizontalAlignment="Left" Width="95" FontFamily="Consolas"/>
+                        <TextBlock Text="Starting and updating" Style="{StaticResource Home.GroupTitle}"/>
+                        <Grid>
+                           <Grid.ColumnDefinitions>
+                              <ColumnDefinition Width="*"/>
+                              <ColumnDefinition Width="6"/>
+                              <ColumnDefinition Width="*"/>
+                           </Grid.ColumnDefinitions>
+                           <Grid.RowDefinitions>
+                              <RowDefinition Height="Auto"/>
+                              <RowDefinition Height="Auto"/>
+                              <RowDefinition Height="Auto"/>
+                           </Grid.RowDefinitions>
+                           <mah:ToggleSwitch x:Name="switch_autostart" Style="{StaticResource Home.Switch}" AutomationProperties.Name="Auto start" OnContent="Starts with WindowsGSM" OffContent="Starts with WindowsGSM" Toggled="Button_AutoStart_Click" Grid.Row="0" Grid.Column="0"/>
+                           <mah:ToggleSwitch x:Name="switch_autorestart" Style="{StaticResource Home.Switch}" AutomationProperties.Name="Restart after a crash" OnContent="Brings the server back by itself" OffContent="Brings the server back by itself" Toggled="Button_AutoRestart_Click" Grid.Row="0" Grid.Column="2"/>
+                           <mah:ToggleSwitch x:Name="switch_updateonstart" Style="{StaticResource Home.Switch}" AutomationProperties.Name="Update on start" OnContent="Checks for a game update first" OffContent="Checks for a game update first" Toggled="Button_UpdateOnStart_Click" Grid.Row="1" Grid.Column="0"/>
+                           <mah:ToggleSwitch x:Name="switch_autoupdate" Style="{StaticResource Home.Switch}" AutomationProperties.Name="Auto update" OnContent="Restarts when an update is out" OffContent="Restarts when an update is out" Toggled="Button_AutoUpdate_Click" Grid.Row="1" Grid.Column="2"/>
+                           <mah:ToggleSwitch x:Name="switch_backuponstart" Style="{StaticResource Home.Switch}" AutomationProperties.Name="Backup on start" OnContent="Saves a copy before each start" OffContent="Saves a copy before each start" Toggled="Button_BackupOnStart_Click" Grid.Row="2" Grid.Column="0"/>
+                           <mah:ToggleSwitch x:Name="switch_autofirewall" Style="{StaticResource Home.Switch}" AutomationProperties.Name="Firewall rules" OnContent="Lets the server through the firewall" OffContent="Lets the server through the firewall" Toggled="Button_AutoFirewall_Click" Grid.Row="2" Grid.Column="2" ToolTip="WindowsGSM adds Windows Firewall rules for this server, for its program or its ports. Turning this off removes those rules and adds no new ones. Rules you made yourself stay as they are."/>
+                        </Grid>
 
-                  <Button x:Name="button_SetAffinity" Content="Set Affinity" HorizontalAlignment="Left" Margin="292,10,0,0" VerticalAlignment="Top" Width="85" Height="26" Click="Button_SetAffinity_Click"/>
-                  <TextBox x:Name="textBox_SetAffinity" Height="11" Margin="389,10,0,0" TextWrapping="NoWrap" Text="" VerticalAlignment="Top" IsReadOnly="true" HorizontalAlignment="Left" Width="66" FontFamily="Consolas"/>
-                  <Button x:Name="button_EditConfig" Content="Edit Config" HorizontalAlignment="Left" Margin="382,10,0,0" VerticalAlignment="Top" Width="85" Height="26" Click="Button_EditConfig_Click"/>
+                        <Border Style="{StaticResource Home.Separator}"/>
+                        <TextBlock x:Name="label_restartcrontab" Text="Scheduled restart" Style="{StaticResource Home.GroupTitle}"/>
+                        <DockPanel>
+                           <Button x:Name="button_restartcrontabedit" DockPanel.Dock="Right" Style="{StaticResource Home.SmallButton}" Content="Change" Click="Button_CrontabEdit_Click"/>
+                           <mah:ToggleSwitch x:Name="switch_restartcrontab" Style="{StaticResource Home.Switch}" AutomationProperties.Name="Scheduled restart" OnContentTemplate="{x:Null}" OffContentTemplate="{x:Null}" OnContent="" OffContent="" Toggled="Button_RestartCrontab_Click"/>
+                           <StackPanel VerticalAlignment="Center">
+                              <TextBlock x:Name="textBlock_crontabwords" TextTrimming="CharacterEllipsis"/>
+                              <TextBlock Style="{StaticResource Home.Hint}"><Run x:Name="textBox_restartcrontab"/><Run x:Name="textBox_nextcrontab"/></TextBlock>
+                           </StackPanel>
+                        </DockPanel>
 
-                  <Label x:Name="label_restartcrontab" Content="Restart Crontab" HorizontalAlignment="Left" Margin="5,40,0,0" VerticalAlignment="Top" Height="26"/>
-                  <mah:ToggleSwitch x:Name="switch_restartcrontab" Margin="99,38,0,0" VerticalAlignment="Top" HorizontalAlignment="Left" Toggled="Button_RestartCrontab_Click" Width="44" Height="30"/>
-                  <Button x:Name="button_restartcrontabedit" Cursor="Hand" Content="Edit" HorizontalAlignment="Left" Margin="150,40,0,0" VerticalAlignment="Top" Width="37" Height="26" Click="Button_CrontabEdit_Click"/>
-                  <TextBox x:Name="textBox_restartcrontab" Height="23" Margin="192,40,0,0" TextWrapping="Wrap" Text="" VerticalAlignment="Top" IsReadOnly="true" HorizontalAlignment="Left" Width="95"/>
-                  <TextBox x:Name="textBox_nextcrontab" Height="11" Margin="292,40,0,0" TextWrapping="Wrap" Text="" VerticalAlignment="Top" IsReadOnly="true" HorizontalAlignment="Left" Width="175" FontFamily="Consolas"/>
+                        <Border Style="{StaticResource Home.Separator}"/>
+                        <TextBlock x:Name="label_discordalert" Text="Discord alerts" Style="{StaticResource Home.GroupTitle}"/>
+                        <DockPanel>
+                           <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center">
+                              <Button x:Name="button_discordedit" Style="{StaticResource Home.SmallButton}" Content="Webhook" Click="Button_DiscordEdit_Click"/>
+                              <Button x:Name="button_discordset" Style="{StaticResource Home.SmallButton}" Content="Message" Click="Button_DiscordSetMessage_Click"/>
+                              <Button x:Name="button_discordsettings" Style="{StaticResource Home.SmallButton}" Content="What to report" Click="Button_DiscordAlertSettings_Click"/>
+                              <Button x:Name="button_discordtest" Style="{StaticResource Home.SmallButton}" Content="Send test" Click="Button_DiscordWebhookTest_Click" IsEnabled="False"/>
+                           </WrapPanel>
+                           <mah:ToggleSwitch x:Name="switch_discordalert" Style="{StaticResource Home.Switch}" AutomationProperties.Name="Discord alerts" OnContentTemplate="{x:Null}" OffContentTemplate="{x:Null}" OnContent="On" OffContent="Off" Toggled="Button_DiscordAlert_Click"/>
+                        </DockPanel>
 
-                  <Label Content="Auto Start" HorizontalAlignment="Left" VerticalAlignment="Top" Height="26" Margin="5,127,0,0"/>
-                  <mah:ToggleSwitch x:Name="switch_autostart" OnContent="" OffContent="" Margin="100,125,0,0" VerticalAlignment="Top" HorizontalAlignment="Left" Toggled="Button_AutoStart_Click" Width="44" Height="30"/>
-
-                  <Label x:Name="label_embedconsole" Content="Embed Console" HorizontalAlignment="Left" Margin="5,99,0,0" VerticalAlignment="Top"/>
-                  <mah:ToggleSwitch x:Name="switch_embedconsole" OnContent="" OffContent="" Margin="100,97,0,0" VerticalAlignment="Top" HorizontalAlignment="Left" Toggled="Button_EmbedConsole_Click" Width="44" Height="30"/>
-
-                  <Label Content="Auto Restart" HorizontalAlignment="Left" Margin="177,127,0,0" VerticalAlignment="Top"/>
-                  <mah:ToggleSwitch x:Name="switch_autorestart" OnContent="" OffContent="" Margin="258,125,0,0" VerticalAlignment="Top" HorizontalAlignment="Left" Toggled="Button_AutoRestart_Click" Width="44" Height="30"/>
-
-                  <Label Content="Auto Update" HorizontalAlignment="Left" Margin="338,127,0,0" VerticalAlignment="Top"/>
-                  <mah:ToggleSwitch x:Name="switch_autoupdate" OnContent="" OffContent="" Margin="422,125,0,0" VerticalAlignment="Top" HorizontalAlignment="Left" Toggled="Button_AutoUpdate_Click" Width="44" Height="30"/>
-
-                  <Label Content="Update on Start" HorizontalAlignment="Left" Margin="159,99,0,0" VerticalAlignment="Top"/>
-                  <mah:ToggleSwitch x:Name="switch_updateonstart" OnContent="" OffContent="" Margin="258,97,0,0" VerticalAlignment="Top" HorizontalAlignment="Left" Toggled="Button_UpdateOnStart_Click" Width="44" Height="30"/>
-
-                  <Label Content="Backup on Start" HorizontalAlignment="Left" Margin="323,99,0,0" VerticalAlignment="Top"/>
-                  <mah:ToggleSwitch x:Name="switch_backuponstart" OnContent="" OffContent="" Margin="422,97,0,0" VerticalAlignment="Top" HorizontalAlignment="Left" Toggled="Button_BackupOnStart_Click" Width="44" Height="30"/>
-
-                  <Label Content="Auto Firewall" HorizontalAlignment="Left" Margin="5,155,0,0" VerticalAlignment="Top"/>
-                  <mah:ToggleSwitch x:Name="switch_autofirewall" OnContent="" OffContent="" Margin="100,153,0,0" VerticalAlignment="Top" HorizontalAlignment="Left" Toggled="Button_AutoFirewall_Click" Width="44" Height="30" ToolTip="Manage this server's automatic Windows Firewall application and port rules. Turning this off removes those automatic rules and prevents new automatic allowances. Manual rules remain unchanged."/>
-
-                  <Label x:Name="label_discordalert" Content="Discord Alert" HorizontalAlignment="Left" Margin="5,70,0,0" VerticalAlignment="Top"/>
-                  <mah:ToggleSwitch x:Name="switch_discordalert" Margin="99,68,0,0" VerticalAlignment="Top" HorizontalAlignment="Left" Toggled="Button_DiscordAlert_Click" Width="44" Height="30"/>
-                  <Button x:Name="button_discordedit" Cursor="Hand" Content="Edit" HorizontalAlignment="Left" Margin="150,70,0,0" VerticalAlignment="Top" Width="37" Height="26" Click="Button_DiscordEdit_Click"/>
-                  <Button x:Name="button_discordset" Cursor="Hand" Content="Set Message" HorizontalAlignment="Left" Margin="192,70,0,0" VerticalAlignment="Top" Width="95" Height="26" Click="Button_DiscordSetMessage_Click"/>
-                  <Button x:Name="button_discordtest" Cursor="Hand" Content="Test Alert" HorizontalAlignment="Left" Margin="382,70,0,0" VerticalAlignment="Top" Width="85" Height="26" Click="Button_DiscordWebhookTest_Click" IsEnabled="False"/>
-                  <Button x:Name="button_discordsettings" Content="Settings" HorizontalAlignment="Left" Margin="292,70,0,0" VerticalAlignment="Top" Width="85" Height="26" Click="Button_DiscordAlertSettings_Click"/>
-                  <Label x:Name="label_wgsmlog" Content="Log:" HorizontalAlignment="Left" Margin="24,184,0,0" VerticalAlignment="Top"/>
-                  <Button x:Name="button_clearwgsmlog" Cursor="Hand" Content="CLEAR" Margin="10,0,0,10" Height="18" Click="Button_ClearWGSMLog_Click" HorizontalAlignment="Left" Width="45" VerticalAlignment="Bottom"/>
-                  <TextBox x:Name="textBox_wgsmlog" Margin="10,187,10,10" FontFamily="Consolas" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" IsReadOnly="True"/>
+                        <Border Style="{StaticResource Home.Separator}"/>
+                        <TextBlock Text="Advanced" Style="{StaticResource Home.GroupTitle}"/>
+                        <DockPanel>
+                           <Button x:Name="button_EditConfig" DockPanel.Dock="Right" Style="{StaticResource Home.SmallButton}" Content="Edit config" Click="Button_EditConfig_Click"/>
+                           <WrapPanel VerticalAlignment="Center">
+                              <TextBlock x:Name="label_ProcessPriority" Text="Priority" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                              <ComboBox x:Name="comboBox_ProcessPriority" AutomationProperties.Name="Priority" Width="112" MinHeight="26" Height="26" Padding="6,2" FontSize="12" SelectionChanged="ComboBox_ProcessPriority_SelectionChanged"/>
+                              <Button x:Name="button_SetAffinity" Style="{StaticResource Home.SmallButton}" Content="CPU cores" Click="Button_SetAffinity_Click"/>
+                              <TextBox x:Name="textBox_SetAffinity" Visibility="Collapsed" IsReadOnly="True"/>
+                              <mah:ToggleSwitch x:Name="switch_embedconsole" Style="{StaticResource Home.Switch}" Margin="14,0,0,0" AutomationProperties.Name="Console inside WindowsGSM" OnContentTemplate="{x:Null}" OffContentTemplate="{x:Null}" OnContent="Console inside WindowsGSM" OffContent="Console inside WindowsGSM" ToolTip="Shows the server's output in the console on the right. Applies the next time the server starts." Toggled="Button_EmbedConsole_Click"/>
+                           </WrapPanel>
+                        </DockPanel>
+                     </StackPanel>
+                  </ScrollViewer>
+                  <DockPanel Grid.Row="1" Margin="14,0,12,8">
+                     <Border DockPanel.Dock="Top" Style="{StaticResource Home.Separator}" Margin="0,4,0,4"/>
+                     <DockPanel DockPanel.Dock="Top">
+                        <Button x:Name="button_clearwgsmlog" DockPanel.Dock="Right" Style="{StaticResource Home.LinkButton}" Content="Clear" Click="Button_ClearWGSMLog_Click"/>
+                        <Button x:Name="button_openlogs" DockPanel.Dock="Right" Style="{StaticResource Home.LinkButton}" Content="Open log folder" Click="Button_OpenLogs_Click"/>
+                        <TextBlock x:Name="label_wgsmlog" Text="WindowsGSM log" Style="{StaticResource Home.Hint}" VerticalAlignment="Center"/>
+                     </DockPanel>
+                     <TextBox x:Name="textBox_wgsmlog" FontFamily="Consolas" FontSize="12" Padding="0" BorderThickness="0" Background="Transparent" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" IsReadOnly="True"/>
+                  </DockPanel>
                </Grid>
 
-               <GridSplitter Grid.Column="1" Width="5" HorizontalAlignment="Stretch">
-                  <GridSplitter.Background>
-                     <SolidColorBrush Color="{DynamicResource {x:Static SystemColors.ControlDarkDarkColorKey}}"/>
-                  </GridSplitter.Background>
-               </GridSplitter>
+               <GridSplitter Grid.Column="1" Width="5" HorizontalAlignment="Stretch" Background="{DynamicResource Home.Splitter}"/>
 
-               <Grid Grid.Column="2" MinWidth="100">
-                  <Rectangle Height="30" VerticalAlignment="Top" Fill="Black"/>
-                  <Button x:Name="Button_AutoScroll" Style="{DynamicResource MahApps.Styles.Button.Square}" Cursor="Hand" VerticalAlignment="Top" HorizontalAlignment="Left" Width="120" Content="✔ Auto Scroll" mah:ControlsHelper.CornerRadius="0" Background="Black" Foreground="White" Height="30" mah:ControlsHelper.ContentCharacterCasing="Upper" BorderThickness="0" Click="Button_AutoScroll_Click" />
-                  <Button x:Name="button_clearServerConsole" Style="{DynamicResource MahApps.Styles.Button.Square}" Cursor="Hand" Content="CLEAR" Height="30" Click="Button_ClearServerConsole_Click" HorizontalAlignment="Right" Width="61" mah:ControlsHelper.CornerRadius="0" VerticalAlignment="Top" Background="Black" Foreground="White" mah:ControlsHelper.ContentCharacterCasing="Upper" BorderThickness="0" />
-                  <TextBox x:Name="console" FontFamily="Consolas" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility ="Disabled" Background="Black" IsReadOnly="True" Margin="0,30,0,26" BorderBrush="Black" Foreground="White" BorderThickness="0" SelectionBrush="White" TextWrapping="Wrap"/>
-                  <TextBox x:Name="textbox_servercommand" TextWrapping="Wrap" Text="" Margin="0,0,61,0" Height="23" VerticalAlignment="Bottom" KeyDown="Textbox_ServerCommand_KeyDown" IsEnabled="False" Background="Black" BorderBrush="White" Foreground="White" CaretBrush="White" PreviewKeyDown="Textbox_ServerCommand_PreviewKeyDown"/>
-                  <Button x:Name="button_servercommand" Cursor="Hand" Content="Send" Click="Button_ServerCommand_Click" IsEnabled="False" Height="26" VerticalAlignment="Bottom" HorizontalAlignment="Right" Width="61" mah:ControlsHelper.CornerRadius="0" />
-               </Grid>
+               <DockPanel Grid.Column="2" Background="#0C0C0D" LastChildFill="True">
+                  <Border DockPanel.Dock="Top" Height="34" BorderBrush="#2A2A2D" BorderThickness="0,0,0,1">
+                     <DockPanel Margin="12,0,6,0">
+                        <Button x:Name="button_clearServerConsole" DockPanel.Dock="Right" Style="{StaticResource Home.ConsoleButton}" Content="Clear" Click="Button_ClearServerConsole_Click"/>
+                        <Button x:Name="Button_AutoScroll" DockPanel.Dock="Right" Style="{StaticResource Home.ConsoleButton}" Content="Auto scroll on" Click="Button_AutoScroll_Click"/>
+                        <TextBlock Text="Console" Foreground="White" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="textBlock_ConsoleServer" Foreground="#A0A0A6" Margin="14,0,8,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                     </DockPanel>
+                  </Border>
+                  <Border DockPanel.Dock="Bottom" BorderBrush="#333336" BorderThickness="0,1,0,0">
+                     <DockPanel>
+                        <Button x:Name="button_servercommand" DockPanel.Dock="Right" Style="{StaticResource Home.ConsoleButton}" Content="Send" Width="70" Height="32" Click="Button_ServerCommand_Click" IsEnabled="False"/>
+                        <TextBox x:Name="textbox_servercommand" Style="{StaticResource Home.CommandBox}" Text="" KeyDown="Textbox_ServerCommand_KeyDown" IsEnabled="False" PreviewKeyDown="Textbox_ServerCommand_PreviewKeyDown"/>
+                     </DockPanel>
+                  </Border>
+                  <Grid>
+                     <TextBox x:Name="console" FontFamily="Consolas" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Background="#0C0C0D" IsReadOnly="True" Padding="8,4,0,4" Foreground="White" BorderThickness="0" SelectionBrush="White" TextWrapping="Wrap"/>
+                     <StackPanel x:Name="panel_ConsoleHint" Margin="14,14,14,0" IsHitTestVisible="False" Visibility="Collapsed">
+                        <TextBlock x:Name="textBlock_ConsoleHintTitle" Foreground="#D8D8DC" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                        <TextBlock x:Name="textBlock_ConsoleHintText" Foreground="#A0A0A6" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                     </StackPanel>
+                  </Grid>
+               </DockPanel>
             </Grid>
          </Grid>
       </DockPanel>
