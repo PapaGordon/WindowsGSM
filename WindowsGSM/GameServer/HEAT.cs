@@ -100,8 +100,9 @@ namespace WindowsGSM.GameServer
         {
             await Task.Run(() =>
             {
-                Functions.ServerStop.SendToWindow(p, "/shutdown");
-                Task.Delay(5000); //Wait 5 second for auto close
+                // The console of Heat reads the keyboard itself. Text posted to its window never arrived there.
+                if (!Functions.ServerStop.TypeIntoConsole(p, "/shutdown"))
+                    Functions.ServerStop.SendToWindow(p, "/shutdown");
             });
         }
 

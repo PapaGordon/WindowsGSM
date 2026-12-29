@@ -27,6 +27,7 @@ static class ServerStopChecks
     static int Main(string[] args)
     {
         if (args.Length > 0 && args[0] == "--fake-server") return FakeServer(args[1], int.Parse(args[2]));
+        if (args.Length > 0 && args[0] == "--fake-console") return FakeConsole(args[1]);
 
         Test("server setting wins over the game default", () => Check(ServerStop.GetSeconds("300", new WithField()) == 300));
         Test("an empty or broken setting uses the game default", () => Check(
@@ -56,6 +57,16 @@ static class ServerStopChecks
             ServerStop.RunsFrom(Environment.ProcessPath) && !ServerStop.RunsFrom(Path.Combine(Path.GetTempPath(), "wgsm-no-such-server.exe"))));
         Test("only a game that says so counts as one that can only be ended", () => Check(
             ServerStop.EndsWithoutShutdown(new OnlyEnds()) && !ServerStop.EndsWithoutShutdown(new QuitsLikeRust()) && !ServerStop.EndsWithoutShutdown(null)));
+        Test("a line becomes key presses that end with Enter", () =>
+        {
+            ushort[][] keys = ServerStop.KeysFor("/a", c => c == '/' ? (short)0x137 : (short)0x41);
+            Check(keys.Length == 6 && keys[0][0] == 1 && keys[1][0] == 0, "Each key is pressed and released");
+            Check(keys[0][1] == 0x37 && keys[0][2] == '/' && keys[0][3] == 0x10, "A character on a shifted key keeps its character and says so");
+            Check(keys[2][1] == 0x41 && keys[2][2] == 'a' && keys[2][3] == 0, "A plain key");
+            Check(keys[4][1] == 0x0D && keys[4][2] == '\r', "Enter comes last");
+            Check(ServerStop.KeysFor("é", c => (short)-1)[0][1] == 0, "A character the keyboard doesn't have is sent without a key");
+            Check(!ServerStop.TypeIntoConsole(null, "x"), "No process, nothing typed");
+        });
         Test("a missing process counts as closed", () => Check(ServerStop.HasExited(null) && ServerStop.SendCtrlC(null) && !ServerStop.WasKilled(null)));
 
         if (!OperatingSystem.IsWindows())
@@ -137,6 +148,23 @@ static class ServerStopChecks
             }
         });
 
+        {
+            Test("a typed line reaches a console that reads the keyboard itself", () =>
+            {
+                string file = TempFile(), ready = file + ".ready";
+                Files.Add(ready);
+                using (var p = Process.Start(new ProcessStartInfo(Environment.ProcessPath, "--fake-console \"" + file + "\"")
+                { UseShellExecute = true, WindowStyle = ProcessWindowStyle.Minimized }))
+                {
+                    for (int i = 0; i < 100 && !File.Exists(ready); i++) Thread.Sleep(100);
+                    Check(File.Exists(ready), "The fake console did not start");
+                    Check(ServerStop.TypeIntoConsole(p, "/shutdown"), "The console could not be reached");
+                    Check(ServerStop.WaitForExit(p, 15000) && p.ExitCode == 0, "The line did not arrive");
+                    Check(File.ReadAllText(file) == "/shutdown", "Another line arrived: " + File.ReadAllText(file));
+                }
+            });
+        }
+
         Test("a killed server is recognized", () =>
         {
             using (var p = StartServer(TempFile(), 100, true))
@@ -184,6 +212,23 @@ static class ServerStopChecks
         for (int i = 0; i < 100 && !File.Exists(ready); i++) Thread.Sleep(100);
         Check(File.Exists(ready), "The fake server did not start");
         return server;
+    }
+
+    // Reads key by key the way the console of Heat does and ends on its shutdown command
+    static int FakeConsole(string file)
+    {
+        var line = new System.Text.StringBuilder();
+        File.WriteAllText(file + ".ready", "");
+        var until = DateTime.UtcNow.AddSeconds(60);
+        while (DateTime.UtcNow < until)
+        {
+            if (!Console.KeyAvailable) { Thread.Sleep(50); continue; }
+            var key = Console.ReadKey(true);
+            if (key.Key != ConsoleKey.Enter) { line.Append(key.KeyChar); continue; }
+            File.WriteAllText(file, line.ToString());
+            return line.ToString() == "/shutdown" ? 0 : 3;
+        }
+        return 7;
     }
 
     static int FakeServer(string file, int saveMs)

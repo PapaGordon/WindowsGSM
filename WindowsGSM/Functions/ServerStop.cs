@@ -158,6 +158,117 @@ namespace WindowsGSM.Functions
             }
         }
 
+        [StructLayout(LayoutKind.Explicit, CharSet = CharSet.Unicode)]
+        private struct InputRecord
+        {
+            [FieldOffset(0)] public ushort EventType;
+            [FieldOffset(4)] public int KeyDown;
+            [FieldOffset(8)] public ushort RepeatCount;
+            [FieldOffset(10)] public ushort VirtualKeyCode;
+            [FieldOffset(12)] public ushort VirtualScanCode;
+            [FieldOffset(14)] public char Character;
+            [FieldOffset(16)] public uint ControlKeyState;
+        }
+
+        [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+        private static extern IntPtr CreateFileW(string name, uint access, uint share, IntPtr security, uint creation, uint flags, IntPtr template);
+
+        [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+        private static extern bool WriteConsoleInputW(IntPtr input, InputRecord[] records, uint length, out uint written);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool CloseHandle(IntPtr handle);
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern short VkKeyScanW(char character);
+
+        [DllImport("user32.dll")]
+        private static extern uint MapVirtualKeyW(uint code, uint mapType);
+
+        /// <summary>The key presses for a line of text and Enter, as a keyboard would deliver them to a console.</summary>
+        public static ushort[][] KeysFor(string line, Func<char, short> keyOf)
+        {
+            var keys = new System.Collections.Generic.List<ushort[]>();
+            foreach (char character in line + "\r")
+            {
+                short key = character == '\r' ? (short)0x0D : keyOf(character);
+                ushort code = key == -1 ? (ushort)0 : (ushort)(key & 0xFF);
+                ushort shift = key != -1 && (key & 0x100) != 0 ? (ushort)0x10 : (ushort)0;
+                keys.Add(new ushort[] { 1, code, character, shift });
+                keys.Add(new ushort[] { 0, code, character, shift });
+            }
+            return keys.ToArray();
+        }
+
+        /// <summary>
+        /// Types a line into the console of the server as key presses. Some consoles read the keyboard themselves
+        /// and never see text that is only posted to their window. False when the console could not be reached.
+        /// </summary>
+        public static bool TypeIntoConsole(Process process, string line)
+        {
+            lock (ConsoleLock)
+            {
+                bool attached = false;
+                IntPtr input = new IntPtr(-1);
+                try
+                {
+                    if (process == null || process.HasExited)
+                        return false;
+
+                    WaitForStarts();
+                    attached = AttachConsole((uint)process.Id);
+                    if (!attached)
+                        return false;
+
+                    input = CreateFileW("CONIN$", 0xC0000000, 3, IntPtr.Zero, 3, 0, IntPtr.Zero);
+                    if (input == new IntPtr(-1))
+                        return false;
+
+                    ushort[][] keys = KeysFor(line, VkKeyScanW);
+                    var records = new InputRecord[keys.Length];
+                    for (int i = 0; i < keys.Length; i++)
+                    {
+                        records[i] = new InputRecord
+                        {
+                            EventType = 1,
+                            KeyDown = keys[i][0],
+                            RepeatCount = 1,
+                            VirtualKeyCode = keys[i][1],
+                            VirtualScanCode = (ushort)MapVirtualKeyW(keys[i][1], 0),
+                            Character = (char)keys[i][2],
+                            ControlKeyState = keys[i][3]
+                        };
+                    }
+
+                    uint written;
+                    return WriteConsoleInputW(input, records, (uint)records.Length, out written) && written == records.Length;
+                }
+                catch (InvalidOperationException)
+                {
+                    return false;
+                }
+                catch (Win32Exception)
+                {
+                    return false;
+                }
+                catch (DllNotFoundException)
+                {
+                    return false; // Tests outside Windows
+                }
+                catch (EntryPointNotFoundException)
+                {
+                    return false;
+                }
+                finally
+                {
+                    if (input != new IntPtr(-1))
+                        CloseHandle(input);
+                    if (attached)
+                        FreeConsole();
+                }
+            }
+        }
+
         private delegate bool WindowCallback(IntPtr window, IntPtr parameter);
 
         [DllImport("user32.dll")]
