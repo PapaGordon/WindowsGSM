@@ -1162,17 +1162,30 @@ switch ($Game) {
                 }
             }
             if ($Game -match '7 Days') {
-                # The server ends 8 seconds after every start with exit code 0 and an empty log. Started by hand, without WindowsGSM:
-                Write-Host "Memory: $([math]::Round((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1MB, 1)) GB free, page files: $((Get-CimInstance Win32_PageFileUsage | ForEach-Object { "$($_.Name) $($_.AllocatedBaseSize) MB" }) -join ', ')"
-                foreach ($try in @{ Name = 'as WindowsGSM starts it'; Args = '-quit -batchmode -nographics -configfile=serverconfig.xml -dedicated' }, @{ Name = 'without -quit'; Args = '-batchmode -nographics -configfile=serverconfig.xml -dedicated' }) {
-                    $logFile = "$files\by-hand.txt"; Remove-Item $logFile -ErrorAction SilentlyContinue
-                    $run = Start-Process "$files\7DaysToDieServer.exe" -ArgumentList "-logfile `"$logFile`" $($try.Args)" -WorkingDirectory $files -PassThru
-                    $ended = $run.WaitForExit(60000)
-                    Write-Host "By hand, $($try.Name): $(if ($ended) { "ended with exit code $($run.ExitCode)" } else { 'still runs after 60 seconds' }), log has $(if (Test-Path $logFile) { (Get-Item $logFile).Length } else { 'no' }) bytes"
-                    # The end of the log is the memory report of Unity. What the game itself wrote stands before it.
-                    if (Test-Path $logFile) { Get-Content $logFile | Where-Object { $_ -match '^\d{4}-\d\d-\d\dT\S+ \S+ (INF|WRN|ERR|EXC) ' -and $_ -notmatch 'password|token|secret' } | Select-Object -Last 45 | ForEach-Object { Write-Host "    $($_.Substring(0, [math]::Min(230, $_.Length)))" } }
-                    if (-not $ended) { $run.Kill(); $run.WaitForExit(10000) | Out-Null }
-                    Windows-Errors
+                # The server signs in at Epic at every start. Since December 2026 Epic refuses new servers on and off
+                # ("Failed creating DeviceId", "NoLoginTicket"), and the server then ends itself after a few seconds, with and
+                # without WindowsGSM. Started by hand once to see what Epic says today:
+                $logFile = "$files\by-hand.txt"; Remove-Item $logFile -ErrorAction SilentlyContinue
+                $run = Start-Process "$files\7DaysToDieServer.exe" -ArgumentList "-logfile `"$logFile`" -quit -batchmode -nographics -configfile=serverconfig.xml -dedicated" -WorkingDirectory $files -PassThru
+                $ended = $run.WaitForExit(60000)
+                Write-Host "By hand, as WindowsGSM starts it: $(if ($ended) { "ended with exit code $($run.ExitCode)" } else { 'still runs after 60 seconds' }), log has $(if (Test-Path $logFile) { (Get-Item $logFile).Length } else { 'no' }) bytes"
+                $lines = @(if (Test-Path $logFile) { Get-Content $logFile })
+                $lines | Where-Object { $_ -match '\[EOS\]|NoLoginTicket|Error starting|StartGame done|GameServer\.LogOn' -and $_ -notmatch 'password|token|secret' } | Select-Object -First 14 | ForEach-Object { Write-Host "    $($_.Substring(0, [math]::Min(230, $_.Length)))" }
+                if (-not $ended) { $run.Kill(); $run.WaitForExit(10000) | Out-Null }
+                Windows-Errors
+                if ($lines -match 'NoLoginTicket|Failed creating DeviceId') {
+                    # What server owners do meanwhile: without the sign-in at Epic, for players on Steam only.
+                    # WindowsGSM starts and stops the server the same way in both cases.
+                    $platform = "$files\platform.cfg"
+                    $text = @(if (Test-Path $platform) { Get-Content $platform }) | Where-Object { $_ -notmatch '^\s*(crossplatform|serverplatforms)\s*=' }
+                    Set-Content $platform (@($text) + 'crossplatform=NONE' + 'serverplatforms=Steam,LAN')
+                    $config = Get-Content "$files\serverconfig.xml" -Raw
+                    foreach ($name in 'EACEnabled', 'ServerAllowCrossplay') {
+                        if ($config -match "name=`"$name`"") { $config = $config -replace "(<property\s+name=`"$name`"\s+value=`")[^`"]*", '${1}false' }
+                        else { $config = $config -replace '</ServerSettings>', "`t<property name=`"$name`" value=`"false`" />`r`n</ServerSettings>" }
+                    }
+                    Set-Content "$files\serverconfig.xml" $config -NoNewline
+                    Write-Host "Epic refuses the sign-in today. The test goes on without it: platform.cfg now says $((Get-Content $platform | Where-Object { $_ -match '^\w+=' }) -join ', ')"
                 }
             }
             if ($Game -match 'BlackWake') {
