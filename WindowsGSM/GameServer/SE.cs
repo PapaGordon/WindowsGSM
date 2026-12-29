@@ -1,4 +1,6 @@
-﻿using System.Diagnostics;
+﻿using System;
+using System.Diagnostics;
+using System.Linq;
 using System.IO;
 using System.IO.Compression;
 using System.Threading.Tasks;
@@ -84,7 +86,9 @@ namespace WindowsGSM.GameServer
                 Notice = $"{Path.GetFileName(configPath)} not found ({configPath})";
             }
 
-            string param = (!AllowsEmbedConsole ? "-console" : "-noconsole") + " -ignorelastsession";
+            // Always with its own console. CTRL+C goes there, also when WindowsGSM shows the output. With -noconsole
+            // the server had nothing that could take a stop and was ended at once.
+            string param = "-console -ignorelastsession";
             param += string.IsNullOrWhiteSpace(_serverData.ServerIP) ? string.Empty : $" -ip {_serverData.ServerIP}";
             param += string.IsNullOrWhiteSpace(_serverData.ServerPort) ? string.Empty : $" -port {_serverData.ServerPort}";
             param += $" {_serverData.ServerParam}";
@@ -139,6 +143,25 @@ namespace WindowsGSM.GameServer
         public async Task Stop(Process p)
         {
             await Task.Run(() => Functions.ServerStop.RequestOrKill(p));
+        }
+
+        // The server answers queries on its game port
+        public string GetQueryPort()
+        {
+            return _serverData?.ServerPort;
+        }
+
+        // The server unloads the world and signs off from Steam within seconds, but its program then stays open
+        public bool HasShutDown(DateTime stopRequested)
+        {
+            try
+            {
+                var logs = new DirectoryInfo(Functions.ServerPath.GetServersServerFiles(_serverData.ServerID, @"AppData\Roaming\SpaceEngineersDedicated"));
+                var newest = logs.Exists ? logs.GetFiles("SpaceEngineersDedicated_*.log").OrderByDescending(file => file.LastWriteTimeUtc).FirstOrDefault() : null;
+                return newest != null && Functions.ServerStop.LogEndsWith(newest.FullName, "Steam closed", stopRequested);
+            }
+            catch (IOException) { return false; }
+            catch (UnauthorizedAccessException) { return false; }
         }
 
         public async Task<Process> Install()

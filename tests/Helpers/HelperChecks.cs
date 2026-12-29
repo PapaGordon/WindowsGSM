@@ -77,7 +77,7 @@ static class HelperChecks
             Run("Import keeps port, slots, map and name of the server", ImportKeeps);
             Run("Query port of games that decide it themselves", QueryPortOfTheGame);
             Run("Players column: running, stopped, no answer", PlayersColumn);
-            Run("Steam files for a server that comes without them", SteamFiles);
+            Run("Steam files for a server that comes without them or with a set that does not fit", SteamFiles);
             Run("Processor selection keeps the last bits", Processors);
             Run("Player list with challenge", () => Players(1));
             Run("Player list without challenge", () => Players(0));
@@ -296,15 +296,25 @@ static class HelperChecks
         Write(Path.Combine(steamCmd, "steamclient.dll"), "new");
         Write(Path.Combine(steamCmd, "tier0_s.dll"), "new");
         Write(Path.Combine(steamCmd, "steamcmd.exe"), "program");
-        Write(Path.Combine(server, "tier0_s.dll"), "own");
+        Write(Path.Combine(server, "bin", "tier0_s.dll"), "old one");
+        Write(Path.Combine(server, "bin", "vstdlib_s.dll"), "own");
 
-        // What the server has stays, what SteamCMD does not have is skipped, nothing else is copied
-        Equal(1, SteamClientFiles.CopyMissing(steamCmd, server));
-        Equal("new", File.ReadAllText(Path.Combine(server, "steamclient.dll")));
-        Equal("own", File.ReadAllText(Path.Combine(server, "tier0_s.dll")));
-        Equal(false, File.Exists(Path.Combine(server, "steamcmd.exe")));
-        Equal(0, SteamClientFiles.CopyMissing(steamCmd, server));
-        Equal(0, SteamClientFiles.CopyMissing(Path.Combine(Root, "steamfiles", "missing"), server));
+        // The set goes into bin. A file that differs is replaced and kept, what SteamCMD does not have stays, nothing else is copied
+        Equal(2, SteamClientFiles.Refresh(steamCmd, server));
+        Equal("new", File.ReadAllText(Path.Combine(server, "bin", "steamclient.dll")));
+        Equal("new", File.ReadAllText(Path.Combine(server, "bin", "tier0_s.dll")));
+        Equal("old one", File.ReadAllText(Path.Combine(server, "bin", "tier0_s.dll.before-wgsm")));
+        Equal("own", File.ReadAllText(Path.Combine(server, "bin", "vstdlib_s.dll")));
+        Equal(false, File.Exists(Path.Combine(server, "bin", "steamcmd.exe")));
+        Equal(false, File.Exists(Path.Combine(server, "steamclient.dll")));
+        Equal(0, SteamClientFiles.Refresh(steamCmd, server));
+        Equal(0, SteamClientFiles.Refresh(Path.Combine(Root, "steamfiles", "missing"), server));
+
+        // A server without a bin folder gets them next to its program
+        string flat = Path.Combine(Root, "steamfiles", "flat");
+        Directory.CreateDirectory(flat);
+        Equal(2, SteamClientFiles.Refresh(steamCmd, flat));
+        Equal(true, File.Exists(Path.Combine(flat, "steamclient.dll")));
     }
 
     static readonly byte[] NoText = { 0x50, 0x4B, 0x03, 0x04, 0xFF, 0xFE, 0x00, 0x80, 0xC3, 0x28, 0xEF, 0xBB, 0xBF, 0x0D, 0x0A, 0x0A };

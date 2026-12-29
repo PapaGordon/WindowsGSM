@@ -7,6 +7,9 @@
         public override string Game { get { return "nmrih"; } }
         public override string AppId { get { return "317670"; } }
 
+        // Its own set stops the start with "Entry Point Not Found" in steamclient.dll
+        protected override bool NeedsSteamClientFiles { get { return true; } }
+
         public NMRIH(Functions.ServerConfig serverData) : base(serverData)
         {
             base.serverData = serverData;
