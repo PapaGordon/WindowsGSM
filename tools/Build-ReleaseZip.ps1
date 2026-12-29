@@ -77,9 +77,15 @@ foreach ($page in Get-ChildItem $stage -Recurse -Filter *.md) {
 
 $zip = Join-Path $Out "WindowsGSM-$tag-win-x64.zip"
 if (Test-Path $zip) { Remove-Item $zip -Force }
-# Not Compress-Archive: under Windows PowerShell 5.1 it writes folders with a backslash, which other unpackers take for part of the file name
-Add-Type -AssemblyName System.IO.Compression.FileSystem
-[IO.Compression.ZipFile]::CreateFromDirectory($stage, $zip, [IO.Compression.CompressionLevel]::Optimal, $false)
+# Every file is added by hand under a name with forward slashes. Compress-Archive and ZipFile.CreateFromDirectory
+# write a backslash under Windows PowerShell 5.1, which other unpackers take for part of the file name.
+Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+$archive = [IO.Compression.ZipFile]::Open($zip, [IO.Compression.ZipArchiveMode]::Create)
+try {
+    foreach ($file in Get-ChildItem $stage -Recurse -File | Sort-Object FullName) {
+        [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $file.FullName, (Get-RelativePath $stage $file.FullName), [IO.Compression.CompressionLevel]::Optimal)
+    }
+} finally { $archive.Dispose() }
 $archive = [IO.Compression.ZipFile]::OpenRead($zip)
 try {
     $names = @($archive.Entries | ForEach-Object FullName)
