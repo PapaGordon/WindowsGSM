@@ -183,7 +183,12 @@ function Wait-Ready([hashtable]$S) {
         if (-not $process -or -not (& $S.Ready)) { return $false }
         return -not $S.Log -or (Get-Item $S.Log).LastWriteTime -gt $process.CreationDate
     } 600
-    if (-not $ready) { Shot "ready-$($S.Id)"; & $S.Tail; throw "$($S.Name) did not get ready." }
+    if (-not $ready) {
+        Shot "ready-$($S.Id)"; & $S.Tail
+        Write-Host "Row: $(Row-Has $S.Name 'Started')"; Find-Query $S.Id
+        Write-Host ((Wgsm-Log) -split "`n" | Select-Object -Last 12 | Out-String)
+        throw "$($S.Name) did not get ready."
+    }
     Start-Sleep 5
 }
 
