@@ -225,7 +225,7 @@ function Game-Logs([int]$Id, [datetime]$Since) {
         Write-Host "--- $($file.FullName.Substring("$Work\servers\$Id\".Length)) ($($file.LastWriteTime.ToString('HH:mm:ss')))"
         Get-Content $file.FullName -Tail 14 -ErrorAction SilentlyContinue | Where-Object { $_ -notmatch 'password|token|secret|key' } | ForEach-Object { Write-Host "  $($_.Substring(0, [math]::Min(190, $_.Length)))" }
         # The reason for an early end often stands further up
-        $problems = @(Get-Content $file.FullName -ErrorAction SilentlyContinue | Where-Object { $_ -match '\b(ERR|ERROR|Error|Exception|Fatal|FATAL|Shutdown|shutting down|Quit|Steam\w*|LogOnline\w*)\b' -and $_ -notmatch 'password|token|secret|key' } | Select-Object -First 16)
+        $problems = @(Get-Content $file.FullName -ErrorAction SilentlyContinue | Where-Object { $_ -match '\b(ERR|ERROR|Error|Exception|Fatal|FATAL|Shutdown|shutting down|Quit|Steam\w*|LogOnline\w*|listening|QueryPort|PlayFab\w*)\b' -and $_ -notmatch 'password|token|secret|key' } | Select-Object -First 30)
         if ($problems) { Write-Host "  lines that name a problem or an exit:"; $problems | ForEach-Object { Write-Host "    $($_.Substring(0, [math]::Min(190, $_.Length)))" } }
     }
 }
