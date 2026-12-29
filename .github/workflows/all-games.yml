@@ -1,5 +1,5 @@
 # Installs, starts and stops the other games through the WindowsGSM window.
-# DayZ, Arma 3 and Farming Simulator are missing: Steam only hands them out to accounts that own them.
+# DayZ, Arma 3 and Farming Simulator are missing: Steam does not hand them out without an account, and these machines have none.
 name: All games
 
 on:
