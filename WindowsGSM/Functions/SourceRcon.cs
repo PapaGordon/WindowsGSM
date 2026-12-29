@@ -35,15 +35,20 @@ namespace WindowsGSM.Functions
                     var stream = client.GetStream();
 
                     WritePacket(stream, 1, 3, password);
-                    int id;
-                    // Login: reply ID -1 means a wrong password
-                    string login;
-                    do { id = ReadPacket(stream, out login); } while (id != 1 && id != -1);
+                    // Login: Source and Project Zomboid send an empty packet first, then the answer to the login,
+                    // Minecraft only the answer. An ID of -1 in it means a wrong password.
+                    int id, type;
+                    string text;
+                    do { id = ReadPacket(stream, out type, out text); } while (type != 2);
                     if (id == -1)
                         return false;
 
                     WritePacket(stream, 2, 2, command);
-                    try { ReadPacket(stream, out answer); }
+                    try
+                    {
+                        do { id = ReadPacket(stream, out type, out text); } while (id != 2);
+                        answer = text;
+                    }
                     catch (IOException) { } // A stop command may close the connection before replying
                     return true;
                 }
@@ -109,13 +114,15 @@ namespace WindowsGSM.Functions
         }
 
         // Returns the request ID of the next packet. Its body is the text between the type and the two closing zeros.
-        private static int ReadPacket(Stream stream, out string body)
+        private static int ReadPacket(Stream stream, out int type, out string body)
         {
+            type = 0;
             body = string.Empty;
             int length = BitConverter.ToInt32(ReadExactly(stream, 4), 0);
             if (length < 10 || length > 1 << 20)
                 throw new IOException("Invalid RCON packet");
             byte[] packet = ReadExactly(stream, length);
+            type = BitConverter.ToInt32(packet, 4);
             body = Encoding.UTF8.GetString(packet, 8, length - 10).TrimEnd('\0');
             return BitConverter.ToInt32(packet, 0);
         }

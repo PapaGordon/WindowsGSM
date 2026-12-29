@@ -924,8 +924,9 @@ static class HelperChecks
     }
 
     // ---- RCON ----
-    // Answers like a game server: the login, then one command
-    static string AskRcon(string password, string given, string reply, out bool sent)
+    // Answers like a game server: the login, then one command. Source and Project Zomboid put an empty packet
+    // in front of the answer to the login, Minecraft doesn't.
+    static string AskRcon(string password, string given, string reply, out bool sent, bool emptyFirst = false)
     {
         var listener = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
         listener.Start();
@@ -955,6 +956,7 @@ static class HelperChecks
                 }
                 byte[] login = Read();
                 bool right = Encoding.UTF8.GetString(login, 8, login.Length - 10) == password;
+                if (emptyFirst) { Write(BitConverter.ToInt32(login, 0), 0, ""); }
                 Write(right ? BitConverter.ToInt32(login, 0) : -1, 2, "");
                 if (!right) { return; }
                 byte[] command = Read();
@@ -985,6 +987,13 @@ static class HelperChecks
         Equal(true, sent);
         // The command went out, so a reply that can't be read still counts as sent, as it always did
         Equal("", AskRcon("secret", "secret", "broken", out sent));
+        Equal(true, sent);
+        // Project Zomboid and Source: the empty packet before the login answer is not the answer to the command
+        Equal("Message sent.", AskRcon("secret", "secret", "Message sent.", out sent, emptyFirst: true));
+        Equal(true, sent);
+        Equal("", AskRcon("secret", "wrong", "Message sent.", out sent, emptyFirst: true));
+        Equal(false, sent);
+        Equal("", AskRcon("secret", "secret", null, out sent, emptyFirst: true));
         Equal(true, sent);
     }
 
