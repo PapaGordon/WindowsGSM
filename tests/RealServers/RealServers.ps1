@@ -249,6 +249,11 @@ function Windows-Errors {
         if (-not $text) { $text = ($entry.Message -replace '\s+', ' ') }
         Write-Host "  Windows, $($entry.TimeCreated.ToString('HH:mm:ss')), $($entry.ProviderName): $($text.Substring(0, [math]::Min(600, $text.Length)))"
     }
+    # A program that the virus scanner ends leaves no error behind, only an entry of the scanner
+    foreach ($entry in (Get-WinEvent -FilterHashtable @{ LogName = 'Microsoft-Windows-Windows Defender/Operational'; Id = 1116, 1117, 1121, 1123; StartTime = $from } -ErrorAction SilentlyContinue | Select-Object -First 4)) {
+        $text = (($entry.Message -split "`r?`n" | Where-Object { $_ -match '^\s*(Name|Path|Action|Process Name|Detection Origin):' }) -join ' | ') -replace '\s+', ' '
+        Write-Host "  Virus scanner, $($entry.TimeCreated.ToString('HH:mm:ss')), event $($entry.Id): $($text.Substring(0, [math]::Min(500, $text.Length)))"
+    }
 }
 
 # True when a program of this server listens on a port
@@ -384,6 +389,8 @@ function Find-Query([int]$Id) {
     Console-Screens $Id
     if ($Game -match 'BlackWake') {
         # The first start after an installation opens no port, the second does. What the game says about Steam and its network each time:
+        $root = "$Work\servers\$Id\serverfiles"
+        Write-Host "  steam_appid.txt: $(if (Test-Path "$root\steam_appid.txt") { (Get-Content "$root\steam_appid.txt" -Raw).Trim() } else { 'missing' }); files next to the program: $((Get-ChildItem $root -File | ForEach-Object Name) -join ', ')"
         Get-Content "$Work\servers\$Id\serverfiles\BlackwakeServer_Data\output_log.txt" -ErrorAction SilentlyContinue |
             Where-Object { $_ -match 'steam|server|port|network|listen|master|photon|lobby' -and $_ -notmatch 'password|token|secret|key|shader|Unloading' } | Select-Object -First 40 |
             ForEach-Object { Write-Host "  log: $($_.Substring(0, [math]::Min(190, $_.Length)))" }
@@ -1004,9 +1011,20 @@ switch ($Game) {
                 Get-ChildItem "$folder\*" -File -Include steamclient*.dll, tier0_s*.dll, vstdlib_s*.dll, steam_api*.dll -ErrorAction SilentlyContinue |
                     ForEach-Object { Write-Host "  $($_.FullName.Substring($Work.Length + 1)): version $($_.VersionInfo.FileVersion), $($_.Length) bytes" }
             }
+            Write-Host "steam_appid.txt before the first start: $(if (Test-Path "$files\steam_appid.txt") { (Get-Content "$files\steam_appid.txt" -Raw).Trim() } else { 'missing' })"
             if ($Game -eq 'Insurgency Dedicated Server') {
                 # srcds ends in the second it starts, with exit code -1 and no message. Started by hand, without WindowsGSM:
                 Write-Host "Programs: $((Get-ChildItem "$files\*.exe" | ForEach-Object { "$($_.Name) ($([ServerWindows]::Kind($_.FullName)))" }) -join ', '); bin has $(@(Get-ChildItem "$files\bin" -Filter *.dll -ErrorAction SilentlyContinue).Count) DLLs, bin\x64 has $(@(Get-ChildItem "$files\bin\x64" -Filter *.dll -ErrorAction SilentlyContinue).Count)"
+                Write-Host "32 bit parts: $(('bin\dedicated.dll', 'bin\engine.dll', 'bin\tier0.dll', 'bin\vstdlib.dll', 'bin\steam_api.dll', 'insurgency\bin\server.dll' | ForEach-Object { "$_ $(if (Test-Path "$files\$_") { (Get-Item "$files\$_").Length } else { 'missing' })" }) -join ', ')"
+                # Once more as a program starts it that reads the exit code itself, with the engine's own log
+                $info = New-Object Diagnostics.ProcessStartInfo "$files\srcds.exe", '-console -condebug -nominidumps -game insurgency -port 27015 -maxplayers 8 +map "market skirmish"'
+                $info.WorkingDirectory = $files; $info.UseShellExecute = $false
+                $direct = [Diagnostics.Process]::Start($info)
+                if ($direct.WaitForExit(30000)) { Write-Host "By hand, srcds.exe with its own window: ended with exit code $($direct.ExitCode) after $([int]($direct.ExitTime - $direct.StartTime).TotalMilliseconds) ms" }
+                else { Write-Host 'By hand, srcds.exe with its own window: still runs after 30 seconds'; [ServerWindows]::List([int[]]@($direct.Id)) | ForEach-Object { Write-Host $_ }; $direct.Kill(); $direct.WaitForExit(10000) | Out-Null }
+                Get-Content "$files\insurgency\console.log" -ErrorAction SilentlyContinue | Select-Object -Last 15 | ForEach-Object { Write-Host "    $($_.Substring(0, [math]::Min(190, $_.Length)))" }
+                Get-ChildItem $files -Recurse -Include *.mdmp, *.dmp -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "  dump: $($_.FullName.Substring($files.Length + 1)), $($_.Length) bytes" }
+                Windows-Errors
                 foreach ($program in @(Get-ChildItem "$files\srcds*.exe")) {
                     $out = "$files\by-hand-out.txt"; $err = "$files\by-hand-err.txt"
                     $run = Start-Process $program.FullName -ArgumentList '-console -game insurgency -port 27015 -maxplayers 8 +map "market skirmish"' -WorkingDirectory $files -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
@@ -1025,7 +1043,8 @@ switch ($Game) {
                     $run = Start-Process "$files\7DaysToDieServer.exe" -ArgumentList "-logfile `"$logFile`" $($try.Args)" -WorkingDirectory $files -PassThru
                     $ended = $run.WaitForExit(60000)
                     Write-Host "By hand, $($try.Name): $(if ($ended) { "ended with exit code $($run.ExitCode)" } else { 'still runs after 60 seconds' }), log has $(if (Test-Path $logFile) { (Get-Item $logFile).Length } else { 'no' }) bytes"
-                    if (Test-Path $logFile) { Get-Content $logFile -Tail 12 | ForEach-Object { Write-Host "    $($_.Substring(0, [math]::Min(190, $_.Length)))" } }
+                    # The end of the log is the memory report of Unity. What the game itself wrote stands before it.
+                    if (Test-Path $logFile) { Get-Content $logFile | Where-Object { $_ -match '^\d{4}-\d\d-\d\dT\S+ \S+ (INF|WRN|ERR|EXC) ' -and $_ -notmatch 'password|token|secret' } | Select-Object -Last 45 | ForEach-Object { Write-Host "    $($_.Substring(0, [math]::Min(230, $_.Length)))" } }
                     if (-not $ended) { $run.Kill(); $run.WaitForExit(10000) | Out-Null }
                     Windows-Errors
                 }
