@@ -203,7 +203,24 @@ function Check-Stopped([hashtable]$S, [string]$What, $Process, [int]$From, [date
     $gone = [math]::Round($watch.Elapsed.TotalSeconds, 1)
     $saved = & $S.Saved $Since
     Report ($done -and -not $forced -and -not $alive -and $saved) "$($S.Name), ${What}: finished=$([bool]$done) forced=$forced stillRunning=$alive (gone after ${gone}s) saved=$([bool]$saved) after ${seconds}s"
-    if (-not ($done -and -not $forced -and $saved)) { Write-Host $text; & $S.Tail; Shot "fail-$($S.Id)-$($What -replace '\W+', '-')" }
+    if (-not ($done -and -not $forced -and $saved)) { Write-Host $text; & $S.Tail; Game-Logs $S.Id $Since; Shot "fail-$($S.Id)-$($What -replace '\W+', '-')" }
+}
+
+# What the server itself wrote around a stop that went wrong
+function Game-Logs([int]$Id, [datetime]$Since) {
+    $files = Get-ChildItem "$Work\servers\$Id\serverfiles" -Recurse -File -Include *.log, *.txt -ErrorAction SilentlyContinue |
+        Where-Object { $_.LastWriteTime -gt $Since.AddMinutes(-12) -and $_.FullName -notmatch 'steamapps|steamcmd|\\Engine\\' } | Sort-Object LastWriteTime -Descending | Select-Object -First 3
+    foreach ($file in $files) {
+        Write-Host "--- $($file.FullName.Substring("$Work\servers\$Id\".Length)) ($($file.LastWriteTime.ToString('HH:mm:ss')))"
+        Get-Content $file.FullName -Tail 14 -ErrorAction SilentlyContinue | Where-Object { $_ -notmatch 'password|token|secret|key' } | ForEach-Object { Write-Host "  $($_.Substring(0, [math]::Min(190, $_.Length)))" }
+    }
+}
+
+# True when a program of this server listens on a port
+function Listens([int]$Id) {
+    $ids = @(Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -like "$Work\servers\$Id\*" }).ProcessId
+    if (-not $ids) { return $false }
+    return [bool](@(Get-NetUDPEndpoint -ErrorAction SilentlyContinue | Where-Object { $ids -contains $_.OwningProcess }).Count + @(Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue | Where-Object { $ids -contains $_.OwningProcess }).Count)
 }
 
 function Stop-Server([hashtable]$S, [string]$What, [string]$Button = 'button_Stop') {
@@ -885,12 +902,17 @@ switch ($Game) {
         $class = Get-ChildItem "$PSScriptRoot\..\..\WindowsGSM\GameServer" -Recurse -Filter *.cs | Where-Object { (Get-Content $_.FullName -Raw) -match ('FullName = "' + [regex]::Escape($Game) + '"') } | Select-Object -First 1
         $asks = $class -and ((Get-Content $class.FullName -Raw) -notmatch 'QueryMethod\s*=\s*null')
         Write-Host "Class: $($class.Name), asks for players: $asks"
-        $script:Up = $null
+        $script:Up = $null; $script:Open = $null
         $s.Ready = {
             if (-not (Row-Has $s.Name 'Started')) { throw 'Not started.' }
             if (Players) { return $true }
             if (-not $script:Up) { $script:Up = Get-Date }
-            return ((Get-Date) - $script:Up).TotalSeconds -gt $(if ($asks -and -not $script:Asked) { 600 } else { 240 })
+            $waited = ((Get-Date) - $script:Up).TotalSeconds
+            if ($asks -and -not $script:Asked) { return $waited -gt 600 }
+            # A server that has opened no port yet is still loading. Stopping it then says nothing about a stop while it runs.
+            if (-not $script:Open -and (Listens $Id)) { $script:Open = Get-Date }
+            if ($script:Open) { return $waited -gt 90 -and ((Get-Date) - $script:Open).TotalSeconds -gt 45 }
+            return $waited -gt 600
         }
         Step 'Start and stop' {
             Start-Server $s; Shot 'running'; & $s.Tail; Find-Query $Id
@@ -905,12 +927,12 @@ switch ($Game) {
             }
             Stop-Server $s 'stop'
         }
-        Step 'Picked up after a WindowsGSM restart' { $script:Up = $null; Start-Server $s; $players = Players; Restart-WgsmOnly; Check-PickedUp $s $players; Shot 'picked-up'; Find-Query $Id; Stop-Server $s 'stop when picked up' }
+        Step 'Picked up after a WindowsGSM restart' { $script:Up = $null; $script:Open = $null; Start-Server $s; $players = Players; Restart-WgsmOnly; Check-PickedUp $s $players; Shot 'picked-up'; Find-Query $Id; Stop-Server $s 'stop when picked up' }
         # The other way to run a server: its console inside WindowsGSM. Also shows what the server wrote.
         Step 'With the console inside WindowsGSM' {
             Embed-Console $Id $s.Name
             if ((Get-Setting $Id 'embedconsole') -ne '1') { return }
-            $script:Up = $null; Start-Server $s; Shot 'embedded'; & $s.Tail; Find-Query $Id; Stop-Server $s 'stop with the console inside WindowsGSM'
+            $script:Up = $null; $script:Open = $null; Start-Server $s; Shot 'embedded'; & $s.Tail; Find-Query $Id; Stop-Server $s 'stop with the console inside WindowsGSM'
         }
     }
 }

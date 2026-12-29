@@ -14,7 +14,7 @@ namespace WindowsGSM.GameServer
         public override string StartPath => "DedicatedServer\\EmpyrionDedicated.exe";
         public bool AllowsEmbedConsole = true;
         public int PortIncrements = 5;
-        public dynamic QueryMethod = null;
+        public dynamic QueryMethod = new Query.A2S();
 
         public string Port = "30000";
         public string QueryPort = "30001";

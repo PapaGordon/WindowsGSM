@@ -2301,7 +2301,8 @@ namespace WindowsGSM
 
             _serverMetadata[int.Parse(server.ID)].MainWindow = IntPtr.Zero;
             ServerCache.SaveWindowsIntPtr(server.ID, IntPtr.Zero);
-            gameServer.AllowsEmbedConsole = GetServerMetadata(server.ID).EmbedConsole;
+            // A game that does not offer its console inside WindowsGSM runs in its own window, whatever an older setting says
+            gameServer.AllowsEmbedConsole = gameServer.AllowsEmbedConsole && GetServerMetadata(server.ID).EmbedConsole;
             Process p = null;
             string startError = null;
             try
