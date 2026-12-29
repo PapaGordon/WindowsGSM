@@ -5,7 +5,7 @@ Build WindowsGSM in Release first, then run on Windows:
 ```powershell
 dotnet build tests/SourceConsole/SourceConsoleChecks.csproj -c Release
 $report = Join-Path $env:TEMP 'wgsm-source-console.txt'
-$process = Start-Process tests/SourceConsole/bin/Release/net8.0-windows8.0/SourceConsoleChecks.exe -ArgumentList ('"' + $report + '"') -WindowStyle Hidden -PassThru -Wait
+$process = Start-Process tests/SourceConsole/bin/Release/net10.0-windows8.0/SourceConsoleChecks.exe -ArgumentList ('"' + $report + '"') -WindowStyle Hidden -PassThru -Wait
 Get-Content $report
 if ($process.ExitCode -ne 0) { throw 'Source console regression failed' }
 ```

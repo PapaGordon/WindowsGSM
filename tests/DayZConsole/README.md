@@ -4,7 +4,7 @@ Build WindowsGSM in Release first, then run:
 
 ```powershell
 msbuild tests/DayZConsole/ConsoleChecks.csproj /restore /p:Configuration=Release
-& tests/DayZConsole/bin/Release/net8.0-windows8.0/ConsoleChecks.exe '..\WindowsGSM.DayZ\DayZ.cs\DayZ.cs'
+& tests/DayZConsole/bin/Release/net10.0-windows8.0/ConsoleChecks.exe '..\WindowsGSM.DayZ\DayZ.cs\DayZ.cs'
 ```
 
 Use /p:WindowsGSMDirectory=<build folder> when testing a different app build.
