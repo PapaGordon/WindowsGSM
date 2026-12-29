@@ -46,6 +46,21 @@ namespace WindowsGSM.Functions
             return exitCode == 0 && (!ranFor.HasValue || ranFor.Value >= CleanExitAfter);
         }
 
+        /// <summary>Exit code of Windows for a program that could not load a DLL (0xC0000135)</summary>
+        public const int DllNotFound = -1073741515;
+
+        /// <summary>A hint for exit codes that name their cause, otherwise null</summary>
+        public static string Explain(int? exitCode)
+        {
+            if (exitCode == DllNotFound)
+            {
+                return "[NOTICE] Windows could not find a DLL that the server needs (exit code " + DllNotFound + "). Steam installs such files along with a game, SteamCMD does not. "
+                     + "Look for installers in the folders _CommonRedist and Engine\\Extras\\Redist of the server and run them.";
+            }
+
+            return null;
+        }
+
         /// <summary>For every start and stop that was not caused by a crash.</summary>
         public void Reset()
         {

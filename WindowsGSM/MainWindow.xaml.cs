@@ -2349,6 +2349,7 @@ namespace WindowsGSM
                 _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Stopped;
                 Log(server.ID, "Server: Failed to start");
                 Log(server.ID, "[ERROR] Exit Code: " + p.ExitCode.ToString());
+                if (CrashGuard.Explain(p.ExitCode) != null) { Log(server.ID, CrashGuard.Explain(p.ExitCode)); }
                 SetServerStatus(server, "Stopped");
 
                 return null;
@@ -2982,6 +2983,7 @@ namespace WindowsGSM
                     else
                     {
                         Log(server.ID, exitCode.HasValue ? $"Server: Crashed | Exit code {exitCode}" : "Server: Crashed");
+                        if (CrashGuard.Explain(exitCode) != null) { Log(server.ID, CrashGuard.Explain(exitCode)); }
                     }
                     if (gaveUp)
                     {

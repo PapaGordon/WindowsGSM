@@ -39,6 +39,8 @@ static class CrashGuardChecks
         // A server that shuts itself down
         Check(CrashGuard.IsCleanExit(0, TimeSpan.FromHours(8)), "exit code 0 after a long run is a shutdown, not a crash");
         Check(CrashGuard.IsCleanExit(0, null), "also when the run time is unknown");
+        Check(CrashGuard.Explain(-1073741515).Contains("DLL") && CrashGuard.Explain(-1073741515).Contains(@"Engine\Extras\Redist"), "a missing DLL is named");
+        Check(CrashGuard.Explain(0) == null && CrashGuard.Explain(null) == null && CrashGuard.Explain(-1073741819) == null, "other exit codes get no hint");
         Check(!CrashGuard.IsCleanExit(0, TimeSpan.FromSeconds(59)), "exit code 0 right after the start is a failed start");
         Check(!CrashGuard.IsCleanExit(1, TimeSpan.FromHours(8)) && !CrashGuard.IsCleanExit(-1073741819, TimeSpan.FromHours(8)), "any other exit code is a crash");
         Check(!CrashGuard.IsCleanExit(null, TimeSpan.FromHours(8)), "an unknown exit code is a crash");
