@@ -274,7 +274,7 @@ function Stop-Server([hashtable]$S, [string]$What, [string]$Button = 'button_Sto
 
 # Ends WindowsGSM and every server of this test. Only Minecraft servers use Java from outside the work folder.
 function Stop-All {
-    Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -like "$Work\*" -or ($Game -match 'Minecraft' -and $_.Name -eq 'java.exe') } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+    Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -like "$Work\*" -or ($Game -match 'Minecraft|Showcase' -and $_.Name -eq 'java.exe') } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 }
 
 function Step([string]$Name, [scriptblock]$Action) {
@@ -528,7 +528,7 @@ foreach ($value in @{ HardWareAcceleration = 'True'; UIAnimation = 'False'; Dark
 }
 
 switch ($Game) {
-    'Minecraft' {
+    { $_ -in 'Minecraft', 'Showcase' } {
         $env:JAVA_HOME = $env:JAVA_HOME_21_X64
         function New-Minecraft([int]$Id, [string]$GameName, [string]$Name, [int]$Port) {
             New-Server $Id $GameName $Name $Port $Port 'world'
@@ -549,8 +549,9 @@ switch ($Game) {
             (Get-Content $file) -replace '^enable-rcon=.*', "enable-rcon=$("$On".ToLower())" | Set-Content $file
         }
 
-        $java = New-Minecraft 1 'Minecraft: Java Edition Server' 'Vanilla test' 25570
-        $neo = New-Minecraft 2 'Minecraft: NeoForge' 'NeoForge test' 25571
+        $names = $(if ($Game -eq 'Showcase') { 'Survival world', 'Modded world' } else { 'Vanilla test', 'NeoForge test' })
+        $java = New-Minecraft 1 'Minecraft: Java Edition Server' $names[0] 25570
+        $neo = New-Minecraft 2 'Minecraft: NeoForge' $names[1] 25571
 
         $version = '1.21.8'
         $list = Invoke-RestMethod 'https://piston-meta.mojang.com/mc/game/version_manifest_v2.json'
@@ -574,6 +575,118 @@ switch ($Game) {
 
         Start-Wgsm
         Shot 'main-dark'
+
+        if ($Game -eq 'Showcase') {
+            # Pictures of what is new in the window, with two example servers. Each check says what its picture shows.
+            Add-Type 'using System; using System.Runtime.InteropServices; public static class Halt { [DllImport("ntdll.dll")] public static extern int NtSuspendProcess(IntPtr p); [DllImport("ntdll.dll")] public static extern int NtResumeProcess(IntPtr p); }'
+            function Hang-Server([int]$Id) { $p = Get-Process -Id (Server-Process $Id).ProcessId; [Halt]::NtSuspendProcess($p.Handle) | Out-Null; return $p }
+            function Close-WgsmOnly { Stop-Process -Id $script:Wgsm.Id -Force; $script:Wgsm.WaitForExit(10000) | Out-Null }
+            # After a step that failed nothing runs any more
+            function Need([hashtable]$S) { if (-not (Server-Process $S.Id)) { Start-Server $S; Wait-Until { Row-Has $S.Name '0 / 10' } 90 | Out-Null } }
+            $unknown = [string][char]0x2013 + ' / 10'
+
+            Step 'Both servers run' {
+                Start-Server $java; Start-Server $neo
+                Wait-Until { (Row-Has $java.Name '0 / 10') -and (Row-Has $neo.Name '0 / 10') } 90 | Out-Null
+                Select-Server $java.Name; Start-Sleep 2
+                $ok = (Row-Has $java.Name 'Started') -and (Row-Has $neo.Name 'Started') -and (Row-Has $java.Name '0 / 10') -and (Row-Has $neo.Name '0 / 10')
+                Shot 'show-01-running'
+                Report $ok 'Picture 1: both servers run and show their players'
+            }
+            Step 'WindowsGSM is opened again' {
+                Need $java; Need $neo
+                Restart-WgsmOnly
+                $ok = (Row-Has $java.Name 'Started') -and (Row-Has $neo.Name 'Started') -and (Row-Has $java.Name '0 / 10') -and (Row-Has $neo.Name '0 / 10')
+                Shot 'show-02-opened-again'
+                Report $ok 'Picture 2: status and players are back right after WindowsGSM is opened again'
+            }
+            Step 'A server hangs' {
+                Need $java; Need $neo
+                Select-Server $java.Name
+                $from = (Wgsm-Log).Length
+                $process = Hang-Server 1
+                $noticed = Wait-Log 1 '\[NOTICE\] The server has not answered queries for 5 minutes, but its process is still running' $from 400
+                Start-Sleep 3
+                $ok = $noticed -and (Row-Has $java.Name 'Not responding') -and (Row-Has $java.Name $unknown)
+                Shot 'show-03-not-responding'
+                Report $ok 'Picture 3: a server that hangs shows Not responding, and the log says why'
+                [Halt]::NtResumeProcess($process.Handle) | Out-Null
+                $back = Wait-Log 1 '\[NOTICE\] The server answers queries again' $from 120
+                Start-Sleep 3
+                $ok = $back -and (Row-Has $java.Name 'Started') -and (Row-Has $java.Name '0 / 10')
+                Shot 'show-04-answers-again'
+                Report $ok 'Picture 4: when the server answers again, the status goes back to Started'
+            }
+            Step 'Restart when it hangs' {
+                Close-WgsmOnly
+                Set-Setting 1 'stoptimeout' '20'; Add-Content "$Work\servers\1\configs\WindowsGSM.cfg" 'restartonhang="1"'
+                Start-Wgsm
+                Need $neo
+                if (Server-Process 1) { Stop-Server $java 'stop before the hang' }
+                Start-Server $java
+                if (-not (Wait-Until { Row-Has $java.Name '0 / 10' } 90)) { throw 'The server does not answer queries.' }
+                Start-Sleep 10
+                $from = (Wgsm-Log).Length; $old = (Server-Process 1).ProcessId
+                Hang-Server 1 | Out-Null
+                $noticed = Wait-Log 1 '\[NOTICE\] The server has not answered queries for 5 minutes\. WindowsGSM is restarting it' $from 400
+                Start-Sleep 1; Shot 'show-05-restart-when-it-hangs'
+                $new = Wait-Until { $p = Server-Process 1; if ($p -and $p.ProcessId -ne $old) { $p } } 120
+                Wait-Ready $java
+                Wait-Until { Row-Has $java.Name '0 / 10' } 90 | Out-Null
+                $ok = $noticed -and $new -and (Row-Has $java.Name 'Started')
+                Shot 'show-06-after-the-restart'
+                Report $ok 'Pictures 5 and 6: with the switch on, the server that hangs is restarted'
+            }
+            Step 'A server that keeps crashing' {
+                Close-WgsmOnly
+                Set-Setting 1 'autorestart' '1'; Set-Setting 1 'stoptimeout' ''
+                Start-Wgsm
+                Need $neo
+                if (Server-Process 1) { Stop-Server $java 'stop before the crashes' }
+                Start-Server $java
+                $from = (Wgsm-Log).Length; $old = 0
+                foreach ($crash in 1..3) {
+                    $process = Wait-Until { $p = Server-Process 1; if ($p -and $p.ProcessId -ne $old) { $p } } 120
+                    if (-not $process) { throw "No process before crash $crash." }
+                    $old = $process.ProcessId
+                    if (-not (Wait-Until { Row-Has $java.Name 'Started' } 60)) { throw "Not started before crash $crash." }
+                    Start-Sleep 2
+                    Stop-Process -Id $old -Force
+                }
+                $done = Wait-Log 1 '\[NOTICE\] The server crashed 3 times in a row' $from 60
+                Start-Sleep 5; Select-Server $java.Name
+                $ok = $done -and -not (Server-Process 1) -and (Row-Has $java.Name 'Crashed')
+                Shot 'show-07-crash-loop'
+                Write-Host (Wgsm-Log).Substring($from)
+                Report $ok 'Picture 7: after 3 crashes in a row the server stays off, and the log says why'
+            }
+            Step 'Questions inside the window' {
+                Need $neo
+                Select-Server $neo.Name
+                [Windows]::PostMessage([IntPtr]$script:Window.Current.NativeWindowHandle, 0x10, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null
+                $asked = Wait-Until { Find 'PART_AffirmativeButton' } 15
+                Start-Sleep 1; Shot 'show-08-close-question'
+                Report ([bool]$asked) 'Picture 8: closing WindowsGSM while a server runs asks first'
+                Answer $false
+                Select-Server $java.Name
+                Click-Menu 'Servers' 'Delete server'
+                $asked = Wait-Until { Find 'PART_AffirmativeButton' } 15
+                Start-Sleep 1; Shot 'show-09-delete-question'
+                Report ([bool]$asked) 'Picture 9: deleting a server asks first'
+                Answer $false
+            }
+            Step 'Light theme, opened again after the crashes' {
+                Need $neo
+                Close-WgsmOnly
+                Set-ItemProperty 'HKCU:\SOFTWARE\WindowsGSM' DarkTheme 'False'
+                Start-Wgsm; Select-Server $java.Name; Start-Sleep 2
+                $ok = (Row-Has $java.Name 'Crashed') -and (Row-Has $neo.Name 'Started')
+                Shot 'show-10-light'
+                Report $ok 'Picture 10: Crashed stays in the list after WindowsGSM is opened again'
+                Stop-Server $neo 'stop at the end'
+            }
+            break
+        }
         foreach ($s in $java, $neo) {
             Test-Common $s
             Step 'Picked up, RCON off' { Set-Rcon $s $false; Start-Server $s; Restart-WgsmOnly; Stop-Server $s 'stop when picked up without RCON' }
