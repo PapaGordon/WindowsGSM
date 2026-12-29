@@ -279,6 +279,8 @@ static class HelperChecks
         Equal("6", string.Join("|", Directory.GetDirectories(parent).Select(Path.GetFileName)));
     }
 
+    static readonly byte[] NoText = { 0x50, 0x4B, 0x03, 0x04, 0xFF, 0xFE, 0x00, 0x80, 0xC3, 0x28, 0xEF, 0xBB, 0xBF, 0x0D, 0x0A, 0x0A };
+
     static void Downloads()
     {
         var listener = new TcpListener(IPAddress.Loopback, 0);
@@ -292,6 +294,15 @@ static class HelperChecks
                 {
                     var request = new byte[2000];
                     string path = Encoding.ASCII.GetString(request, 0, await stream.ReadAsync(request)).Split(' ')[1];
+                    if (path.StartsWith("/templates/"))
+                    {
+                        // A ZIP is no text: these bytes do not survive being read as text and written back
+                        byte[] body = path.EndsWith(".zip") ? NoText : Encoding.ASCII.GetBytes("name={{name}}");
+                        await stream.WriteAsync(Encoding.ASCII.GetBytes($"HTTP/1.1 200 OK\r\nContent-Length: {body.Length}\r\nConnection: close\r\n\r\n"));
+                        await stream.WriteAsync(body);
+                        continue;
+                    }
+
                     string head = path == "/missing" ? "404 Not Found\r\nContent-Length: 2" : path == "/cut" ? "200 OK\r\nContent-Length: 10" : "200 OK\r\nContent-Length: 2";
                     await stream.WriteAsync(Encoding.ASCII.GetBytes($"HTTP/1.1 {head}\r\nConnection: close\r\n\r\nok"));
                 }
@@ -321,6 +332,19 @@ static class HelperChecks
         Equal(false, File.Exists(file + ".part"));
         Download.ToFile(url, file, Download.StartsLike("ok", "wrong")).Wait();
         Equal("ok", File.ReadAllText(file));
+
+        // Templates of a game: a file without values to fill in arrives byte for byte, as the start world of Space Engineers has to
+        string source = Github.TemplateSource;
+        Github.TemplateSource = url + "templates";
+        try
+        {
+            string world = Path.Combine(Root, "templates", "world.zip"), config = Path.Combine(Root, "templates", "server.cfg");
+            Equal(true, Github.DownloadGameServerConfig(world, "Some Game: Server").Result);
+            Equal(Convert.ToHexString(NoText), Convert.ToHexString(File.ReadAllBytes(world)));
+            Equal(true, Github.DownloadGameServerConfig(config, "Some Game: Server", new List<(string, string)> { ("{{name}}", "Test") }).Result);
+            Equal("name=Test", File.ReadAllText(config));
+        }
+        finally { Github.TemplateSource = source; }
         listener.Stop();
     }
 

@@ -10,6 +10,9 @@ namespace WindowsGSM.Functions
     public static class Github
     {
         // Old function
+        // Where the templates come from. The tests point this at a server of their own.
+        public static string TemplateSource = "https://github.com/WindowsGSM/Game-Server-Configs/raw/master";
+
         public static async Task<bool> DownloadGameServerConfig(string filePath, string gameFullName)
         {
             return await DownloadGameServerConfig(filePath, gameFullName, new List<(string, string)>());
@@ -31,12 +34,16 @@ namespace WindowsGSM.Functions
             try
             {
                 // Download config file from github. An existing file stays if that fails.
-                await Download.ToFile($"https://github.com/WindowsGSM/Game-Server-Configs/raw/master/{serverGame.Replace(":", "")}/{Path.GetFileName(configPath)}", configPath);
+                await Download.ToFile($"{TemplateSource}/{serverGame.Replace(":", "")}/{Path.GetFileName(configPath)}", configPath);
 
-                // Replace values
-                string configText = File.ReadAllText(configPath);
-                replaceValues.ForEach(x => configText = configText.Replace(x.Item1, x.Item2));
-                File.WriteAllText(configPath, configText);
+                // Replace values. Without any the file stays as it was loaded: some games load a ZIP this way,
+                // and reading that as text and writing it back breaks it.
+                if (replaceValues != null && replaceValues.Count > 0)
+                {
+                    string configText = File.ReadAllText(configPath);
+                    replaceValues.ForEach(x => configText = configText.Replace(x.Item1, x.Item2));
+                    File.WriteAllText(configPath, configText);
+                }
             }
             catch
             {
