@@ -994,6 +994,17 @@ switch ($Game) {
         }
         Step 'Picked up with RCON' { Set-Rcon $Password; Start-Server $s; Restart-WgsmOnly; Stop-Server $s 'stop when picked up with RCON'; & $s.Tail }
         Step 'Picked up, RCON off' { Set-Rcon ''; Start-Server $s; Restart-WgsmOnly; Stop-Server $s 'stop when picked up without RCON'; & $s.Tail }
+        # The password in the files no longer fits the running server. The server refuses the login,
+        # and WindowsGSM has to see that and stop the server the other way, with a save.
+        Step 'Picked up, RCON password changed' {
+            Set-Rcon $Password; Start-Server $s
+            Set-Rcon "$Password-changed"; Restart-WgsmOnly
+            $changed = [bool](@(Get-Content "$home1\Server\wgsmtest.ini") -match ('^RCONPassword=' + [regex]::Escape("$Password-changed") + '$'))
+            Report $changed 'The files have another RCON password than the running server when it is stopped'
+            Stop-Server $s 'stop when picked up with a changed RCON password'
+            (Read-Shared $log) -split "`n" | Where-Object { $_ -match 'RCON' -and $_ -notmatch [regex]::Escape($Password) } | Select-Object -Last 4 | ForEach-Object { Write-Host "  server: $($_.Trim())" }
+            Set-Rcon ''
+        }
         Step 'Restore with a shared save folder' {
             $marker = "$home1\marker.txt"; Set-Content $marker 'before'
             Select-Server 'Zomboid second'; $from = (Wgsm-Log).Length
