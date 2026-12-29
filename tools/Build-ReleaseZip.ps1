@@ -1,5 +1,5 @@
 # Made by PapaGordon
-# Puts the release ZIP together and writes the checksum file.
+# Puts the release ZIP together, writes the checksum file and the release text with the checksums in it.
 # Links in the copied pages that point at files outside the ZIP are turned into links to the tag on GitHub,
 # so nothing in the ZIP leads nowhere.
 #
@@ -100,6 +100,18 @@ Copy-Item (Join-Path $stage 'WindowsGSM.exe') (Join-Path $Out 'WindowsGSM.exe') 
 # One line per file: hash in lower case, two spaces, file name
 $lines = foreach ($file in 'WindowsGSM.exe', (Split-Path $zip -Leaf)) { "$((Get-FileHash (Join-Path $Out $file) -Algorithm SHA256).Hash.ToLower())  $file" }
 [IO.File]::WriteAllLines((Join-Path $Out "WindowsGSM-$tag-SHA256SUMS.txt"), $lines)
+
+# The release text, with the checksums of exactly these two files in it
+$notes = Join-Path $root "releases/$tag.md"
+if (Test-Path $notes) {
+    $marker = '<!-- checksums -->'
+    $text = [IO.File]::ReadAllText($notes)
+    if (-not $text.Contains($marker)) { throw "releases/$tag.md has no line $marker to put the checksums in." }
+    $table = @('| File | SHA-256 |', '| --- | --- |') + ($lines | ForEach-Object { $hash, $name = $_ -split '  ', 2; "| ``$name`` | ``$hash`` |" })
+    [IO.File]::WriteAllText((Join-Path $Out "WindowsGSM-$tag-release-notes.md"), $text.Replace($marker, ($table -join "`n")))
+} else {
+    Write-Host "releases/$tag.md is not written yet, so there is no release text with checksums."
+}
 
 Remove-Item $stage -Recurse -Force
 Write-Host "$(Split-Path $zip -Leaf) is ready in $Out with $($names.Count) files. $rewritten links now point to $tag on GitHub."

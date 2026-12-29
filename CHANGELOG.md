@@ -89,6 +89,7 @@
 - Java versions are compared by number. Before, they were compared as text, so Java 9 counted as newer than Java 21.
 - WindowsGSM now runs on .NET 10. .NET 8 gets no more security updates since November 2026. The release still carries its own runtime, so nothing has to be installed. Plugins are compiled against .NET 10 as well.
 - The release ZIP is built by `tools/Build-ReleaseZip.ps1`. Links in its pages that point at files outside the ZIP now lead to GitHub. Before, the README in the ZIP showed no pictures and three links led nowhere.
+- The release text names the releases page of this repository as the only official download and lists the SHA-256 of the EXE and the ZIP, taken from the files that are uploaded.
 - The RedM plugin in the development folder loads the server from the current version list, like FiveM.
 
 ## 1.25.5.0 - 2026-12-28
