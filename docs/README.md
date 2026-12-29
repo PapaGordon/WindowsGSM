@@ -63,4 +63,4 @@ All other games in the install list work with the general pages above.
 - [Changelog](../CHANGELOG.md)
 - [Credits](../CREDITS.md)
 
-WindowsGSM Evolved is built on [WindowsGSM](https://github.com/WindowsGSM/WindowsGSM) by TatLead and [the fork](https://github.com/Raziel7893/WindowsGSM) by Raziel7893, and is free software under the [MIT License](../LICENSE).
+WindowsGSM Evolved is free software under the [MIT License](../LICENSE). [Where it comes from](../README.md#where-it-comes-from)

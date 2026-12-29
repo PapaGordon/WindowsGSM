@@ -1,6 +1,6 @@
 # Built-in servers
 
-WindowsGSM Evolved contains all the games from the original WindowsGSM plus the servers below, which we maintain ourselves. Pick them under **Install** or **Import**. You don't need a plugin for them. We publish the same servers as standalone plugins for people who use another WindowsGSM build. [Overview with plugin links](../../README.md#supported-servers)
+WindowsGSM Evolved comes with more than 50 game servers. The ones below we maintain ourselves, and each has its own guide. Pick them under **Install** or **Import**. You don't need a plugin for them. We publish the same servers as standalone plugins for people who use another WindowsGSM build. [Overview with plugin links](../../README.md#supported-servers)
 
 | Game | Guide | Good to know before the first start |
 | --- | --- | --- |
@@ -15,7 +15,7 @@ WindowsGSM Evolved contains all the games from the original WindowsGSM plus the 
 | SCP: Secret Laboratory | [SCP: Secret Laboratory](scp-secret-laboratory.md) | You accept Northwood's EULA yourself in LocalAdmin. |
 | Valheim | [Valheim](valheim.md) | Replace the `CHANGE_ME` password before the first start. |
 
-The other games, such as Garry's Mod, Rust or Counter-Strike, work the same as in the original WindowsGSM. They're listed in the [README](../../README.md#supported-servers). The general pages of these docs apply to them. For Garry's Mod and other Source servers we improved the console. [Source console](../operations/source-console.md)
+The other games, such as Garry's Mod, Rust or Counter-Strike, are listed in the [README](../../README.md#supported-servers). The general pages of these docs apply to them. For Garry's Mod and other Source servers we improved the console. [Source console](../operations/source-console.md)
 
 ## Notes on single games
 

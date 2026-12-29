@@ -89,9 +89,8 @@ fs.writeFileSync(path.join(outDir, '_Sidebar.md'), sidebar.join('\n').replace(/\
 
 fs.writeFileSync(
   path.join(outDir, '_Footer.md'),
-  'WindowsGSM Evolved is built on [WindowsGSM](https://github.com/WindowsGSM/WindowsGSM) by TatLead and ' +
-    '[the fork](https://github.com/Raziel7893/WindowsGSM) by Raziel7893. Developed further by [MeFriendos](https://mefriendos.de/). ' +
-    'Free software under the [MIT License](' + repoUrl + '/blob/main/LICENSE).\n'
+  'WindowsGSM Evolved is made by [MeFriendos](https://mefriendos.de/) and is free software under the ' +
+    '[MIT License](' + repoUrl + '/blob/main/LICENSE). [Where it comes from](' + repoUrl + '#where-it-comes-from)\n'
 );
 
 console.log(pages.size + ' pages written to ' + outDir);

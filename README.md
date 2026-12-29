@@ -2,8 +2,6 @@
 
 # WindowsGSM Evolved
 
-Built on [WindowsGSM](https://github.com/WindowsGSM/WindowsGSM) by TatLead and [the fork](https://github.com/Raziel7893/WindowsGSM) by Raziel7893. Developed further by [MeFriendos](https://mefriendos.de/).
-
 WindowsGSM Evolved is a free program for Windows that runs game servers for you.
 
 A game server is the world you and your friends play in. It can run on your own PC or on a rented Windows machine, and it keeps going when you close the game. Setting one up by hand means downloading tools, writing start scripts and remembering to update and back up. This program does that for you. You pick a game from a list, it downloads the server, and from then on you start, stop, update and back it up with buttons in one window.
@@ -65,7 +63,7 @@ To update, you replace `WindowsGSM.exe`. Your servers can keep running while you
 - **Safer backups.** A new backup only counts when it's complete, and older ones are removed after that. A restore either replaces everything or changes nothing. Project Zomboid worlds are part of the default backup.
 - **Slash commands in Discord.** The Discord bot now offers `/start`, `/stop`, `/restart`, `/backup` and more when you type `/`, with rights per admin and server.
 - **Many fixes.** Among them: closing WindowsGSM waits for all servers, installing never reuses a `serverfiles` folder that holds files, and deleting a server only removes its own firewall rules.
-- **No statistics, no crash reports.** Older versions sent usage statistics to a Google Analytics account and posted crash logs to a Discord channel. Both came with the original code and are removed. Crash logs stay on your PC.
+- **No statistics, no crash reports.** Older versions sent usage statistics to a Google Analytics account and posted crash logs to a Discord channel. Both are removed. Crash logs stay on your PC.
 
 Everything else is in the [changelog](CHANGELOG.md) and the [release notes](releases/v1.25.5.0.md).
 
@@ -80,18 +78,18 @@ Everything else is in the [changelog](CHANGELOG.md) and the [release notes](rele
 - Posts to Discord when a server crashes or updates, and can be controlled from Discord.
 - Supports more than 50 games out of the box and more through plugins.
 
-## What's different from the original
+## What sets it apart
 
-- **More games built in.** The servers in the first table below are part of the program. Other WindowsGSM builds need a plugin for them.
+- **More games built in.** The servers in the first table below are part of the program, and we maintain them ourselves.
 - **Workshop mods for DayZ and Arma 3** are updated before every start. If Steam can't be reached, the server still starts with the mods it has. [Workshop mods](docs/operations/workshop.md)
 - **Steam passwords** can be saved encrypted for the Windows user that runs WindowsGSM. [Steam account and password](docs/operations/steam-credentials.md)
 - **DayZ** keeps the server name, player slots and query port in its config in sync, lets you pick the mission and shows the server log inside WindowsGSM. [DayZ](docs/servers/dayz.md)
 - **Minecraft** comes as Vanilla, NeoForge and ATM10. Vanilla can stay on one Minecraft release, NeoForge on one version family, and ATM10 keeps your extra mods when the pack updates.
 - **Garry's Mod and other Source servers** keep their own console window and show their output in WindowsGSM as well. [Source console](docs/operations/source-console.md)
 - **Firewall rules** can be switched on or off per server and is applied whenever you change it and before the server starts.
-- **Time to save before a stop.** Every server gets 60 to 180 seconds to save and close before WindowsGSM ends its process, and you can set that time per server. The original ended most servers after 10 seconds. [Stop time limit](docs/operations/start-stop.md#how-long-a-stop-may-take)
+- **Time to save before a stop.** Every server gets 60 to 180 seconds to save and close before WindowsGSM ends its process, and you can set that time per server. [Stop time limit](docs/operations/start-stop.md#how-long-a-stop-may-take)
 - **Failed Steam updates** are reported in the log, and a server that is stuck on an old build can be repaired. [Failed SteamCMD updates](docs/operations/steam-updates.md)
-- **Usage statistics and crash reports** are removed as of 1.25.5.0. Up to 1.25.4.16, WindowsGSM sent statistics to a Google Analytics account by default and posted crash logs to a Discord channel. Both came with the original code. Crash logs now stay in your `logs` folder. WindowsGSM still goes online for its actual work: Steam, GitHub and the mod sites for downloads and updates, Discord if you set up alerts or the bot, and ipinfo.io when a feature needs your public IP.
+- **Usage statistics and crash reports** are removed as of 1.25.5.0. Up to 1.25.4.16, WindowsGSM sent statistics to a Google Analytics account by default and posted crash logs to a Discord channel. Crash logs now stay in your `logs` folder. WindowsGSM still goes online for its actual work: Steam, GitHub and the mod sites for downloads and updates, Discord if you set up alerts or the bot, and ipinfo.io when a feature needs your public IP.
 
 All changes are listed in the [changelog](CHANGELOG.md).
 
@@ -113,7 +111,7 @@ These servers are maintained by us and built in. Pick them under **Install** or 
 | <img src="WindowsGSM/Images/Games/valheim.png?raw=true" alt="" height="24" /> | Valheim Dedicated Server | A2S | [Plugin](https://github.com/PapaGordon/WindowsGSM.Valheim) · [Download](https://github.com/PapaGordon/WindowsGSM.Valheim/releases/latest) |
 
 <details>
-<summary>All other built-in servers, inherited from WindowsGSM</summary>
+<summary>All other built-in servers</summary>
 
 | | Built-in server | Query |
 | --- | --- | --- |
@@ -167,7 +165,7 @@ These servers are maintained by us and built in. Pick them under **Install** or 
 
 The **Query** column shows how WindowsGSM reads the player count. Servers without an entry run the same way, but the list doesn't show how many players are online.
 
-Is your game missing? WindowsGSM plugins work here too. [Plugins](docs/reference/plugins.md)
+**Is your game missing?** The community has written plugins for many more games. You can use them here too, because the plugin format is the same as in the original WindowsGSM. We have not tested every single one. Plugins run with administrator rights, so only install them from sources you trust. [How plugins work](docs/reference/plugins.md) · [List of community plugins](https://github.com/WindowsGSM/WindowsGSM#plugins)
 
 ## Documentation
 
