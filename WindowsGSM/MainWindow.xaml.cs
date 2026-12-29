@@ -1627,7 +1627,13 @@ namespace WindowsGSM
                 textblock_InstallProgress.Text = "Install";
                 button_Install.IsEnabled = true;
 
-                if (Installer != null)
+                if (Installer != null && Installer.ExitCode == 0 && installError == null)
+                {
+                    // SteamCMD also reports success when Steam has no files for a game. Risk of Rain 2 is such a case since its files were taken down.
+                    textblock_InstallProgress.Text = "Install failed. Steam sent no server files.";
+                    textbox_InstallLog.AppendText($"{Environment.NewLine}SteamCMD reported success, but the program file of the server is not there. Steam sent no files for this game. Some servers are only offered to a Steam account that owns the game, and some are no longer offered at all.{Environment.NewLine}");
+                }
+                else if (Installer != null)
                 {
                     textblock_InstallProgress.Text = "Install failed. Exit code: " + Installer.ExitCode;
                 }
@@ -3262,6 +3268,13 @@ namespace WindowsGSM
 
                     if (players != null && !ServerStop.HasExited(p) && GetServerMetadata(server.ID).ServerStatus == ServerStatus.Started)
                     {
+                        // Reign of Kings answers with a limit of 0. The limit from Edit config says more then.
+                        if (players.EndsWith("/0"))
+                        {
+                            string slots = new ServerConfig(server.ID).ServerMaxPlayer;
+                            if (int.TryParse(slots, out int limit) && limit > 0) { players = players.Substring(0, players.Length - 1) + limit; }
+                        }
+
                         server.Maxplayers = players;
 
                         RefreshSortedList();
