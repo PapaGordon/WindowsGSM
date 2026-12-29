@@ -70,17 +70,12 @@ namespace WindowsGSM.Functions
         {
             if (!Needed || part == null || Attached.TryGetValue(part, out _)) { return; }
 
-            // Where the mouse went down: measured from the top of the part, and on the screen
+            // Where the mouse went down, measured from the top of the part
             double pressedAt = 0;
-            Point pressedOn = new Point();
-            DragStartedEventHandler onStart = (sender, e) =>
-            {
-                pressedAt = e.VerticalOffset;
-                pressedOn = window.PointToScreen(Mouse.GetPosition(window));
-            };
+            DragStartedEventHandler onStart = (sender, e) => pressedAt = e.VerticalOffset;
             DragDeltaEventHandler onDrag = (sender, e) =>
             {
-                if (allowed()) { Move(window, pressedAt, pressedOn, e); }
+                if (allowed()) { Move(window, pressedAt, e); }
             };
 
             if (part is IMetroThumb metroThumb) { metroThumb.DragStarted += onStart; metroThumb.DragDelta += onDrag; }
@@ -90,22 +85,19 @@ namespace WindowsGSM.Functions
             Attached.Add(part, null);
         }
 
-        private static void Move(MetroWindow window, double pressedAt, Point pressedOn, DragDeltaEventArgs e)
+        private static void Move(MetroWindow window, double pressedAt, DragDeltaEventArgs e)
         {
             if (!window.IsWindowDraggable || (Math.Abs(e.HorizontalChange) <= 2 && Math.Abs(e.VerticalChange) <= 2)) { return; }
 
             // A maximized window is only taken along by its title bar. What counts is where the mouse went down:
             // MahApps looks where the mouse is by now, and a quick pull has left the title bar before the window reacts.
-            bool maximized = window.WindowState == WindowState.Maximized;
-            if (maximized && !StartsOnTitleBar(pressedAt, window.TitleBarHeight)) { return; }
+            if (window.WindowState == WindowState.Maximized && !StartsOnTitleBar(pressedAt, window.TitleBarHeight)) { return; }
 
             IntPtr handle = new WindowInteropHelper(window).Handle;
             if (handle == IntPtr.Zero) { return; }
 
             ReleaseCapture();
-            // Windows keeps the point it is given under the mouse. For a maximized window that is the point on the title bar
-            // where the mouse went down, so the title bar comes to the mouse however far that has gone by now.
-            Point at = maximized ? pressedOn : window.PointToScreen(Mouse.GetPosition(window));
+            Point at = window.PointToScreen(Mouse.GetPosition(window));
             SendMessage(handle, WM_NCLBUTTONDOWN, (IntPtr)HTCAPTION, ScreenPoint((int)at.X, (int)at.Y));
         }
 
