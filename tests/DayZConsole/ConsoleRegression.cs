@@ -228,6 +228,21 @@ internal static class ConsoleChecks
     }
 
     [STAThread]
+    // An imported server keeps what its serverDZ.cfg says. The first start would write the values of a new server over it.
+    private static void Imported(Type type, int id)
+    {
+        string folder = Path.Combine(Root, "imported");
+        Directory.CreateDirectory(Path.Combine(folder, "mpmissions", "empty.enoch"));
+        File.WriteAllText(Path.Combine(folder, "serverDZ.cfg"), "// hostname = \"wrong\";\r\nhostname = \"Old \"\"name\"\"; PvE\";\r\npasswordAdmin = \"\";\r\nmaxPlayers = 40;\r\nsteamQueryPort = 27016;\r\n"
+            + "class Missions\r\n{\r\n    class DayZ\r\n    {\r\n        template = \"empty.enoch\";\r\n    };\r\n};\r\n");
+        object dayz = Activator.CreateInstance(type, new ServerConfig(id.ToString()));
+        var found = (System.Collections.Generic.IDictionary<string, string>)type.GetMethod("GetImportedSettings").Invoke(dayz, new object[] { folder });
+        Check(found["name"] == "Old \"name\"; PvE" && found["maxplayers"] == "40" && found["queryport"] == "27016" && found["map"] == "empty.enoch",
+            "An imported DayZ server keeps its name, slots, query port and mission");
+        var empty = (System.Collections.Generic.IDictionary<string, string>)type.GetMethod("GetImportedSettings").Invoke(dayz, new object[] { Path.Combine(Root, "nothing here") });
+        Check(empty.Count == 0, "A folder without serverDZ.cfg names nothing");
+    }
+
     private static int Main(string[] args)
     {
         var app = new Application { ShutdownMode=ShutdownMode.OnExplicitShutdown };
@@ -245,6 +260,7 @@ internal static class ConsoleChecks
                 Start(types[i], id + 3, false, false);
                 Start(types[i], id + 4, true, true);
             }
+            Imported(types[0], firstId + 5);
             Console.WriteLine(passed + " DayZ console checks passed using isolated fixtures.");
             return 0;
         }

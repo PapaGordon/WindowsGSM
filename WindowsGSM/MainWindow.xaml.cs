@@ -1764,10 +1764,33 @@ namespace WindowsGSM
 
             // Create WindowsGSM.cfg
             newServerConfig.SetData(servergame, servername, gameServer);
+
+            // Keep what the server has set in its own files. The first start would write the values of a new server over them.
+            var usedPorts = new HashSet<int>();
+            foreach (ServerTable row in ServerGrid.Items)
+            {
+                if (int.TryParse(row.Port, out int usedPort)) { usedPorts.Add(usedPort); }
+                if (int.TryParse(row.QueryPort, out int usedQueryPort)) { usedPorts.Add(usedQueryPort); }
+            }
+
+            var imported = ImportedSettings.Combine(ImportedSettings.Get((object)gameServer, importPath), new ImportedSettings.Result
+            {
+                Name = newServerConfig.ServerName,
+                Port = newServerConfig.ServerPort,
+                QueryPort = newServerConfig.ServerQueryPort,
+                MaxPlayers = newServerConfig.ServerMaxPlayer,
+                Map = newServerConfig.ServerMap
+            }, !servername.StartsWith($"{AppInfo.ShortName} - Server #", StringComparison.Ordinal), usedPorts);
+            newServerConfig.ServerName = imported.Name;
+            newServerConfig.ServerPort = imported.Port;
+            newServerConfig.ServerQueryPort = imported.QueryPort;
+            newServerConfig.ServerMaxPlayer = imported.MaxPlayers;
+            newServerConfig.ServerMap = imported.Map;
             newServerConfig.CreateWindowsGSMConfig();
 
             LoadServerTable();
             Log(newServerConfig.ServerID, "Import: Success");
+            foreach (string note in imported.Notes) { Log(newServerConfig.ServerID, "Import: " + note); }
 
             MahAppFlyout_ImportGameServer.IsOpen = false;
             textbox_ImportServerName.IsEnabled = true;

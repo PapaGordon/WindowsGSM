@@ -64,6 +64,7 @@ static class HelperChecks
             Run("Game update replaces the program and keeps worlds", UpdateKeeps);
             Run("Game update keeps own files in a folder that the game shares with the admin", UpdateMerges);
             Run("Game update that fails halfway changes nothing", UpdateFails);
+            Run("Import keeps port, slots, map and name of the server", ImportKeeps);
             Run("Players column: running, stopped, no answer", PlayersColumn);
             Run("Processor selection keeps the last bits", Processors);
             Run("Player list with challenge", () => Players(1));
@@ -128,6 +129,54 @@ static class HelperChecks
         ServerConfig.SetSetting("4", "stoptimeout", "90");
         // The line is replaced, no second one with the same name is added
         Equal("  // servername = \"Comment\"|ServerGame = \"Valheim\"|servername=\"New\"|serverport= 2456|stoptimeout=\"90\"", string.Join("|", File.ReadAllLines(file)));
+    }
+
+    static void ImportKeeps()
+    {
+        string file = Path.Combine(Root, "import", "server.properties");
+        Write(file, "#Minecraft server properties\r\nserver-port=25570\r\nenable-query=false\r\nquery.port=25565\r\n max-players : 50 \r\nmotd=A = B\r\nlevel-name=\r\n");
+        var found = ImportedSettings.FromProperties(file, "server-port", "query.port", "max-players", "enable-query");
+        Equal("25570|50|False", found[ImportedSettings.Port] + "|" + found[ImportedSettings.MaxPlayers] + "|" + found.ContainsKey(ImportedSettings.QueryPort));
+        Equal(0, ImportedSettings.FromProperties(Path.Combine(Root, "import", "missing.properties"), "server-port", "query.port", "max-players").Count);
+
+        Func<ImportedSettings.Result> fresh = () => new ImportedSettings.Result { Name = "Evolved - Server #3", Port = "25566", QueryPort = "25566", MaxPlayers = "20", Map = "world" };
+        Func<ImportedSettings.Result, string> text = r => $"{r.Name}|{r.Port}|{r.QueryPort}|{r.MaxPlayers}|{r.Map}|{string.Join(" / ", r.Notes)}";
+        var used = new HashSet<int> { 25565 };
+
+        // A query port that was switched off does not count: the server keeps the distance of a new one
+        Equal("Evolved - Server #3|25570|25570|50|world|Taken from the files of this server: port 25570, 50 slots.",
+            text(ImportedSettings.Combine(found, fresh(), false, used)));
+
+        // A query port that was switched on is taken along
+        Write(file, "server-port=25570\r\nenable-query=true\r\nquery.port=25580\r\nmax-players=1\r\n");
+        Equal("Evolved - Server #3|25570|25580|1|world|Taken from the files of this server: port 25570, query port 25580, 1 slot.",
+            text(ImportedSettings.Combine(ImportedSettings.FromProperties(file, "server-port", "query.port", "max-players", "enable-query"), fresh(), false, used)));
+
+        // A port another server here already uses stays with that server
+        var taken = new Dictionary<string, string> { { ImportedSettings.Port, "25565" }, { ImportedSettings.MaxPlayers, "12" } };
+        Equal("Evolved - Server #3|25566|25566|12|world|Taken from the files of this server: 12 slots. / Port 25565 from the files of this server is already taken by another server here. "
+            + "This one gets port 25566 and writes it into its files at the first start.", text(ImportedSettings.Combine(taken, fresh(), false, used)));
+
+        // DayZ: name, slots, query port and mission, no game port
+        var dayz = new Dictionary<string, string> { { ImportedSettings.Name, "Chernarus | PvE" }, { ImportedSettings.MaxPlayers, "40" }, { ImportedSettings.QueryPort, "27016" }, { ImportedSettings.Map, "empty.enoch" } };
+        Equal("Chernarus | PvE|25566|27016|40|empty.enoch|Taken from the files of this server: query port 27016, 40 slots, map empty.enoch, name \"Chernarus | PvE\".",
+            text(ImportedSettings.Combine(dayz, fresh(), false, used)));
+
+        // A name the user typed stays, and the log says what happens to the old one
+        var typed = fresh(); typed.Name = "My server";
+        Equal("My server|25566|27016|40|empty.enoch|Taken from the files of this server: query port 27016, 40 slots, map empty.enoch. / "
+            + "The files of this server call it \"Chernarus | PvE\". At the first start they get the name entered here: \"My server\".", text(ImportedSettings.Combine(dayz, typed, true, used)));
+
+        // Values that are no numbers, and a game that names nothing, change nothing
+        var wrong = new Dictionary<string, string> { { ImportedSettings.Port, "abc" }, { ImportedSettings.MaxPlayers, "-5" }, { ImportedSettings.QueryPort, "70000" } };
+        Equal("Evolved - Server #3|25566|25566|20|world|", text(ImportedSettings.Combine(wrong, fresh(), false, used)));
+        Equal("Evolved - Server #3|25566|25566|20|world|", text(ImportedSettings.Combine(ImportedSettings.Get(new object(), Root), fresh(), false, used)));
+        Equal("25570", ImportedSettings.Get(new ImportSource(), file)[ImportedSettings.Port]);
+    }
+
+    class ImportSource
+    {
+        public Dictionary<string, string> GetImportedSettings(string serverFiles) => ImportedSettings.FromProperties(serverFiles, "server-port", "query.port", "max-players");
     }
 
     static void FreeIds()

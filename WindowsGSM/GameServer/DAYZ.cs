@@ -56,6 +56,55 @@ namespace WindowsGSM.GameServer
             return File.Exists(Path.Combine(path, "DayZServer_x64.exe"));
         }
 
+        /// <summary>
+        /// Name, slots, query port and mission an imported server has in its serverDZ.cfg.
+        /// The start writes the first three into this file and picks the mission.
+        /// </summary>
+        public Dictionary<string, string> GetImportedSettings(string serverFiles)
+        {
+            var found = new Dictionary<string, string>();
+            string path = Path.Combine(serverFiles, "serverDZ.cfg");
+            if (!File.Exists(path)) return found;
+
+            string text = File.ReadAllText(path);
+            string name = ReadSetting(text, "hostname", true);
+            if (!string.IsNullOrWhiteSpace(name) && !name.Any(char.IsControl)) found[ImportedSettings.Name] = name;
+            string players = ReadSetting(text, "maxPlayers", true);
+            if (players != null) found[ImportedSettings.MaxPlayers] = players;
+            string query = ReadSetting(text, "steamQueryPort", true);
+            if (query != null) found[ImportedSettings.QueryPort] = query;
+            string mission = ReadSetting(text, "template", false);
+            if (!string.IsNullOrWhiteSpace(mission) && Regex.IsMatch(mission, @"\A[A-Za-z0-9_.-]+\z")
+                && Directory.Exists(Path.Combine(serverFiles, "mpmissions", mission)))
+                found[ImportedSettings.Map] = mission;
+            return found;
+        }
+
+        /// <summary>The value of a setting in a DayZ configuration, without its quotes. Null when it is not there.</summary>
+        private static string ReadSetting(string text, string key, bool rootOnly)
+        {
+            string mask = MaskConfiguration(text);
+            int depth = 0, cursor = 0;
+            foreach (Match match in Regex.Matches(mask, @"\b" + key + @"\s*=", RegexOptions.IgnoreCase))
+            {
+                while (cursor < match.Index)
+                {
+                    if (mask[cursor] == '{') depth++;
+                    else if (mask[cursor] == '}') depth--;
+                    cursor++;
+                }
+                if (rootOnly && depth != 0) continue;
+                int start = match.Index + match.Length;
+                int end = mask.IndexOf(';', start);
+                if (end < 0) continue;
+                string value = text.Substring(start, end - start).Trim();
+                if (value.Length >= 2 && (value[0] == '"' || value[0] == '\'') && value[value.Length - 1] == value[0])
+                    value = value.Substring(1, value.Length - 2).Replace(new string(value[0], 2), value[0].ToString());
+                return value;
+            }
+            return null;
+        }
+
         public void CreateServerCFG()
         {
             try { PrepareStart(); }

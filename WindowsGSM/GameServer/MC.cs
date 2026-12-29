@@ -193,6 +193,12 @@ namespace WindowsGSM.GameServer
             catch (Exception e) { Error = "A Vanilla server.jar for Minecraft 1.18 or newer is required: " + e.Message; return false; }
         }
 
+        /// <summary>Port and slots an imported server has in its server.properties. The start writes both into this file.</summary>
+        public Dictionary<string, string> GetImportedSettings(string serverFiles)
+        {
+            return ImportedSettings.FromProperties(Path.Combine(serverFiles, "server.properties"), "server-port", "query.port", "max-players", "enable-query");
+        }
+
         public string GetLocalBuild()
         {
             try { return (string)ReadServerJar(ServerPath.GetServersServerFiles(_serverData.ServerID, StartPath))["id"]; }

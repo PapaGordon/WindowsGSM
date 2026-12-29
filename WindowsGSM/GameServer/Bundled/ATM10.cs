@@ -449,6 +449,12 @@ namespace WindowsGSM.GameServer.Bundled
                    !string.IsNullOrWhiteSpace(FindWinArgsPath(root));
         }
 
+        /// <summary>Port and slots an imported server has in its server.properties. The start writes both into this file.</summary>
+        public Dictionary<string, string> GetImportedSettings(string serverFiles)
+        {
+            return ImportedSettings.FromProperties(Path.Combine(serverFiles, "server.properties"), "server-port", "query.port", "max-players", "enable-query");
+        }
+
         public bool IsImportValid(string path)
         {
             bool valid = Directory.Exists(path) &&
