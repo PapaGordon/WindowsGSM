@@ -933,7 +933,7 @@ switch ($Game) {
             $port = Get-Setting $Id 'serverport'; $address = Get-Setting $Id 'serverip'
             $answer = (& dotnet run --project "$PSScriptRoot\..\Helpers" -c Release -- raknet $address $port 2>&1 | Out-String)
             Write-Host $answer.Trim()
-            Report ($answer -match 'RakNet answer: \d+ / \d+') 'PocketMine-MP answers the status question that WindowsGSM asks Bedrock servers'
+            Report ($answer -match 'RakNet answer: \d+\s*/\s*\d+') 'PocketMine-MP answers the status question that WindowsGSM asks Bedrock servers'
             Stop-Server $s 'stop after the status question'
         }
     }
