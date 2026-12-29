@@ -120,7 +120,7 @@ namespace WindowsGSM.GameServer
                         p.StandardInput.WriteLine("stop");
                         p.StandardInput.Flush();
                     }
-                    else ServerConsole.SendMessageToMainWindow(p.MainWindowHandle, "stop");
+                    else ServerStop.SendToWindow(p, "stop");
                 }
                 catch (Exception)
                 {

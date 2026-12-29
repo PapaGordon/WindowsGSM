@@ -85,6 +85,7 @@ namespace WindowsGSM
             public DateTime? StartedAt; // UTC, null when unknown
             public readonly CrashGuard CrashGuard = new CrashGuard();
             public bool PickedUp; // Was already running when WindowsGSM started, so its console is out of reach
+            public bool ExitCodeUnknown; // Picked up without a handle: Windows forgets how such a process ended
             public IntPtr MainWindow;
             public ServerConsole ServerConsole;
 
@@ -559,6 +560,20 @@ namespace WindowsGSM
                         SetServerStatus(server, "Started");
 
                         _serverMetadata[int.Parse(server.ID)].MainWindow = ServerCache.GetWindowsIntPtr(server.ID);
+                        ServerStop.RememberWindow(p, _serverMetadata[int.Parse(server.ID)].MainWindow);
+
+                        // Windows only keeps the exit code of a process as long as somebody holds on to it.
+                        // Without this, a crash of a picked up server would look like a clean exit with code 0.
+                        try
+                        {
+                            _ = p.SafeHandle;
+                            _serverMetadata[int.Parse(server.ID)].ExitCodeUnknown = false;
+                        }
+                        catch (Exception)
+                        {
+                            _serverMetadata[int.Parse(server.ID)].ExitCodeUnknown = true;
+                        }
+
                         p.Exited += (sender, e) => OnGameServerExited(server, p);
                         ResumeConsole(server, p);
 
@@ -2242,6 +2257,7 @@ namespace WindowsGSM
                         if (window != IntPtr.Zero)
                         {
                             metadata.MainWindow = window;
+                            ServerStop.RememberWindow(process, window);
                             ServerCache.SaveWindowsIntPtr(serverId, window);
                             SetWindowText(window, title);
                             ShowWindow(window, metadata.ShowConsole ? WindowShowStyle.ShowNormal : WindowShowStyle.Hide);
@@ -2313,6 +2329,7 @@ namespace WindowsGSM
 
             _serverMetadata[int.Parse(server.ID)].Process = p;
             _serverMetadata[int.Parse(server.ID)].PickedUp = false;
+            _serverMetadata[int.Parse(server.ID)].ExitCodeUnknown = false;
             _serverMetadata[int.Parse(server.ID)].StartedAt = DateTime.UtcNow;
             p.Exited += (sender, e) => OnGameServerExited(server, p);
 
@@ -2928,7 +2945,7 @@ namespace WindowsGSM
                 if (GetServerMetadata(server.ID).ServerStatus == ServerStatus.Started && ReferenceEquals(GetServerMetadata(server.ID).Process, exited))
                 {
                     // A server that shut itself down has not crashed, but is started again like one
-                    int? exitCode = ServerStop.GetExitCode(exited);
+                    int? exitCode = GetServerMetadata(serverId).ExitCodeUnknown ? null : ServerStop.GetExitCode(exited);
                     CrashGuard crashGuard = GetServerMetadata(serverId).CrashGuard;
                     bool closedItself = CrashGuard.IsCleanExit(exitCode, DateTime.UtcNow - GetServerMetadata(serverId).StartedAt);
                     if (closedItself) { crashGuard.Reset(); } else { ReportCrash(serverId); }

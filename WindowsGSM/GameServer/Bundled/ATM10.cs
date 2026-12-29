@@ -248,14 +248,8 @@ namespace WindowsGSM.GameServer.Bundled
                 return true;
             }
 
-            // A hidden console window is only known from the time before it was hidden, so the remembered one counts first
-            IntPtr window = p.MainWindowHandle;
-            if (window == IntPtr.Zero)
-            {
-                p.Refresh();
-                window = p.MainWindowHandle;
-            }
-
+            // Also finds the console window that WindowsGSM has hidden
+            IntPtr window = ServerStop.FindWindow(p);
             if (window == IntPtr.Zero)
                 return false;
 

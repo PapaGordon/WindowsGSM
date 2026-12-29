@@ -179,10 +179,11 @@ namespace WindowsGSM.GameServer.Bundled
                 // Native LocalAdmin console fallback.
                 try
                 {
-                    process.Refresh();
-                    if (!process.HasExited && process.MainWindowHandle != IntPtr.Zero)
+                    // Also finds the console window that WindowsGSM has hidden. A refresh of the process would lose it.
+                    IntPtr window = ServerStop.FindWindow(process);
+                    if (window != IntPtr.Zero)
                     {
-                        ServerConsole.SendMessageToMainWindow(process.MainWindowHandle, "exit");
+                        ServerConsole.SendMessageToMainWindow(window, "exit");
                         return;
                     }
                 }

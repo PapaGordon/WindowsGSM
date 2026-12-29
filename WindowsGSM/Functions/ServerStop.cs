@@ -158,6 +158,92 @@ namespace WindowsGSM.Functions
             }
         }
 
+        private delegate bool WindowCallback(IntPtr window, IntPtr parameter);
+
+        [DllImport("user32.dll")]
+        private static extern bool EnumWindows(WindowCallback callback, IntPtr parameter);
+
+        [DllImport("user32.dll")]
+        private static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
+
+        [DllImport("user32.dll")]
+        private static extern bool IsWindow(IntPtr window);
+
+        [DllImport("user32.dll")]
+        private static extern bool IsWindowVisible(IntPtr window);
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr GetWindow(IntPtr window, uint command);
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern int GetClassName(IntPtr window, System.Text.StringBuilder text, int count);
+
+        [DllImport("user32.dll")]
+        private static extern bool PostMessage(IntPtr window, uint message, IntPtr wParam, IntPtr lParam);
+
+        private const uint WM_CLOSE = 0x0010;
+        private const uint GW_OWNER = 4;
+
+        // The windows WindowsGSM has found for its servers, by process id. It hides them, and Windows only finds visible windows.
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<int, IntPtr> Windows = new System.Collections.Concurrent.ConcurrentDictionary<int, IntPtr>();
+
+        /// <summary>Keeps the window of a server so that it is still found after it was hidden</summary>
+        public static void RememberWindow(Process process, IntPtr window)
+        {
+            try
+            {
+                if (process != null && window != IntPtr.Zero) { Windows[process.Id] = window; }
+            }
+            catch (InvalidOperationException) { }
+        }
+
+        /// <summary>
+        /// The window of the server that takes its commands and its close button, also when WindowsGSM has hidden it.
+        /// Zero when the server has none.
+        /// </summary>
+        public static IntPtr FindWindow(Process process)
+        {
+            try
+            {
+                if (process == null || process.HasExited) { return IntPtr.Zero; }
+                int id = process.Id;
+
+                // What the process object still knows. A refresh would lose a hidden window.
+                IntPtr known = process.MainWindowHandle;
+                if (BelongsTo(known, id)) { return known; }
+
+                if (Windows.TryGetValue(id, out known) && BelongsTo(known, id)) { return known; }
+
+                // A console window belongs to the server even while it is hidden. Other hidden windows are helpers of Windows and get nothing.
+                IntPtr console = IntPtr.Zero, visible = IntPtr.Zero;
+                EnumWindows((window, parameter) =>
+                {
+                    if (!BelongsTo(window, id) || GetWindow(window, GW_OWNER) != IntPtr.Zero) { return true; }
+
+                    var name = new System.Text.StringBuilder(64);
+                    GetClassName(window, name, name.Capacity);
+                    if (name.ToString() == "ConsoleWindowClass") { console = window; return false; }
+                    if (visible == IntPtr.Zero && IsWindowVisible(window)) { visible = window; }
+                    return true;
+                }, IntPtr.Zero);
+
+                return console != IntPtr.Zero ? console : visible;
+            }
+            catch (InvalidOperationException) { return IntPtr.Zero; }
+            catch (Win32Exception) { return IntPtr.Zero; }
+            catch (DllNotFoundException) { return IntPtr.Zero; } // Tests outside Windows
+            catch (EntryPointNotFoundException) { return IntPtr.Zero; }
+        }
+
+        private static bool BelongsTo(IntPtr window, int processId)
+        {
+            if (window == IntPtr.Zero || !IsWindow(window)) { return false; }
+
+            uint owner;
+            GetWindowThreadProcessId(window, out owner);
+            return owner == (uint)processId;
+        }
+
         /// <summary>CTRL+C first, otherwise the close button of the window. False when neither is possible.</summary>
         public static bool Request(Process process)
         {
@@ -166,22 +252,31 @@ namespace WindowsGSM.Functions
 
             try
             {
-                process.Refresh();
-                return process.HasExited || process.CloseMainWindow();
+                if (process.HasExited)
+                    return true;
+
+                // Process.CloseMainWindow only knows visible windows, and WindowsGSM hides the window of its servers
+                IntPtr window = FindWindow(process);
+                return window != IntPtr.Zero && PostMessage(window, WM_CLOSE, IntPtr.Zero, IntPtr.Zero);
             }
             catch (InvalidOperationException)
             {
                 return HasExited(process);
+            }
+            catch (DllNotFoundException)
+            {
+                return false; // Tests outside Windows
             }
         }
 
         /// <summary>Types the stop command into the console window. Without a window the server gets CTRL+C.</summary>
         public static void SendToWindow(Process process, string command)
         {
-            if (process.MainWindowHandle == IntPtr.Zero)
+            IntPtr window = FindWindow(process);
+            if (window == IntPtr.Zero)
                 RequestOrKill(process);
             else
-                ServerConsole.SendMessageToMainWindow(process.MainWindowHandle, command);
+                ServerConsole.SendMessageToMainWindow(window, command);
         }
 
         /// <summary>
