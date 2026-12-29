@@ -26,6 +26,35 @@ namespace WindowsGSM.Functions
         // WindowsGSM can only be attached to one console at a time, so stops of several servers take turns here
         public static readonly object ConsoleLock = new object();
 
+        // Longest time an attach waits for a server that is just being started
+        private const int StartWaitMs = 10000;
+        private static int _starting;
+
+        /// <summary>
+        /// A new process gets the console that WindowsGSM is attached to at that moment, and would later receive the CTRL+C meant for the other server.
+        /// So a start waits until WindowsGSM is attached to nothing, and nothing attaches while a start runs. Dispose the result after the start.
+        /// </summary>
+        public static IDisposable BeginStart()
+        {
+            lock (ConsoleLock) { _starting++; }
+            return new StartScope();
+        }
+
+        /// <summary>For the window: waits without blocking it</summary>
+        public static System.Threading.Tasks.Task<IDisposable> BeginStartAsync() => System.Threading.Tasks.Task.Run(BeginStart);
+
+        private sealed class StartScope : IDisposable
+        {
+            private int _ended;
+            public void Dispose() { if (Interlocked.Exchange(ref _ended, 1) == 0) { Interlocked.Decrement(ref _starting); } }
+        }
+
+        /// <summary>Call inside <see cref="ConsoleLock"/> before attaching to a console. A start that hangs is not waited for forever.</summary>
+        public static void WaitForStarts()
+        {
+            for (int waited = 0; Volatile.Read(ref _starting) > 0 && waited < StartWaitMs; waited += 50) { Thread.Sleep(50); }
+        }
+
         // The event has to reach all processes of that console while WindowsGSM ignores it and is attached
         private const int DeliveryMs = 1500;
 
@@ -86,6 +115,7 @@ namespace WindowsGSM.Functions
                     if (process == null || process.HasExited)
                         return true;
 
+                    WaitForStarts();
                     attached = AttachConsole((uint)process.Id);
                     if (!attached)
                         return false;
@@ -192,6 +222,14 @@ namespace WindowsGSM.Functions
             try { return process == null || process.HasExited; }
             catch (InvalidOperationException) { return true; }
             catch (Win32Exception) { return false; }
+        }
+
+        /// <summary>Null when Windows no longer knows it, for example for a server that ended before WindowsGSM looked</summary>
+        public static int? GetExitCode(Process process)
+        {
+            try { return process != null && process.HasExited ? process.ExitCode : (int?)null; }
+            catch (InvalidOperationException) { return null; }
+            catch (Win32Exception) { return null; }
         }
 
         /// <summary>Process.Kill ends a process with exit code -1. Shows when a game class or plugin ended the server itself.</summary>

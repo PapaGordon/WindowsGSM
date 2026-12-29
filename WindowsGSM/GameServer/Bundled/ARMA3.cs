@@ -572,6 +572,7 @@ namespace WindowsGSM.GameServer.Bundled
                     if (GetConsoleWindow() != IntPtr.Zero)
                         return IntPtr.Zero;
 
+                    ServerStop.WaitForStarts();
                     if (!AttachConsole((uint)process.Id))
                     {
                         attachError = Marshal.GetLastWin32Error();

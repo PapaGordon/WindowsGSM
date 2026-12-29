@@ -560,7 +560,9 @@ namespace WindowsGSM.GameServer
             lock (ServerStop.ConsoleLock)
             {
                 // Keep any console WindowsGSM already owns attached.
-                if (GetConsoleWindow() != IntPtr.Zero || !AttachConsole((uint)process.Id)) return IntPtr.Zero;
+                if (GetConsoleWindow() != IntPtr.Zero) return IntPtr.Zero;
+                ServerStop.WaitForStarts();
+                if (!AttachConsole((uint)process.Id)) return IntPtr.Zero;
                 try
                 {
                     window = GetConsoleWindow();

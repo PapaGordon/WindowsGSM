@@ -330,6 +330,12 @@ namespace WindowsGSM.Functions
             }
         }
 
+        /// <summary>Kept for plugins that ask with two values. The query port counts as the game port then.</summary>
+        public string GetAvailablePort(string defaultport, int increment)
+        {
+            return GetAvailablePort(defaultport, increment, defaultport);
+        }
+
         public string GetAvailablePort(string defaultport, int increment, string defaultQueryPort)
         {
             var used = new System.Collections.Generic.HashSet<int> { 27020 }; // SourceTV
