@@ -3018,6 +3018,28 @@ namespace WindowsGSM
         {
             if (System.Windows.Application.Current == null) { return; }
 
+            // DayZ returns exit code -1 after a clean shutdown too. Its log tells the two apart. The file is read here,
+            // before the window is asked to do its part, so a slow disk doesn't hold up the window.
+            bool cleanLog = false;
+            try
+            {
+                if (DayZShutdown.AppliesTo(server.Game))
+                {
+                    DateTime? startedAt = null;
+                    bool wasRunning = System.Windows.Application.Current.Dispatcher.Invoke(() =>
+                    {
+                        var metadata = GetServerMetadata(server.ID);
+                        startedAt = metadata.StartedAt;
+                        return metadata.ServerStatus == ServerStatus.Started && ReferenceEquals(metadata.Process, exited);
+                    });
+                    if (wasRunning)
+                    {
+                        cleanLog = DayZShutdown.EndedCleanly(ServerPath.GetServersServerFiles(server.ID), new ServerConfig(server.ID).ServerParam, startedAt);
+                    }
+                }
+            }
+            catch (Exception) { /* Without the log the exit code decides, as for every other game */ }
+
             await System.Windows.Application.Current.Dispatcher.Invoke(async () =>
             {
                 int serverId = int.Parse(server.ID);
@@ -3027,7 +3049,8 @@ namespace WindowsGSM
                     // A server that shut itself down has not crashed, but is started again like one
                     int? exitCode = GetServerMetadata(serverId).ExitCodeUnknown ? null : ServerStop.GetExitCode(exited);
                     CrashGuard crashGuard = GetServerMetadata(serverId).CrashGuard;
-                    bool closedItself = CrashGuard.IsCleanExit(exitCode, DateTime.UtcNow - GetServerMetadata(serverId).StartedAt);
+                    TimeSpan? ranFor = DateTime.UtcNow - GetServerMetadata(serverId).StartedAt;
+                    bool closedItself = CrashGuard.IsCleanExit(exitCode, ranFor) || (cleanLog && CrashGuard.RanLongEnough(ranFor));
                     if (closedItself) { crashGuard.Reset(); } else { ReportCrash(serverId); }
                     bool gaveUp = GetServerMetadata(serverId).AutoRestart && !crashGuard.MayRestart;
                     bool autoRestart = GetServerMetadata(serverId).AutoRestart && !gaveUp;
@@ -3035,7 +3058,9 @@ namespace WindowsGSM
                     if (closedItself)
                     {
                         Log(server.ID, "Server: Closed on its own");
-                        Log(server.ID, "[NOTICE] The server shut itself down (exit code 0). That happens after a shutdown command in the game, a mod that restarts the server or the game's own restart schedule. WindowsGSM does not count it as a crash.");
+                        Log(server.ID, exitCode != 0
+                            ? $"[NOTICE] The server shut itself down{(exitCode.HasValue ? $" (exit code {exitCode})" : string.Empty)}: its log ends with \"{DayZShutdown.Marker}\". DayZ doesn't return exit code 0 after a shutdown, so WindowsGSM goes by the log. That happens after #shutdown, a mod that restarts the server or a restart schedule. WindowsGSM does not count it as a crash."
+                            : "[NOTICE] The server shut itself down (exit code 0). That happens after a shutdown command in the game, a mod that restarts the server or the game's own restart schedule. WindowsGSM does not count it as a crash.");
                     }
                     else
                     {
@@ -3087,7 +3112,8 @@ namespace WindowsGSM
                         }
 
                         _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Started;
-                        Log(server.ID, "Server: Started | Restart after a crash");
+                        // After a shutdown of its own the reason is that shutdown. "Restart after a crash" would read like a crash that never happened.
+                        Log(server.ID, closedItself ? "Server: Started | Closed on its own" : "Server: Started | Restart after a crash");
                         if (!string.IsNullOrWhiteSpace(gameServer.Notice))
                         {
                             Log(server.ID, "[Notice] " + gameServer.Notice);
@@ -3101,7 +3127,7 @@ namespace WindowsGSM
                             if (CheckWebhookThreshold(ref GetServerMetadata(serverId).LastAutoRestartAlert))
                             {
                                 var webhook = new DiscordWebhook(GetServerMetadata(serverId).DiscordWebhook, GetServerMetadata(serverId).DiscordMessage, GetServerMetadata(serverId).SkipUserSetup);
-                                await webhook.Send(server.ID, server.Game, "Restarted | Restart after a crash", server.Name, server.IP, server.Port);
+                                await webhook.Send(server.ID, server.Game, closedItself ? "Restarted | Closed on its own" : "Restarted | Restart after a crash", server.Name, server.IP, server.Port);
                                 GetServerMetadata(serverId).LatestAlert = GetServerMetadata(serverId).ServerStatus;
                             }
                         }

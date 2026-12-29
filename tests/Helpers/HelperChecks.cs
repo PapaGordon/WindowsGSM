@@ -115,6 +115,9 @@ static class HelperChecks
             Run("Countdown before an update: own times", CountdownOwnTimes);
             Run("RCON: the answer of the server comes back", RconAnswer);
             Run("Players online: known, empty, unknown", PlayersOnline);
+            Run("DayZ: the log tells a shutdown from a crash", DayZLogEnd);
+            Run("DayZ: only the log of this run counts", DayZLogOfThisRun);
+            Run("DayZ: the profile folder from the start parameters", DayZProfiles);
             Run("Processor selection keeps the last bits", Processors);
             Run("Player list with challenge", () => Players(1));
             Run("Player list without challenge", () => Players(0));
@@ -127,6 +130,129 @@ static class HelperChecks
 
         Console.WriteLine(failed == 0 ? "All checks passed." : $"{failed} checks failed.");
         return failed == 0 ? 0 : 1;
+    }
+
+    // ---- DayZ ----
+
+    // The last lines of a DayZ log, as the server writes them. Texts of mods and players are left out.
+    const string DayZCleanEnd = " 0:00:09.550  SCRIPT       : ~DayZGame()\r\n 0:00:16.417  ENGINE       : Game destroyed.\r\n 0:00:16.726 RESOURCES (E): ==== Resource leaks ====\r\n 0:00:16.899 RESOURCES (E): system/system.edds   1\r\n 0:00:18.495  --- Termination successfully completed ---\r\n";
+    const string DayZCrashEnd = "Version 1.30.164484\r\nFault address:  B3A3DF01 00:B3A3DF01 Unknown module\r\nworld:    chernarusplus\r\n=======================================================\r\nnote: Minidump has been generated into the file DayZServer_x64_2026-12-29_08-00-15.mdmp\r\n";
+
+    static string DayZLog(string folder, string name, string end, DateTime writtenUtc, int filler = 200)
+    {
+        Directory.CreateDirectory(folder);
+        string file = Path.Combine(folder, name);
+        var text = new System.Text.StringBuilder();
+        for (int i = 0; i < filler; i++) { text.Append(" 0:00:01.000  SCRIPT       : line " + i + " of the run\r\n"); }
+        File.WriteAllText(file, text + end);
+        File.SetLastWriteTimeUtc(file, writtenUtc);
+        return file;
+    }
+
+    static void DayZLogEnd()
+    {
+        string folder = Path.Combine(Path.GetTempPath(), "wgsm-dayz-end-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            DateTime now = DateTime.UtcNow;
+            string clean = DayZLog(folder, "DayZServer_x64_2026-12-29_16-00-55.RPT", DayZCleanEnd, now);
+            string crash = DayZLog(folder, "DayZServer_x64_2026-12-29_00-01-04.RPT", DayZCrashEnd, now);
+            string cut = DayZLog(folder, "DayZServer_x64_2026-12-28_17-45-34.RPT", " 0:00:03.900  SCRIPT       : loading the wor", now);
+            // The line is in the file, but the server went on and crashed later
+            string later = DayZLog(folder, "DayZServer_x64_2026-12-27_00-00-00.RPT", DayZCleanEnd + DayZCrashEnd, now);
+            string empty = DayZLog(folder, "DayZServer_x64_2026-12-26_00-00-00.RPT", string.Empty, now, 0);
+            string blanks = DayZLog(folder, "DayZServer_x64_2026-12-25_00-00-00.RPT", DayZCleanEnd + "\r\n\r\n  \r\n", now);
+            string big = DayZLog(folder, "DayZServer_x64_2026-12-24_00-00-00.RPT", DayZCleanEnd, now, 200000);
+
+            if (!DayZShutdown.EndsWithMarker(clean)) throw new Exception("a finished shutdown is not seen");
+            if (DayZShutdown.EndsWithMarker(crash)) throw new Exception("a crash report counts as a shutdown");
+            if (DayZShutdown.EndsWithMarker(cut)) throw new Exception("a log that stops in the middle of a line counts as a shutdown");
+            if (DayZShutdown.EndsWithMarker(later)) throw new Exception("the line counts although it is not the last one");
+            if (DayZShutdown.EndsWithMarker(empty)) throw new Exception("an empty log counts as a shutdown");
+            if (!DayZShutdown.EndsWithMarker(blanks)) throw new Exception("empty lines after the last line hide the shutdown");
+            if (!DayZShutdown.EndsWithMarker(big)) throw new Exception("a finished shutdown is not seen at the end of a log of several megabytes");
+            if (DayZShutdown.EndsWithMarker(Path.Combine(folder, "missing.RPT"))) throw new Exception("a missing log counts as a shutdown");
+
+            // A log that the server still holds open can be read
+            using (new FileStream(clean, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite))
+            {
+                if (!DayZShutdown.EndsWithMarker(clean)) throw new Exception("a log that is still open can't be read");
+            }
+
+            if (!DayZShutdown.AppliesTo("DayZ Dedicated Server") || !DayZShutdown.AppliesTo("DayZ Dedicated Server [DayZ.cs]")) throw new Exception("DayZ and its plugin are not taken");
+            if (DayZShutdown.AppliesTo("Arma 3 Dedicated Server") || DayZShutdown.AppliesTo(null) || DayZShutdown.AppliesTo("Minecraft: Java Edition Server")) throw new Exception("another game is taken for DayZ");
+        }
+        finally { try { Directory.Delete(folder, true); } catch (IOException) { } }
+    }
+
+    static void DayZLogOfThisRun()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "wgsm-dayz-run-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            DateTime now = DateTime.UtcNow;
+            DateTime started = now.AddHours(-8);
+            string profiles = Path.Combine(root, "config");
+
+            // The run before ended cleanly, this run has written no log: nothing to go by
+            DayZLog(profiles, "DayZServer_x64_old.RPT", DayZCleanEnd, started.AddMinutes(-1));
+            if (DayZShutdown.NewestLog(profiles, started, now) != null) throw new Exception("the log of the run before is taken");
+            if (DayZShutdown.EndedCleanly(root, "-config=serverDZ.cfg -profiles=config", started)) throw new Exception("the shutdown of the run before counts for this run");
+
+            // This run crashed, the one before ended cleanly: the newest log decides
+            string crash = DayZLog(profiles, "DayZServer_x64_new.RPT", DayZCrashEnd, now);
+            if (DayZShutdown.NewestLog(profiles, started, now) != crash) throw new Exception("the newest log is not found");
+            if (DayZShutdown.EndedCleanly(root, "-config=serverDZ.cfg -profiles=config", started)) throw new Exception("a crash counts as a shutdown because an older log ends cleanly");
+
+            // This run ended cleanly
+            File.WriteAllText(crash, DayZCleanEnd);
+            if (!DayZShutdown.EndedCleanly(root, "-config=serverDZ.cfg -profiles=config", started)) throw new Exception("the shutdown of this run is not seen");
+            if (DayZShutdown.EndedCleanly(root, "-config=serverDZ.cfg", started)) throw new Exception("a log outside the profile folder is taken");
+
+            // Other files in the folder are no server logs
+            DayZLog(profiles, "script_2026-12-30.log", DayZCrashEnd, now.AddSeconds(1));
+            DayZLog(profiles, "crash_2026-12-30.log", DayZCrashEnd, now.AddSeconds(1));
+            DayZLog(profiles, "ExpansionMod.RPT", DayZCrashEnd, now.AddSeconds(1));
+            if (!DayZShutdown.EndedCleanly(root, "-profiles=config", started)) throw new Exception("another file in the folder is taken for the server log");
+
+            // A log in a folder below the profile folder
+            string below = Path.Combine(root, "below");
+            DayZLog(Path.Combine(below, "logs"), "DayZServer_x64_sub.RPT", DayZCleanEnd, now);
+            if (!DayZShutdown.EndedCleanly(root, "-profiles=below", started)) throw new Exception("a log one folder below is not found");
+
+            // A server that WindowsGSM picked up without knowing its start: only a log written just now counts
+            if (!DayZShutdown.EndedCleanly(root, "-profiles=config", null)) throw new Exception("without a start time a log written just now is not taken");
+            File.SetLastWriteTimeUtc(crash, now.AddMinutes(-10));
+            foreach (string other in new[] { "script_2026-12-30.log", "crash_2026-12-30.log", "ExpansionMod.RPT" }) File.SetLastWriteTimeUtc(Path.Combine(profiles, other), now.AddMinutes(-10));
+            if (DayZShutdown.EndedCleanly(root, "-profiles=config", null)) throw new Exception("without a start time an old log is taken");
+
+            if (DayZShutdown.EndedCleanly(Path.Combine(root, "missing"), "-profiles=config", started)) throw new Exception("a missing folder counts as a shutdown");
+        }
+        finally { try { Directory.Delete(root, true); } catch (IOException) { } }
+    }
+
+    static void DayZProfiles()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "server files");
+        var cases = new Dictionary<string, string>
+        {
+            { "-config=serverDZ.cfg -profiles=config -doLogs", Path.Combine(root, "config") },
+            { "-profiles=\"profile files\" -adminLog", Path.Combine(root, "profile files") },
+            { "\"-profiles=profile files\" -adminLog", Path.Combine(root, "profile files") },
+            { "-config=serverDZ.cfg -PROFILES=Logs", Path.Combine(root, "Logs") },
+            { "-config=serverDZ.cfg -doLogs", Path.Combine(root, "profile") },
+            { "", Path.Combine(root, "profile") },
+            { "-noprofiles=x -doLogs", Path.Combine(root, "profile") },
+        };
+        foreach (var pair in cases)
+        {
+            string got = DayZShutdown.ProfilesFolder(root, pair.Key);
+            if (got != pair.Value) throw new Exception($"{pair.Key}: expected {pair.Value}, got {got}");
+        }
+        if (DayZShutdown.ProfilesFolder(root, null) != Path.Combine(root, "profile")) throw new Exception("no parameters at all");
+
+        string absolute = Path.Combine(Path.GetTempPath(), "dayz logs");
+        if (DayZShutdown.ProfilesFolder(root, "-profiles=\"" + absolute + "\"") != absolute) throw new Exception("a full path is not kept");
     }
 
     static void Run(string name, Action check)

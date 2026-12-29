@@ -43,7 +43,13 @@ namespace WindowsGSM.Functions
         /// <param name="ranFor">Time since the last start, null when it is unknown</param>
         public static bool IsCleanExit(int? exitCode, TimeSpan? ranFor)
         {
-            return exitCode == 0 && (!ranFor.HasValue || ranFor.Value >= CleanExitAfter);
+            return exitCode == 0 && RanLongEnough(ranFor);
+        }
+
+        /// <summary>True when the server ran long enough for an end without a crash to count as a shutdown of its own.</summary>
+        public static bool RanLongEnough(TimeSpan? ranFor)
+        {
+            return !ranFor.HasValue || ranFor.Value >= CleanExitAfter;
         }
 
         /// <summary>Exit code of Windows for a program that could not load a DLL (0xC0000135)</summary>

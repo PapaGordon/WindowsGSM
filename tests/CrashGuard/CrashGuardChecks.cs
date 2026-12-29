@@ -44,6 +44,7 @@ static class CrashGuardChecks
         Check(!CrashGuard.IsCleanExit(0, TimeSpan.FromSeconds(59)), "exit code 0 right after the start is a failed start");
         Check(!CrashGuard.IsCleanExit(1, TimeSpan.FromHours(8)) && !CrashGuard.IsCleanExit(-1073741819, TimeSpan.FromHours(8)), "any other exit code is a crash");
         Check(!CrashGuard.IsCleanExit(null, TimeSpan.FromHours(8)), "an unknown exit code is a crash");
+        Check(CrashGuard.RanLongEnough(TimeSpan.FromMinutes(1)) && CrashGuard.RanLongEnough(null) && !CrashGuard.RanLongEnough(TimeSpan.FromSeconds(59)), "a shutdown that the log shows also needs a minute of running");
 
         CheckHangWatch();
 

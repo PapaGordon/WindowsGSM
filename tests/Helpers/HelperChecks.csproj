@@ -12,6 +12,7 @@
     <Compile Include="..\..\WindowsGSM\Functions\CPU\Affinity.cs" />
     <Compile Include="..\..\WindowsGSM\Functions\DirectoryManagement.cs" />
     <Compile Include="..\..\WindowsGSM\Functions\Autostart.cs" />
+    <Compile Include="..\..\WindowsGSM\Functions\DayZShutdown.cs" />
     <Compile Include="..\..\WindowsGSM\Functions\Download.cs" />
     <Compile Include="..\..\WindowsGSM\Functions\Github.cs" />
     <Compile Include="..\..\WindowsGSM\Functions\ImportedSettings.cs" />
