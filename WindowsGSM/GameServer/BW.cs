@@ -14,6 +14,7 @@ namespace WindowsGSM.GameServer
         public const string FullName = "BlackWake Dedicated Server";
         public string StartPath = "BlackwakeServer.exe";
         public bool AllowsEmbedConsole = false;
+        public bool EndsWithoutShutdown = true; // See Stop
         public int PortIncrements = 3;
         public dynamic QueryMethod = new Query.A2S();
 
@@ -89,7 +90,9 @@ namespace WindowsGSM.GameServer
 
         public async Task Stop(Process p)
         {
-            await Task.Run(() => Functions.ServerStop.RequestOrKill(p));
+            // Blackwake has no console and no command to shut down. Asking its hidden window to close makes the server
+            // crash and hang, so it is ended at once, as it always was. It keeps no world that could be lost.
+            await Task.Run(() => Functions.ServerStop.Kill(p));
         }
 
         public async Task<Process> Install()

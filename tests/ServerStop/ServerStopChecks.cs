@@ -21,6 +21,7 @@ static class ServerStopChecks
     class WrongType { public string StopSeconds = "180"; }
     class ClosesItsLog { public string File; public bool HasShutDown(DateTime asked) { return ServerStop.LogEndsWith(File, "Log file closed", asked); } }
     class QuitsLikeRust { public int QuitExitCode = -1; }
+    class OnlyEnds { public bool EndsWithoutShutdown = true; }
     class Throws { public bool HasShutDown(DateTime asked) { throw new InvalidOperationException(); } }
 
     static int Main(string[] args)
@@ -53,6 +54,8 @@ static class ServerStopChecks
         });
         Test("a program that runs is found by its file, one that doesn't run is not", () => Check(
             ServerStop.RunsFrom(Environment.ProcessPath) && !ServerStop.RunsFrom(Path.Combine(Path.GetTempPath(), "wgsm-no-such-server.exe"))));
+        Test("only a game that says so counts as one that can only be ended", () => Check(
+            ServerStop.EndsWithoutShutdown(new OnlyEnds()) && !ServerStop.EndsWithoutShutdown(new QuitsLikeRust()) && !ServerStop.EndsWithoutShutdown(null)));
         Test("a missing process counts as closed", () => Check(ServerStop.HasExited(null) && ServerStop.SendCtrlC(null) && !ServerStop.WasKilled(null)));
 
         if (!OperatingSystem.IsWindows())

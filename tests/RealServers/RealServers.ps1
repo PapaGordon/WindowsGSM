@@ -210,7 +210,9 @@ function Check-Stopped([hashtable]$S, [string]$What, $Process, [int]$From, [date
     $alive = -not (Wait-Until { -not (Get-Process -Id $Process.ProcessId -ErrorAction SilentlyContinue) } 15)
     $gone = [math]::Round($watch.Elapsed.TotalSeconds, 1)
     $saved = & $S.Saved $Since
-    Report ($done -and -not $forced -and -not $alive -and $saved) "$($S.Name), ${What}: finished=$([bool]$done) forced=$forced stillRunning=$alive (gone after ${gone}s) saved=$([bool]$saved) after ${seconds}s"
+    # Not a shutdown in order, and said so in the log: the game offers nothing else
+    $onlyEnded = $text -match "\[#$($S.Id)\].*has no way to shut down in order"
+    Report ($done -and -not $forced -and -not $alive -and $saved) "$($S.Name), ${What}: finished=$([bool]$done) forced=$forced stillRunning=$alive (gone after ${gone}s) saved=$([bool]$saved) after ${seconds}s$(if ($onlyEnded) { ', ended without a shutdown, the game offers none' })"
     if (-not ($done -and -not $forced -and $saved)) { Write-Host $text; & $S.Tail; Game-Logs $S.Id $Since; Shot "fail-$($S.Id)-$($What -replace '\W+', '-')" }
 }
 

@@ -185,6 +185,7 @@ namespace WindowsGSM
         private const string STOP_WAITING_TEXT = "[NOTICE] Waiting for the server to save and close (time limit: {0} seconds)";
         private const string STOP_TIMEOUT_TEXT = "[NOTICE] The server did not close within {0} seconds, so WindowsGSM ended its process. Changes since the last save may be lost.";
         private const string STOP_LEFT_OPEN_TEXT = "[NOTICE] The server finished shutting down, but its program stayed open. WindowsGSM closed it.";
+        private const string STOP_ENDED_TEXT = "[NOTICE] This game has no way to shut down in order, so WindowsGSM ended its process.";
         private const string STOP_KILLED_TEXT = "[NOTICE] The server did not shut down normally. Its process was ended by force. Changes since the last save may be lost.";
 
         private readonly NotifyIcon notifyIcon;
@@ -2564,6 +2565,12 @@ namespace WindowsGSM
 
             if (ServerStop.WasForced(p, gameServer))
             {
+                if (ServerStop.EndsWithoutShutdown(gameServer))
+                {
+                    Log(server.ID, STOP_ENDED_TEXT);
+                    return true;
+                }
+
                 Log(server.ID, STOP_KILLED_TEXT);
                 return false;
             }

@@ -396,6 +396,16 @@ namespace WindowsGSM.Functions
         }
 
         /// <summary>
+        /// True for a game that can only be ended: no console, no command, no window that takes a close request.
+        /// Its game class says so with the field EndsWithoutShutdown. The log then names that instead of warning about a failed shutdown.
+        /// </summary>
+        public static bool EndsWithoutShutdown(object gameServer)
+        {
+            var field = gameServer == null ? null : gameServer.GetType().GetField("EndsWithoutShutdown");
+            return field != null && field.FieldType == typeof(bool) && (bool)field.GetValue(gameServer);
+        }
+
+        /// <summary>
         /// Some servers finish their shutdown, close their log and then never end their program.
         /// A game class or plugin that knows this says so with a method bool HasShutDown(DateTime stopRequestedUtc).
         /// </summary>
