@@ -52,7 +52,8 @@ namespace WindowsGSM.GameServer
             param += string.IsNullOrWhiteSpace(_serverData.ServerIP) ? string.Empty : $" -MultiHome={_serverData.ServerIP}";
             param += string.IsNullOrWhiteSpace(_serverData.ServerName) ? string.Empty : $" -hostname={_serverData.ServerName}";
             param += string.IsNullOrWhiteSpace(_serverData.ServerName) ? string.Empty : $" -GSLTToken={_serverData.ServerGSLT}";
-            param += !AllowsEmbedConsole ? " -log" : string.Empty;
+            // With -log the server opens a console of its own. CTRL+C goes there, also when WindowsGSM shows the output.
+            param += " -log";
 
             Process p;
             if (!AllowsEmbedConsole)

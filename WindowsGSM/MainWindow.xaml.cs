@@ -2239,7 +2239,10 @@ namespace WindowsGSM
         // SRCDS shows its console again shortly after start, so hiding it once is not enough.
         private static async Task RegisterNativeWindow(Process process, string serverId, string title)
         {
-            if (process.StartInfo.CreateNoWindow) return;
+            // A server whose output WindowsGSM shows itself may still open a console, as Unreal Engine servers do with -log.
+            // That window stays hidden, but has to be known: it is where the stop goes.
+            bool embedded = process.StartInfo.RedirectStandardOutput;
+            if (process.StartInfo.CreateNoWindow && !embedded) return;
             int id = int.Parse(serverId);
             try
             {
@@ -2262,12 +2265,12 @@ namespace WindowsGSM
                             ServerStop.RememberWindow(process, window);
                             ServerCache.SaveWindowsIntPtr(serverId, window);
                             SetWindowText(window, title);
-                            ShowWindow(window, metadata.ShowConsole ? WindowShowStyle.ShowNormal : WindowShowStyle.Hide);
+                            ShowWindow(window, metadata.ShowConsole && !embedded ? WindowShowStyle.ShowNormal : WindowShowStyle.Hide);
                         }
                     }
-                    else if (IsWindowVisible(window) != metadata.ShowConsole)
+                    else if (IsWindowVisible(window) != (metadata.ShowConsole && !embedded))
                     {
-                        ShowWindow(window, metadata.ShowConsole ? WindowShowStyle.ShowNormal : WindowShowStyle.Hide);
+                        ShowWindow(window, metadata.ShowConsole && !embedded ? WindowShowStyle.ShowNormal : WindowShowStyle.Hide);
                     }
                     await Task.Delay(250);
                 }
@@ -2379,7 +2382,9 @@ namespace WindowsGSM
 
                 SetWindowText(p.MainWindowHandle, server.Name);
 
-                ShowWindow(p.MainWindowHandle, _serverMetadata[int.Parse(server.ID)].ShowConsole ? WindowShowStyle.ShowNormal : WindowShowStyle.Hide);
+                // A console that a server opens next to the output WindowsGSM shows stays hidden
+                bool show = _serverMetadata[int.Parse(server.ID)].ShowConsole && !p.StartInfo.RedirectStandardOutput;
+                ShowWindow(p.MainWindowHandle, show ? WindowShowStyle.ShowNormal : WindowShowStyle.Hide);
             }
             catch (InvalidOperationException)
             {
