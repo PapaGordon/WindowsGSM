@@ -952,6 +952,20 @@ switch ($Game) {
         Start-Wgsm
         Step 'Install' { $script:Id = Install-Game $Game 'Test server' -Agree:($Game -match 'Bedrock|Java Edition') -Minutes 90 }
         if (-not $script:Id) { break }
+        # Steam runs the installers a game brings along (DirectX, Visual C++). SteamCMD leaves that to the admin, and so does this test machine.
+        Step 'Installers the game brings along' {
+            $files = "$Work\servers\$Id\serverfiles"
+            $found = @()
+            $found += Get-ChildItem "$files\Engine\Extras\Redist" -Recurse -Filter *PrereqSetup_x64.exe -ErrorAction SilentlyContinue
+            $found += Get-ChildItem "$files\_CommonRedist" -Recurse -Include DXSETUP.exe, vc_redist.x64.exe, vcredist_x64.exe -ErrorAction SilentlyContinue
+            if (-not $found) { Write-Host 'None.'; return }
+            foreach ($installer in $found) {
+                $switches = if ($installer.Name -eq 'DXSETUP.exe') { '/silent' } elseif ($installer.FullName -match '\\2010\\') { '/q /norestart' } else { '/quiet /norestart' }
+                $run = Start-Process $installer.FullName -ArgumentList $switches -PassThru
+                $ended = $run.WaitForExit(600000)
+                Write-Host "$($installer.FullName.Substring($files.Length + 1)) $switches -> $(if ($ended) { "exit code $($run.ExitCode)" } else { 'still running after 10 minutes' })"
+            }
+        }
         $s = @{
             Id = $Id; Name = 'Test server'
             Tail = { Write-Host (((Console-Text) -split "`n" | Where-Object { $_ -notmatch 'password|token' } | Select-Object -Last 40) -join "`n") }
