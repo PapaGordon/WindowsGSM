@@ -64,7 +64,10 @@ namespace WindowsGSM.Functions
             return Send(settings, "shutdown", 5000);
         }
 
-        /// <summary>Logs in when the console asks for the password and sends one command. True when the console took it.</summary>
+        /// <summary>
+        /// Logs in when the console asks for the password and sends one command. True when the console has taken it:
+        /// it names the command, or it closes the connection because the server shuts down.
+        /// </summary>
         public static bool Send(Settings settings, string command, int stepMs)
         {
             try
@@ -76,22 +79,20 @@ namespace WindowsGSM.Functions
                     NetworkStream stream = client.GetStream();
                     if (!string.IsNullOrEmpty(settings.Password))
                     {
-                        if (!ReadUntil(stream, stepMs, "password")) { return false; }
+                        if (ReadUntil(stream, stepMs, "password") != Found) { return false; }
                         Write(stream, settings.Password);
 
                         // A wrong password is asked for again. Three wrong ones lock the console, so there is no second try.
-                        if (!ReadUntil(stream, stepMs, "successful")) { return false; }
+                        if (ReadUntil(stream, stepMs, "successful") != Found) { return false; }
                     }
-                    else
-                    {
-                        ReadUntil(stream, Math.Min(stepMs, 1000), "Press 'help'");
-                    }
+
+                    // The greeting ends with this line. A console that greets differently gets the command all the same.
+                    if (ReadUntil(stream, Math.Min(stepMs, 1500), "Press 'help'") == Closed) { return false; }
 
                     Write(stream, command);
 
-                    // The server answers or closes the connection while it shuts down. Both are fine.
-                    ReadUntil(stream, Math.Min(stepMs, 2000), "\n");
-                    return true;
+                    // Hanging up before the console has read the line would throw the command away
+                    return ReadUntil(stream, stepMs * 2, "'" + command + "'", "Shutting down") != TimeOver;
                 }
             }
             catch (Exception e) when (e is SocketException || e is IOException || e is ObjectDisposedException || e is AggregateException || e is InvalidOperationException)
@@ -107,8 +108,10 @@ namespace WindowsGSM.Functions
             stream.Flush();
         }
 
-        // True as soon as the text has come. False when the time is over or the other side has closed.
-        private static bool ReadUntil(NetworkStream stream, int milliseconds, string text)
+        private const int Found = 1, TimeOver = 0, Closed = -1;
+
+        // Reads until one of the texts has come, the time is over or the other side has closed
+        private static int ReadUntil(NetworkStream stream, int milliseconds, params string[] texts)
         {
             var seen = new StringBuilder();
             var buffer = new byte[2048];
@@ -116,16 +119,24 @@ namespace WindowsGSM.Functions
             while (true)
             {
                 int left = (int)(end - DateTime.UtcNow).TotalMilliseconds;
-                if (left <= 0) { return false; }
+                if (left <= 0) { return TimeOver; }
 
                 stream.ReadTimeout = left;
                 int count;
                 try { count = stream.Read(buffer, 0, buffer.Length); }
-                catch (IOException) { return false; }
-                if (count <= 0) { return false; }
+                catch (IOException e)
+                {
+                    var socket = e.InnerException as SocketException;
+                    return socket != null && socket.SocketErrorCode == SocketError.TimedOut ? TimeOver : Closed;
+                }
+                if (count <= 0) { return Closed; }
 
                 seen.Append(Encoding.UTF8.GetString(buffer, 0, count));
-                if (seen.ToString().IndexOf(text, StringComparison.OrdinalIgnoreCase) >= 0) { return true; }
+                string all = seen.ToString();
+                foreach (string text in texts)
+                {
+                    if (all.IndexOf(text, StringComparison.OrdinalIgnoreCase) >= 0) { return Found; }
+                }
             }
         }
 

@@ -1187,6 +1187,40 @@ switch ($Game) {
                     Set-Content "$files\serverconfig.xml" $config -NoNewline
                     Write-Host "Epic refuses the sign-in today. The test goes on without it: platform.cfg now says $((Get-Content $platform | Where-Object { $_ -match '^\w+=' }) -join ', ')"
                 }
+                # What the Telnet console of the game says, and whether "shutdown" there ends the server. By hand, without WindowsGSM.
+                $settings = @{}; ([xml](Get-Content "$files\serverconfig.xml" -Raw)).ServerSettings.property | ForEach-Object { $settings[$_.name] = $_.value }
+                Write-Host "Telnet in serverconfig.xml: enabled=$($settings.TelnetEnabled), port=$($settings.TelnetPort), password set=$([bool]$settings.TelnetPassword)"
+                $run = Start-Process "$files\7DaysToDieServer.exe" -ArgumentList "-logfile `"$logFile`" -quit -batchmode -nographics -configfile=serverconfig.xml -dedicated" -WorkingDirectory $files -PassThru
+                $listens = $false
+                foreach ($second in 1..150) {
+                    if ($run.HasExited) { break }
+                    if (Get-NetTCPConnection -State Listen -LocalPort ([int]$settings.TelnetPort) -ErrorAction SilentlyContinue | Where-Object { $_.OwningProcess -eq $run.Id }) { $listens = $true; break }
+                    Start-Sleep 1
+                }
+                Write-Host "By hand for Telnet: $(if ($run.HasExited) { "ended with exit code $($run.ExitCode)" } elseif ($listens) { "listens on $($settings.TelnetPort) after $second seconds" } else { 'does not listen after 150 seconds' })"
+                if ($listens) {
+                    Start-Sleep 20
+                    $client = New-Object Net.Sockets.TcpClient
+                    try {
+                        $client.Connect('127.0.0.1', [int]$settings.TelnetPort); $stream = $client.GetStream(); $buffer = New-Object byte[] 4096
+                        $say = { param($text, $shown) $bytes = [Text.Encoding]::UTF8.GetBytes("$text`r`n"); $stream.Write($bytes, 0, $bytes.Length); $stream.Flush(); Write-Host "    > $shown" }
+                        $hear = { param($ms) $until = (Get-Date).AddMilliseconds($ms); $all = ''
+                            while ((Get-Date) -lt $until) {
+                                $stream.ReadTimeout = [math]::Max(100, [int]($until - (Get-Date)).TotalMilliseconds)
+                                try { $n = $stream.Read($buffer, 0, $buffer.Length) } catch { break }
+                                if ($n -le 0) { $all += '[closed]'; break }
+                                $all += [Text.Encoding]::UTF8.GetString($buffer, 0, $n)
+                            }
+                            if ($settings.TelnetPassword) { $all = $all.Replace($settings.TelnetPassword, '***') }
+                            ($all -split "`r?`n" | Where-Object { $_.Trim() } | Select-Object -First 14) | ForEach-Object { Write-Host "    < $($_.Substring(0, [math]::Min(170, $_.Length)))" } }
+                        & $hear 2500
+                        if ($settings.TelnetPassword) { & $say $settings.TelnetPassword '(the password)'; & $hear 2500 }
+                        & $say 'shutdown' 'shutdown'; & $hear 8000
+                    } catch { Write-Host "    Telnet by hand failed: $_" } finally { $client.Dispose() }
+                    $ended = $run.WaitForExit(60000)
+                    Write-Host "By hand, after shutdown on Telnet: $(if ($ended) { "ended with exit code $($run.ExitCode)" } else { 'still runs after 60 seconds' })"
+                }
+                if (-not $run.HasExited) { $run.Kill(); $run.WaitForExit(10000) | Out-Null }
             }
             if ($Game -match 'BlackWake') {
                 # Started by hand after an installation, the game trips over the Admin.txt it has just created, stays in its menu

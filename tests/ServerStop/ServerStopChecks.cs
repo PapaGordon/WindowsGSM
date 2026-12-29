@@ -114,6 +114,16 @@ static class ServerStopChecks
             }
 
             Check(!SdtdTelnet.Send(new SdtdTelnet.Settings { Enabled = true, Port = port }, "shutdown", 1500), "A closed port counted as sent");
+
+            using (var console = new FakeTelnet(string.Empty) { Silent = true })
+            {
+                Check(!SdtdTelnet.Send(new SdtdTelnet.Settings { Enabled = true, Port = console.Port }, "shutdown", 700), "A console that never names the command counted as taken");
+            }
+
+            using (var console = new FakeTelnet(string.Empty) { HangsUp = true })
+            {
+                Check(SdtdTelnet.Send(new SdtdTelnet.Settings { Enabled = true, Port = console.Port }, "shutdown", 4000), "A console that closes after the command did not count as taken");
+            }
         });
 
         if (OperatingSystem.IsWindows())
@@ -268,6 +278,7 @@ static class ServerStopChecks
         readonly System.Net.Sockets.TcpListener _listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
         readonly string _password;
         public readonly List<string> Lines = new List<string>();
+        public bool Silent, HangsUp;
         public int Port { get { return ((System.Net.IPEndPoint)_listener.LocalEndpoint).Port; } }
 
         public FakeTelnet(string password)
@@ -294,7 +305,8 @@ static class ServerStopChecks
                         while ((line = reader.ReadLine()) != null)
                         {
                             lock (Lines) Lines.Add(line);
-                            if (loggedIn) { writer.WriteLine("Executing command '" + line + "'"); continue; }
+                            if (loggedIn && HangsUp) { break; }
+                            if (loggedIn) { if (!Silent) { writer.WriteLine("Executing command '" + line + "'"); } continue; }
                             loggedIn = line == _password;
                             writer.WriteLine(loggedIn ? "Logon successful.\r\n*** Connected with 7DTD server." : "Password incorrect, please enter password:");
                         }
