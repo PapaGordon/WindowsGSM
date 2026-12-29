@@ -51,6 +51,8 @@ static class ServerStopChecks
             }
             finally { File.Delete(file); }
         });
+        Test("a program that runs is found by its file, one that doesn't run is not", () => Check(
+            ServerStop.RunsFrom(Environment.ProcessPath) && !ServerStop.RunsFrom(Path.Combine(Path.GetTempPath(), "wgsm-no-such-server.exe"))));
         Test("a missing process counts as closed", () => Check(ServerStop.HasExited(null) && ServerStop.SendCtrlC(null) && !ServerStop.WasKilled(null)));
 
         if (!OperatingSystem.IsWindows())

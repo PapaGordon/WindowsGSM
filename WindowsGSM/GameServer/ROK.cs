@@ -51,6 +51,12 @@ namespace WindowsGSM.GameServer
             }
         }
 
+        // After /shutdown the game saves and ends, but the console program that started it stays open
+        public bool HasShutDown(System.DateTime stopRequested)
+        {
+            return !Functions.ServerStop.RunsFrom(Functions.ServerPath.GetServersServerFiles(_serverData.ServerID, "ROK.exe"));
+        }
+
         // The server answers on the port its settings file names for Steam, whatever Edit config says
         public string GetQueryPort()
         {

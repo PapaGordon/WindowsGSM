@@ -412,6 +412,29 @@ namespace WindowsGSM.Functions
             }
         }
 
+        /// <summary>
+        /// True when a program started from this file is running. For servers that consist of a console program and the game
+        /// it starts: when the game is gone, the server has shut down, even if the console program stays open.
+        /// A process that can't be looked at counts as running.
+        /// </summary>
+        public static bool RunsFrom(string file)
+        {
+            foreach (Process process in Process.GetProcessesByName(System.IO.Path.GetFileNameWithoutExtension(file)))
+            {
+                try
+                {
+                    if (process.HasExited) { continue; }
+                    if (string.Equals(process.MainModule.FileName, file, StringComparison.OrdinalIgnoreCase)) { return true; }
+                }
+                catch (InvalidOperationException) { } // Ended in this moment
+                catch (Win32Exception) { return true; }
+                catch (NotSupportedException) { return true; }
+                finally { process.Dispose(); }
+            }
+
+            return false;
+        }
+
         /// <summary>True when the log was written after the stop was asked for and its last lines contain the text.</summary>
         public static bool LogEndsWith(string file, string text, DateTime stopRequestedUtc)
         {
