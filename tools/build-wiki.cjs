@@ -39,7 +39,8 @@ function pageName(title) {
 const files = listMarkdown(docsDir);
 const pages = new Map();
 for (const file of files) {
-  const text = fs.readFileSync(file, 'utf8');
+  // Git on Windows may check the pages out with CRLF line ends
+  const text = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
   const rel = path.relative(docsDir, file).split(path.sep).join('/');
   const title = titleOf(text, rel);
   const name = rel === 'README.md' ? 'Home' : pageName(title);
