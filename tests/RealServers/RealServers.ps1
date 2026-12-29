@@ -816,6 +816,14 @@ switch ($Game) {
             Fill 'textbox_EC_WarnMinutes' ''; Fill 'textbox_EC_WarnText' ''
             Click 'button_EC_SaveConfig'; Start-Sleep 1
             Report ((Get-Setting 2 'warnminutes') -eq '' -and (Get-Setting 2 'warntext') -eq '') 'Emptied fields go back to the default'
+            # In the smallest window the fields scroll, and the box for the start parameters stays usable
+            $shape = $script:Window.GetCurrentPattern([System.Windows.Automation.TransformPattern]::Pattern); $before = $script:Window.Current.BoundingRectangle
+            $shape.Resize(1000, 690); Start-Sleep 1
+            Select-Server $neo.Name; Click 'button_EditConfig'; Start-Sleep 2; Shot 'edit-config-smallest-window'
+            $box = (Find 'textbox_EC_ServerParam').Current.BoundingRectangle; $save = (Find 'button_EC_SaveConfig').Current.BoundingRectangle; $all = $script:Window.Current.BoundingRectangle
+            Report ($box.Height -ge 60 -and $save.Y + $save.Height -le $all.Y + $all.Height) "In the smallest window the start parameters keep $([int]$box.Height) pixels and Save stays in sight"
+            Click 'button_EC_SaveConfig'; Start-Sleep 1
+            $shape.Resize($before.Width, $before.Height); Start-Sleep 1
         }
         Step 'An imported server keeps its port and slots' {
             # A copy of the first server with a port and slots of its own, as someone would bring it along from elsewhere
