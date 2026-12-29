@@ -1484,6 +1484,8 @@ namespace WindowsGSM
             return id == 0 ? null : new ServerConfig(id.ToString());
         }
 
+        private const int INSTALL_ATTEMPTS = 3;
+
         private async void Button_Install_Click(object sender, RoutedEventArgs e)
         {
             if (Installer != null)
@@ -1515,46 +1517,64 @@ namespace WindowsGSM
             newServerConfig.CreateServerDirectory();
 
             dynamic gameServer = GameServer.Data.Class.Get(servergame, newServerConfig, PluginsList);
-            string installError = null;
-            try
+            string installError = null, installerError = null;
+            for (int attempt = 1; ; attempt++)
             {
-                Installer = await gameServer.Install();
-            }
-            catch (Exception ex)
-            {
-                installError = ex.Message;
-            }
-
-            if (Installer != null)
-            {
-                //Wait installer exit. Example: steamcmd.exe
-                await Task.Run(() =>
+                bool missingConfiguration = false;
+                installError = null;
+                try
                 {
-                    Process installer = Installer;
-                    if (!installer.StartInfo.RedirectStandardOutput)
-                    {
-                        installer.WaitForExit();
-                        return;
-                    }
+                    Installer = await gameServer.Install();
 
-                    var reader = installer.StandardOutput;
-                    string nextLine;
-                    while ((nextLine = reader.ReadLine()) != null)
+                    // Why no installer was started. The check for the files below puts its own message in its place.
+                    if (Installer == null) { try { installerError = gameServer.Error; } catch (Exception) { } }
+                }
+                catch (Exception ex)
+                {
+                    installError = ex.Message;
+                }
+
+                if (Installer != null)
+                {
+                    //Wait installer exit. Example: steamcmd.exe
+                    await Task.Run(() =>
                     {
-                        if (nextLine.Contains("Logging in user "))
+                        Process installer = Installer;
+                        if (!installer.StartInfo.RedirectStandardOutput)
                         {
-                            nextLine += Environment.NewLine + "Enter your Steam Guard code below and click Send code.";
+                            installer.WaitForExit();
+                            return;
                         }
 
-                        System.Windows.Application.Current.Dispatcher.Invoke(() =>
+                        var reader = installer.StandardOutput;
+                        string nextLine;
+                        while ((nextLine = reader.ReadLine()) != null)
                         {
-                            textbox_InstallLog.AppendText(nextLine + Environment.NewLine);
-                            textbox_InstallLog.ScrollToEnd();
-                        });
-                    }
+                            if (nextLine.Contains("Logging in user "))
+                            {
+                                nextLine += Environment.NewLine + "Enter your Steam Guard code below and click Send code.";
+                            }
 
-                    installer.WaitForExit();
-                });
+                            if (nextLine.Contains("(Missing configuration)")) { missingConfiguration = true; }
+
+                            System.Windows.Application.Current.Dispatcher.Invoke(() =>
+                            {
+                                textbox_InstallLog.AppendText(nextLine + Environment.NewLine);
+                                textbox_InstallLog.ScrollToEnd();
+                            });
+                        }
+
+                        installer.WaitForExit();
+                    });
+                }
+
+                // SteamCMD answers "Missing configuration" when Steam has not sent it the details of the game yet,
+                // mostly on its first run right after it has updated itself. Asking again is the way out.
+                if (!missingConfiguration || attempt >= INSTALL_ATTEMPTS || installError != null || gameServer.IsInstallValid()) { break; }
+
+                textbox_InstallLog.AppendText($"{Environment.NewLine}Steam has not sent the details of this game yet. That happens when SteamCMD has just updated itself. Trying again ({attempt + 1} of {INSTALL_ATTEMPTS}).{Environment.NewLine}{Environment.NewLine}");
+                textbox_InstallLog.ScrollToEnd();
+                await Task.Delay(5000);
             }
 
             if (installError == null && gameServer.IsInstallValid())
@@ -1596,7 +1616,7 @@ namespace WindowsGSM
                 }
                 else
                 {
-                    textblock_InstallProgress.Text = $"Install failed. {installError ?? gameServer.Error}";
+                    textblock_InstallProgress.Text = $"Install failed. {installError ?? (string.IsNullOrWhiteSpace(installerError) ? gameServer.Error : installerError)}";
                 }
             }
         }

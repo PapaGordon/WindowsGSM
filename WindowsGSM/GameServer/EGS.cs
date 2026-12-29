@@ -23,6 +23,7 @@ namespace WindowsGSM.GameServer
         public string Additional = "-dedicated dedicated.yaml";
 
         public override string AppId => "530870";
+        public override bool loginAnonymous => true;
 
         public EGS(ServerConfig serverData) : base(serverData) => base.serverData = serverData;
 
