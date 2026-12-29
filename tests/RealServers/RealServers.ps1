@@ -80,7 +80,8 @@ function Start-Wgsm {
         foreach ($w in $all) { if ($w.Current.Name -like 'WindowsGSM Evolved*') { return $w } }
     } 90
     if (-not $script:Window) { Shot 'no-window'; throw 'The WindowsGSM window did not open.' }
-    if (-not (Wait-Until { Find 'button_Start' } 30)) { throw 'The main view did not load.' }
+    # Without any server the buttons are hidden and a hint stands in their place
+    if (-not (Wait-Until { (Find 'button_Start') -or (Find 'label_select') } 30)) { Shot 'no-main-view'; throw 'The main view did not load.' }
     Start-Sleep 3
 }
 
@@ -425,6 +426,14 @@ switch ($Game) {
             Report (-not (Row-Has $java.Name 'Crashed')) 'Crashed is gone after the next start'
             Stop-Server $java 'stop after a crash'
         }
+        Step 'A shutdown from inside the game is no crash' {
+            Start-Server $java; Start-Sleep 60
+            $from = (Wgsm-Log).Length
+            Select-Server $java.Name; Send-Command 'stop'
+            $done = Wait-Log 1 'Server: Closed on its own' $from 60
+            Start-Sleep 3
+            Report ($done -and (Row-Has $java.Name 'Stopped') -and (Wgsm-Log).Substring($from) -notmatch 'Server: Crashed') 'A server that was shut down from its console is shown as stopped'
+        }
         Step 'Restart after a crash' {
             Stop-Process -Id $script:Wgsm.Id -Force; Set-Setting 1 'autorestart' '1'; Start-Wgsm
             Start-Server $java
@@ -435,6 +444,17 @@ switch ($Game) {
             Wait-Ready $java
             Report (Row-Has $java.Name 'Started') 'The list shows Started after the automatic restart'
             Stop-Server $java 'stop after the automatic restart'
+        }
+        Step 'Restart after a shutdown from inside the game' {
+            Start-Server $java; Start-Sleep 60
+            $old = (Server-Process 1).ProcessId; $from = (Wgsm-Log).Length
+            Select-Server $java.Name; Send-Command 'stop'
+            $done = Wait-Log 1 'Server: Started \| Auto Restart' $from 120
+            $text = (Wgsm-Log).Substring($from); Write-Host $text
+            Report ($done -and $text -match 'Server: Closed on its own' -and $text -notmatch 'Server: Crashed') 'A server that shut itself down is started again and not called crashed'
+            if (-not (Wait-Until { $p = Server-Process 1; $p -and $p.ProcessId -ne $old } 120)) { throw 'No new process.' }
+            Wait-Ready $java
+            Stop-Server $java 'stop after its own shutdown'
         }
         Step 'Kill during a stop' {
             Start-Server $neo
