@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **Discord bot:** the help of the bot (`!wgsm`) shows each command with its explanation in one line. In 1.25.6.0 commands and explanations stood in two columns, and as soon as one explanation wrapped, the ones below it slipped a line down: "Stop all servers" stood next to `!wgsm start`, "Start a server" next to `!wgsm stop`. The commands themselves always did what their name says.
+- **Discord bot:** the help of the bot (`!wgsm`) shows each command with its explanation in one line. Up to 1.25.6.0 commands and explanations stood in two columns, and as soon as one explanation wrapped, the ones below it slipped a line down: "Stop all servers" stood next to `!wgsm start`, "Start a server" next to `!wgsm stop`. The commands themselves always did what their name says.
 - **Discord bot:** the server list (`!wgsm list`, `/list`) shows ID, status and name of a server in one line, for the same reason. A long server name used to push the names out of step with their IDs.
 
 ## 1.25.6.0 - 2026-12-29
