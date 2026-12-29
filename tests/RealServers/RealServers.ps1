@@ -1273,6 +1273,28 @@ switch ($Game) {
                 Stop-Server $s 'stop as a public server'
             }
         }
+        if ($Game -match 'Bedrock') {
+            # An update brings the whole server again. What the admin added or changed has to be there afterwards.
+            Step 'An update keeps packs, settings and worlds' {
+                $files = "$Work\servers\$Id\serverfiles"
+                New-Item -ItemType Directory -Force "$files\behavior_packs\MyAddon", "$files\resource_packs\MyTextures" | Out-Null
+                Set-Content "$files\behavior_packs\MyAddon\manifest.json" 'mine'; Set-Content "$files\resource_packs\MyTextures\manifest.json" 'mine'
+                Add-Content "$files\server.properties" '# mine'
+                $gamePack = Get-ChildItem "$files\behavior_packs" -Directory | Where-Object { $_.Name -ne 'MyAddon' } | Select-Object -First 1
+                Set-Content "$($gamePack.FullName)\left-over.txt" 'from the old version'
+                $world = @(Get-ChildItem "$files\worlds" -Recurse -File).Count
+                Write-Host "Before: $world files in worlds, pack of the game: $($gamePack.Name)"
+                Set-Content "$files\MCBE-version.txt" '1.0.0.0'
+                Update-Server $s
+                Report ((Get-Content "$files\MCBE-version.txt") -ne '1.0.0.0' -and (Test-Path "$files\bedrock_server.exe")) "The update installed $(Get-Content "$files\MCBE-version.txt")"
+                Report ((Test-Path "$files\behavior_packs\MyAddon\manifest.json") -and (Test-Path "$files\resource_packs\MyTextures\manifest.json")) 'Packs that the admin added are still there'
+                Report ((Test-Path "$($gamePack.FullName)\manifest.json") -and -not (Test-Path "$($gamePack.FullName)\left-over.txt")) 'A pack of the game is replaced as a whole'
+                Report ((Get-Content "$files\server.properties" -Raw) -match '# mine' -and $world -gt 0 -and @(Get-ChildItem "$files\worlds" -Recurse -File).Count -ge $world) 'server.properties and the world are untouched'
+                Report (-not (Test-Path "$files\__temp") -and -not (Test-Path "$files\__temp.old")) 'Nothing is left over from the update'
+                $script:Up = $null; $script:Open = $null
+                Start-Server $s; Stop-Server $s 'stop after the update'
+            }
+        }
     }
 }
 
