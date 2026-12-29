@@ -235,6 +235,43 @@ namespace WindowsGSM.Functions
             catch (EntryPointNotFoundException) { return IntPtr.Zero; }
         }
 
+        // Hidden windows of servers without a console that close the server cleanly when they are asked to close
+        private static readonly string[] QuitWindows = { "Unity.BatchModeWindow", "Conan Exiles Control Window" };
+
+        /// <summary>
+        /// The window that gets the close request. Servers of some engines run without a console and without a visible window,
+        /// but keep a hidden one that shuts the server down in order. Zero when there is none.
+        /// </summary>
+        public static IntPtr FindWindowToClose(Process process)
+        {
+            IntPtr window = FindWindow(process);
+            if (window != IntPtr.Zero) { return window; }
+
+            try
+            {
+                if (process == null || process.HasExited) { return IntPtr.Zero; }
+                int id = process.Id;
+
+                EnumWindows((candidate, parameter) =>
+                {
+                    if (!BelongsTo(candidate, id) || GetWindow(candidate, GW_OWNER) != IntPtr.Zero) { return true; }
+
+                    var name = new System.Text.StringBuilder(64);
+                    GetClassName(candidate, name, name.Capacity);
+                    if (Array.IndexOf(QuitWindows, name.ToString()) < 0) { return true; }
+
+                    window = candidate;
+                    return false;
+                }, IntPtr.Zero);
+
+                return window;
+            }
+            catch (InvalidOperationException) { return IntPtr.Zero; }
+            catch (Win32Exception) { return IntPtr.Zero; }
+            catch (DllNotFoundException) { return IntPtr.Zero; } // Tests outside Windows
+            catch (EntryPointNotFoundException) { return IntPtr.Zero; }
+        }
+
         private static bool BelongsTo(IntPtr window, int processId)
         {
             if (window == IntPtr.Zero || !IsWindow(window)) { return false; }
@@ -256,7 +293,7 @@ namespace WindowsGSM.Functions
                     return true;
 
                 // Process.CloseMainWindow only knows visible windows, and WindowsGSM hides the window of its servers
-                IntPtr window = FindWindow(process);
+                IntPtr window = FindWindowToClose(process);
                 return window != IntPtr.Zero && PostMessage(window, WM_CLOSE, IntPtr.Zero, IntPtr.Zero);
             }
             catch (InvalidOperationException)
