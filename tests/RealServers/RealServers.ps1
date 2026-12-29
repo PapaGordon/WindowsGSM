@@ -227,6 +227,13 @@ function Game-Logs([int]$Id, [datetime]$Since) {
         # The reason for an early end often stands further up
         $problems = @(Get-Content $file.FullName -ErrorAction SilentlyContinue | Where-Object { $_ -match '\b(ERR|ERROR|Error|Exception|Fatal|FATAL|Shutdown|shutting down|Quit|Steam\w*|LogOnline\w*|listening|QueryPort|PlayFab\w*)\b' -and $_ -notmatch 'password|token|secret|key' } | Select-Object -First 30)
         if ($problems) { Write-Host "  lines that name a problem or an exit:"; $problems | ForEach-Object { Write-Host "    $($_.Substring(0, [math]::Min(190, $_.Length)))" } }
+        $saves = @(Get-Content $file.FullName -ErrorAction SilentlyContinue | Where-Object { $_ -match '\bsav(e|ed|ing)\b' -and $_ -notmatch 'password|token|secret|key' } | Select-Object -Last 4)
+        if ($saves) { Write-Host "  last lines about saving:"; $saves | ForEach-Object { Write-Host "    $($_.Substring(0, [math]::Min(190, $_.Length)))" } }
+    }
+    # How the login of the server at Steam went
+    Get-ChildItem "$Work\servers\$Id\serverfiles" -Recurse -File -Filter 'connection_log*.txt' -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTime -gt $Since.AddMinutes(-12) } | Select-Object -First 2 | ForEach-Object {
+        $lines = @(Get-Content $_.FullName -ErrorAction SilentlyContinue | Where-Object { $_ -match 'LogOnResponse\(\) : |ConnectionDisconnected|Log session ended' } | Select-Object -Last 3)
+        if ($lines) { Write-Host "--- Steam login, $($_.Name):"; $lines | ForEach-Object { Write-Host "  $($_.Substring(0, [math]::Min(190, $_.Length)))" } }
     }
 }
 
@@ -970,12 +977,35 @@ switch ($Game) {
             $found = @()
             $found += Get-ChildItem "$files\Engine\Extras\Redist" -Recurse -Filter *PrereqSetup_x64.exe -ErrorAction SilentlyContinue
             $found += Get-ChildItem "$files\_CommonRedist" -Recurse -Include DXSETUP.exe, vc_redist.x64.exe, vcredist_x64.exe -ErrorAction SilentlyContinue
-            if (-not $found) { Write-Host 'None.'; return }
+            if (-not $found) { Write-Host 'None.' }
             foreach ($installer in $found) {
                 $switches = if ($installer.Name -eq 'DXSETUP.exe') { '/silent' } elseif ($installer.FullName -match '\\2010\\') { '/q /norestart' } else { '/quiet /norestart' }
                 $run = Start-Process $installer.FullName -ArgumentList $switches -PassThru
                 $ended = $run.WaitForExit(600000)
                 Write-Host "$($installer.FullName.Substring($files.Length + 1)) $switches -> $(if ($ended) { "exit code $($run.ExitCode)" } else { 'still running after 10 minutes' })"
+            }
+            if ($Game -match 'ARK') {
+                # ARK needs X3DAudio1_7.dll and XAPOFX1_5.dll from the DirectX runtime of June 2010 and brings no installer for it
+                & choco install directx --no-progress -y 2>&1 | Select-Object -Last 4 | ForEach-Object { Write-Host "  $_" }
+                Write-Host "X3DAudio1_7.dll is there: $(Test-Path "$env:WINDIR\System32\X3DAudio1_7.dll")"
+            }
+            # The files a server signs in to Steam with, as the game brought them and as SteamCMD has them
+            foreach ($folder in "$files", "$files\bin", "$Work\bin\steamcmd") {
+                Get-ChildItem "$folder\*" -File -Include steamclient*.dll, tier0_s*.dll, vstdlib_s*.dll, steam_api*.dll -ErrorAction SilentlyContinue |
+                    ForEach-Object { Write-Host "  $($_.FullName.Substring($Work.Length + 1)): version $($_.VersionInfo.FileVersion), $($_.Length) bytes" }
+            }
+            if ($Game -match '7 Days') {
+                # The server ends 8 seconds after every start with exit code 0 and an empty log. Started by hand, without WindowsGSM:
+                Write-Host "Memory: $([math]::Round((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1MB, 1)) GB free, page files: $((Get-CimInstance Win32_PageFileUsage | ForEach-Object { "$($_.Name) $($_.AllocatedBaseSize) MB" }) -join ', ')"
+                foreach ($try in @{ Name = 'as WindowsGSM starts it'; Args = '-quit -batchmode -nographics -configfile=serverconfig.xml -dedicated' }, @{ Name = 'without -quit'; Args = '-batchmode -nographics -configfile=serverconfig.xml -dedicated' }) {
+                    $logFile = "$files\by-hand.txt"; Remove-Item $logFile -ErrorAction SilentlyContinue
+                    $run = Start-Process "$files\7DaysToDieServer.exe" -ArgumentList "-logfile `"$logFile`" $($try.Args)" -WorkingDirectory $files -PassThru
+                    $ended = $run.WaitForExit(60000)
+                    Write-Host "By hand, $($try.Name): $(if ($ended) { "ended with exit code $($run.ExitCode)" } else { 'still runs after 60 seconds' }), log has $(if (Test-Path $logFile) { (Get-Item $logFile).Length } else { 'no' }) bytes"
+                    if (Test-Path $logFile) { Get-Content $logFile -Tail 12 | ForEach-Object { Write-Host "    $($_.Substring(0, [math]::Min(190, $_.Length)))" } }
+                    if (-not $ended) { $run.Kill(); $run.WaitForExit(10000) | Out-Null }
+                    Windows-Errors
+                }
             }
         }
         $s = @{
