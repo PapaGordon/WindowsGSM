@@ -1211,22 +1211,24 @@ public static class Mouse {
                 Write-Host "  maximize button: $up, then $down"
             }
 
-            # Out of the maximized window, three times each way. The window counts as pulled down when it is no longer
-            # maximized and has come along, lower than the place it goes back to on its own (150).
+            # Out of the maximized window, three times each way. Before, the window sits near the top of the screen (20).
+            # It counts as pulled down when it is no longer maximized and has come along with the mouse, which ends at 235:
+            # a window that only goes back to its old place stays near 20.
             # Slowly: 2 pixels at a time. Quickly: 9 pixels at a time. In one jerk: the first step alone leaves the title bar.
             # MahApps looks where the mouse is when the window reacts, not where it went down, so up to 1.25.5.0 a jerk
             # leaves the window maximized, and a quick pull does whenever the window reacts a moment late.
             $pulled = [ordered]@{ slow = 0; quick = 0; jerk = 0 }; $tops = @()
             foreach ($round in 1..3) {
                 foreach ($way in 'slow', 'quick', 'jerk') {
-                    Home; (Shape).SetWindowVisualState('Maximized'); Start-Sleep 2; $t = Title-Spot
+                    Home; $script:Window.GetCurrentPattern([System.Windows.Automation.TransformPattern]::Pattern).Move(300, 20); Start-Sleep -Milliseconds 500
+                    (Shape).SetWindowVisualState('Maximized'); Start-Sleep 2; $t = Title-Spot
                     switch ($way) {
                         'slow' { Drag $t[0] $t[1] $t[0] ($t[1] + 220) -Steps 110 -Pause 15 }
                         'quick' { Drag $t[0] $t[1] $t[0] ($t[1] + 220) }
                         'jerk' { Drag $t[0] $t[1] $t[0] ($t[1] + 220) -Steps 4 -Pause 120 }
                     }
                     $n = Rect
-                    if ((State) -eq 'Normal' -and $n.Y -gt 180) { $pulled[$way]++ }; $tops += "$way $(State) $([int]$n.Y)"
+                    if ((State) -eq 'Normal' -and $n.Y -gt 120) { $pulled[$way]++ }; $tops += "$way $(State) $([int]$n.Y)"
                 }
             }
             $done['drag down from maximized, slowly'] = $pulled.slow -eq 3
@@ -1290,16 +1292,16 @@ public static class Mouse {
                 Report ($moved -eq 3) "Dragging the title bar moves the Licenses window ($moved of 3 rounds)"
 
                 $t = Title-Spot; Double-Click $t[0] $t[1]; $up = State
-                $pulled = 0
+                $pulled = 0; $tops = @()
                 foreach ($round in 1..3) {
                     # From a place near the top, so a window that only goes back there doesn't count as pulled down
                     if ((State) -ne 'Normal') { (Shape).SetWindowVisualState('Normal'); Start-Sleep 1 }
                     $licenses.GetCurrentPattern([System.Windows.Automation.TransformPattern]::Pattern).Move(300, 40); Start-Sleep -Milliseconds 600
                     (Shape).SetWindowVisualState('Maximized'); Start-Sleep 2
                     $t = Title-Spot; Drag $t[0] $t[1] $t[0] ($t[1] + 220) -Steps 4 -Pause 120; $n = Rect
-                    if ((State) -eq 'Normal' -and $n.Y -gt 180) { $pulled++ }
+                    if ((State) -eq 'Normal' -and $n.Y -gt 120) { $pulled++ }; $tops += "$(State) $([int]$n.Y)"
                 }
-                Report ($up -eq 'Maximized' -and $pulled -eq 3) "The Licenses window maximizes with a double click ($up) and can be pulled down again in one jerk ($pulled of 3 rounds)"
+                Report ($up -eq 'Maximized' -and $pulled -eq 3) "The Licenses window maximizes with a double click ($up) and can be pulled down again in one jerk, from a place at 40 ($pulled of 3 rounds: $($tops -join ', '))"
             }
             finally {
                 $script:Window = $main
