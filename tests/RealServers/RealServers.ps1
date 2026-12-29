@@ -451,6 +451,15 @@ function Pick-Game([string]$List, [string]$GameName) {
     $combo.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Collapse(); Start-Sleep 1
 }
 
+# True when the list of the install or the import view offers this game
+function Game-Offered([string]$List, [string]$GameName) {
+    $combo = Find $List
+    $combo.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand(); Start-Sleep 1
+    $row = $combo.GetCurrentPattern([System.Windows.Automation.ItemContainerPattern]::Pattern).FindItemByProperty($null, $UIA::NameProperty, $GameName)
+    $combo.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Collapse(); Start-Sleep 1
+    return [bool]$row
+}
+
 function Install-Game([string]$GameName, [string]$Name, [switch]$Agree, [switch]$Embed, [int]$Minutes = 45) {
     $from = (Wgsm-Log).Length
     Click-Menu 'Servers' 'Install server'; Start-Sleep 1
@@ -654,7 +663,11 @@ switch ($Game) {
             $file = "$source\server.properties"
             (Get-Content $file) -replace '^server-port=.*', 'server-port=25580' -replace '^query\.port=.*', 'query.port=25580' -replace '^max-players=.*', 'max-players=33' -replace '^rcon\.port=.*', 'rcon.port=25680' | Set-Content $file
             $from = (Wgsm-Log).Length
+            # Steam no longer delivers the server of Risk of Rain 2. It is not offered for a new server, a folder that exists can be imported.
+            Click-Menu 'Servers' 'Install server'; Start-Sleep 1
+            Report (-not (Game-Offered 'comboBox_InstallGameServer' 'Risk of Rain 2 Dedicated Server') -and (Game-Offered 'comboBox_InstallGameServer' 'Rust Dedicated Server')) 'Risk of Rain 2 is not offered for a new server'
             Click-Menu 'Servers' 'Import server'; Start-Sleep 1
+            Report (Game-Offered 'comboBox_ImportGameServer' 'Risk of Rain 2 Dedicated Server') 'Risk of Rain 2 can still be imported'
             Pick-Game 'comboBox_ImportGameServer' 'Minecraft: Java Edition Server'
             (Find 'textbox_ServerDir').GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($source)
             Click 'button_Import'

@@ -648,8 +648,6 @@ namespace WindowsGSM
                 }
             });
 
-            label_GameServerCount.Content = $"{gameName.Count + pluginLoaded} game servers supported";
-
             for (int i = 0; i < sortedList.Count; i++)
             {
                 var row = new Images.Row
@@ -658,9 +656,13 @@ namespace WindowsGSM
                     Name = sortedList.GetKey(i).ToString()
                 };
 
-                comboBox_InstallGameServer.Items.Add(row);
+                // A game whose server is no longer delivered can't be installed anew. A folder that exists can still be imported.
+                if (!Functions.RetiredGames.Contains(row.Name))
+                    comboBox_InstallGameServer.Items.Add(row);
                 comboBox_ImportGameServer.Items.Add(row);
             }
+
+            label_GameServerCount.Content = $"{comboBox_InstallGameServer.Items.Count} game servers supported";
         }
 
         public async Task LoadPlugins(bool shouldAwait = true)

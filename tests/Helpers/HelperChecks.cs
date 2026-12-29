@@ -78,6 +78,13 @@ static class HelperChecks
             Run("Query port of games that decide it themselves", QueryPortOfTheGame);
             Run("Players column: running, stopped, no answer", PlayersColumn);
             Run("Steam files for a server that comes without them or with a set that does not fit", SteamFiles);
+            Run("A game whose server is no longer delivered is not offered for a new server", () =>
+            {
+                Equal(true, RetiredGames.Contains("Risk of Rain 2 Dedicated Server"));
+                Equal(true, RetiredGames.Contains(" Risk of Rain 2 Dedicated Server "));
+                Equal(false, RetiredGames.Contains("Rust Dedicated Server"));
+                Equal(false, RetiredGames.Contains(null));
+            });
             Run("Processor selection keeps the last bits", Processors);
             Run("Player list with challenge", () => Players(1));
             Run("Player list without challenge", () => Players(0));
