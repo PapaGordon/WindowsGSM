@@ -77,15 +77,15 @@ For DayZ and Arma 3, Workshop mods are updated before every start on top of this
 
 ## Restart on a schedule
 
-Many game servers run better with a daily restart. Turn on **Scheduled restart** and click **Change** next to it to set when. The schedule uses the cron format with five fields: minute, hour, day of month, month and weekday.
+Many game servers run better with regular restarts. Turn on **Scheduled restart** and click **Change** next to it to set when. The schedule uses the cron format with five fields: minute, hour, day of month, month and weekday.
 
 | Schedule | Meaning |
 | --- | --- |
-| `0 6 * * *` | Every day at 06:00. This is the default. |
-| `0 */8 * * *` | Every eight hours, at 00:00, 08:00 and 16:00. |
+| `0 */8 * * *` | Every eight hours, at 00:00, 08:00 and 16:00. This is what a new server starts with since 1.25.6.0. |
+| `0 6 * * *` | Every day at 06:00. This was the default up to 1.25.5.0. |
 | `30 4 * * 1` | Every Monday at 04:30. |
 
-WindowsGSM shows the schedule in words, for example "Every 8 hours", and the next restart below it, so you can check that it means what you intended. A schedule it has no simple words for shows as "Custom schedule". Times are the local time of the machine. A changed schedule applies right away, also while the server runs.
+WindowsGSM shows the schedule in words, for example "Every 8 hours", and the next restart below it, so you can check that it means what you intended. A schedule it has no simple words for shows as "Custom schedule". Times are the local time of the machine. A changed schedule applies right away, also while the server runs. More lines to copy, and how to change them: [Restart schedules to copy](restart-schedules.md)
 
 The same switch also activates your own scheduled tasks, such as warning messages before the restart or scripts. [Scheduled tasks with Crontab](crontab.md)
 

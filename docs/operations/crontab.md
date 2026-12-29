@@ -22,7 +22,7 @@ Each line starts with a schedule in the usual cron format (minute, hour, day, mo
 | `ServerConsoleCommand` | A command for the server console. |
 | `RconCommand` | A command sent over RCON. |
 
-[Crontab Guru](https://crontab.guru/) helps you read and check a schedule.
+[Restart schedules to copy](restart-schedules.md) explains the schedule part with examples. [Crontab Guru](https://crontab.guru/) helps you read and check a schedule.
 
 ## Examples
 

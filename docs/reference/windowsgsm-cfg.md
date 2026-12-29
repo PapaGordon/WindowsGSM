@@ -61,7 +61,7 @@ How a game uses these values is described in its guide. [Built-in servers](../se
 | `restartonhang` | Restart when it hangs, since 1.25.6.0 | off |
 | `autofirewall` | Firewall rules | on |
 | `restartcrontab` | Scheduled restart | off |
-| `crontabformat` | The schedule under Scheduled restart | `0 6 * * *` |
+| `crontabformat` | The schedule under Scheduled restart. [Examples](../operations/restart-schedules.md) | `0 */8 * * *` since 1.25.6.0, `0 6 * * *` before |
 | `stoptimeout` | Stop time limit | empty, which means the game's default |
 
 What each of them does: [Automation](../operations/automation.md) and [Firewall, ports and your router](../operations/network.md)

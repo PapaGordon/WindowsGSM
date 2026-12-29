@@ -12,7 +12,7 @@ Pick **Project Zomboid Dedicated Server** under **Install** or **Import**. Windo
 
 | | Default |
 | --- | --- |
-| Game port | `16261` (UDP). WindowsGSM passes it as `-port`. Project Zomboid also uses a second UDP port for direct connections, `16262` by default. |
+| Game port | `16261` (UDP). WindowsGSM passes it as `-port`. Project Zomboid also uses a second UDP port for direct connections, `16262` by default. Since 1.25.6.0 a server on another game port gets the port after it, passed as `-udpport`, unless you set `-udpport` in the start parameters or changed `UDPPort` in the INI. |
 | Server name | `servertest`. Add `-servername <name>` to the start parameters for another name. |
 | Memory | 16 GB, see below |
 
@@ -37,7 +37,7 @@ By default the server gets 16 GB of RAM. To change that, add `-Xmx` to the start
 
 ## Firewall
 
-With **Firewall rules** on, WindowsGSM allows this server's `jre64\bin\java.exe` in the Windows firewall. Open both UDP ports on your router, by default `16261` and `16262`. If you changed them, the INI has the values. If you use RCON, keep its TCP port closed to the internet and only allow it from your local network or a VPN.
+With **Firewall rules** on, WindowsGSM allows this server's `jre64\bin\java.exe` in the Windows firewall. Open both UDP ports on your router, by default `16261` and `16262`. If you changed them, the INI has the values. For a second server on another port, the second port is the one after its game port. If you use RCON, keep its TCP port closed to the internet and only allow it from your local network or a VPN.
 
 ## More
 

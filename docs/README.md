@@ -20,6 +20,7 @@ For the download and the list of supported games, see the [project README](../RE
 - [Backups](operations/backups.md): back up your worlds and restore them.
 - [Firewall, ports and your router](operations/network.md): make a server reachable from the internet.
 - [Import a server you already have](operations/import.md): take over an existing server folder.
+- [Restart schedules to copy](operations/restart-schedules.md): ready-made lines for restarts every few hours or at fixed times.
 - [Scheduled tasks with Crontab](operations/crontab.md): restarts, scripts and game commands at fixed times.
 - [Discord alerts](operations/discord-alerts.md): get a message when a server crashes, restarts or updates.
 - [Discord bot](operations/discord-bot.md): start and stop servers from Discord.

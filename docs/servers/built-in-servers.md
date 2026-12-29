@@ -29,7 +29,7 @@ These apply since 1.25.6.0.
 | DayZ | **DZSALModServer.exe** is no longer offered. A file that is already in the server folder is still used. |
 | Eco | Asks for a login with the maker of the game at its first start. |
 | FiveM and PocketMine-MP | Installing and updating work again. Up to 1.25.5.0 both failed. |
-| Minecraft: Bedrock Edition | Current servers, seen with 1.26.71, no longer answer the question for the player count. Their players column stays empty, and **Restart when it hangs** never acts on them. An update replaces the folders `behavior_packs` and `resource_packs` as a whole. Keep a copy of your own packs in there before you update. |
+| Minecraft: Bedrock Edition | Current servers, seen with 1.26.71, no longer answer the question for the player count. Their players column stays empty, and **Restart when it hangs** never acts on them. An update keeps your own packs, settings and worlds. |
 | Mordhau | In our test the players column stayed empty, because the server opened no query port. We couldn't check this with a server that is listed publicly. |
 | Onset | **Console inside WindowsGSM** isn't offered, because the server ends with an error in that mode. |
 | Project Zomboid | A new server gets two ports, the game port and the one after it. |
