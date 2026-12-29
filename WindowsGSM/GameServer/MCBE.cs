@@ -30,7 +30,6 @@ namespace WindowsGSM.GameServer
 
         public string Error;
         public string Notice;
-        public string WarnCommand = "say {message}"; // Tells the players about a planned restart
 
         public const string FullName = "Minecraft: Bedrock Edition Server";
         public string StartPath = "bedrock_server.exe";

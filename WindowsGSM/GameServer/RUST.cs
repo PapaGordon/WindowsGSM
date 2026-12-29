@@ -21,7 +21,6 @@ namespace WindowsGSM.GameServer
 
         public string Error;
         public string Notice;
-        public string WarnCommand = "say {message}"; // Tells the players about a planned restart
 
         public const string FullName = "Rust Dedicated Server";
         public string StartPath = "RustDedicated.exe";

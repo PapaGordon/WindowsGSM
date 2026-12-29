@@ -14,7 +14,6 @@ namespace WindowsGSM.GameServer
 
         public string Error;
         public string Notice;
-        public string WarnCommand = "/announce {message}"; // Tells the players about a planned restart
 
         public const string FullName = "Vintage Story Dedicated Server";
         public string StartPath = "VintageStoryServer.exe";

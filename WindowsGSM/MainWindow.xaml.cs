@@ -95,7 +95,6 @@ namespace WindowsGSM
             public bool WarnPlayers;
             public int[] WarnMinutes = PlayerWarning.DefaultMinutes;
             public string WarnCommand;
-            public bool RconSet;
             public bool AutoStart;
             public bool AutoUpdate;
             public bool UpdateOnStart;
@@ -1023,7 +1022,6 @@ namespace WindowsGSM
             _serverMetadata[i].WarnPlayers = serverConfig.WarnPlayers;
             _serverMetadata[i].WarnMinutes = PlayerWarning.GetMinutes(serverConfig.WarnMinutes);
             _serverMetadata[i].WarnCommand = serverConfig.WarnCommand;
-            _serverMetadata[i].RconSet = int.TryParse(serverConfig.RconPort, out int rconPort) && rconPort > 0;
             _serverMetadata[i].AutoFirewall = serverConfig.AutoFirewall;
 
             // Discord Alert Settings
@@ -3293,13 +3291,15 @@ namespace WindowsGSM
         /// <summary>Why Warn players can't be used for a server, as the line under the switch. Null when it can.</summary>
         private static string WarnPlayersObstacle(ServerMetadata metadata, object gameServer)
         {
-            // A game without console input can only be reached over RCON
-            bool reachable = GameServer.Data.Class.SupportsConsoleInput(gameServer)
-                || gameServer?.GetType().GetMethod("SendRcon", new[] { typeof(string) }) != null
-                || metadata.RconSet;
-            if (!reachable) { return "This game takes no commands"; }
+            // RCON differs from game to game, so only a game that brings its own way counts
+            if (!GameServer.Data.Class.SupportsConsoleInput(gameServer) && !HasOwnRcon(gameServer)) { return "This game takes no commands"; }
 
             return PlayerWarning.GetTemplate(metadata.WarnCommand, gameServer).Length == 0 ? "Set a command in Edit config" : null;
+        }
+
+        private static bool HasOwnRcon(object gameServer)
+        {
+            return gameServer?.GetType().GetMethod("SendRcon", new[] { typeof(string) }) != null;
         }
 
         /// <summary>Writes the warning into the game's chat. False when WindowsGSM has no way to do that.</summary>
@@ -3311,10 +3311,12 @@ namespace WindowsGSM
             if (template.Length == 0) { return false; }
 
             string command = PlayerWarning.Format(template, config.WarnText, minutes);
-            bool sent = await SendToConsoleOrRcon(server, command, gameServer, config);
+            bool sent = await SendToConsoleOrRcon(server, command, gameServer);
             Log(server.ID, sent
                 ? $"Players warned: {command}"
-                : "[NOTICE] The players could not be warned. WindowsGSM has no console for this server and RCON didn't answer.");
+                : HasOwnRcon((object)gameServer)
+                    ? "[NOTICE] The players could not be warned. WindowsGSM has no console for this server and RCON didn't answer."
+                    : "[NOTICE] The players could not be warned. WindowsGSM has no console for this server.");
             return sent;
         }
 
@@ -3742,7 +3744,7 @@ namespace WindowsGSM
         }
 
         // RCON is only for running servers that WindowsGSM picked up without their console
-        private async Task<bool> SendToConsoleOrRcon(ServerTable server, string command, dynamic gameServer, ServerConfig config)
+        private async Task<bool> SendToConsoleOrRcon(ServerTable server, string command, dynamic gameServer)
         {
             var metadata = GetServerMetadata(server.ID);
             if (metadata.Process == null) { return false; }
@@ -3761,10 +3763,9 @@ namespace WindowsGSM
             {
                 try
                 {
+                    // Every game has its own RCON, so only the way the game itself brings is used
                     var sendRcon = game?.GetType().GetMethod("SendRcon", new[] { typeof(string) });
-                    if (sendRcon != null && sendRcon.Invoke(game, new object[] { command }) is bool sent && sent) { return true; }
-
-                    return int.TryParse(config.RconPort, out int port) && port > 0 && SourceRcon.Send(config.RconIp, port, config.RconPassword, command);
+                    return sendRcon != null && sendRcon.Invoke(game, new object[] { command }) is bool sent && sent;
                 }
                 catch (Exception)
                 {
