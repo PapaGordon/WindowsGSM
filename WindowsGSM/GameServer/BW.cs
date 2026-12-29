@@ -18,7 +18,7 @@ namespace WindowsGSM.GameServer
         public dynamic QueryMethod = new Query.A2S();
 
         public string Port = "25001";
-        public string QueryPort = "25002";
+        public string QueryPort = "27015";
         public string Defaultmap = "Island";
         public string Maxplayers = "54";
         public string Additional = string.Empty;
@@ -42,6 +42,14 @@ namespace WindowsGSM.GameServer
                 configText = configText.Replace("{{steamPort}}", (int.Parse(_serverData.ServerPort) + 2014).ToString());
                 File.WriteAllText(configPath, configText);
             }
+        }
+
+        // The server answers on the port its Server.cfg names for Steam, whatever Edit config says
+        public string GetQueryPort()
+        {
+            if (_serverData == null) { return null; }
+            string configPath = Functions.ServerPath.GetServersServerFiles(_serverData.ServerID, "Server.cfg");
+            return File.Exists(configPath) ? Functions.QueryPorts.FromSetting(File.ReadAllText(configPath), "sport") : null;
         }
 
         public async Task<Process> Start()

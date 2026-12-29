@@ -157,6 +157,10 @@ static class HelperChecks
         Equal("27030", QueryPorts.FromSetting("# -- Server --\r\nportNumber = '7350'\r\n  steamAuthPort = '27030'   # The port\r\n", "steamAuthPort"));
         Equal(null, QueryPorts.FromSetting("#steamAuthPort = '27030'\r\nsteamAuthPort = ''\r\n", "steamAuthPort"));
         Equal(null, QueryPorts.FromSetting(null, "steamAuthPort"));
+
+        // Blackwake: "sport" is the port for Steam, "port" the game port
+        Equal("27015", QueryPorts.FromSetting("serverName=Test\nuseIp=\nport=25001\nsport=27015\n//restart hour\nrestartHour=00\n", "sport"));
+        Equal("25001", QueryPorts.FromSetting("serverName=Test\nsport=27015\nport=25001\n", "port"));
     }
 
     static void ImportKeeps()
