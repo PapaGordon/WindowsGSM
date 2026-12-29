@@ -1044,6 +1044,21 @@ switch ($Game) {
             if ($script:Open) { return $waited -gt 90 -and ((Get-Date) - $script:Open).TotalSeconds -gt 45 }
             return $waited -gt 480
         }
+        if ($Game -match 'Heat|Reign') {
+            # Both answer queries while they still load, and a /shutdown typed in that time is lost.
+            # They count as ready once their console log has said nothing new for 40 seconds.
+            $script:BaseReady = $s.Ready
+            $s.Ready = {
+                if (-not (& $script:BaseReady)) { return $false }
+                $log = Get-ChildItem "$Work\servers\$Id\serverfiles\Logs" -Filter 'Console*.txt' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+                if (-not $log) { return $true }
+                $last = [string](@(Get-Content $log.FullName -ErrorAction SilentlyContinue | Where-Object { $_.Trim() -and $_ -notmatch 'Server has (responded|stopped responding)' } | Select-Object -Last 1))
+                if ($last -ne $script:LastLine -or $log.FullName -ne $script:LastLog) { $script:LastLine = $last; $script:LastLog = $log.FullName; $script:LastChange = Get-Date; return $false }
+                if (((Get-Date) - $script:LastChange).TotalSeconds -le 40) { return $false }
+                if (-not $script:SaidLoaded) { $script:SaidLoaded = $true; Write-Host "Loaded. Last line of the console log: $last" }
+                return $true
+            }
+        }
         Step 'Start and stop' {
             Start-Server $s; Shot 'running'; & $s.Tail; Find-Query $Id
             # Waited eight minutes once. The later starts do not wait that long again.
