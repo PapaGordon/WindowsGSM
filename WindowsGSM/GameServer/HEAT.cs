@@ -15,10 +15,10 @@ namespace WindowsGSM.GameServer
         public string StartPath = "Heat.exe";
         public bool AllowsEmbedConsole = false;
         public int PortIncrements = 1;
-        public dynamic QueryMethod = null;
+        public dynamic QueryMethod = new Query.A2S();
 
         public string Port = "7450";
-        public string QueryPort = "7450";
+        public string QueryPort = "27015";
         public string Defaultmap = "America";
         public string Maxplayers = "40";
         public string Additional = string.Empty;
@@ -41,8 +41,18 @@ namespace WindowsGSM.GameServer
                 configText = configText.Replace("{{Maxplayers}}", Maxplayers);
                 configText = configText.Replace("{{ServerIP}}", _serverData.ServerIP);
                 configText = configText.Replace("{{ServerPort}}", _serverData.ServerPort);
+                // The file names the port for Steam as a fixed number. That is the port the server answers on.
+                configText = System.Text.RegularExpressions.Regex.Replace(configText, @"(?m)^(\s*steamAuthPort\s*=\s*)'\d+'", "${1}'" + _serverData.ServerQueryPort + "'");
                 File.WriteAllText(configPath, configText);
             }
+        }
+
+        // The server answers on the port its settings file names for Steam, whatever Edit config says
+        public string GetQueryPort()
+        {
+            if (_serverData == null) { return null; }
+            string configPath = Functions.ServerPath.GetServersServerFiles(_serverData.ServerID, "Configuration", "ServerSettings.cfg");
+            return File.Exists(configPath) ? Functions.QueryPorts.FromSetting(File.ReadAllText(configPath), "steamAuthPort") : null;
         }
 
         public async Task<Process> Start()
