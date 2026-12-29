@@ -378,6 +378,14 @@ internal static class ServerChecks
         Check(result[0] == "-Xms6G -Xmx6G" && result[1] == "-servername test", "Project Zomboid uses a single memory value for both limits");
         result = run("-Xmx -servername -Xmx8gb");
         Check(result[0] == "-Xms16g -Xmx16g" && result[1] == "-Xmx -servername -Xmx8gb", "Project Zomboid ignores malformed memory values");
+        var second = type.GetMethod("GetUdpPort", BindingFlags.NonPublic | BindingFlags.Static);
+        Func<string, string, string, string> udp = (port, parameters, text) => (string)second.Invoke(null, new object[] { port, parameters, text });
+        Check(udp("16261", "", null) == null && udp("16261", "", "UDPPort=16262") == null, "Project Zomboid on its default port keeps the second port of the game");
+        Check(udp("16271", "", null) == "16272" && udp("16271", "-servername a", "DefaultPort=16261\r\nUDPPort=16262\r\n") == "16272", "Project Zomboid on another port gets the port after it as its second one");
+        Check(udp("16281", "", "UDPPort=16262") == "16282", "Project Zomboid's second port follows when the port is changed later");
+        Check(udp("16271", "-udpport 17000", null) == null && udp("16271", "-Xmx8g -udpport=17000", "UDPPort=16262") == null, "Project Zomboid keeps a second port from the start parameters");
+        Check(udp("16271", "", "Public=true\nUDPPort = 17000\nRCONPort=27015") == null, "Project Zomboid keeps a second port that was set in the INI");
+        Check(udp("abc", "", null) == null, "Project Zomboid passes no second port for a port that is no number");
         var file = type.GetMethod("GetSettingsFile", BindingFlags.NonPublic | BindingFlags.Static);
         Func<string, string> ini = text => (string)file.Invoke(null, new object[] { @"C:\WGSM\servers\7", text });
         Check(ini("") == @"C:\WGSM\servers\7\Zomboid\Server\servertest.ini", "Project Zomboid finds the RCON settings of a server without a name");

@@ -305,7 +305,13 @@ namespace WindowsGSM.Installer
                 return (p, null);
             }
 
-            p.Start();
+            // With its own window SteamCMD takes the console WindowsGSM is attached to at that moment, like a server does.
+            // That happens while another server is being stopped, and SteamCMD would get the CTRL+C meant for that server.
+            using (Functions.ServerStop.BeginStart())
+            {
+                p.Start();
+            }
+
             return (p, null);
         }
 

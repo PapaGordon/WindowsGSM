@@ -49,11 +49,22 @@ namespace WindowsGSM.GameServer.Bundled
 		// - Create a default cfg for the game server after installation
 		public void CreateServerCFG()
 		{
-			// The game writes its own config at the first start, always with 16262 as the second port.
-			// A second server on the same machine needs another one.
-			if (serverData.ServerPort == Port || GetParameter(serverData.ServerParam, "udpport") != null) { return; }
-			serverData.ServerParam = $"{serverData.ServerParam} -udpport {int.Parse(serverData.ServerPort) + 1}".Trim();
-			ServerConfig.SetSetting(serverData.ServerID, ServerConfig.SettingName.ServerParam, serverData.ServerParam);
+			// The game writes its own config at the first start. The second port is decided at every start, see GetUdpPort.
+		}
+
+		/// <summary>
+		/// The game writes 16262 as the second port into every new INI, so a second server on the same machine needs another one.
+		/// It is worked out at every start, so it follows when the port of the server is changed later.
+		/// </summary>
+		/// <returns>The port to pass with -udpport, null to leave it to the start parameters or the INI</returns>
+		internal static string GetUdpPort(string port, string parameters, string settings)
+		{
+			if (GetParameter(parameters, "udpport") != null || port == "16261" || !int.TryParse(port, out int number)) { return null; }
+
+			// A value the admin wrote into the INI counts. Only the one every INI starts with is replaced.
+			var match = Regex.Match(settings ?? string.Empty, @"^[ \t]*UDPPort[ \t]*=[ \t]*(\d+)[ \t]*\r?$", RegexOptions.Multiline | RegexOptions.IgnoreCase);
+			if (match.Success && match.Groups[1].Value != "16262") { return null; }
+			return (number + 1).ToString();
 		}
 
         private string GetParameters()
@@ -71,6 +82,12 @@ namespace WindowsGSM.GameServer.Bundled
             param.Append(" zombie.network.GameServer");
             //add custom parameters and ports
             param.Append($" -port {serverData.ServerPort} {gameParameters} ");
+
+            string settingsFile = GetSettingsFile(ServerPath.GetServers(serverData.ServerID), serverData.ServerParam);
+            string settings = null;
+            try { if (File.Exists(settingsFile)) { settings = File.ReadAllText(settingsFile); } } catch (IOException) { }
+            string udpPort = GetUdpPort(serverData.ServerPort, serverData.ServerParam, settings);
+            if (udpPort != null) { param.Append($"-udpport {udpPort} "); }
             return param.ToString();
         }
 
