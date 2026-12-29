@@ -290,7 +290,8 @@ namespace WindowsGSM
             {
                 AffirmativeButtonText = yes,
                 NegativeButtonText = no,
-                DefaultButtonFocus = careful ? MessageDialogResult.Negative : MessageDialogResult.Affirmative
+                DefaultButtonFocus = careful ? MessageDialogResult.Negative : MessageDialogResult.Affirmative,
+                CustomResourceDictionary = Functions.DialogLook.WideButtons(this)
             };
             return await this.ShowMessageAsync(title, text, MessageDialogStyle.AffirmativeAndNegative, settings) == MessageDialogResult.Affirmative;
         }

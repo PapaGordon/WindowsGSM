@@ -78,6 +78,7 @@
 - **Update Validate** in the **Update** menu is now **Check and repair files**. The button above the console says **Auto scroll: on** or **Auto scroll: off**.
 - Questions are asked inside the window, with buttons that say what they do. Before, some were Windows message boxes with "Yes" and "No" in the language of Windows under an English question.
 - Long lines in the WindowsGSM log now wrap. Before, the end of a longer notice was cut off until you scrolled sideways.
+- The buttons under a question leave room around their label. Longer ones like **Stop and close** touched the border.
 - **Start with Windows** is set up through the Task Scheduler of Windows itself, not through the command `schtasks` any more. Windows ended a task created that way after three days, and with it WindowsGSM. Microsoft Defender has also blocked that command line since the end of December 2026, which made WindowsGSM crash at start with the switch on. A task you already have is replaced the next time you turn the switch on.
 - Java versions are compared by number. Before, they were compared as text, so Java 9 counted as newer than Java 21.
 - WindowsGSM now runs on .NET 10. .NET 8 gets no more security updates since November 2026. The release still carries its own runtime, so nothing has to be installed. Plugins are compiled against .NET 10 as well.
