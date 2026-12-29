@@ -191,7 +191,7 @@ namespace WindowsGSM.Functions
                     {
                         try
                         {
-                            await ExecuteScedulesAsync(next);
+                            await ExecuteSchedulesAsync(next);
                         }
                         catch (Exception e)
                         {
@@ -214,7 +214,7 @@ namespace WindowsGSM.Functions
             }
         }
 
-        private async Task ExecuteScedulesAsync((int index, DateTime? nextOccurrence) next)
+        private async Task ExecuteSchedulesAsync((int index, DateTime? nextOccurrence) next)
         {
             //Update the next crontab
             if (ServerStop.HasExited(Process))
@@ -225,7 +225,7 @@ namespace WindowsGSM.Functions
             //add switch for type
             CrontabEntry entry = crontabSchedules[next.index];
 #if DEBUG
-            Console.WriteLine($"Execute Scedule: {entry.Expression}, {entry.Command}, {entry.Payload}");
+            Console.WriteLine($"Schedule: {entry.Expression}, {entry.Command}, {entry.Payload}");
 #endif 
             switch (entry.Type)
             {
@@ -237,18 +237,18 @@ namespace WindowsGSM.Functions
                     Window.UpdateCrontabTime(Server.ID, entry.Expression?.GetNextOccurrence(DateTime.Now));
                     return;
                 case CrontabType.Exec:
-                    Window.Log(Server.ID, $"Execute Scedules: {entry.Command}, arguments {entry.Payload}");
+                    Window.Log(Server.ID, $"Scheduled program: {entry.Command} {entry.Payload}".TrimEnd());
                     RunInBackground(entry);
                     return;
                 case CrontabType.ServerConsoleCommand:
-                    Window.Log(Server.ID, $"Execute Scedules: {entry.Command}");
+                    Window.Log(Server.ID, $"Scheduled command: {entry.Command}");
                     ExecuteServerConsoleCommand(entry.Command);
                     return;
                 case CrontabType.RconCommand:
-                    Window.Log(Server.ID, $"Execute Scedules: {entry.Command}");
+                    Window.Log(Server.ID, $"Scheduled RCON command: {entry.Command}");
                     if (!int.TryParse(ServerConfig.GetSetting(Server.ID, ServerConfig.SettingName.RconPort), out int rconPort) || rconPort <= 0)
                     {
-                        Window.Log(Server.ID, $"Error Executing RCON Scedule: Please Set Rcon Parameters in the WindowsGSM.cfg of that Server. (click Browse => Server configs)");
+                        Window.Log(Server.ID, "[ERROR] The scheduled RCON command was not sent, because this server has no RCON port set. Enter the RCON settings in its WindowsGSM.cfg (Browse > Server configs).");
                         return;
                     }
 
@@ -257,7 +257,7 @@ namespace WindowsGSM.Functions
                         rconPort,
                         ServerConfig.GetSetting(Server.ID, ServerConfig.SettingName.RconPassword),
                         entry.Command);
-                    Window.Log(Server.ID, $"RCON response: {response}");
+                    Window.Log(Server.ID, $"RCON answer: {response}");
                     return;
             }
         }
@@ -340,7 +340,7 @@ namespace WindowsGSM.Functions
                 {
                     //GameServer_Update only runs on a stopped server
                     _serverMetadata[int.Parse(Server.ID)].ServerStatus = ServerStatus.Stopped;
-                    await Window.GameServer_Update(Server, " | Update on Start");
+                    await Window.GameServer_Update(Server, " | Update on start");
                     _serverMetadata[int.Parse(Server.ID)].ServerStatus = ServerStatus.Restarting;
                     Window.SetServerStatus(Server, "Restarting");
                 }
@@ -349,7 +349,7 @@ namespace WindowsGSM.Functions
                 if (gameServer == null) { return; }
 
                 _serverMetadata[int.Parse(Server.ID)].ServerStatus = ServerStatus.Started;
-                Window.Log(Server.ID, "Server: Restarted | Restart Crontab");
+                Window.Log(Server.ID, "Server: Restarted | Scheduled restart");
                 if (!string.IsNullOrWhiteSpace(gameServer.Notice))
                 {
                     Window.Log(Server.ID, "[Notice] " + gameServer.Notice);
@@ -360,7 +360,7 @@ namespace WindowsGSM.Functions
                 if (Window.GetServerMetadata(serverId).DiscordAlert && Window.GetServerMetadata(serverId).RestartCrontabAlert)
                 {
                     var webhook = new DiscordWebhook(Window.GetServerMetadata(serverId).DiscordWebhook, Window.GetServerMetadata(serverId).DiscordMessage, Window.GetServerMetadata(serverId).SkipUserSetup);
-                    await webhook.Send(Server.ID, Server.Game, "Restarted | Restart Crontab", Server.Name, Server.IP, Server.Port);
+                    await webhook.Send(Server.ID, Server.Game, "Restarted | Scheduled restart", Server.Name, Server.IP, Server.Port);
                     Window.GetServerMetadata(serverId).LatestAlert = ServerStatus.Restarted;
                 }
             }

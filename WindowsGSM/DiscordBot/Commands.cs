@@ -123,7 +123,7 @@ namespace WindowsGSM.DiscordBot
                         }
                         else
                         {
-                            await message.Channel.SendMessageAsync("You don't have permission to access.");
+                            await message.Channel.SendMessageAsync("You don't have permission for this.");
                         }
                         break;
                     default: await SendHelpEmbed(message); break;
@@ -149,18 +149,18 @@ namespace WindowsGSM.DiscordBot
                         }
                         foreach (var player in playerList.Take(EmbedBuilder.MaxFieldCount))
                         {
-                            embed.AddField($"Player {player.Id}", $"Name: {player.Name}; Score:{player.Score}; Connected for:{player.TimeConnected?.TotalMinutes.ToString("#.##")}", inline: true);
+                            embed.AddField($"Player {player.Id}", $"Name: {player.Name}\nScore: {player.Score}\nConnected: {(player.TimeConnected.HasValue ? ((int)player.TimeConnected.Value.TotalMinutes).ToString() : "?")} min", inline: true);
                         }
                     }
                     if (embed.Fields.Count == 0)
                     {
-                        embed.AddField("PlayerData", "No playerdata currently available!");
+                        embed.AddField("Players", "This server has no player list right now.");
                     }
                 });
             }
             else
             {
-                embed.AddField("PlayerData", "Something went wrong in your query!");
+                embed.AddField("Players", $"Usage: {Configs.GetBotPrefix()}wgsm players `<SERVERID>`");
             }
             await message.Channel.SendMessageAsync(embed: embed.Build());
         }
@@ -464,7 +464,7 @@ namespace WindowsGSM.DiscordBot
             var embed = new EmbedBuilder { Color = color };
             embed.AddField("ID", serverId, inline: true);
             embed.AddField("Status", serverStatus, inline: true);
-            embed.AddField("Server Name", serverName, inline: true);
+            embed.AddField("Name", serverName, inline: true);
 
             await message.Channel.SendMessageAsync(embed: embed.Build());
         }
@@ -473,13 +473,13 @@ namespace WindowsGSM.DiscordBot
         {
             var embed = new EmbedBuilder
             {
-                Title = "Available Commands:",
+                Title = "Commands",
                 Color = Color.Teal
             };
 
             string prefix = Configs.GetBotPrefix();
             embed.AddField("Command", $"{prefix}wgsm check\n{prefix}wgsm list\n{prefix}wgsm stats\n{prefix}wgsm stopall\n{prefix}wgsm start <SERVERID>\n{prefix}wgsm stop <SERVERID>\n{prefix}wgsm restart <SERVERID>\n{prefix}wgsm update <SERVERID>\n{prefix}wgsm send <SERVERID> <COMMAND>\n{prefix}wgsm sendR <SERVERID> <COMMAND>\n{prefix}wgsm backup <SERVERID>\n{prefix}wgsm serverStats <SERVERID>\n{prefix}wgsm players <SERVERID>", inline: true);
-            embed.AddField("Usage", "Check permission\nPrint server list with id, status and name\nGathers Stats about the HostServer\nStop all servers\nStart a server remotely by serverId\nStop a server remotely by serverId\nRestart a server remotely by serverId\nUpdate a server remotely by serverId\nSend a command to server console\nSend a command to server console and gather the response\nBackup a server remotely by serverId\nGathers infos about the given serverID\nCollects a list of Players, if available", inline: true);
+            embed.AddField("What it does", "Show which servers you may control\nList your servers\nShow CPU, memory and disk usage of the computer\nStop all servers\nStart a server\nStop a server\nRestart a server\nUpdate a server\nSend a command to the server console\nSend a command and show the answer\nBack up a server\nShow details of a server\nList the players, if the game tells", inline: true);
 
             await message.Channel.SendMessageAsync(embed: embed.Build());
         }
@@ -526,16 +526,16 @@ namespace WindowsGSM.DiscordBot
         {
             var embed = new EmbedBuilder
             {
-                Title = ":small_orange_diamond: GameServer Metrics",
-                Description = $"Server name: {Environment.MachineName}",
+                Title = ":small_orange_diamond: Server details",
+                Description = $"Computer: {Environment.MachineName}",
                 Color = Color.Blue
             };
 
-            embed.AddField("ServerId", table.ID, true);
-            embed.AddField("ServerName", table.Name, true);
-            embed.AddField("ServerIp", table.IP, true);
-            embed.AddField("ServerPublicIp", MainWindow.GetPublicIP(), true);
-            embed.AddField("PlayerCount", table.Maxplayers, true);
+            embed.AddField("ID", table.ID, true);
+            embed.AddField("Name", table.Name, true);
+            embed.AddField("IP", table.IP, true);
+            embed.AddField("Public IP", MainWindow.GetPublicIP(), true);
+            embed.AddField("Players", table.Maxplayers, true);
             embed.WithCurrentTimestamp();
 
             return embed;
@@ -545,8 +545,8 @@ namespace WindowsGSM.DiscordBot
         {
             var embed = new EmbedBuilder
             {
-                Title = ":small_orange_diamond: System Metrics",
-                Description = $"Server name: {Environment.MachineName}",
+                Title = ":small_orange_diamond: System",
+                Description = $"Computer: {Environment.MachineName}",
                 Color = Color.Blue
             };
 
@@ -559,9 +559,9 @@ namespace WindowsGSM.DiscordBot
             (int serverCount, int startedCount, int activePlayers) = await GetGameServerDashBoardDetails();
             embed.AddField($"Servers: {serverCount}/{MainWindow.MAX_SERVER}", GetProgressBar(serverCount * 100 / MainWindow.MAX_SERVER), true);
             embed.AddField($"Online: {startedCount}/{serverCount}", GetProgressBar((serverCount == 0) ? 0 : startedCount * 100 / serverCount), true);
-            embed.AddField("Active Players", GetActivePlayersString(activePlayers), true);
+            embed.AddField("Players", GetActivePlayersString(activePlayers), true);
 
-            embed.WithFooter(new EmbedFooterBuilder().WithIconUrl(AppInfo.LogoUrl).WithText($"{AppInfo.Name} {MainWindow.WGSM_VERSION} | System Metrics"));
+            embed.WithFooter(new EmbedFooterBuilder().WithIconUrl(AppInfo.LogoUrl).WithText($"{AppInfo.Name} {MainWindow.WGSM_VERSION} | System"));
             embed.WithCurrentTimestamp();
 
             return embed;

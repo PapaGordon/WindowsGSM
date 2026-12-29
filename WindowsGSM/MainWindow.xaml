@@ -836,7 +836,7 @@
                   <Border DockPanel.Dock="Top" Height="34" BorderBrush="#2A2A2D" BorderThickness="0,0,0,1">
                      <DockPanel Margin="12,0,6,0">
                         <Button x:Name="button_clearServerConsole" DockPanel.Dock="Right" Style="{StaticResource Home.ConsoleButton}" Content="Clear" Click="Button_ClearServerConsole_Click"/>
-                        <Button x:Name="Button_AutoScroll" DockPanel.Dock="Right" Style="{StaticResource Home.ConsoleButton}" Content="Auto scroll on" Click="Button_AutoScroll_Click"/>
+                        <Button x:Name="Button_AutoScroll" DockPanel.Dock="Right" Style="{StaticResource Home.ConsoleButton}" Content="Auto scroll: on" Click="Button_AutoScroll_Click"/>
                         <TextBlock Text="Console" Foreground="White" FontWeight="SemiBold" VerticalAlignment="Center"/>
                         <TextBlock x:Name="textBlock_ConsoleServer" Foreground="#A0A0A6" Margin="14,0,8,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                      </DockPanel>

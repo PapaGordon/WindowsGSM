@@ -57,12 +57,12 @@ namespace WindowsGSM.Functions
                         ""inline"": true
                     },
                     {
-                        ""name"": ""Game Server"",
+                        ""name"": ""Game"",
                         ""value"": """ + HttpUtility.JavaScriptStringEncode(servergame) + @""",
                         ""inline"": true
                     },
                     {
-                        ""name"": ""Server IP:Port"",
+                        ""name"": ""Address"",
                         ""value"": """ + HttpUtility.JavaScriptStringEncode(serverip + ":" + serverport) + @""",
                         ""inline"": true
                     }],
@@ -71,7 +71,7 @@ namespace WindowsGSM.Functions
                         ""icon_url"": """ + GetServerGameIcon(servergame) + @"""
                     },
                     ""footer"": {
-                        ""text"": """ + MainWindow.WGSM_VERSION + @" - Discord Alert"",
+                        ""text"": """ + MainWindow.WGSM_VERSION + @" - Discord alert"",
                         ""icon_url"": """ + avatarUrl + @"""
                     },
                     ""timestamp"": """ + DateTime.UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture) + @""",

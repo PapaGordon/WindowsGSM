@@ -50,7 +50,7 @@ namespace WindowsGSM.DiscordBot
 
             embed.AddField("ID", ids, inline: true);
             embed.AddField("Status", status, inline: true);
-            embed.AddField("Server Name", names, inline: true);
+            embed.AddField("Name", names, inline: true);
             if (shown < list.Count)
             {
                 embed.WithFooter($"{shown} of {list.Count} servers shown");
@@ -279,7 +279,7 @@ namespace WindowsGSM.DiscordBot
             var embed = new EmbedBuilder { Color = color };
             embed.AddField("ID", serverId, inline: true);
             embed.AddField("Status", server?.Status ?? "-", inline: true);
-            embed.AddField("Server Name", string.IsNullOrWhiteSpace(server?.Name) ? "-" : server.Name, inline: true);
+            embed.AddField("Name", string.IsNullOrWhiteSpace(server?.Name) ? "-" : server.Name, inline: true);
 
             return Reply(interaction, message, embed.Build());
         }
@@ -340,8 +340,8 @@ namespace WindowsGSM.DiscordBot
         {
             var embed = new EmbedBuilder
             {
-                Title = ":small_orange_diamond: System Metrics",
-                Description = $"Server name: {Environment.MachineName}",
+                Title = ":small_orange_diamond: System",
+                Description = $"Computer: {Environment.MachineName}",
                 Color = Color.Blue
             };
 
@@ -358,11 +358,11 @@ namespace WindowsGSM.DiscordBot
                 GetProgressBar(serverCount * 100 / MainWindow.MAX_SERVER), true);
             embed.AddField($"Online: {startedCount}/{serverCount}",
                 GetProgressBar((serverCount == 0) ? 0 : startedCount * 100 / serverCount), true);
-            embed.AddField("Active Players", GetActivePlayersString(activePlayers), true);
+            embed.AddField("Players", GetActivePlayersString(activePlayers), true);
 
             embed.WithFooter(new EmbedFooterBuilder()
                 .WithIconUrl(AppInfo.LogoUrl)
-                .WithText($"{AppInfo.Name} {MainWindow.WGSM_VERSION} | System Metrics"));
+                .WithText($"{AppInfo.Name} {MainWindow.WGSM_VERSION} | System"));
             embed.WithCurrentTimestamp();
 
             return embed;

@@ -40,7 +40,7 @@ namespace WindowsGSM.Installer
             if ((state & StateFullyInstalled) != 0 && (state & StateUpdateRequired) == 0) { return null; }
 
             string error = $"SteamCMD did not finish the update. Installed build: {Value(text, "buildid") ?? "none"}, available build: {Value(text, "TargetBuildID") ?? "unknown"}, state: {state}, result: {Value(text, "UpdateResult") ?? "unknown"}.";
-            return IsStuck(text) ? error + " If this keeps happening, use Update Validate to repair the installation." : error;
+            return IsStuck(text) ? error + " If this keeps happening, use Actions > Update > \"Check and repair files\"." : error;
         }
 
         // Steam needs the file list of the installed build for an update. For old builds it refuses to hand it out

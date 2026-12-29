@@ -76,7 +76,7 @@ static class DiscordBotChecks
         answer = await Slash(LIMITED, "list");
         Check("A limited admin only sees their servers", answer.Contains("Zombies") && answer.Contains("Vikings") && !answer.Contains("Blocks"), answer);
         answer = await Slash(LIMITED, "stats");
-        Check("Stats work for a limited admin", answer.Contains("System Metrics"), answer);
+        Check("Stats work for a limited admin", answer.Contains("Computer:"), answer);
 
         // Commands
         answer = await Slash(LIMITED, "start", "1");
@@ -140,7 +140,7 @@ static class DiscordBotChecks
         // Text commands
         Window.CommandResult = (true, "");
         answer = await Text(FULL, "wgsm stats");
-        Check("Text: stats", answer.Contains("System Metrics"), answer);
+        Check("Text: stats", answer.Contains("Computer:"), answer);
         answer = await Text(FULL, "wgsm send 2");
         Check("Text: send without a command explains itself", answer.Contains("Usage"), answer);
         answer = await Text(FULL, "wgsm sendr 2 save all");
@@ -148,7 +148,7 @@ static class DiscordBotChecks
         answer = await Text(LIMITED, "wgsm stop 2");
         Check("Text: a limited admin can't stop a foreign server", answer.Contains("permission") && !Did("stop 2"), answer);
         answer = await Text(LIMITED, "wgsm");
-        Check("Text: help", answer.Contains("Available Commands"), answer);
+        Check("Text: help", answer.Contains("Commands") && answer.Contains("What it does"), answer);
         Window.ServerGrid.Items[1].PlayerList.AddRange(Enumerable.Range(1, 40).Select(i => new WindowsGSM.GameServer.Query.PlayerData { Id = i, Name = "p" + i }));
         answer = await Text(FULL, "wgsm players 2");
         Check("Text: more than 25 players", answer.Contains("25 of 40"), answer + string.Join(";", Window.Log));

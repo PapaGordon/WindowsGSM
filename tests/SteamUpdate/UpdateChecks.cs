@@ -37,7 +37,7 @@ internal static class UpdateChecks
             string stuck = Manifest(6, 6, "23150012", "27128718");
             File.WriteAllText(path, stuck);
             string error = manifest.GetUpdateError();
-            Check(error != null && error.Contains("23150012") && error.Contains("27128718") && error.Contains("Update Validate"), "A stuck update is an error that names both builds and the way out");
+            Check(error != null && error.Contains("23150012") && error.Contains("27128718") && error.Contains("Check and repair files"), "A stuck update is an error that names both builds and the way out");
 
             File.WriteAllText(path, Manifest(6, 8, "23150012", "27128718"));
             Check(manifest.GetUpdateError() != null && !manifest.RetireIfStuck(), "Other errors are reported without touching the manifest");

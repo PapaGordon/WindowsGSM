@@ -388,9 +388,9 @@ function Update-Server([hashtable]$S, [string]$Button = 'Update') {
     $from = (Wgsm-Log).Length
     Select-Server $S.Name
     Click-Menu 'Actions' 'Update' $Button; Answer $true
-    $done = Wait-Log $S.Id 'Server: (Updated|Failed)' $from 1500
+    $done = Wait-Log $S.Id 'Server: (Updated|Files checked|Failed)' $from 1500
     $text = (Wgsm-Log).Substring($from); Write-Host $text
-    Report ($done -and $text -match 'Server: Updated') "$($S.Name): $Button"
+    Report ($done -and $text -match 'Server: (Updated|Files checked)') "$($S.Name): $Button"
 }
 
 function Console-Text { return (Find 'console').GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value }
@@ -518,7 +518,7 @@ switch ($Game) {
             Start-Server $java
             $old = (Server-Process 1).ProcessId; $from = (Wgsm-Log).Length
             Stop-Process -Id $old -Force
-            Report ([bool](Wait-Log 1 'Server: Started \| Auto Restart' $from 60)) 'A crashed server is started again'
+            Report ([bool](Wait-Log 1 'Server: Started \| Restart after a crash' $from 60)) 'A crashed server is started again'
             if (-not (Wait-Until { $p = Server-Process 1; $p -and $p.ProcessId -ne $old } 120)) { throw 'No new process.' }
             Wait-Ready $java
             Report (Row-Has $java.Name 'Started') 'The list shows Started after the automatic restart'
@@ -528,7 +528,7 @@ switch ($Game) {
             Start-Server $java; Start-Sleep 60
             $old = (Server-Process 1).ProcessId; $from = (Wgsm-Log).Length
             Select-Server $java.Name; Send-Command 'stop'
-            $done = Wait-Log 1 'Server: Started \| Auto Restart' $from 120
+            $done = Wait-Log 1 'Server: Started \| Restart after a crash' $from 120
             $text = (Wgsm-Log).Substring($from); Write-Host $text
             Report ($done -and $text -match 'Server: Closed on its own' -and $text -notmatch 'Server: Crashed') 'A server that shut itself down is started again and not called crashed'
             if (-not (Wait-Until { $p = Server-Process 1; $p -and $p.ProcessId -ne $old } 120)) { throw 'No new process.' }
@@ -609,7 +609,7 @@ switch ($Game) {
             $done = Wait-Log 1 '\[NOTICE\] The server crashed 3 times in a row' $from 60
             Start-Sleep 10
             $text = (Wgsm-Log).Substring($from); Write-Host $text
-            Report ($done -and -not (Server-Process 1) -and (Row-Has $java.Name 'Crashed') -and [regex]::Matches($text, 'Server: Started \| Auto Restart').Count -eq 2) 'After 3 crashes in a row the server stays off'
+            Report ($done -and -not (Server-Process 1) -and (Row-Has $java.Name 'Crashed') -and [regex]::Matches($text, 'Server: Started \| Restart after a crash').Count -eq 2) 'After 3 crashes in a row the server stays off'
             Start-Server $java; Stop-Server $java 'stop after a crash loop'
         }
         Step 'Hanging server' {
@@ -735,7 +735,7 @@ switch ($Game) {
             Set-Content "$crontab\test.csv" '* * * * *;ServerConsoleCommand;echo wgsm-from-schedule'
             $from = (Wgsm-Log).Length
             Start-Wgsm
-            Report ([bool](Wait-Log $Id 'Execute Scedules: echo wgsm-from-schedule' $from 130)) 'The schedule runs'
+            Report ([bool](Wait-Log $Id 'Scheduled command: echo wgsm-from-schedule' $from 130)) 'The schedule runs'
             Report ([bool](Wait-Until { (Read-Shared $log) -match '(?m)^wgsm-from-schedule' } 20)) 'A scheduled command arrives'
             Stop-Process -Id $script:Wgsm.Id -Force
             Remove-Item "$crontab\test.csv"; Set-Setting $Id 'restartcrontab' '0'

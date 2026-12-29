@@ -1047,14 +1047,14 @@ namespace WindowsGSM
 
                 if (GetServerMetadata(serverId).AutoStart && GetServerMetadata(server.ID).ServerStatus == ServerStatus.Stopped)
                 {
-                    await GameServer_Start(server, " | Auto Start");
+                    await GameServer_Start(server, " | Auto start");
 
                     if (GetServerMetadata(server.ID).ServerStatus == ServerStatus.Started)
                     {
                         if (GetServerMetadata(serverId).DiscordAlert && GetServerMetadata(serverId).AutoStartAlert)
                         {
                             var webhook = new DiscordWebhook(GetServerMetadata(serverId).DiscordWebhook, GetServerMetadata(serverId).DiscordMessage, GetServerMetadata(serverId).SkipUserSetup);
-                            await webhook.Send(server.ID, server.Game, "Started | Auto Start", server.Name, server.IP, server.Port);
+                            await webhook.Send(server.ID, server.Game, "Started | Auto start", server.Name, server.IP, server.Port);
                             GetServerMetadata(serverId).LatestAlert = GetServerMetadata(serverId).ServerStatus;
                         }
                     }
@@ -1085,7 +1085,7 @@ namespace WindowsGSM
                             if (_serverMetadata[serverId].CurrentPublicIp == string.Empty || _serverMetadata[serverId].CurrentPublicIp != currentPublicIp)
                             {
                                 var webhook = new DiscordWebhook(GetServerMetadata(serverId).DiscordWebhook, GetServerMetadata(serverId).DiscordMessage, GetServerMetadata(serverId).SkipUserSetup);
-                                await webhook.Send(server.ID, server.Game, "Current Public IP", server.Name, currentPublicIp, server.Port);
+                                await webhook.Send(server.ID, server.Game, "Current public IP", server.Name, currentPublicIp, server.Port);
                                 _serverMetadata[serverId].CurrentPublicIp = currentPublicIp;
                             }
                         }
@@ -1426,7 +1426,7 @@ namespace WindowsGSM
                 bool allowsEmbedConsole = gameServer != null && gameServer.AllowsEmbedConsole; // null while its plugin is missing
                 switch_embedconsole.IsEnabled = allowsEmbedConsole;
                 switch_embedconsole.IsOn = allowsEmbedConsole && GetServerMetadata(row.ID).EmbedConsole;
-                Button_AutoScroll.Content = GetServerMetadata(row.ID).AutoScroll ? "Auto scroll on" : "Auto scroll off";
+                Button_AutoScroll.Content = GetServerMetadata(row.ID).AutoScroll ? "Auto scroll: on" : "Auto scroll: off";
 
                 switch_autorestart.IsOn = GetServerMetadata(row.ID).AutoRestart;
                 switch_restartcrontab.IsOn = GetServerMetadata(row.ID).RestartCrontab;
@@ -1889,7 +1889,7 @@ namespace WindowsGSM
             if (!GetServerMetadata(serverId).DiscordAlert) { return; }
 
             var webhook = new DiscordWebhook(GetServerMetadata(serverId).DiscordWebhook, GetServerMetadata(serverId).DiscordMessage, GetServerMetadata(serverId).SkipUserSetup);
-            await webhook.Send(server.ID, server.Game, "Webhook Test Alert", server.Name, server.IP, server.Port);
+            await webhook.Send(server.ID, server.Game, "Test alert", server.Name, server.IP, server.Port);
         }
 
         private void Button_ServerCommand_Click(object sender, RoutedEventArgs e)
@@ -2091,7 +2091,7 @@ namespace WindowsGSM
 
             if (!await Ask("Check and repair files", $"Check all files of {server.Name} and repair them? This can take a while.", "Check and repair", "Cancel")) { return; }
 
-            await GameServer_Update(server, notes: " | Validate", validate: true);
+            await GameServer_Update(server, validate: true);
         }
 
         private async void Actions_Backup_Click(object sender, RoutedEventArgs e)
@@ -2365,7 +2365,7 @@ namespace WindowsGSM
             }
             catch (Exception e)
             {
-                Log(server.ID, $"[NOTICE] Failed to set affinity. ({e.Message})");
+                Log(server.ID, $"[NOTICE] The CPU cores could not be set. ({e.Message})");
             }
 
             // Save Cache
@@ -2619,12 +2619,12 @@ namespace WindowsGSM
 
             if (GetServerMetadata(server.ID).BackupOnStart)
             {
-                await GameServer_Backup(server, " | Backup on Start");
+                await GameServer_Backup(server, " | Backup on start");
             }
 
             if (GetServerMetadata(server.ID).UpdateOnStart)
             {
-                await GameServer_Update(server, " | Update on Start");
+                await GameServer_Update(server, " | Update on start");
             }
 
             _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Starting;
@@ -2695,7 +2695,7 @@ namespace WindowsGSM
             {
                 //GameServer_Update only runs on a stopped server
                 _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Stopped;
-                await GameServer_Update(server, " | Update on Start");
+                await GameServer_Update(server, " | Update on start");
                 _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Restarting;
                 SetServerStatus(server, "Restarting");
             }
@@ -2729,7 +2729,7 @@ namespace WindowsGSM
 
             //Begin Update
             _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Updating;
-            Log(server.ID, "Action: Update" + notes);
+            Log(server.ID, validate ? "Action: Check and repair files" : "Action: Update" + notes);
             SetServerStatus(server, "Updating");
 
             bool updated = false;
@@ -2740,7 +2740,7 @@ namespace WindowsGSM
                 if (p == null && string.IsNullOrEmpty(gameServer.Error)) // Update success (non-steamcmd server)
                 {
                     remoteVersion = ServerUpdateVersion.InstalledOrReported(gameServer, remoteVersion);
-                    Log(server.ID, $"Server: Updated {(validate ? "Validate " : string.Empty)}({remoteVersion})");
+                    Log(server.ID, validate ? $"Server: Files checked ({remoteVersion})" : $"Server: Updated ({remoteVersion})");
                     updated = true;
                 }
                 else if (p != null) // p stores process of steamcmd
@@ -2760,7 +2760,7 @@ namespace WindowsGSM
                     if (string.IsNullOrEmpty(updateError))
                     {
                         remoteVersion = ServerUpdateVersion.InstalledOrReported(gameServer, remoteVersion);
-                        Log(server.ID, $"Server: Updated {(validate ? "Validate " : string.Empty)}({remoteVersion})");
+                        Log(server.ID, validate ? $"Server: Files checked ({remoteVersion})" : $"Server: Updated ({remoteVersion})");
                         updated = true;
                     }
                     else
@@ -2988,13 +2988,13 @@ namespace WindowsGSM
                         else if (GetServerMetadata(server.ID).BackupOnStart)
                         {
                             _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Stopped;
-                            await GameServer_Backup(server, " | Backup on Start");
+                            await GameServer_Backup(server, " | Backup on start");
                         }
 
                         if (GetServerMetadata(server.ID).UpdateOnStart)
                         {
                             _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Stopped;
-                            await GameServer_Update(server, " | Update on Start");
+                            await GameServer_Update(server, " | Update on start");
                         }
 
                         var gameServer = await Server_BeginStart(server);
@@ -3006,7 +3006,7 @@ namespace WindowsGSM
                         }
 
                         _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Started;
-                        Log(server.ID, "Server: Started | Auto Restart");
+                        Log(server.ID, "Server: Started | Restart after a crash");
                         if (!string.IsNullOrWhiteSpace(gameServer.Notice))
                         {
                             Log(server.ID, "[Notice] " + gameServer.Notice);
@@ -3020,7 +3020,7 @@ namespace WindowsGSM
                             if (CheckWebhookThreshold(ref GetServerMetadata(serverId).LastAutoRestartAlert))
                             {
                                 var webhook = new DiscordWebhook(GetServerMetadata(serverId).DiscordWebhook, GetServerMetadata(serverId).DiscordMessage, GetServerMetadata(serverId).SkipUserSetup);
-                                await webhook.Send(server.ID, server.Game, "Restarted | Auto Restart", server.Name, server.IP, server.Port);
+                                await webhook.Send(server.ID, server.Game, "Restarted | Restart after a crash", server.Name, server.IP, server.Port);
                                 GetServerMetadata(serverId).LatestAlert = GetServerMetadata(serverId).ServerStatus;
                             }
                         }
@@ -3133,7 +3133,7 @@ namespace WindowsGSM
                             if (GetServerMetadata(serverId).DiscordAlert && GetServerMetadata(serverId).AutoUpdateAlert)
                             {
                                 var webhook = new DiscordWebhook(GetServerMetadata(serverId).DiscordWebhook, GetServerMetadata(serverId).DiscordMessage, GetServerMetadata(serverId).SkipUserSetup);
-                                await webhook.Send(server.ID, server.Game, "Updated | Auto Update", server.Name, server.IP, server.Port);
+                                await webhook.Send(server.ID, server.Game, "Updated | Auto update", server.Name, server.IP, server.Port);
                                 GetServerMetadata(serverId).LatestAlert = GetServerMetadata(serverId).ServerStatus;
                             }
                         }
@@ -3311,7 +3311,7 @@ namespace WindowsGSM
             // The same message as after a crash, so nobody has to wonder whether the server came back
             if (metadata.ServerStatus == ServerStatus.Started && metadata.DiscordAlert && metadata.AutoRestartAlert)
             {
-                await SendAlert(server, "Restarted | Auto Restart");
+                await SendAlert(server, "Restarted | Restart when it hangs");
             }
         }
 
@@ -4726,7 +4726,7 @@ namespace WindowsGSM
             if (server == null) { return; }
 
             _serverMetadata[int.Parse(server.ID)].AutoScroll = !GetServerMetadata(server.ID).AutoScroll;
-            Button_AutoScroll.Content = GetServerMetadata(server.ID).AutoScroll ? "Auto scroll on" : "Auto scroll off";
+            Button_AutoScroll.Content = GetServerMetadata(server.ID).AutoScroll ? "Auto scroll: on" : "Auto scroll: off";
             ServerConfig.SetSetting(server.ID, ServerConfig.SettingName.AutoScroll, GetServerMetadata(server.ID).AutoScroll ? "1" : "0");
         }
 
