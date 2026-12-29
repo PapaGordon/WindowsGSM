@@ -2,7 +2,7 @@
 
 Everything you do with a server happens in one window. This page goes through it from top to bottom, so you know where to look.
 
-![The main window with four test servers, one of them running](../images/main-window.png)
+![The main window with two example servers, both running](../images/main-window.png)
 
 ## Title bar
 

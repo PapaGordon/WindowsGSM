@@ -14,7 +14,7 @@ It works with more than 50 games, among them Minecraft, DayZ, Garry's Mod, Valhe
 
 ![The main window of WindowsGSM Evolved: the server list on top, the selected server's settings at the bottom left and its console at the bottom right](docs/images/main-window.png)
 
-[First steps](#first-steps) | [New in 1.25.5.0](#new-in-12550) | [What it does](#what-it-does) | [Supported servers](#supported-servers) | [Docs](#documentation) | [Where it comes from](#where-it-comes-from)
+[First steps](#first-steps) | [New in 1.25.6.0](#new-in-12560) | [What it does](#what-it-does) | [Supported servers](#supported-servers) | [Docs](#documentation) | [Where it comes from](#where-it-comes-from)
 
 ## First steps
 
@@ -43,7 +43,20 @@ Already using WindowsGSM? You can keep your folder and your servers. [Coming fro
 
 To update, you replace `WindowsGSM.exe`. Your servers can keep running while you do it. [Update WindowsGSM itself](docs/operations/start-stop.md#update-windowsgsm-itself)
 
-## New in 1.25.5.0
+## New in 1.25.6.0
+
+1.25.6.0 is a version of fixes. The [release notes](releases/v1.25.6.0.md) have the full list.
+
+- **Servers that keep crashing stay off.** After 3 crashes in a row, each within 10 minutes of the start, **Restart after a crash** gives up and tells you why. Before, it started a broken server again and again.
+- **Hanging servers are noticed.** A server that gives no answer for 5 minutes while its process keeps running shows as Not responding. With the new switch **Restart when it hangs**, WindowsGSM restarts it.
+- **A shutdown isn't a crash.** A server that closes by itself, for example through a command in the game, is started again as before but no longer reported as crashed.
+- **Backups reach further.** The default backup now includes saves that Project Zomboid, Farming Simulator, SCP: Secret Laboratory and The Forest keep outside the server folder.
+- **Import keeps your settings.** Imported Minecraft, NeoForge, ATM10 and DayZ servers keep their port, slots, map and name.
+- **FiveM and PocketMine-MP install again.** Both failed in 1.25.5.0.
+- **Start with Windows works again.** Windows Defender blocked the way older versions set up the task.
+- **Clearer words.** Log lines, Discord messages and the bot use the same names as the window.
+
+## What 1.25.5.0 brought
 
 - **A new name.** Versions up to 1.25.4.16 were called WindowsGSM - MeFriendos. The program file is still `WindowsGSM.exe`, your folders stay as they are and WindowsGSM plugins keep working.
 - **A rebuilt main window.** The layout is the one you know, with clearer names, short explanations next to the switches and new icons. The settings of a server fit on the screen without scrolling. If you know the old names, the [changelog](CHANGELOG.md) lists old and new side by side.
@@ -53,8 +66,6 @@ To update, you replace `WindowsGSM.exe`. Your servers can keep running while you
 - **Slash commands in Discord.** The Discord bot now offers `/start`, `/stop`, `/restart`, `/backup` and more when you type `/`, with rights per admin and server.
 - **Many fixes.** Among them: closing WindowsGSM waits for all servers, installing never reuses a `serverfiles` folder that holds files, and deleting a server only removes its own firewall rules.
 - **No statistics, no crash reports.** Older versions sent usage statistics to a Google Analytics account and posted crash logs to a Discord channel. Both came with the original code and are removed. Crash logs stay on your PC.
-
-Known limit: installing and updating FiveM currently fails, because its download page has moved. An installed FiveM server isn't affected.
 
 Everything else is in the [changelog](CHANGELOG.md) and the [release notes](releases/v1.25.5.0.md).
 
@@ -139,7 +150,7 @@ These servers are maintained by us and built in. Pick them under **Install** or 
 | <img src="WindowsGSM/Images/Games/ps.png?raw=true" alt="" height="24" /> | Post Scriptum Dedicated Server | A2S |
 | <img src="WindowsGSM/Images/Games/rok.png?raw=true" alt="" height="24" /> | Reign Of Kings Dedicated Server | |
 | <img src="WindowsGSM/Images/Games/rcc.png?raw=true" alt="" height="24" /> | Ricochet Dedicated Server | A2S |
-| <img src="WindowsGSM/Images/Games/ror2.png?raw=true" alt="" height="24" /> | Risk of Rain 2 Dedicated Server | |
+| <img src="WindowsGSM/Images/Games/ror2.png?raw=true" alt="" height="24" /> | Risk of Rain 2 Dedicated Server (existing servers only, Steam no longer delivers it) | |
 | <img src="WindowsGSM/Images/Games/rust.png?raw=true" alt="" height="24" /> | Rust Dedicated Server | A2S |
 | <img src="WindowsGSM/Images/Games/hl2dm.png?raw=true" alt="" height="24" /> | Source SDK Base 2013 Dedicated Server | A2S |
 | <img src="WindowsGSM/Images/Games/se.png?raw=true" alt="" height="24" /> | Space Engineers Dedicated Server | A2S |
