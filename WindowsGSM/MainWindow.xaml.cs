@@ -4296,7 +4296,7 @@ namespace WindowsGSM
                 DefaultText = crontabFormat
             };
 
-            crontabFormat = await this.ShowInputAsync("Scheduled restart", "Enter the time as a cron expression: minute, hour, day, month, weekday.\n\nExample: 0 6 * * * restarts every day at 06:00.", settings);
+            crontabFormat = await this.ShowInputAsync("Scheduled restart", "Enter the time as a cron expression: minute, hour, day, month, weekday.\n\nExamples: 0 */8 * * * restarts every eight hours, at 00:00, 08:00 and 16:00. 0 6 * * * restarts every day at 06:00.", settings);
             if (crontabFormat == null) { return; } //If pressed cancel
 
             _serverMetadata[int.Parse(server.ID)].CrontabFormat = crontabFormat;

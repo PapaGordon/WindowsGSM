@@ -174,6 +174,15 @@ namespace WindowsGSM.Functions
             ServerMaxPlayer = gameServer.Maxplayers;
             ServerGSLT = string.Empty;
             ServerParam = gameServer.Additional;
+            SetDefaultSwitches();
+        }
+
+        /// <summary>Schedule that a new server is prefilled with: every eight hours, at 00:00, 08:00 and 16:00</summary>
+        public const string DefaultCrontabFormat = "0 */8 * * *";
+
+        /// <summary>The switches and values a new server starts with</summary>
+        public void SetDefaultSwitches()
+        {
             EmbedConsole = false;
             ShowConsole = false;
 
@@ -188,7 +197,7 @@ namespace WindowsGSM.Functions
             DiscordMessage = string.Empty;
             DiscordWebhook = string.Empty;
             RestartCrontab = false;
-            CrontabFormat = "0 6 * * *";
+            CrontabFormat = DefaultCrontabFormat;
             AutoStartAlert = true;
             AutoRestartAlert = true;
             AutoUpdateAlert = true;

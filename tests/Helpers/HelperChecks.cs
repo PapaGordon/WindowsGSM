@@ -65,6 +65,19 @@ static class HelperChecks
             Run("Java: newest version first", JavaVersions);
             Run("Players column: Minecraft Bedrock", Bedrock);
             Run("Ports: a new server gets free ones", Ports);
+            Run("New server: scheduled restart is off and prefilled with every eight hours, an existing server keeps its own", () =>
+            {
+                var fresh = new ServerConfig("71");
+                fresh.SetDefaultSwitches();
+                Equal(false, fresh.RestartCrontab);
+                Equal("0 */8 * * *", fresh.CrontabFormat);
+                Config(72, "servergame=\"Valheim\"", "restartcrontab=\"1\"", "crontabformat=\"0 6 * * *\"");
+                var existing = new ServerConfig("72");
+                Equal(true, existing.RestartCrontab);
+                Equal("0 6 * * *", existing.CrontabFormat);
+                Config(73, "servergame=\"Valheim\"", "restartcrontab=\"1\"");
+                Equal(null, new ServerConfig("73").CrontabFormat);
+            });
             Run("Players column: the number in the keywords counts for Mordhau", Keywords);
             Run("Plugin ZIP from a release page", PluginRelease);
             Run("Plugin ZIP with only the plugin folder", PluginPlain);
