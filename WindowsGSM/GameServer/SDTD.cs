@@ -193,8 +193,14 @@ namespace WindowsGSM.GameServer
 
         public async Task Stop(Process p)
         {
-            // Closing the window right after CTRL+C would cut off the save
-            await Task.Run(() => Functions.ServerStop.RequestOrKill(p));
+            await Task.Run(() =>
+            {
+                // The server takes neither CTRL+C nor a close request. Its own way to save and shut down
+                // is "shutdown" on its Telnet console.
+                string config = Functions.ServerPath.GetServersServerFiles(serverData.ServerID, "serverconfig.xml");
+                if (!Functions.SdtdTelnet.Shutdown(p.Id, config))
+                    Functions.ServerStop.RequestOrKill(p);
+            });
         }
     }
 }

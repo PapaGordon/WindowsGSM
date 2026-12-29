@@ -69,6 +69,73 @@ static class ServerStopChecks
         });
         Test("a missing process counts as closed", () => Check(ServerStop.HasExited(null) && ServerStop.SendCtrlC(null) && !ServerStop.WasKilled(null)));
 
+        Test("7 Days to Die: the Telnet console is read from serverconfig.xml", () =>
+        {
+            string file = TempFile();
+            File.WriteAllText(file, "<?xml version=\"1.0\"?>\n<ServerSettings>\n\t<property name=\"TelnetEnabled\"\t\tvalue=\"true\"/>\n\t<property name=\"TelnetPort\" value=\"8081\"/>\n\t<!-- <property name=\"TelnetPort\" value=\"9\"/> -->\n\t<property name=\"TelnetPassword\" value=\"s3cret\"/>\n</ServerSettings>");
+            SdtdTelnet.Settings read = SdtdTelnet.Read(file);
+            Check(read != null && read.Enabled && read.Port == 8081 && read.Password == "s3cret", "Settings were not read");
+
+            File.WriteAllText(file, "<ServerSettings><property name=\"TelnetEnabled\" value=\"false\"/><property name=\"TelnetPort\" value=\"8081\"/></ServerSettings>");
+            Check(!SdtdTelnet.Read(file).Enabled, "A console that is switched off counted as on");
+
+            File.WriteAllText(file, "<ServerSettings><property name=\"TelnetEnabled\" value=\"true\"/></ServerSettings>");
+            Check(!SdtdTelnet.Read(file).Enabled, "Without a port in the file nothing may be sent");
+
+            File.WriteAllText(file, "<ServerSettings><property name=");
+            Check(SdtdTelnet.Read(file) == null && SdtdTelnet.Read(file + ".missing") == null, "A broken or missing file must give nothing");
+            Check(!SdtdTelnet.Shutdown(Environment.ProcessId, file + ".missing"), "Without a file nothing may be sent");
+        });
+
+        Test("7 Days to Die: shutdown is sent after the password, and only after the right one", () =>
+        {
+            using (var console = new FakeTelnet("s3cret"))
+            {
+                Check(SdtdTelnet.Send(new SdtdTelnet.Settings { Enabled = true, Port = console.Port, Password = "s3cret" }, "shutdown", 4000), "The command was not taken");
+                Check(console.WaitForLines(2) && console.Lines[0] == "s3cret" && console.Lines[1] == "shutdown", "The console got: " + string.Join(" | ", console.Lines));
+            }
+
+            using (var console = new FakeTelnet("s3cret"))
+            {
+                Check(!SdtdTelnet.Send(new SdtdTelnet.Settings { Enabled = true, Port = console.Port, Password = "wrong" }, "shutdown", 1500), "A wrong password counted as sent");
+                console.WaitForLines(1);
+                Check(console.Lines.Count == 1 && !console.Lines.Contains("shutdown"), "A command or a second try followed a wrong password");
+            }
+        });
+
+        Test("7 Days to Die: a console without a password takes the command at once, a closed port takes none", () =>
+        {
+            int port;
+            using (var console = new FakeTelnet(string.Empty))
+            {
+                port = console.Port;
+                Check(SdtdTelnet.Send(new SdtdTelnet.Settings { Enabled = true, Port = port }, "shutdown", 4000), "The command was not taken");
+                Check(console.WaitForLines(1) && console.Lines[0] == "shutdown", "The console got: " + string.Join(" | ", console.Lines));
+            }
+
+            Check(!SdtdTelnet.Send(new SdtdTelnet.Settings { Enabled = true, Port = port }, "shutdown", 1500), "A closed port counted as sent");
+        });
+
+        if (OperatingSystem.IsWindows())
+        {
+            Test("7 Days to Die: the command only goes to a Telnet console of the server itself", () =>
+            {
+                using (var console = new FakeTelnet(string.Empty))
+                {
+                    Check(SdtdTelnet.ListenerProcess(console.Port) == Environment.ProcessId, "The listener of the port was not found");
+
+                    string file = TempFile();
+                    File.WriteAllText(file, "<ServerSettings><property name=\"TelnetEnabled\" value=\"true\"/><property name=\"TelnetPort\" value=\"" + console.Port + "\"/></ServerSettings>");
+                    Check(!SdtdTelnet.Shutdown(4, file), "The command went to the console of another program");
+                    Thread.Sleep(300);
+                    Check(console.Lines.Count == 0, "The console of another program got: " + string.Join(" | ", console.Lines));
+
+                    Check(SdtdTelnet.Shutdown(Environment.ProcessId, file), "The own console did not get the command");
+                    Check(console.WaitForLines(1) && console.Lines[0] == "shutdown", "The console got: " + string.Join(" | ", console.Lines));
+                }
+            });
+        }
+
         if (!OperatingSystem.IsWindows())
         {
             Console.WriteLine("SKIP Console checks need Windows.");
@@ -194,6 +261,61 @@ static class ServerStopChecks
     }
 
     static readonly List<string> Files = new List<string>();
+
+    // Speaks like the Telnet console of the game: asks for the password when one is set, then takes lines
+    sealed class FakeTelnet : IDisposable
+    {
+        readonly System.Net.Sockets.TcpListener _listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        readonly string _password;
+        public readonly List<string> Lines = new List<string>();
+        public int Port { get { return ((System.Net.IPEndPoint)_listener.LocalEndpoint).Port; } }
+
+        public FakeTelnet(string password)
+        {
+            _password = password;
+            _listener.Start();
+            var thread = new Thread(Serve) { IsBackground = true };
+            thread.Start();
+        }
+
+        void Serve()
+        {
+            try
+            {
+                while (true)
+                {
+                    using (var client = _listener.AcceptTcpClient())
+                    using (var reader = new StreamReader(client.GetStream()))
+                    using (var writer = new StreamWriter(client.GetStream()) { AutoFlush = true, NewLine = "\r\n" })
+                    {
+                        bool loggedIn = _password.Length == 0;
+                        writer.WriteLine(loggedIn ? "*** Connected with 7DTD server.\r\nPress 'help' to get a list of all commands. Press 'exit' to end session." : "Please enter password:");
+                        string line;
+                        while ((line = reader.ReadLine()) != null)
+                        {
+                            lock (Lines) Lines.Add(line);
+                            if (loggedIn) { writer.WriteLine("Executing command '" + line + "'"); continue; }
+                            loggedIn = line == _password;
+                            writer.WriteLine(loggedIn ? "Logon successful.\r\n*** Connected with 7DTD server." : "Password incorrect, please enter password:");
+                        }
+                    }
+                }
+            }
+            catch (Exception) { } // The listener was closed
+        }
+
+        public bool WaitForLines(int count)
+        {
+            for (int i = 0; i < 50; i++)
+            {
+                lock (Lines) if (Lines.Count >= count) return true;
+                Thread.Sleep(100);
+            }
+            return false;
+        }
+
+        public void Dispose() { _listener.Stop(); }
+    }
 
     static string TempFile()
     {

@@ -7,5 +7,6 @@
   <ItemGroup>
     <Compile Include="../../WindowsGSM/Functions/ServerStop.cs" Link="ServerStop.cs" />
     <Compile Include="../../WindowsGSM/Functions/SourceRcon.cs" Link="SourceRcon.cs" />
+    <Compile Include="../../WindowsGSM/Functions/SdtdTelnet.cs" Link="SdtdTelnet.cs" />
   </ItemGroup>
 </Project>
