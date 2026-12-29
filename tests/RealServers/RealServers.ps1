@@ -794,6 +794,12 @@ switch ($Game) {
         }
         Step 'Start and stop' { Start-Server $s; Shot 'running'; & $s.Tail; Report $true "$Game runs, players shown: $(Players)"; Find-Query $Id; Stop-Server $s 'stop' }
         Step 'Picked up after a WindowsGSM restart' { $script:Up = $null; Start-Server $s; $players = Players; Restart-WgsmOnly; Check-PickedUp $s $players; Shot 'picked-up'; Stop-Server $s 'stop when picked up' }
+        # The other way to run a server: its console inside WindowsGSM. Also shows what the server wrote.
+        Step 'With the console inside WindowsGSM' {
+            Embed-Console $Id $s.Name
+            if ((Get-Setting $Id 'embedconsole') -ne '1') { return }
+            $script:Up = $null; Start-Server $s; Shot 'embedded'; & $s.Tail; Find-Query $Id; Stop-Server $s 'stop with the console inside WindowsGSM'
+        }
     }
 }
 
