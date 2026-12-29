@@ -225,6 +225,21 @@ internal static class ServerChecks
         Directory.CreateDirectory(Path.Combine(secondRoot, "mpmissions", other.ServerMap));
         Prepare(create(other));
         Check(File.ReadAllText(Path.Combine(secondRoot, "serverDZ.cfg")).Contains("Other instance") && !File.ReadAllText(path).Contains("Other instance"), "DayZ instances keep separate configurations");
+
+        // An imported server keeps what its serverDZ.cfg says. The first start would write the values of a new server over it.
+        var import = ((object)dayz).GetType().GetMethod("GetImportedSettings");
+        if (import != null)
+        {
+            string folder = Path.Combine(secondRoot, "imported");
+            Directory.CreateDirectory(Path.Combine(folder, "mpmissions", "empty.enoch"));
+            File.WriteAllText(Path.Combine(folder, "serverDZ.cfg"), "// hostname = \"wrong\";\r\nhostname = \"Old \"\"name\"\"; PvE\";\r\npasswordAdmin = \"\";\r\nmaxPlayers = 40;\r\nsteamQueryPort = 27016;\r\n"
+                + "class Missions\r\n{\r\n    class DayZ\r\n    {\r\n        template = \"empty.enoch\";\r\n    };\r\n};\r\n");
+            var found = (IDictionary<string, string>)import.Invoke((object)dayz, new object[] { folder });
+            Check(found["name"] == "Old \"name\"; PvE" && found["maxplayers"] == "40" && found["queryport"] == "27016" && found["map"] == "empty.enoch",
+                "An imported DayZ server keeps its name, slots, query port and mission");
+            var nothing = (IDictionary<string, string>)import.Invoke((object)dayz, new object[] { Path.Combine(secondRoot, "nothing here") });
+            Check(nothing.Count == 0, "A folder without serverDZ.cfg names nothing");
+        }
     }
 
     private static int ServerStopSeconds(object gameServer)

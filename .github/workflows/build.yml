@@ -10,6 +10,9 @@ on:
       - '!tests/RealServers/**'
       - 'WindowsGSM.sln'
       - '.github/workflows/build.yml'
+      - 'tools/**'
+      - 'docs/**'
+      - '*.md'
   pull_request:
     branches: [main]
     paths:
@@ -19,6 +22,9 @@ on:
       - '!tests/RealServers/**'
       - 'WindowsGSM.sln'
       - '.github/workflows/build.yml'
+      - 'tools/**'
+      - 'docs/**'
+      - '*.md'
 
 permissions:
   contents: read
@@ -63,3 +69,10 @@ jobs:
             if ($code -ne 0) { $failed += $name }
           }
           if ($failed) { Write-Host "::error::Failed: $($failed -join ', ')"; exit 1 }
+      # The release ZIP must not hold links that lead nowhere
+      - name: Release ZIP
+        shell: powershell
+        run: |
+          $version = (Select-String -Path WindowsGSM\WindowsGSM.csproj -Pattern '<Version>([^<]+)<').Matches[0].Groups[1].Value
+          $exe = (Get-ChildItem WindowsGSM\bin\Release -Recurse -Filter WindowsGSM.exe | Select-Object -First 1).FullName
+          ./tools/Build-ReleaseZip.ps1 -Exe $exe -Version $version -Out "$env:RUNNER_TEMP\release"

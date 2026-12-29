@@ -104,6 +104,9 @@ namespace WindowsGSM.GameServer
                 Functions.ServerStop.SendCommand(p, "/save");
                 await Task.Delay(5000);
                 if (!Functions.ServerStop.HasExited(p)) { Functions.ServerStop.SendCommand(p, "/stop"); }
+
+                // With its console inside WindowsGSM, Avorion does not read what it is sent. CTRL+C saves and closes it as well.
+                if (!Functions.ServerStop.WaitForExit(p, 10000)) { Functions.ServerStop.Request(p); }
             });
         }
 

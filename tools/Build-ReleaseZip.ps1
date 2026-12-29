@@ -1,0 +1,89 @@
+# Made by PapaGordon
+# Puts the release ZIP together and writes the checksum file.
+# Links in the copied pages that point at files outside the ZIP are turned into links to the tag on GitHub,
+# so nothing in the ZIP leads nowhere.
+#
+#   .\tools\Build-ReleaseZip.ps1 -Exe publish\WindowsGSM.exe -Version 1.25.6.0 -Out release
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory = $true)][string]$Exe,
+    [Parameter(Mandatory = $true)][string]$Version,
+    [string]$Out = 'release'
+)
+$ErrorActionPreference = 'Stop'
+
+$root = Split-Path $PSScriptRoot -Parent
+$appInfo = Get-Content (Join-Path $root 'WindowsGSM/AppInfo.cs') -Raw
+if ($appInfo -notmatch 'Repository = "(https://github\.com/[^"]+)"') { throw 'The repository address is missing in AppInfo.cs.' }
+$repository = $Matches[1]
+$tag = "v$Version"
+
+if (-not (Test-Path $Exe)) { throw "$Exe not found." }
+if (-not (Select-String -Path (Join-Path $root 'CHANGELOG.md') -Pattern "^## $([regex]::Escape($Version)) " -Quiet)) { throw "CHANGELOG.md has no section for $Version." }
+
+New-Item $Out -ItemType Directory -Force | Out-Null
+$Out = (Resolve-Path $Out).Path
+$stage = Join-Path $Out 'zip'
+if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
+New-Item $stage -ItemType Directory | Out-Null
+
+# What goes into the ZIP, with its folders
+Copy-Item $Exe (Join-Path $stage 'WindowsGSM.exe')
+foreach ($file in 'README.md', 'CHANGELOG.md', 'LICENSE', 'CREDITS.md', 'Encrypt-SteamPassword.cmd', 'tools/Set-SteamCredentials.ps1') {
+    $target = Join-Path $stage $file
+    New-Item (Split-Path $target) -ItemType Directory -Force | Out-Null
+    Copy-Item (Join-Path $root $file) $target
+}
+foreach ($folder in 'docs', 'licenses') { Copy-Item (Join-Path $root $folder) (Join-Path $stage $folder) -Recurse }
+
+function Get-RelativePath([string]$Base, [string]$Path) {
+    return $Path.Substring($Base.TrimEnd('\', '/').Length + 1).Replace('\', '/')
+}
+
+# Links to files that are not in the ZIP go to the tag on GitHub
+$pattern = '(?<image>!?)\[(?<text>[^\]]*)\]\((?<url>[^)\s]+)(?<title>\s+"[^"]*")?\)|(?<attribute>(?:src|href)=")(?<url2>[^"]+)"'
+$rewritten = 0
+foreach ($page in Get-ChildItem $stage -Recurse -Filter *.md) {
+    $folder = Split-Path (Get-RelativePath $stage $page.FullName)
+    $text = [IO.File]::ReadAllText($page.FullName)
+    $new = [regex]::Replace($text, $pattern, {
+        param($match)
+        $url = if ($match.Groups['url'].Success) { $match.Groups['url'].Value } else { $match.Groups['url2'].Value }
+        if ($url -match '^(https?:|mailto:|#)') { return $match.Value }
+
+        $path = ($url -split '[#?]')[0]
+        $rest = $url.Substring($path.Length)
+        if (-not $path) { return $match.Value }
+        if (Test-Path (Join-Path (Split-Path $page.FullName) $path)) { return $match.Value }
+
+        # Where the link points, seen from the top folder of the repository
+        $parts = New-Object System.Collections.Generic.List[string]
+        foreach ($part in (($folder.Replace('\', '/') + '/' + $path) -split '/')) {
+            if ($part -eq '' -or $part -eq '.') { continue }
+            if ($part -eq '..') { if ($parts.Count) { $parts.RemoveAt($parts.Count - 1) }; continue }
+            $parts.Add($part)
+        }
+        $inRepository = $parts -join '/'
+        if (-not (Test-Path (Join-Path $root $inRepository))) { throw "$(Get-RelativePath $stage $page.FullName) links to $url, which does not exist." }
+
+        $isImage = $match.Groups['image'].Value -eq '!' -or $match.Groups['attribute'].Value -like 'src*'
+        $address = if ($isImage) { $repository.Replace('https://github.com/', 'https://raw.githubusercontent.com/') + "/$tag/$inRepository" } else { "$repository/blob/$tag/$inRepository$rest" }
+        $script:rewritten++
+        if ($match.Groups['url'].Success) { return "$($match.Groups['image'].Value)[$($match.Groups['text'].Value)]($address$($match.Groups['title'].Value))" }
+        return "$($match.Groups['attribute'].Value)$address`""
+    })
+    if ($new -ne $text) { [IO.File]::WriteAllText($page.FullName, $new, (New-Object Text.UTF8Encoding $false)) }
+}
+
+$zip = Join-Path $Out "WindowsGSM-$tag-win-x64.zip"
+if (Test-Path $zip) { Remove-Item $zip -Force }
+Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip
+Copy-Item (Join-Path $stage 'WindowsGSM.exe') (Join-Path $Out 'WindowsGSM.exe') -Force
+
+# One line per file: hash in lower case, two spaces, file name
+$lines = foreach ($file in 'WindowsGSM.exe', (Split-Path $zip -Leaf)) { "$((Get-FileHash (Join-Path $Out $file) -Algorithm SHA256).Hash.ToLower())  $file" }
+[IO.File]::WriteAllLines((Join-Path $Out "WindowsGSM-$tag-SHA256SUMS.txt"), $lines)
+
+Remove-Item $stage -Recurse -Force
+Write-Host "$(Split-Path $zip -Leaf) is ready in $Out. $rewritten links now point to $tag on GitHub."
+$lines | ForEach-Object { Write-Host $_ }
