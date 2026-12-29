@@ -9,6 +9,7 @@
 - A server that WindowsGSM picked up while it was already running gets the message through its window, or over RCON for Minecraft, NeoForge, ATM10 and Project Zomboid, as far as RCON is set up in the files of the server. RCON is different in every game, so WindowsGSM only uses it where it knows the game. A game that takes no commands this way, like DayZ, can't be warned, and its switch says "This game takes no commands".
 - Each warning is in the WindowsGSM log as "Players warned:" with the line that was sent. When it can't be sent, the log says that too, and the restart happens all the same.
 - Warnings whose time has already passed are left out. A server that starts 8 minutes before its restart only gets the warnings for 5 and 1 minute.
+- **Fixed:** the window can be moved by its title bar again. In 1.25.6.0 it stayed where it was, and a maximized window could not be pulled down from the top either.
 - **Discord bot:** the help of the bot (`!wgsm`) shows each command with its explanation in one line. Up to 1.25.6.0 commands and explanations stood in two columns, and as soon as one explanation wrapped, the ones below it slipped a line down: "Stop all servers" stood next to `!wgsm start`, "Start a server" next to `!wgsm stop`. The commands themselves always did what their name says.
 - **Discord bot:** the server list (`!wgsm list`, `/list`) shows ID, status and name of a server in one line, for the same reason. A long server name used to push the names out of step with their IDs.
 

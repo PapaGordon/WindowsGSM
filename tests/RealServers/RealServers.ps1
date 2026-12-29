@@ -320,7 +320,10 @@ function Test-Warning([hashtable]$S, [string]$What, [string]$InGameLog = '', [sw
     Set-Schedule '1'
     if (-not $PickedUp) { Start-Server $S }
     $warned = Wait-Log $S.Id "Players warned: .*$Expect" $from ($Ahead * 60 + 60)
-    $inGame = -not $InGameLog -or (Wait-Until { (Read-Shared $S.Log) -match $InGameLog } 15)
+    # What the server itself wrote about it: its log, or its console inside WindowsGSM
+    $said = if ($S.Said) { $S.Said } else { { Read-Shared $S.Log } }
+    $inGame = -not $InGameLog -or (Wait-Until { (& $said) -match $InGameLog } 15)
+    if ($S.Said -or $S.Log) { (& $said) -split "`n" | Where-Object { $_ -match 'restarts in|Neustart in' -and $_ -notmatch 'password|token' } | Select-Object -Last 6 | ForEach-Object { Write-Host "  server: $($_.Trim())" } }
     $restarted = Wait-Log $S.Id 'Server: Restarted \| Scheduled restart' $from 400
     $text = (Wgsm-Log).Substring($from); Write-Host $text
     # Each warning once, and none that the settings don't name
@@ -1048,8 +1051,14 @@ switch ($Game) {
             Stop-Server $s 'stop after a scheduled command'
         }
         # The console of the server writes what it says as "Console: ..."
-        Step 'Warn players' { Test-Warning $s 'warning in the window of the server' 'Console: Server restarts in 1 minute' }
+        Step 'Warn players' { Test-Warning $s 'warning with the console inside WindowsGSM' 'Console: Server restarts in 1 minute' }
         Step 'Warn players, picked up' { Test-Warning $s 'warning after a WindowsGSM restart' 'Console: Server restarts in 1 minute' -PickedUp }
+        Step 'Warn players, window of the server' {
+            # As most admins run it: the server keeps its own console window, and WindowsGSM types into it
+            Stop-Process -Id $script:Wgsm.Id -Force; Set-Setting $Id 'embedconsole' '0'; Start-Wgsm
+            Test-Warning $s 'warning in the window of the server' 'Console: Server restarts in 1 minute'
+            Stop-Process -Id $script:Wgsm.Id -Force; Set-Setting $Id 'embedconsole' '1'; Start-Wgsm
+        }
         Step 'Update' { Update-Server $s; Update-Server $s 'Check and repair files' }
         Step 'Delete with an open file' {
             Select-Server $s.Name
@@ -1092,6 +1101,118 @@ switch ($Game) {
             $id = Install-Game 'Rust Dedicated Server' 'Rust test'
             Select-Server 'Rust test'
             Install-Addon 'OxideMod' "$Work\servers\$id\serverfiles\RustDedicated_Data\Managed\Oxide.Core.dll"
+        }
+    }
+
+    # Moves, sizes and maximizes the window with the mouse, the way a person does. Older releases go through the
+    # same moves afterwards, so the log shows since which version something is different.
+    'Window' {
+        Add-Type @'
+using System; using System.Runtime.InteropServices;
+public static class Mouse {
+    [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+    [DllImport("user32.dll")] static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extra);
+    public static void Down() { mouse_event(2, 0, 0, 0, UIntPtr.Zero); }
+    public static void Up() { mouse_event(4, 0, 0, 0, UIntPtr.Zero); }
+    public static void Nudge() { mouse_event(1, 0, 0, 0, UIntPtr.Zero); }
+}
+'@
+        function Rect { return $script:Window.Current.BoundingRectangle }
+        function Shape { return $script:Window.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern) }
+        function State { return [string](Shape).Current.WindowVisualState }
+        function Drag([double]$X1, [double]$Y1, [double]$X2, [double]$Y2) {
+            [Mouse]::SetCursorPos([int]$X1, [int]$Y1) | Out-Null; Start-Sleep -Milliseconds 300
+            [Mouse]::Down(); Start-Sleep -Milliseconds 200
+            foreach ($i in 1..25) { [Mouse]::SetCursorPos([int]($X1 + ($X2 - $X1) * $i / 25), [int]($Y1 + ($Y2 - $Y1) * $i / 25)) | Out-Null; [Mouse]::Nudge(); Start-Sleep -Milliseconds 30 }
+            Start-Sleep -Milliseconds 400; [Mouse]::Up(); Start-Sleep -Milliseconds 900
+        }
+        function Double-Click([double]$X, [double]$Y) {
+            [Mouse]::SetCursorPos([int]$X, [int]$Y) | Out-Null; Start-Sleep -Milliseconds 300
+            [Mouse]::Down(); [Mouse]::Up(); Start-Sleep -Milliseconds 90; [Mouse]::Down(); [Mouse]::Up(); Start-Sleep -Milliseconds 900
+        }
+        function Near([double]$A, [double]$B, [double]$By = 4) { return [math]::Abs($A - $B) -le $By }
+        # A free spot of the title bar: right of the title, left of the buttons
+        function Title-Spot { $r = Rect; return @(($r.X + $r.Width * 0.45), ([math]::Max($r.Y, 0) + 15)) }
+        function As-Normal { if ((State) -ne 'Normal') { (Shape).SetWindowVisualState('Normal'); Start-Sleep 1 }; try { $script:Window.SetFocus() } catch { }; Start-Sleep -Milliseconds 400 }
+
+        # Every move a person makes with the window, each with what came of it
+        function Test-Moves {
+            $screen = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+            $done = [ordered]@{}
+            As-Normal; $r = Rect; $t = Title-Spot
+            Drag $t[0] $t[1] ($t[0] - 150) ($t[1] - 60); $n = Rect
+            $done['drag the title bar'] = (Near $n.X ($r.X - 150)) -and (Near $n.Y ($r.Y - 60)) -and (Near $n.Width $r.Width)
+            Write-Host ("  title bar: from {0:0},{1:0} to {2:0},{3:0}" -f $r.X, $r.Y, $n.X, $n.Y)
+
+            As-Normal; $r = Rect
+            Drag ($r.X + $r.Width - 3) ($r.Y + $r.Height / 2) ($r.X + $r.Width + 77) ($r.Y + $r.Height / 2); $n = Rect
+            $done['drag the right edge'] = (Near $n.Width ($r.Width + 80) 8) -and (Near $n.X $r.X)
+            Write-Host ("  right edge: width from {0:0} to {1:0}" -f $r.Width, $n.Width)
+
+            As-Normal; $r = Rect
+            Drag ($r.X + $r.Width - 5) ($r.Y + $r.Height - 5) ($r.X + $r.Width + 45) ($r.Y + $r.Height + 35); $n = Rect
+            $done['drag the corner'] = (Near $n.Width ($r.Width + 50) 8) -and (Near $n.Height ($r.Height + 40) 8)
+            Write-Host ("  corner: size from {0:0}x{1:0} to {2:0}x{3:0}" -f $r.Width, $r.Height, $n.Width, $n.Height)
+
+            As-Normal; $t = Title-Spot
+            Double-Click $t[0] $t[1]; $up = State
+            $t = Title-Spot; Double-Click $t[0] $t[1]; $down = State
+            $done['double click on the title bar'] = $up -eq 'Maximized' -and $down -eq 'Normal'
+            Write-Host "  double click: $up, then $down"
+
+            As-Normal
+            $button = Find 'PART_Max'
+            if ($button) {
+                $b = $button.Current.BoundingRectangle
+                [Mouse]::SetCursorPos([int]($b.X + $b.Width / 2), [int]($b.Y + $b.Height / 2)) | Out-Null; Start-Sleep -Milliseconds 300; [Mouse]::Down(); [Mouse]::Up(); Start-Sleep 1
+                $up = State
+                $b = (Find 'PART_Max').Current.BoundingRectangle
+                [Mouse]::SetCursorPos([int]($b.X + $b.Width / 2), [int]($b.Y + $b.Height / 2)) | Out-Null; Start-Sleep -Milliseconds 300; [Mouse]::Down(); [Mouse]::Up(); Start-Sleep 1
+                $down = State
+                $done['maximize button'] = $up -eq 'Maximized' -and $down -eq 'Normal'
+                Write-Host "  maximize button: $up, then $down"
+            } else { Write-Host '  maximize button: not found by its name' }
+
+            As-Normal; (Shape).SetWindowVisualState('Maximized'); Start-Sleep 1
+            $t = Title-Spot
+            Drag $t[0] $t[1] $t[0] ($t[1] + 220); $n = Rect
+            $done['drag down from maximized'] = (State) -eq 'Normal' -and $n.Y -gt 120
+            Write-Host ("  from maximized: {0}, top at {1:0}" -f (State), $n.Y)
+
+            # Windows docks a window that is dragged to the left edge of the screen
+            As-Normal; $t = Title-Spot
+            Drag $t[0] $t[1] ($screen.X + 1) ($screen.Y + $screen.Height / 2); $n = Rect
+            $done['dock at the left edge'] = (Near $n.X $screen.X 12) -and (Near $n.Width ($screen.Width / 2) 24) -and (Near $n.Height $screen.Height 24)
+            Write-Host ("  left edge of the screen: {0:0},{1:0} {2:0}x{3:0} on a screen of {4}x{5}" -f $n.X, $n.Y, $n.Width, $n.Height, $screen.Width, $screen.Height)
+            return $done
+        }
+
+        Start-Wgsm
+        Step 'The window follows the mouse' {
+            $now = Test-Moves; Shot 'window-moves'
+            foreach ($move in $now.Keys) { Report $now[$move] "The window can do this: $move" }
+        }
+        # The same moves with the releases before. Nothing is reported for them, the lines only show what they did.
+        Step 'The same with older releases' {
+            Stop-All; Start-Sleep 2
+            foreach ($tag in 'v1.25.6.0', 'v1.25.5.0', 'v1.25.4.16') {
+                $folder = "$Work\release-$tag"; New-Item -ItemType Directory -Force $folder | Out-Null
+                $repo = if ($env:GITHUB_REPOSITORY) { $env:GITHUB_REPOSITORY } else { 'PapaGordon/WindowsGSM-Evolved' }
+                try { Invoke-WebRequest "https://github.com/$repo/releases/download/$tag/WindowsGSM.exe" -OutFile "$folder\WindowsGSM.exe" -UseBasicParsing }
+                catch { Write-Host "${tag}: not downloaded, $_"; continue }
+                $old = Start-Process "$folder\WindowsGSM.exe" '/ForceStart' -WorkingDirectory $folder -PassThru
+                $script:Window = Wait-Until {
+                    $all = $UIA::RootElement.FindAll($Scope::Children, (New-Object System.Windows.Automation.PropertyCondition $UIA::ProcessIdProperty, $old.Id))
+                    foreach ($w in $all) { if ($w.Current.Name -like 'WindowsGSM*' -and $w.Current.BoundingRectangle.Width -gt 900) { return $w } }
+                } 90
+                if (-not $script:Window) { Shot "no-window-$tag"; Write-Host "${tag}: its window did not open"; Stop-Process -Id $old.Id -Force -ErrorAction SilentlyContinue; continue }
+                Start-Sleep 6
+                Write-Host "$tag ($($script:Window.Current.Name)):"
+                try { $then = Test-Moves; Shot "window-moves-$tag"; Write-Host "$tag -> $(($then.Keys | ForEach-Object { "${_}: $($then[$_])" }) -join ', ')" }
+                catch { Write-Host "${tag}: $_" }
+                Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -like "$folder\*" } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+                Start-Sleep 2
+            }
         }
     }
 
@@ -1397,6 +1518,20 @@ switch ($Game) {
             Embed-Console $Id $s.Name
             if ((Get-Setting $Id 'embedconsole') -ne '1') { return }
             $script:Up = $null; $script:Open = $null; Start-Server $s; Shot 'embedded'; & $s.Tail; Find-Query $Id; Stop-Server $s 'stop with the console inside WindowsGSM'
+        }
+        # Games whose console takes a chat command. The console inside WindowsGSM shows what the server made of it.
+        # A game only keeps a warning command in its class once this step has passed for it.
+        $sourceGame = $Game -match 'Counter-Strike: (Global Offensive|Source)|Day of Defeat: Source|Half-Life 2: Deathmatch|^Insurgency Dedicated|Left 4 Dead 2|No More Room in Hell|Team Fortress 2|Zombie Panic|Source SDK'
+        $tryCommand = if ($Game -match 'Counter-Strike: (1\.6|Condition Zero)|^Day of Defeat Dedicated|Deathmatch Classic|Opposing Force|Ricochet|Team Fortress Classic|Bedrock|^Rust') { 'say {message}' } elseif ($Game -match 'Vintage Story') { '/announce {message}' }
+        if (($sourceGame -or $tryCommand) -and (Get-Setting $Id 'embedconsole') -eq '1') {
+            Step 'Warn players' {
+                if ($tryCommand) { Stop-Process -Id $script:Wgsm.Id -Force; Set-Setting $Id 'warncommand' $tryCommand; Start-Wgsm; Write-Host "Command tried for this game: $tryCommand" }
+                $s.Said = { Console-Text }
+                # Source servers write "Console: ...". For the others any line counts that is not the typed command itself.
+                $proof = if ($sourceGame) { 'Console: Server restarts in 1 minute' } else { '(?m)^(?!.*(say|announce) Server restarts).*Server restarts in 1 minute' }
+                $script:Up = $null; $script:Open = $null
+                Test-Warning $s 'warning with the console inside WindowsGSM' $proof -Ahead 6
+            }
         }
         if ($Game -match 'Barotrauma') {
             # The settings template makes the server private, and a private Barotrauma server opens no query port

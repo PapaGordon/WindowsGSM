@@ -213,6 +213,16 @@ namespace WindowsGSM
             {
                 behindPanel.Fill = new SolidColorBrush(Color.FromArgb(128, 0, 0, 0));
             }
+
+            // Since .NET 10 MahApps can't move the window by itself, see WindowMover
+            WindowMover.AttachTitleBar(this, GetTemplateChild("PART_WindowTitleThumb"), GetTemplateChild("PART_TitleBar"), GetTemplateChild("PART_FlyoutModalDragMoveThumb"));
+            if (Flyouts != null)
+            {
+                foreach (var flyout in Flyouts.Items.OfType<Flyout>())
+                {
+                    WindowMover.AttachHeader(this, flyout);
+                }
+            }
         }
 
         private void OnSourceInitialized(object sender, EventArgs e)
