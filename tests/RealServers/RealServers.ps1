@@ -913,6 +913,16 @@ switch ($Game) {
             Report ((Get-FileHash "$files\PocketMine-MP.phar").Hash -eq $phar -and (Wgsm-Log) -match 'Server: Updated \(\d{4,}\)') 'The version is recognized'
             Start-Server $s; Stop-Server $s 'stop after an update'
         }
+        # Bedrock servers from 1.26.5x on no longer answer the old status question. PocketMine-MP still does, so the
+        # question that WindowsGSM asks Bedrock servers is checked against it.
+        Step 'The status question of Bedrock against a real server' {
+            Start-Server $s
+            $port = Get-Setting $Id 'serverport'; $address = Get-Setting $Id 'serverip'
+            $answer = (& dotnet run --project "$PSScriptRoot\..\Helpers" -c Release -- raknet $address $port 2>&1 | Out-String)
+            Write-Host $answer.Trim()
+            Report ($answer -match 'RakNet answer: \d+ / \d+') 'PocketMine-MP answers the status question that WindowsGSM asks Bedrock servers'
+            Stop-Server $s 'stop after the status question'
+        }
     }
 
     # ATM10 itself is only available from CurseForge. A pack with the same layout and a real NeoForge goes through the same steps.
@@ -976,6 +986,12 @@ switch ($Game) {
         # Games whose class names a way to ask for the players have to show them. Others only have to stay up.
         $class = Get-ChildItem "$PSScriptRoot\..\..\WindowsGSM\GameServer" -Recurse -Filter *.cs | Where-Object { (Get-Content $_.FullName -Raw) -match ('FullName = "' + [regex]::Escape($Game) + '"') } | Select-Object -First 1
         $asks = $class -and ((Get-Content $class.FullName -Raw) -notmatch 'QueryMethod\s*=\s*null')
+        if ($Game -match 'Bedrock') {
+            # Bedrock 1.26.5x and later only speak NetherNet and answer no status question (transport=raknet is refused).
+            # The question WindowsGSM asks is checked against PocketMine-MP in the group 'PocketMine'.
+            $asks = $false
+            Write-Host 'Current Bedrock servers answer no status question. The players column stays empty for them.'
+        }
         Write-Host "Class: $($class.Name), asks for players: $asks"
         $script:Up = $null; $script:Open = $null
         $s.Ready = {
@@ -1027,18 +1043,15 @@ switch ($Game) {
                 Stop-Server $s 'stop as a public server'
             }
         }
-        if ($Game -match 'Bedrock') {
-            # Bedrock 1.26.5x and later speak a new network protocol by default and no longer answer the old status question
-            Step 'Players with the older network protocol' {
-                $properties = "$Work\servers\$Id\serverfiles\server.properties"
-                $text = Get-Content $properties -Raw
-                Write-Host "transport before: $(([regex]::Match($text, '(?m)^transport=.*')).Value)"
-                $text = if ($text -match '(?m)^transport=') { $text -replace '(?m)^transport=.*', 'transport=raknet' } else { $text.TrimEnd() + "`ntransport=raknet`n" }
-                [IO.File]::WriteAllText($properties, $text)
+        if ($Game -match 'Mordhau') {
+            # Mordhau calls the address of the test machine invalid in its log. Without -MultiHome it listens on every address
+            Step 'Players without a fixed address' {
+                Set-Setting $Id 'serverip' ''
                 $script:Up = $null; $script:Open = $null; $script:Asked = $false
                 Start-Server $s; & $s.Tail; Find-Query $Id
-                Report ([bool](Players)) "Bedrock with transport=raknet shows its players: $(Players)"
-                Stop-Server $s 'stop with the older protocol'
+                Write-Host "Mordhau without -MultiHome shows its players: $(Players)"
+                Game-Logs $Id (Get-Date).AddMinutes(-2)
+                Stop-Server $s 'stop without a fixed address'
             }
         }
     }

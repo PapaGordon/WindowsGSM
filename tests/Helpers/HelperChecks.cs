@@ -36,8 +36,18 @@ static class HelperChecks
     static readonly string Root = MainWindow.WGSM_PATH;
     static int failed;
 
-    static int Main()
+    static int Main(string[] args)
     {
+        // "raknet <address> <port>" asks a server that really runs. The real server tests call it with PocketMine-MP.
+        if (args.Length == 3 && args[0] == "raknet")
+        {
+            var live = new RakNet();
+            live.SetAddressPort(args[1], int.Parse(args[2]), 5);
+            string players = live.GetPlayersAndMaxPlayers().Result;
+            Console.WriteLine("RakNet answer: " + (players ?? "none"));
+            return players == null ? 1 : 0;
+        }
+
         Directory.CreateDirectory(Root);
         try
         {
