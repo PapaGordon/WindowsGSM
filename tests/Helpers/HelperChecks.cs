@@ -958,7 +958,9 @@ static class HelperChecks
                 Write(right ? BitConverter.ToInt32(login, 0) : -1, 2, "");
                 if (!right) { return; }
                 byte[] command = Read();
-                if (reply != null) { Write(BitConverter.ToInt32(command, 0), 0, reply); }
+                // A reply that is too short to be a packet
+                if (reply == "broken") { stream.Write(new byte[] { 4, 0, 0, 0, 2, 0, 0, 0 }, 0, 8); }
+                else if (reply != null) { Write(BitConverter.ToInt32(command, 0), 0, reply); }
             }
         });
         sent = SourceRcon.Send("127.0.0.1", port, given, "servermsg \"Server restarts in 1 minute\"", out string answer);
@@ -980,6 +982,9 @@ static class HelperChecks
         Equal(false, sent);
         // A server that closes the connection without a word, as after "quit"
         Equal("", AskRcon("secret", "secret", null, out sent));
+        Equal(true, sent);
+        // The command went out, so a reply that can't be read still counts as sent, as it always did
+        Equal("", AskRcon("secret", "secret", "broken", out sent));
         Equal(true, sent);
     }
 
