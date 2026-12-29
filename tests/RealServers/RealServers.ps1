@@ -392,7 +392,7 @@ function Find-Query([int]$Id) {
         $root = "$Work\servers\$Id\serverfiles"
         Write-Host "  steam_appid.txt: $(if (Test-Path "$root\steam_appid.txt") { (Get-Content "$root\steam_appid.txt" -Raw).Trim() } else { 'missing' }); files next to the program: $((Get-ChildItem $root -File | ForEach-Object Name) -join ', ')"
         Get-Content "$Work\servers\$Id\serverfiles\BlackwakeServer_Data\output_log.txt" -ErrorAction SilentlyContinue |
-            Where-Object { $_ -match 'steam|server|port|network|listen|master|photon|lobby' -and $_ -notmatch 'password|token|secret|key|shader|Unloading' } | Select-Object -First 40 |
+            Where-Object { $_ -match 'steam|server|port|network|listen|master|photon|lobby|connect|initiali' -and $_ -notmatch 'password|token|secret|key|shader|Unloading|Platform assembly|Loading C:|Fallback handler|^\s*$|\(Filename:' } | Select-Object -First 45 |
             ForEach-Object { Write-Host "  log: $($_.Substring(0, [math]::Min(190, $_.Length)))" }
     }
     $ids = @($programs).ProcessId
@@ -1068,6 +1068,11 @@ switch ($Game) {
             # The question WindowsGSM asks is checked against PocketMine-MP in the group 'PocketMine'.
             $asks = $false
             Write-Host 'Current Bedrock servers answer no status question. The players column stays empty for them.'
+        }
+        if ($Game -match 'Barotrauma') {
+            # A Barotrauma server that is not public opens no query port (seen in four runs). The step for a public server below asks.
+            $asks = $false
+            Write-Host 'Barotrauma only opens its query port as a public server. The step for a public server checks the players.'
         }
         if ($Game -match 'Mordhau') {
             # The current Mordhau server registers with PlayFab, loads no Steam part and opens no query port (seen in three runs,
