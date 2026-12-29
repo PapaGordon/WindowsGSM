@@ -43,7 +43,7 @@ To update, you replace `WindowsGSM.exe`. Your servers can keep running while you
 - **Servers get time to save.** After Stop, Restart, a scheduled restart or an update, a server has 60 to 180 seconds to save and close, and you can set that time for each server. Before, most servers were ended after 10 seconds, some at once.
 - **Safer backups.** A new backup only counts when it's complete, and older ones are removed after that. A restore either replaces everything or changes nothing. Project Zomboid worlds are part of the default backup.
 - **Slash commands in Discord.** The Discord bot now offers `/start`, `/stop`, `/restart`, `/backup` and more when you type `/`, with rights per admin and server.
-- **Many fixes.** Among them: closing WindowsGSM waits for all servers, installing never reuses a folder that holds files, and deleting a server only removes its own firewall rules.
+- **Many fixes.** Among them: closing WindowsGSM waits for all servers, installing never reuses a `serverfiles` folder that holds files, and deleting a server only removes its own firewall rules.
 - **No statistics, no crash reports.** Older versions sent usage statistics to a Google Analytics account and posted crash logs to a Discord channel. Both came with the original code and are removed. Crash logs stay on your PC.
 
 Known limit: installing and updating FiveM currently fails, because its download page has moved. An installed FiveM server isn't affected.

@@ -46,6 +46,8 @@ A path under `saveslocation` that doesn't exist is named in the log. If none of 
 
 Project Zomboid keeps its worlds in `servers\<ID>\Zomboid`, next to `serverfiles`. They are part of the backup as long as `saveslocation` still names only the default `serverfiles` folder. If you change `saveslocation`, add that folder yourself.
 
+For every other game the default backup covers `serverfiles` only. If a game keeps worlds or settings somewhere else, they are not in the backup until you add that folder to `saveslocation`. SCP: Secret Laboratory, for example, keeps its config under `%APPDATA%\SCP Secret Laboratory`.
+
 Check the paths on your own machine before you rely on them, and open one backup ZIP to see that your world is really in it.
 
 ## Restore a backup

@@ -22,11 +22,11 @@ Then the status goes from `Starting` to `Started`. If the server doesn't come up
 
 Saving a big world takes time, so every server gets a time limit for closing. The limit is 60 seconds for most games, 120 for Project Zomboid, Valheim, Enshrouded, 7 Days to Die, ARK: Survival Evolved, Conan Exiles and Avorion, and 180 for ATM10 and NeoForge. It applies to **Stop**, **Restart**, **Scheduled restart**, **Auto update** and to closing WindowsGSM. It's an upper limit. As soon as the server has closed, WindowsGSM carries on.
 
-You can change the limit for one server under **Edit config** in the field **Stop time limit**, from 10 to 1800 seconds. Leave the field empty to use the game's default, which the empty field shows.
+You can change the limit for one server under **Edit config** in the field **Stop time limit**, from 10 to 1800 seconds. Leave the field empty to use the game's default, which the empty field shows. Two exceptions: for ATM10 and NeoForge a value below 180 has no effect, and for DayZ a value below 40. These games run their own stop routine first, and the limit only counts after it.
 
 When a stop takes longer than 15 seconds, the log says `Waiting for the server to save and close` and names the limit. If the server is still running when the time is up, WindowsGSM ends the process and logs `The server did not close within <n> seconds`. Changes since the game's last save may then be lost, so check the world and raise the limit for this server. With **Discord alerts** and **Crash** on, you also get a Discord message with the status `Stop timed out, process ended`.
 
-What exactly a server is sent when it stops depends on the game. The guides for the individual games describe it.
+What exactly a server is sent when it stops depends on the game. The guides for the individual games describe it. With real servers we have checked this for Minecraft, NeoForge, Project Zomboid and Valheim so far. For the other games, watch the first stop yourself: the log shows whether the server closed on its own or was ended when the time was up.
 
 ## When a server stops by itself
 

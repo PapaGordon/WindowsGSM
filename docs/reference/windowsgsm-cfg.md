@@ -22,6 +22,8 @@ One setting per line, the value in quotes. Switches are `"1"` for on and `"0"` f
 
 Don't edit the file while you flip switches for the same server in the window. Each switch rewrites the file.
 
+Write every line as `name="value"`, without spaces around the `=`. A line with spaces there isn't read, and the next save adds a second line for the same setting.
+
 ## Basic settings
 
 You set these under **Edit config**. They apply the next time the server starts.
