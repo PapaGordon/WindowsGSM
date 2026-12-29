@@ -60,6 +60,16 @@ namespace WindowsGSM.Functions
             return locations;
         }
 
+        /// <summary>
+        /// Servers of the same game can share a save folder outside their own folder.
+        /// Returns the first of the folders that lies in one of the others or holds one of them, null if none does.
+        /// </summary>
+        public static string FirstShared(IEnumerable<string> folders, IEnumerable<string> others)
+        {
+            var compare = others.ToList();
+            return folders.FirstOrDefault(folder => compare.Any(other => IsInside(folder, other) || IsInside(other, folder)));
+        }
+
         /// <summary>The value of a start parameter like <c>-name value</c>, <c>-name "a b"</c> or <c>-name=value</c>, null without it</summary>
         public static string GetParameter(string parameters, string name)
         {

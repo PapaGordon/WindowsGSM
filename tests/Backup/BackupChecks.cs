@@ -375,6 +375,15 @@ static class BackupChecks
         var backup = ServerBackup.Create("1", Server, Backups, locations, 3);
         True(backup.Success, "backup failed: " + backup.Error);
         File.WriteAllText(world, "second");
+        // Before the restore: which folders outside it replaces, and whether another server keeps its saves there
+        var targets = ServerBackup.OutsideTargets(ServerBackup.GetBackups(Backups, "1")[0].FullName, Server);
+        Equal(profile, string.Join("|", targets));
+        Equal(profile, SaveFolders.FirstShared(targets, new[] { Path.Combine(Root, "elsewhere"), profile.ToUpperInvariant() + Path.DirectorySeparatorChar }));
+        Equal(profile, SaveFolders.FirstShared(targets, new[] { Path.Combine(profile, "slot1") }));
+        Equal(profile, SaveFolders.FirstShared(targets, new[] { Path.Combine(Root, "profile") }));
+        Equal(null, SaveFolders.FirstShared(targets, new[] { profile + "2", Path.Combine(Root, "elsewhere") }));
+        Equal(null, SaveFolders.FirstShared(targets, new string[0]));
+
         var restore = ServerBackup.Restore(ServerBackup.GetBackups(Backups, "1")[0].FullName, Server);
         True(restore.Success, "restore failed: " + restore.Error);
         Equal("first", File.ReadAllText(world));

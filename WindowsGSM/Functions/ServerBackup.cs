@@ -168,6 +168,17 @@ namespace WindowsGSM.Functions
             }
         }
 
+        /// <summary>The folders outside the server folder that a restore of this backup replaces</summary>
+        public static List<string> OutsideTargets(string backupFile, string serverFolder)
+        {
+            using (ZipArchive zip = ZipFile.OpenRead(backupFile))
+            {
+                return ReadItems(zip, serverFolder, new Result())
+                    .Where(item => !IsInside(item.Target, serverFolder) && !IsInside(item.Target, ResolveFolder(serverFolder)))
+                    .Select(item => item.Target).ToList();
+            }
+        }
+
         /// <summary>Puts everything from the backup back in place. If anything fails, the current files stay.</summary>
         public static Result Restore(string backupFile, string serverFolder)
         {

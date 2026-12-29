@@ -2759,6 +2759,15 @@ namespace WindowsGSM
             NoticeEarlyExit(server);
         }
 
+        // What an update has to tell the admin, like a file of theirs that it set aside
+        private void LogUpdateNotice(string serverId, dynamic gameServer)
+        {
+            string notice = gameServer.Notice;
+            if (string.IsNullOrWhiteSpace(notice)) { return; }
+            Log(serverId, "[Notice] " + notice);
+            gameServer.Notice = null;
+        }
+
         public async Task<bool> GameServer_Update(ServerTable server, string notes = "", bool validate = false)
         {
             if (GetServerMetadata(server.ID).ServerStatus != ServerStatus.Stopped)
@@ -2780,6 +2789,7 @@ namespace WindowsGSM
                 {
                     remoteVersion = ServerUpdateVersion.InstalledOrReported(gameServer, remoteVersion);
                     Log(server.ID, validate ? $"Server: Files checked ({remoteVersion})" : $"Server: Updated ({remoteVersion})");
+                    LogUpdateNotice(server.ID, gameServer);
                     updated = true;
                 }
                 else if (p != null) // p stores process of steamcmd
@@ -2887,9 +2897,26 @@ namespace WindowsGSM
                 string backupLocation = string.IsNullOrWhiteSpace(backupConfig.BackupLocation) ? ServerPath.GetBackups(server.ID) : backupConfig.BackupLocation;
                 string serverFolder = ServerPath.GetServers(server.ID);
 
+                // A save folder outside can belong to several servers of the same game. It is not replaced under one that runs.
+                List<string> outside = await Task.Run(() => ServerBackup.OutsideTargets(Path.Combine(backupLocation, backupFile), serverFolder));
+                var sharedWith = new List<string>();
+                foreach (ServerTable other in ServerGrid.Items.Cast<ServerTable>().Where(other => outside.Count > 0 && other.ID != server.ID).ToList())
+                {
+                    object otherGame = GameServer.Data.Class.Get(other.Game, new ServerConfig(other.ID), PluginsList);
+                    string shared = SaveFolders.FirstShared(outside, SaveFolders.Get(otherGame));
+                    if (shared == null) { continue; }
+                    if (GetServerMetadata(other.ID).ServerStatus != ServerStatus.Stopped)
+                    {
+                        throw new IOException($"This backup also replaces a folder that server #{other.ID} ({other.Name}) is using right now: {shared}. Stop that server first. Nothing was changed.");
+                    }
+
+                    sharedWith.Add($"Server #{other.ID} ({other.Name}) keeps its saves in the same folder, so it now has those from this backup as well: {shared}");
+                }
+
                 await EndAllRunningProcess(server.ID);
                 await Task.Delay(1000);
                 result = await Task.Run(() => ServerBackup.Restore(Path.Combine(backupLocation, backupFile), serverFolder));
+                if (result.Success) { result.Notices.AddRange(sharedWith); }
             }
             catch (Exception e)
             {
@@ -3169,6 +3196,7 @@ namespace WindowsGSM
                         {
                             remoteVersion = ServerUpdateVersion.InstalledOrReported(gameServer, remoteVersion);
                             Log(server.ID, $"Server: Updated ({remoteVersion})");
+                            LogUpdateNotice(server.ID, gameServer);
 
                             if (GetServerMetadata(serverId).DiscordAlert && GetServerMetadata(serverId).AutoUpdateAlert)
                             {
