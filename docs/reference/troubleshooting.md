@@ -10,6 +10,7 @@ Start with the **WindowsGSM log** pane at the bottom left. Every line begins wit
 | `[ERROR] Exit Code: ...` right after the start | The game server closed immediately. Turn on **Console inside WindowsGSM** or **Console window** and start again to see the game's own message. Common reasons are a port that's already in use, a broken config file or a missing requirement such as Java. |
 | `Server: Failed to start \| Automatic firewall rule could not be removed` | **Firewall rules** is off, and the rule WindowsGSM had created earlier couldn't be removed. Check the `[ERROR] Firewall rules:` line above it. |
 | `Server: Failed to start` with an `[ERROR]` that names a file or setting | The game is missing something it needs before the first start, for example an accepted EULA or a password. The guide for the game explains it. [Built-in servers](../servers/built-in-servers.md) |
+| `Server: Crashed \| Exit code -1073741515` right after the start | Windows couldn't find a DLL the server needs. Steam installs such files along with a game, SteamCMD doesn't. Look for installers in the server's folders `_CommonRedist` and `Engine\Extras\Redist` and run them. ARK: Survival Evolved, for example, needs the DirectX runtime from June 2010. Since 1.25.6.0 the log shows the exit code and this hint. |
 
 ## The server starts, but nobody can join
 
@@ -57,7 +58,7 @@ A server only shows up when its folder contains `configs/WindowsGSM.cfg` and Win
 
 ## A folder under servers isn't in the list
 
-`[NOTICE] This server folder holds files but has no WindowsGSM.cfg, so it is not in the list` appears when a numbered folder under `servers` has game files but no settings, usually a leftover from the case above. WindowsGSM never installs or imports into such a folder. It takes the next free number and leaves the old folder alone. Look into that folder before you delete it.
+A notice that the folder `holds files but no WindowsGSM.cfg, so it is not in the list` appears when a numbered folder under `servers` has game files but no settings, usually a leftover from the case above. WindowsGSM never installs or imports into such a folder. It takes the next free number and leaves the old folder alone. Look into that folder before you delete it.
 
 ## "Another instance is already running"
 
@@ -67,7 +68,7 @@ WindowsGSM is already open, possibly hidden in the notification area next to the
 
 Up to 1.25.5.0 the switch runs the Windows command `schtasks` to create a scheduled task named `WindowsGSM`. Since a signature update on 28 December 2026, Microsoft Defender can block that command and report it as `Trojan:Win32/Commando.C!ml`. WindowsGSM keeps running then and writes `[ERROR] Could not create the scheduled task for Start with Windows` to its log. The task isn't created, although the switch still shows on.
 
-Since 1.25.6.0 WindowsGSM sets the task up through the Task Scheduler of Windows itself, without that command. If that fails too, the same error line appears in the log.
+Since 1.25.6.0 WindowsGSM sets the task up through the Task Scheduler of Windows itself, without that command. If that fails too, the same error line appears in the log. Windows also ended a task created by `schtasks` after three days, and WindowsGSM with it. To replace such a task, turn the switch off and on again.
 
 - Open the Windows **Task Scheduler** and look for a task named `WindowsGSM`. If it's there, WindowsGSM starts about ten seconds after you sign in, whatever the switch shows.
 - A task that already exists keeps working. WindowsGSM only creates or removes it when you flip the switch, not at every start.

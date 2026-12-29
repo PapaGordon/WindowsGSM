@@ -22,7 +22,7 @@ One setting per line, the value in quotes. Switches are `"1"` for on and `"0"` f
 
 Don't edit the file while you flip switches for the same server in the window. Each switch rewrites the file.
 
-Write every line as `name="value"`, without spaces around the `=`. A line with spaces there isn't read, and the next save adds a second line for the same setting.
+Write every line as `name="value"`. Since 1.25.6.0 spaces around the `=` and capitals in the name are accepted. Up to 1.25.5.0 a line with spaces there wasn't read, and the next save added a second line for the same setting.
 
 ## Basic settings
 

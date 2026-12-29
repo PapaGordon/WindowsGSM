@@ -21,7 +21,7 @@ Each alert shows the server's name, the game, the status, and the address and po
 | Alert | When it's sent |
 | --- | --- |
 | **Auto start** | WindowsGSM started the server by itself because **Auto start** is on. |
-| **Restart after a crash** | The server was started again after a crash. Since 1.25.6.0 also when WindowsGSM restarted a server that hung. The status is `Restarted \| Auto Restart` in both cases. |
+| **Restart after a crash** | The server was started again after a crash. Since 1.25.6.0 also when WindowsGSM restarted a server that hung. The status is `Restarted \| Restart after a crash` or `Restarted \| Restart when it hangs`. Up to 1.25.5.0 it was `Restarted \| Auto Restart`. |
 | **Crash** | The server's process ended unexpectedly. Also covers a server that hangs or didn't close in time, see the statuses below. |
 | **Auto update** | **Auto update** installed a new version. |
 | **Scheduled restart** | The server restarted on its schedule. |
@@ -36,7 +36,7 @@ Click **What to report** under **Discord alerts** to choose which of them you wa
 | --- | --- |
 | `Crashed` | The process ended unexpectedly. |
 | `Crashed repeatedly, not restarted` | The server crashed 3 times in a row and **Restart after a crash** gave up. The server stays off until you start it. Since 1.25.6.0. |
-| `Not responding, process running` | The server has given no answer for 5 minutes, but its process is still there. With **Restart when it hangs** on, WindowsGSM restarts it right after this message, unless the server has reached the limit of 3 in a row. Once the server is running again, Discord gets `Restarted \| Auto Restart`. That message belongs to **Restart after a crash**, not to **Crash**. Since 1.25.6.0. |
+| `Not responding, process running` | The server has given no answer for 5 minutes, but its process is still there. With **Restart when it hangs** on, WindowsGSM restarts it right after this message, unless the server has reached the limit of 3 in a row. Once the server is running again, Discord gets `Restarted \| Restart when it hangs`. That message belongs to **Restart after a crash**, not to **Crash**. Since 1.25.6.0. |
 | `Responding again` | A server that was not responding answers again. Since 1.25.6.0. |
 | `Stop timed out, process ended` | The server didn't close within its [stop time limit](start-stop.md#how-long-a-stop-may-take) and WindowsGSM ended it. |
 

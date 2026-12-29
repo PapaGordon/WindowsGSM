@@ -20,17 +20,19 @@ Then the status goes from `Starting` to `Started`. If the server doesn't come up
 
 ## How long a stop may take
 
-Saving a big world takes time, so every server gets a time limit for closing. The limit is 60 seconds for most games, 120 for Project Zomboid, Valheim, Enshrouded, 7 Days to Die, ARK: Survival Evolved, Conan Exiles and Avorion, and 180 for ATM10 and NeoForge. It applies to **Stop**, **Restart**, **Scheduled restart**, **Auto update** and to closing WindowsGSM. It's an upper limit. As soon as the server has closed, WindowsGSM carries on.
+Saving a big world takes time, so every server gets a time limit for closing. The limit is 60 seconds for most games, 120 for Project Zomboid, Valheim, Enshrouded, 7 Days to Die, ARK: Survival Evolved and Avorion, 180 for ATM10 and NeoForge, and 300 for Conan Exiles (120 up to 1.25.5.0). It applies to **Stop**, **Restart**, **Scheduled restart**, **Auto update** and to closing WindowsGSM. It's an upper limit. As soon as the server has closed, WindowsGSM carries on.
 
-You can change the limit for one server under **Edit config** in the field **Stop time limit**, from 10 to 1800 seconds. Leave the field empty to use the game's default, which the empty field shows. Two exceptions: for ATM10 and NeoForge a value below 180 has no effect, and for DayZ a value below 40. These games run their own stop routine first, and the limit only counts after it.
+You can change the limit for one server under **Edit config** in the field **Stop time limit**, from 10 to 1800 seconds. Leave the field empty to use the game's default, which the empty field shows. Up to 1.25.5.0 a value below 180 had no effect for ATM10 and NeoForge, and a value below 40 none for DayZ.
 
 When a stop takes longer than 15 seconds, the log says `Waiting for the server to save and close` and names the limit. If the server is still running when the time is up, WindowsGSM ends the process and logs `The server did not close within <n> seconds`. Changes since the game's last save may then be lost, so check the world and raise the limit for this server. With **Discord alerts** and **Crash** on, you also get a Discord message with the status `Stop timed out, process ended`.
 
-What exactly a server is sent when it stops depends on the game. The guides for the individual games describe it. With real servers we have checked this for Minecraft, NeoForge, Project Zomboid and Valheim so far. For the other games, watch the first stop yourself: the log shows whether the server closed on its own or was ended when the time was up.
+What exactly a server is sent when it stops depends on the game. The guides for the individual games describe it. Before 1.25.6.0 we stopped a real server of more than 40 of the built-in games this way. Blackwake is the exception: the game has no way to shut down in order, so WindowsGSM ends its process and says so in the log.
 
 ## When a server stops by itself
 
-If a server's process ends while its status is `Started`, WindowsGSM logs `Server: Crashed` and the list shows `Crashed` in a red row until you start the server again. That also happens when the game shuts itself down, for example through an in-game command or its own restart timer. With **Restart after a crash** on, WindowsGSM starts it again right away. Since 1.25.6.0 it gives up after 3 crashes in a row. [Automation](automation.md#come-back-after-a-crash)
+If a server's process ends while its status is `Started`, WindowsGSM logs `Server: Crashed` and the list shows `Crashed` in a red row until you start the server again. That also happens when the game shuts itself down, for example through an in-game command or its own restart timer. With **Restart after a crash** on, WindowsGSM starts it again right away. Since 1.25.6.0 it gives up after 3 crashes in a row.
+
+Since 1.25.6.0 a server that closes by itself is told apart from a crash. When it ends with exit code 0 after at least a minute, the log says `Server: Closed on its own`. With **Restart after a crash** on it is started again as before, but it doesn't count for the limit of 3 and Discord gets no crash message. [Automation](automation.md#come-back-after-a-crash)
 
 A server that hangs while its process keeps running is a different case: [When a server hangs](automation.md#when-a-server-hangs)
 

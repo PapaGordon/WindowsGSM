@@ -29,7 +29,7 @@ At the bottom of the bar:
 | Menu | What's in it |
 | --- | --- |
 | **Servers** | **Install server** downloads a new server. **Import server** takes over a server folder you already have. **Delete server** removes the selected server and its files. |
-| **Actions** | Start, stop and restart the selected server. **More...** does the same for all servers at once. Also **Toggle console**, **Update**, **Update Validate**, **Backup** and **Restore backup**. |
+| **Actions** | Start, stop and restart the selected server. **More...** does the same for all servers at once. Also **Toggle console**, **Update**, **Check and repair files** (called **Update Validate** up to 1.25.5.0), **Backup** and **Restore backup**. |
 | **Browse** | Opens folders of the selected server in Explorer: **Server files**, **Server configs**, and under **Server backups** the backup files and the backup settings. |
 | **Tools** | **Steam server list check** asks Steam whether your server is listed publicly. **Install addons** adds mod frameworks to servers that support them, such as SourceMod or Oxide. |
 | **Help** | **Documentation** opens these docs. **Report an issue** opens our issue tracker. **Check for updates** checks for a newer version. **About** shows the version and where the program comes from. Its **Licenses** button opens a window with all license texts. |
@@ -92,8 +92,8 @@ Below that is the **WindowsGSM log**. Every action WindowsGSM takes shows up her
 
 ## Bottom right: the console
 
-The header names the selected server. With **Console inside WindowsGSM** on, the server's output appears here. For games that accept commands, type one into the field below and press Enter or **Send**. **Auto scroll on** keeps the newest line in view. Click it to switch that off. **Clear** empties the pane. What a server wrote stays readable after it stops and is cleared at its next start.
+The header names the selected server. With **Console inside WindowsGSM** on, the server's output appears here. For games that accept commands, type one into the field below and press Enter or **Send**. **Auto scroll: on** keeps the newest line in view. Click it to switch that off. **Clear** empties the pane. What a server wrote stays readable after it stops and is cleared at its next start.
 
-An empty console says why it's empty: the server hasn't written anything yet, it uses its own console window, the game can't be shown here, or the server was already running when WindowsGSM started. In that last case WindowsGSM can't show the output or send commands until the server has been started again through WindowsGSM. **Stop** and **Restart** still save and close Minecraft, NeoForge, ATM10, Project Zomboid and Valheim servers in that case. For other games we haven't confirmed that. If the log says `The server did not close within <n> seconds` after such a stop, the server didn't get the stop command and was ended instead.
+An empty console says why it's empty: the server hasn't written anything yet, it uses its own console window, the game can't be shown here, or the server was already running when WindowsGSM started. In that last case WindowsGSM can't show the output or send commands until the server has been started again through WindowsGSM. **Stop** and **Restart** still save and close Minecraft, NeoForge, ATM10, Project Zomboid and Valheim servers in that case. Since 1.25.6.0 they also send the stop command to Source and GoldSource games, Rust, Barotrauma, Reign of Kings, Heat, FiveM and Avorion, and Source games, DayZ and Arma 3 keep showing their output. Up to 1.25.5.0 such a server was ended when its time limit was up.
 
 The window remembers its size for the next start. It can't get smaller than 1000 x 690, so the settings of the selected server always fit without scrolling. Up to 1.25.5.0 the smallest height was 650.

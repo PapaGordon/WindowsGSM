@@ -7,7 +7,7 @@ If you only want messages when something happens, use [Discord alerts](discord-a
 ## Create the bot in Discord
 
 1. Open the [Discord Developer Portal](https://discord.com/developers/applications) and create a new application.
-2. Open its **Bot** page and turn on **Message Content Intent**. The bot reads your commands as normal chat messages, and Discord only lets it do that with this setting.
+2. Open its **Bot** page and turn on **Message Content Intent**. The bot reads text commands as normal chat messages, and Discord only lets it do that with this setting. Since 1.25.6.0 the bot also starts without it, with slash commands only, and the log says so.
 3. On the same page, create or reset the token and copy it. Discord shows it only once.
 
 The token is the bot's password. Don't post it anywhere.
@@ -21,14 +21,14 @@ The token is the bot's password. Don't post it anywhere.
 5. Click **Invite**. Your browser opens Discord's page for adding the bot to one of your Discord servers.
 6. Turn on **Auto start** if the bot should come up together with WindowsGSM.
 
-If the log says `Discord Bot failed to start`, it gives the reason after that, for example a wrong token or no connection to Discord. For a wrong token, copy it again from the developer portal. If the log says the bot started but it stays offline in Discord, check that **Message Content Intent** is on.
+If the log says `Discord Bot failed to start`, it gives the reason after that, for example a wrong token or no connection to Discord. For a wrong token, copy it again from the developer portal. If the log says the bot started but it stays offline in Discord, check that **Message Content Intent** is on. Since 1.25.6.0 the bot waits for the network: without a connection the log says `No connection to Discord, the bot keeps trying.` and it connects as soon as it can.
 
 ## Decide who may use it
 
 Nobody can use the bot until you add them to the **Admins**.
 
 1. Click **Add admin** and enter the person's Discord user ID. To copy an ID, turn on **Developer Mode** in Discord's advanced settings and right-click the user.
-2. A new entry starts with access to all servers. To narrow that down, select the entry, click **Edit servers** and enter which servers this person may control:
+2. Enter which servers this person may control. Since 1.25.6.0 WindowsGSM asks for them right away and a new entry starts without any server. Up to 1.25.5.0 a new entry started with access to all servers. To change it later, select the entry and click **Edit servers**:
    - `0` for all servers. Only people with `0` can list all servers and stop them all at once.
    - A list of server IDs such as `1,2,5` for just those.
 

@@ -29,7 +29,7 @@ WindowsGSM starts when a user signs in, not when Windows boots. On a machine nob
 
 ## Come back after a crash
 
-**Restart after a crash** covers the game server. When the process disappears, WindowsGSM logs `Server: Crashed`, runs **Backup on start** and **Update on start** if they're on, and starts the server again. The log then says `Server: Started | Auto Restart`.
+**Restart after a crash** covers the game server. When the process disappears, WindowsGSM logs `Server: Crashed`, runs **Backup on start** and **Update on start** if they're on, and starts the server again. The log then says `Server: Started | Restart after a crash` (`Server: Started | Auto Restart` up to 1.25.5.0).
 
 It reacts to every exit it didn't cause itself. If your game has its own shutdown timer or you stop the server with an in-game command, **Restart after a crash** brings it back too. Use **Stop** in WindowsGSM when you want a server to stay off.
 
@@ -57,7 +57,7 @@ Since 1.25.6.0, WindowsGSM notices this through the question it already asks eve
 
 When the server answers again, the status goes back to `Started`.
 
-Without the switch, WindowsGSM only tells you. With **Restart when it hangs** on, it restarts the server at that point. The restart works like the **Restart** button: the server gets its [stop time limit](start-stop.md#how-long-a-stop-may-take) to save and close, and if it is too stuck for that, its process is ended when the time is up. **Update on start** runs if it's on. No backup is made. If the server can't be started again, the list shows `Crashed`, and if it can, Discord gets the same [restart message](discord-alerts.md#what-gets-posted) as after a crash.
+Without the switch, WindowsGSM only tells you. With **Restart when it hangs** on, it restarts the server at that point. The restart works like the **Restart** button: the server gets its [stop time limit](start-stop.md#how-long-a-stop-may-take) to save and close, and if it is too stuck for that, its process is ended when the time is up. **Update on start** runs if it's on. No backup is made. If the server can't be started again, the list shows `Crashed`, and if it can, Discord gets a [restart message](discord-alerts.md#what-gets-posted) like after a crash, with the status `Restarted | Restart when it hangs`.
 
 Such a restart counts like a crash and belongs to the same row. At the third in a row, WindowsGSM leaves the hanging server running and says so in the log.
 

@@ -17,6 +17,24 @@ WindowsGSM Evolved contains all the games from the original WindowsGSM plus the 
 
 The other games, such as Garry's Mod, Rust or Counter-Strike, work the same as in the original WindowsGSM. They're listed in the [README](../../README.md#supported-servers). The general pages of these docs apply to them. For Garry's Mod and other Source servers we improved the console. [Source console](../operations/source-console.md)
 
+## Notes on single games
+
+These apply since 1.25.6.0.
+
+| Game | What to know |
+| --- | --- |
+| ARK: Survival Evolved | The server needs the DirectX runtime from June 2010. SteamCMD doesn't install it. [If a DLL is missing](../reference/troubleshooting.md#the-server-doesnt-start) |
+| Barotrauma | The players column only fills when the server is public. With `IsPublic="False"` in `serversettings.xml` it stays empty. |
+| Blackwake | The game can't shut down in order. **Stop** ends its process, and the log says so. |
+| DayZ | **DZSALModServer.exe** is no longer offered, because its provider took the download down. A file that is already in the server folder is still used. |
+| Eco | Asks for a login with the maker of the game at its first start. |
+| FiveM and PocketMine-MP | Installing and updating work again. Up to 1.25.5.0 both failed. |
+| Minecraft: Bedrock Edition | Current servers, seen with 1.26.71, no longer answer the question for the player count. Their players column stays empty, and **Restart when it hangs** never acts on them. |
+| Mordhau | No players column for now. The current server opens no query port. |
+| Onset | **Console inside WindowsGSM** isn't offered, because the server ends with an error in that mode. |
+| Project Zomboid | A new server gets two ports, the game port and the one after it. |
+| Risk of Rain 2 | No longer offered for new servers, because Steam sends an empty package for it. A server you already have keeps running and can still be imported. |
+
 ## Servers you set up with a plugin
 
 You don't need to change anything. Servers that were installed with one of our plugins, for example as `Enshrouded Dedicated Server [Enshrouded.cs]`, are picked up by the built-in version automatically. There's no need to import them again or edit their config. The plugin still shows up in plugin management, but **Install** and **Import** only list the game once.

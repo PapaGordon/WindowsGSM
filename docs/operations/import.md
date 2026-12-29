@@ -26,7 +26,7 @@ When the copy is done, the server appears in the list and the log says `Import: 
 
 The copy lives in `servers/<ID>/serverfiles`. Your old folder is untouched. Delete it yourself once the imported server runs the way it should.
 
-WindowsGSM gives the imported server the same starting values as a new one: the PC's local address, the game's default port (or the next free one), default map, player slots and start parameters. The game's own config files inside the folder stay as they were.
+WindowsGSM gives the imported server the same starting values as a new one: the PC's local address, the game's default port (or the next free one), default map, player slots and start parameters. The game's own config files inside the folder stay as they were. Since 1.25.6.0, Minecraft, NeoForge, ATM10 and DayZ servers keep the port, slots, map and name they had, and the log says what was taken over. A port that another server here already uses is not taken over.
 
 So before the first start:
 

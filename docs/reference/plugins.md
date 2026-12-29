@@ -22,7 +22,7 @@ A plugin comes as a folder whose name ends in `.cs` and that contains a file of 
 
 The game now shows up in the **Install** and **Import** lists with the file name in brackets, such as `Valheim Dedicated Server [Valheim.cs]`.
 
-**Import plugin** in the same panel takes a ZIP file instead. It finds the plugin's `.cs` folder anywhere inside the ZIP, whatever the ZIP is called. A ZIP without a plugin gives a message. All files of the plugin end up in one folder, also those from subfolders. If two of them have the same name, one overwrites the other.
+**Import plugin** in the same panel takes a ZIP file instead. It finds the plugin's `.cs` folder anywhere inside the ZIP, whatever the ZIP is called. A ZIP without a plugin gives a message. Folders inside the plugin are kept. Up to 1.25.5.0 all files ended up in one folder, and two files with the same name overwrote each other.
 
 ## When a plugin doesn't load
 
