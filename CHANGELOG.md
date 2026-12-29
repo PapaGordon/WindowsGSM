@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.25.6.0 - unreleased
+## 1.25.6.0 - 2026-12-29
 
 - **Restart after a crash** now gives up on a server that keeps crashing. After 3 crashes in a row, with less than 10 minutes of running after each restart, the server stays off with the status Crashed and the WindowsGSM log says why. Before, WindowsGSM restarted a broken server forever.
 - With **Discord alerts** on and **Crash** on under **What to report**, Discord gets a message with the status "Crashed repeatedly, not restarted".
