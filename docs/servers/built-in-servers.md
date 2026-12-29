@@ -26,11 +26,11 @@ These apply since 1.25.6.0.
 | ARK: Survival Evolved | The server needs the DirectX runtime from June 2010. SteamCMD doesn't install it. [If a DLL is missing](../reference/troubleshooting.md#the-server-doesnt-start) |
 | Barotrauma | The players column only fills when the server is public. With `IsPublic="False"` in `serversettings.xml` it stays empty. |
 | Blackwake | The game can't shut down in order. **Stop** ends its process, and the log says so. |
-| DayZ | **DZSALModServer.exe** is no longer offered, because its provider took the download down. A file that is already in the server folder is still used. |
+| DayZ | **DZSALModServer.exe** is no longer offered. A file that is already in the server folder is still used. |
 | Eco | Asks for a login with the maker of the game at its first start. |
 | FiveM and PocketMine-MP | Installing and updating work again. Up to 1.25.5.0 both failed. |
-| Minecraft: Bedrock Edition | Current servers, seen with 1.26.71, no longer answer the question for the player count. Their players column stays empty, and **Restart when it hangs** never acts on them. |
-| Mordhau | No players column for now. The current server opens no query port. |
+| Minecraft: Bedrock Edition | Current servers, seen with 1.26.71, no longer answer the question for the player count. Their players column stays empty, and **Restart when it hangs** never acts on them. An update replaces the folders `behavior_packs` and `resource_packs` as a whole. Keep a copy of your own packs in there before you update. |
+| Mordhau | In our test the players column stayed empty, because the server opened no query port. We couldn't check this with a server that is listed publicly. |
 | Onset | **Console inside WindowsGSM** isn't offered, because the server ends with an error in that mode. |
 | Project Zomboid | A new server gets two ports, the game port and the one after it. |
 | Risk of Rain 2 | No longer offered for new servers, because Steam sends an empty package for it. A server you already have keeps running and can still be imported. |
