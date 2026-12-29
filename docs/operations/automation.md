@@ -12,6 +12,7 @@ A server that needs you at the keyboard isn't much of a server. These switches l
 | **Update on start** | Updates before every start, including restarts. |
 | **Backup on start** | Makes a backup before the server starts. |
 | **Restart when it hangs** | Restarts the server when it has stopped answering for 5 minutes while its process keeps running. Since 1.25.6.0. |
+| **Warn players** | Writes into the game's chat before a scheduled restart or an automatic update, 15, 5 and 1 minute ahead. Since 1.25.7.0. [Warn players before a restart](warn-players.md) |
 | **Scheduled restart** | Restarts the server on a schedule and runs your scheduled tasks. |
 
 All of them are off for a new server.
@@ -69,7 +70,7 @@ What WindowsGSM can't judge:
 ## Stay up to date
 
 - **Update on start** is the calm option. The server only updates when it starts anyway, so nobody is kicked in the middle of a session. Combine it with a scheduled restart at night and the server is never more than a day behind.
-- **Auto update** is the fast option. An update is installed within half an hour, but the players online get disconnected without a warning.
+- **Auto update** is the fast option. An update is installed within half an hour, but the players online get disconnected without a warning. Since 1.25.7.0 you can turn on **Warn players**: the update then waits until the players have read a countdown in the chat. [Warn players before a restart](warn-players.md)
 
 If an update fails, the server starts with the files it has and the log shows `Server: Failed to update` with the reason. [Failed SteamCMD updates](steam-updates.md)
 

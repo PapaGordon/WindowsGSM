@@ -77,6 +77,12 @@ Since 1.25.6.0 WindowsGSM sets the task up through the Task Scheduler of Windows
 
 Versions before 1.25.4.16 closed at start with "Access is denied" in this case.
 
+## The window can't be moved
+
+In 1.25.6.0 the window stayed where it was when you pulled its title bar. A maximized window could not be pulled down from the top, and dragging it to an edge of the screen did nothing. 1.25.7.0 fixes this. [Update WindowsGSM itself](../operations/start-stop.md#update-windowsgsm-itself)
+
+Until you update: a double click on the title bar or the maximize button switches between maximized and normal size, and the edges of the window still change its size.
+
 ## WindowsGSM itself crashed
 
 WindowsGSM writes the details to `CRASH_<date>.log` in the `logs` folder. Your game servers keep running through such a crash, and WindowsGSM finds them again at its next start.

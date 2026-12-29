@@ -59,6 +59,10 @@ How a game uses these values is described in its guide. [Built-in servers](../se
 | `updateonstart` | Update on start | off |
 | `backuponstart` | Backup on start | off |
 | `restartonhang` | Restart when it hangs, since 1.25.6.0 | off |
+| `warnplayers` | Warn players, since 1.25.7.0. [Warn players before a restart](../operations/warn-players.md) | off |
+| `warnminutes` | Warning times under Edit config, up to 6 times from 1 to 120 minutes | empty, which means `15, 5, 1` |
+| `warntext` | Warning text under Edit config, with `{minutes}` for the number | empty, which means `Server restarts in {minutes} minutes` |
+| `warncommand` | Warning command under Edit config, with `{message}` for the text | empty, which means the game's own command, if WindowsGSM knows one |
 | `autofirewall` | Firewall rules | on |
 | `restartcrontab` | Scheduled restart | off |
 | `crontabformat` | The schedule under Scheduled restart. [Examples](../operations/restart-schedules.md) | `0 */8 * * *` since 1.25.6.0, `0 6 * * *` before |

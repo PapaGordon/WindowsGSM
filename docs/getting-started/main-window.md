@@ -81,7 +81,7 @@ The name of the selected server stands on top, with its game, its number and **E
 
 Below that:
 
-- The switches **Auto start**, **Restart after a crash**, **Update on start**, **Auto update**, **Backup on start** and **Restart when it hangs** automate the server. Where the name alone doesn't say enough, a gray line explains it. [Automation](../operations/automation.md)
+- The switches **Auto start**, **Restart after a crash**, **Update on start**, **Auto update**, **Backup on start**, **Restart when it hangs** and **Warn players** automate the server. Where the name alone doesn't say enough, a gray line explains it. [Automation](../operations/automation.md)
 - **Firewall rules** allows the server in the Windows firewall. [Firewall, ports and your router](../operations/network.md)
 - **Scheduled restart** restarts the server at fixed times. The schedule is shown in words, for example "Every day at 6:00 AM", with the next time. **Change** sets a different one. [Automation](../operations/automation.md#restart-on-a-schedule)
 - **Discord alerts** posts to a Discord channel when the server starts, crashes or updates. [Discord alerts](../operations/discord-alerts.md)

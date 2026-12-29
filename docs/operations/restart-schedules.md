@@ -79,5 +79,5 @@ The last part is the weekday: 0 is Sunday, 1 is Monday, and so on up to 6 for Sa
 
 - Only a running server is restarted. A restart that falls into a time when the server is stopped or WindowsGSM is closed is skipped, not made up for later.
 - The restart works like the **Restart** button: the server gets its [stop time limit](start-stop.md#how-long-a-stop-may-take) to save and close.
-- Pick times when few people play, and tell your players. To warn them in the game a few minutes before, see [Scheduled tasks with Crontab](crontab.md).
+- Pick times when few people play, and tell your players. Since 1.25.7.0 the switch **Warn players** writes a countdown into the game's chat before each restart. [Warn players before a restart](warn-players.md)
 - [Crontab Guru](https://crontab.guru/) explains any line in words, if you want to build your own.

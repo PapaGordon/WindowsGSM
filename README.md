@@ -41,6 +41,13 @@ Already using WindowsGSM? You can keep your folder and your servers. [Coming fro
 
 To update, you replace `WindowsGSM.exe`. Your servers can keep running while you do it. [Update WindowsGSM itself](docs/operations/start-stop.md#update-windowsgsm-itself)
 
+## New in 1.25.7.0
+
+The [release notes](releases/v1.25.7.0.md) have the full list.
+
+- **Your players get a warning.** With the new switch **Warn players**, WindowsGSM writes a countdown into the game's chat before a scheduled restart or an automatic update. [Warn players before a restart](docs/operations/warn-players.md)
+- **The window moves again.** In 1.25.6.0 it could not be moved by its title bar.
+
 ## New in 1.25.6.0
 
 1.25.6.0 is a version of fixes. The [release notes](releases/v1.25.6.0.md) have the full list.

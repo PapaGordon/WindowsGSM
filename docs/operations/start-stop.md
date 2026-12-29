@@ -32,7 +32,7 @@ What exactly a server is sent when it stops depends on the game. The guides for 
 
 If a server's process ends while its status is `Started`, WindowsGSM logs `Server: Crashed` and the list shows `Crashed` in a red row until you start the server again. That also happens when the game shuts itself down, for example through an in-game command or its own restart timer. With **Restart after a crash** on, WindowsGSM starts it again right away. Since 1.25.6.0 it gives up after 3 crashes in a row.
 
-Since 1.25.6.0 a server that closes by itself is told apart from a crash. When it ends with exit code 0 after at least a minute, the log says `Server: Closed on its own`. With **Restart after a crash** on it is started again as before, but it doesn't count for the limit of 3 and Discord gets no crash message. [Automation](automation.md#come-back-after-a-crash)
+Since 1.25.6.0 a server that closes by itself is told apart from a crash. When it ends with exit code 0 after at least a minute, the log says `Server: Closed on its own`. With **Restart after a crash** on it is started again as before, but it doesn't count for the limit of 3 and Discord gets no crash message. The next line in the log is then `Server: Started | Restart after a crash`. That is the name of the switch that started it, not a sign of a crash. [Automation](automation.md#come-back-after-a-crash)
 
 A server that hangs while its process keeps running is a different case: [When a server hangs](automation.md#when-a-server-hangs)
 
