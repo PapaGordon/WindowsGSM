@@ -1064,9 +1064,12 @@ switch ($Game) {
         Step 'Warn players, window of the server' {
             # As most admins run it: the server keeps its own console window, and WindowsGSM types into it
             Stop-Process -Id $script:Wgsm.Id -Force; Set-Setting $Id 'embedconsole' '0'; Start-Wgsm
-            Test-Warning $s 'warning in the window of the server' 'Console: Server restarts in 1 minute'
+            # Without the console inside WindowsGSM the server writes no console.log. What it says is on the screen of its own hidden console.
+            $own = $s.Clone(); $own.Log = $null
+            $own.Said = { $server = Server-Process $Id; if ($server) { & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\ConsoleScreen.ps1" -ProcessId $server.ProcessId -Lines 40 2>&1 | Out-String } }
+            Test-Warning $own 'warning in the window of the server' 'Console: Server restarts in 1 minute'
             # As after an EXE update on a machine like ours: the server has its own hidden window and WindowsGSM comes back
-            Start-Server $s; $players = Wait-Until { Players } 30; Restart-WgsmOnly; Check-PickedUp $s $players; Stop-Server $s 'stop when picked up with its own hidden window'
+            Start-Server $own; $players = Wait-Until { Players } 30; Restart-WgsmOnly; Check-PickedUp $own $players; Stop-Server $own 'stop when picked up with its own hidden window'
             Stop-Process -Id $script:Wgsm.Id -Force; Set-Setting $Id 'embedconsole' '1'; Start-Wgsm
         }
         Step 'Update' { Update-Server $s; Update-Server $s 'Check and repair files' }
