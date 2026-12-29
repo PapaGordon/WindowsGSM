@@ -998,6 +998,19 @@ switch ($Game) {
                 Get-ChildItem "$folder\*" -File -Include steamclient*.dll, tier0_s*.dll, vstdlib_s*.dll, steam_api*.dll -ErrorAction SilentlyContinue |
                     ForEach-Object { Write-Host "  $($_.FullName.Substring($Work.Length + 1)): version $($_.VersionInfo.FileVersion), $($_.Length) bytes" }
             }
+            if ($Game -eq 'Insurgency Dedicated Server') {
+                # srcds ends in the second it starts, with exit code -1 and no message. Started by hand, without WindowsGSM:
+                Write-Host "Programs: $((Get-ChildItem "$files\*.exe" | ForEach-Object { "$($_.Name) ($([ServerWindows]::Kind($_.FullName)))" }) -join ', '); bin has $(@(Get-ChildItem "$files\bin" -Filter *.dll -ErrorAction SilentlyContinue).Count) DLLs, bin\x64 has $(@(Get-ChildItem "$files\bin\x64" -Filter *.dll -ErrorAction SilentlyContinue).Count)"
+                foreach ($program in @(Get-ChildItem "$files\srcds*.exe")) {
+                    $out = "$files\by-hand-out.txt"; $err = "$files\by-hand-err.txt"
+                    $run = Start-Process $program.FullName -ArgumentList '-console -game insurgency -port 27015 -maxplayers 8 +map "market skirmish"' -WorkingDirectory $files -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
+                    $ended = $run.WaitForExit(30000)
+                    Write-Host "By hand, $($program.Name): $(if ($ended) { "ended with exit code $($run.ExitCode)" } else { 'still runs after 30 seconds' })"
+                    Get-Content $out, $err -ErrorAction SilentlyContinue | Select-Object -Last 15 | ForEach-Object { Write-Host "    $($_.Substring(0, [math]::Min(190, $_.Length)))" }
+                    if (-not $ended) { [ServerWindows]::List([int[]]@($run.Id)) | ForEach-Object { Write-Host $_ }; $run.Kill(); $run.WaitForExit(10000) | Out-Null }
+                    Windows-Errors
+                }
+            }
             if ($Game -match '7 Days') {
                 # The server ends 8 seconds after every start with exit code 0 and an empty log. Started by hand, without WindowsGSM:
                 Write-Host "Memory: $([math]::Round((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1MB, 1)) GB free, page files: $((Get-CimInstance Win32_PageFileUsage | ForEach-Object { "$($_.Name) $($_.AllocatedBaseSize) MB" }) -join ', ')"
