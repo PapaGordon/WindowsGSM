@@ -35,6 +35,12 @@ namespace WindowsGSM.GameServer
             // No config file need to download
         }
 
+        // Now and then the server closes its log a second after the stop, and its program is still there a minute later
+        public bool HasShutDown(System.DateTime stopRequested)
+        {
+            return Functions.ServerStop.LogEndsWith(Functions.ServerPath.GetServersServerFiles(_serverData.ServerID, @"Insurgency\Saved\Logs\Insurgency.log"), "Log file closed", stopRequested);
+        }
+
         public async Task<Process> Start()
         {
             string shipExePath = Functions.ServerPath.GetServersServerFiles(_serverData.ServerID, StartPath);
