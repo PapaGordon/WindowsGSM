@@ -221,6 +221,9 @@ function Game-Logs([int]$Id, [datetime]$Since) {
     foreach ($file in $files) {
         Write-Host "--- $($file.FullName.Substring("$Work\servers\$Id\".Length)) ($($file.LastWriteTime.ToString('HH:mm:ss')))"
         Get-Content $file.FullName -Tail 14 -ErrorAction SilentlyContinue | Where-Object { $_ -notmatch 'password|token|secret|key' } | ForEach-Object { Write-Host "  $($_.Substring(0, [math]::Min(190, $_.Length)))" }
+        # The reason for an early end often stands further up
+        $problems = @(Get-Content $file.FullName -ErrorAction SilentlyContinue | Where-Object { $_ -match '\b(ERR|ERROR|Error|Exception|Fatal|FATAL|Shutdown|shutting down|Quit)\b' -and $_ -notmatch 'password|token|secret|key' } | Select-Object -First 12)
+        if ($problems) { Write-Host "  lines that name a problem or an exit:"; $problems | ForEach-Object { Write-Host "    $($_.Substring(0, [math]::Min(190, $_.Length)))" } }
     }
 }
 
@@ -309,6 +312,19 @@ public static class ServerWindows {
         }, IntPtr.Zero);
         return lines.ToArray();
     }
+    // Message boxes of Windows itself, for example about a missing DLL, belong to no server process
+    public static string[] Dialogs() {
+        var lines = new List<string>();
+        EnumWindows(delegate(IntPtr window, IntPtr parameter) {
+            if (Class(window) != "#32770" || !IsWindowVisible(window)) return true;
+            uint id; GetWindowThreadProcessId(window, out id);
+            string line = "  dialog of process " + id + ": \"" + Text(window) + "\"";
+            EnumChildWindows(window, delegate(IntPtr child, IntPtr unused) { string text = Text(child); if (text.Length > 0) line += " | " + text; return true; }, IntPtr.Zero);
+            lines.Add(line.Length > 400 ? line.Substring(0, 400) : line);
+            return true;
+        }, IntPtr.Zero);
+        return lines.ToArray();
+    }
     // 2 = program with windows, 3 = console program
     public static int Kind(string file) {
         try {
@@ -328,7 +344,7 @@ function Console-Screens([int]$Id) {
     foreach ($program in $programs) {
         if ([ServerWindows]::Kind($program.ExecutablePath) -ne 3) { continue }
         Write-Host "  console of $($program.ProcessId) ($($program.Name)):"
-        try { & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\ConsoleScreen.ps1" -ProcessId $program.ProcessId 2>&1 | ForEach-Object { Write-Host "    $_" } }
+        try { & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\ConsoleScreen.ps1" -ProcessId $program.ProcessId -Lines 25 2>&1 | ForEach-Object { Write-Host "    $_" } }
         catch { Write-Host "    (not readable: $_)" }
     }
 }
@@ -340,6 +356,7 @@ function Find-Query([int]$Id) {
         Write-Host "Process $($program.ProcessId): $($program.Name), $kind, parent $($program.ParentProcessId)"
     }
     [ServerWindows]::List([int[]]@($programs.ProcessId)) | ForEach-Object { Write-Host $_ }
+    [ServerWindows]::Dialogs() | ForEach-Object { Write-Host $_ }
     Console-Screens $Id
     $ids = @($programs).ProcessId
     $ports = Get-NetUDPEndpoint -ErrorAction SilentlyContinue | Where-Object { $ids -contains $_.OwningProcess } | ForEach-Object LocalPort | Sort-Object -Unique
