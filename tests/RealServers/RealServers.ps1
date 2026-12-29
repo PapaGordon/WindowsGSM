@@ -185,7 +185,7 @@ function Wait-Ready([hashtable]$S) {
     } 600
     if (-not $ready) {
         Shot "ready-$($S.Id)"; & $S.Tail
-        Write-Host "Row: $(Row-Has $S.Name 'Started')"; Find-Query $S.Id
+        Write-Host "Row: $(Row-Has $S.Name 'Started')"; Find-Query $S.Id; Game-Logs $S.Id (Get-Date)
         Write-Host ((Wgsm-Log) -split "`n" | Select-Object -Last 12 | Out-String)
         throw "$($S.Name) did not get ready."
     }
@@ -908,15 +908,15 @@ switch ($Game) {
             if (Players) { return $true }
             if (-not $script:Up) { $script:Up = Get-Date }
             $waited = ((Get-Date) - $script:Up).TotalSeconds
-            if ($asks -and -not $script:Asked) { return $waited -gt 600 }
+            if ($asks -and -not $script:Asked) { return $waited -gt 480 }
             # A server that has opened no port yet is still loading. Stopping it then says nothing about a stop while it runs.
             if (-not $script:Open -and (Listens $Id)) { $script:Open = Get-Date }
             if ($script:Open) { return $waited -gt 90 -and ((Get-Date) - $script:Open).TotalSeconds -gt 45 }
-            return $waited -gt 600
+            return $waited -gt 480
         }
         Step 'Start and stop' {
             Start-Server $s; Shot 'running'; & $s.Tail; Find-Query $Id
-            # Waited ten minutes once. The later starts do not wait that long again.
+            # Waited eight minutes once. The later starts do not wait that long again.
             $script:Asked = $true
             if ($asks) { Report ([bool](Players)) "$Game shows its players: $(Players)" } else { Report $true "$Game runs. Its class has no way to ask for players." }
             if ($Game -match 'Reign Of Kings|Heat') {

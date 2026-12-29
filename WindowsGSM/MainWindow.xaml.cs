@@ -1570,7 +1570,8 @@ namespace WindowsGSM
                                 nextLine += Environment.NewLine + "Enter your Steam Guard code below and click Send code.";
                             }
 
-                            if (nextLine.Contains("(Missing configuration)")) { missingConfiguration = true; }
+                            // Right after it has updated itself, SteamCMD may also report success without having loaded a single file
+                            if (nextLine.Contains("(Missing configuration)") || nextLine.Contains("Update complete, launching")) { missingConfiguration = true; }
 
                             System.Windows.Application.Current.Dispatcher.Invoke(() =>
                             {
@@ -1583,7 +1584,7 @@ namespace WindowsGSM
                     });
                 }
 
-                // SteamCMD answers "Missing configuration" when Steam has not sent it the details of the game yet,
+                // SteamCMD answers "Missing configuration", or loads nothing, when Steam has not sent it the details of the game yet,
                 // mostly on its first run right after it has updated itself. Asking again is the way out.
                 if (!missingConfiguration || attempt >= INSTALL_ATTEMPTS || installError != null || gameServer.IsInstallValid()) { break; }
 
