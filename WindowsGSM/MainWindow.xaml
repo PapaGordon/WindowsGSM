@@ -826,7 +826,7 @@
                         <Button x:Name="button_openlogs" DockPanel.Dock="Right" Style="{StaticResource Home.LinkButton}" Content="Open log folder" Click="Button_OpenLogs_Click"/>
                         <TextBlock x:Name="label_wgsmlog" Text="WindowsGSM log" Style="{StaticResource Home.Hint}" VerticalAlignment="Center"/>
                      </DockPanel>
-                     <TextBox x:Name="textBox_wgsmlog" FontFamily="Consolas" FontSize="12" Padding="0" BorderThickness="0" Background="Transparent" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" IsReadOnly="True"/>
+                     <TextBox x:Name="textBox_wgsmlog" FontFamily="Consolas" FontSize="12" Padding="0" BorderThickness="0" Background="Transparent" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" IsReadOnly="True"/>
                   </DockPanel>
                </Grid>
 
