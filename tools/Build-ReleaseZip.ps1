@@ -77,7 +77,18 @@ foreach ($page in Get-ChildItem $stage -Recurse -Filter *.md) {
 
 $zip = Join-Path $Out "WindowsGSM-$tag-win-x64.zip"
 if (Test-Path $zip) { Remove-Item $zip -Force }
-Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip
+# Not Compress-Archive: under Windows PowerShell 5.1 it writes folders with a backslash, which other unpackers take for part of the file name
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+[IO.Compression.ZipFile]::CreateFromDirectory($stage, $zip, [IO.Compression.CompressionLevel]::Optimal, $false)
+$archive = [IO.Compression.ZipFile]::OpenRead($zip)
+try {
+    $names = @($archive.Entries | ForEach-Object FullName)
+} finally { $archive.Dispose() }
+$wrong = @($names | Where-Object { $_ -match '\\' })
+if ($wrong) { throw "The ZIP names folders with a backslash: $($wrong[0])" }
+foreach ($needed in 'WindowsGSM.exe', 'README.md', 'docs/README.md') {
+    if ($names -notcontains $needed) { throw "The ZIP is missing $needed" }
+}
 Copy-Item (Join-Path $stage 'WindowsGSM.exe') (Join-Path $Out 'WindowsGSM.exe') -Force
 
 # One line per file: hash in lower case, two spaces, file name
@@ -85,5 +96,5 @@ $lines = foreach ($file in 'WindowsGSM.exe', (Split-Path $zip -Leaf)) { "$((Get-
 [IO.File]::WriteAllLines((Join-Path $Out "WindowsGSM-$tag-SHA256SUMS.txt"), $lines)
 
 Remove-Item $stage -Recurse -Force
-Write-Host "$(Split-Path $zip -Leaf) is ready in $Out. $rewritten links now point to $tag on GitHub."
+Write-Host "$(Split-Path $zip -Leaf) is ready in $Out with $($names.Count) files. $rewritten links now point to $tag on GitHub."
 $lines | ForEach-Object { Write-Host $_ }
