@@ -1050,6 +1050,12 @@ switch ($Game) {
             $asks = $false
             Write-Host 'Current Bedrock servers answer no status question. The players column stays empty for them.'
         }
+        if ($Game -match 'Mordhau') {
+            # The current Mordhau server registers with PlayFab, loads no Steam part and opens no query port (seen in three runs,
+            # with and without -MultiHome). Nothing answers the question its class asks.
+            $asks = $false
+            Write-Host 'The current Mordhau server opens no query port. The players column stays empty for it.'
+        }
         Write-Host "Class: $($class.Name), asks for players: $asks"
         $script:Up = $null; $script:Open = $null
         $s.Ready = {
@@ -1115,17 +1121,6 @@ switch ($Game) {
                 Start-Server $s; Find-Query $Id
                 Report ([bool](Players) -and (Row-Has $s.Name 'Started')) "Barotrauma as a public server shows its players: $(Players)"
                 Stop-Server $s 'stop as a public server'
-            }
-        }
-        if ($Game -match 'Mordhau') {
-            # Mordhau calls the address of the test machine invalid in its log. Without -MultiHome it listens on every address
-            Step 'Players without a fixed address' {
-                Set-Setting $Id 'serverip' ''
-                $script:Up = $null; $script:Open = $null; $script:Asked = $false
-                Start-Server $s; & $s.Tail; Find-Query $Id
-                Write-Host "Mordhau without -MultiHome shows its players: $(Players)"
-                Game-Logs $Id (Get-Date).AddMinutes(-2)
-                Stop-Server $s 'stop without a fixed address'
             }
         }
     }
