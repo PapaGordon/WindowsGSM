@@ -895,6 +895,9 @@ switch ($Game) {
         New-Server 1 'Project Zomboid Dedicated Server' 'Zomboid test' 16261 16261 'Muldraugh, KY' "-Xms3g -Xmx3g -servername wgsmtest -adminpassword $Password"
         Install-Steam 1 380870
         $home1 = "$Work\servers\1\Zomboid"; $log = "$home1\server-console.txt"
+        # A second server of the same game that keeps its saves in the folder of the first. It is never started.
+        New-Server 2 'Project Zomboid Dedicated Server' 'Zomboid second' 16271 16271 'Muldraugh, KY' "-servername wgsmtest -cachedir $home1"
+        Set-Content "$Work\servers\2\serverfiles\readme.txt" 'second server'
         $s = @{
             Id = 1; Name = 'Zomboid test'; Log = $log
             Ready = { (Read-Shared $log) -match 'SERVER STARTED' }
@@ -910,6 +913,34 @@ switch ($Game) {
         Step 'Restart' { Start-Server $s; Stop-Server $s 'restart' 'button_Restart'; Wait-Ready $s; Stop-Server $s 'stop after restart' }
         Step 'Picked up with RCON' { Set-Rcon $Password; Start-Server $s; Restart-WgsmOnly; Stop-Server $s 'stop when picked up with RCON'; & $s.Tail }
         Step 'Picked up, RCON off' { Set-Rcon ''; Start-Server $s; Restart-WgsmOnly; Stop-Server $s 'stop when picked up without RCON'; & $s.Tail }
+        Step 'Restore with a shared save folder' {
+            $marker = "$home1\marker.txt"; Set-Content $marker 'before'
+            Select-Server 'Zomboid second'; $from = (Wgsm-Log).Length
+            Click 'button_Backup'; Answer $true
+            $done = Wait-Log 2 'Server: (Backed up|Failed)' $from 300
+            $text = (Wgsm-Log).Substring($from); Write-Host $text
+            Report ($done -and $text -match 'Server: Backed up' -and $text -match [regex]::Escape("replaces it: $home1")) 'The backup of a second server takes the shared save folder along'
+            Set-Content $marker 'after'
+
+            # The first server runs: nothing may be replaced under it
+            Start-Server $s
+            $process = Server-Process 1
+            Select-Server 'Zomboid second'; $from = (Wgsm-Log).Length
+            Click-Menu 'Actions' 'Restore backup'; Start-Sleep 2; Shot 'restore-shared'; Click 'button_RestoreBackup'; Answer $true
+            $done = Wait-Log 2 'Server: (Restored|Failed)' $from 120
+            Start-Sleep 2; $text = (Wgsm-Log).Substring($from); Write-Host $text
+            Report ($done -and $text -match 'Failed to restore backup' -and $text -match 'server #1 \(Zomboid test\) is using right now' -and $text -match 'Nothing was changed') 'Restore is refused while another server uses the same save folder'
+            $alive = Get-Process -Id $process.ProcessId -ErrorAction SilentlyContinue
+            Report ($alive -and (Row-Has $s.Name 'Started') -and (Get-Content $marker) -eq 'after' -and -not (Get-ChildItem "$Work\servers\1", "$Work\servers\2" -Filter '*before-restore*')) 'The running server and its saves are untouched'
+            Stop-Server $s 'stop after the refused restore'
+
+            # The first server is stopped: the restore goes through and names it
+            Select-Server 'Zomboid second'; $from = (Wgsm-Log).Length
+            Click-Menu 'Actions' 'Restore backup'; Start-Sleep 2; Click 'button_RestoreBackup'; Answer $true
+            $done = Wait-Log 2 'Server: (Restored|Failed)' $from 300
+            Start-Sleep 2; $text = (Wgsm-Log).Substring($from); Write-Host $text
+            Report ($done -and $text -match 'Server: Restored' -and $text -match 'Server #1 \(Zomboid test\) keeps its saves in the same folder' -and (Get-Content $marker) -eq 'before' -and -not (Get-ChildItem "$Work\servers\1", "$Work\servers\2" -Filter '*before-restore*')) 'With that server stopped the restore goes through and says whose saves it replaced'
+        }
     }
 
     'Valheim' {
