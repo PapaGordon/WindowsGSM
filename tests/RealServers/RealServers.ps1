@@ -297,16 +297,21 @@ function Embed-Console([int]$Id, [string]$Name) {
     Report ((Get-Setting $Id 'embedconsole') -eq '1') 'The console is switched into WindowsGSM'
 }
 
-function Install-Game([string]$GameName, [string]$Name, [switch]$Agree, [switch]$Embed, [int]$Minutes = 45) {
-    $from = (Wgsm-Log).Length
-    Click-Menu 'Servers' 'Install server'; Start-Sleep 1
-    $combo = Find 'comboBox_InstallGameServer'
+# Picks a game in the list of the install or the import view
+function Pick-Game([string]$List, [string]$GameName) {
+    $combo = Find $List
     $combo.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand(); Start-Sleep 1
     $row = $combo.GetCurrentPattern([System.Windows.Automation.ItemContainerPattern]::Pattern).FindItemByProperty($null, $UIA::NameProperty, $GameName)
-    if (-not $row) { Shot 'install'; throw "$GameName is not in the install list." }
+    if (-not $row) { Shot 'game-list'; throw "$GameName is not in the list." }
     try { $row.GetCurrentPattern([System.Windows.Automation.VirtualizedItemPattern]::Pattern).Realize() } catch { }
     $row.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
     $combo.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Collapse(); Start-Sleep 1
+}
+
+function Install-Game([string]$GameName, [string]$Name, [switch]$Agree, [switch]$Embed, [int]$Minutes = 45) {
+    $from = (Wgsm-Log).Length
+    Click-Menu 'Servers' 'Install server'; Start-Sleep 1
+    Pick-Game 'comboBox_InstallGameServer' $GameName
     (Find 'textbox_InstallServerName').GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($Name)
     Click 'button_Install'
     if ($Agree) { Answer $true }
@@ -403,7 +408,7 @@ switch ($Game) {
 
         # Both use the same java.exe outside the server folder, so the port tells them apart
         function Server-Process([int]$Id) {
-            $port = @{ 1 = 25570; 2 = 25571 }[$Id]
+            $port = @{ 1 = 25570; 2 = 25571; 3 = 25580 }[$Id]
             $owner = (Get-NetTCPConnection -State Listen -LocalPort $port -ErrorAction SilentlyContinue | Select-Object -First 1).OwningProcess
             if ($owner) { return Get-CimInstance Win32_Process -Filter "ProcessId=$owner" }
         }
@@ -480,6 +485,35 @@ switch ($Game) {
             Report ([bool](Find 'numericUpDown_EC_StopTimeout')) 'Edit config has the field for the time limit'
             Click 'button_EC_SaveConfig'; Start-Sleep 1
             Report ((Get-Setting 2 'stoptimeout') -eq '') 'An empty time limit stays empty'
+        }
+        Step 'An imported server keeps its port and slots' {
+            # A copy of the first server with a port and slots of its own, as someone would bring it along from elsewhere
+            $source = "$Work\import-source"
+            Copy-Item $java.Files $source -Recurse
+            $file = "$source\server.properties"
+            (Get-Content $file) -replace '^server-port=.*', 'server-port=25580' -replace '^query\.port=.*', 'query.port=25580' -replace '^max-players=.*', 'max-players=33' -replace '^rcon\.port=.*', 'rcon.port=25680' | Set-Content $file
+            $from = (Wgsm-Log).Length
+            Click-Menu 'Servers' 'Import server'; Start-Sleep 1
+            Pick-Game 'comboBox_ImportGameServer' 'Minecraft: Java Edition Server'
+            (Find 'textbox_ServerDir').GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($source)
+            Click 'button_Import'
+            $id = Wait-Until { if ((Wgsm-Log).Substring($from) -match '\[#(\d+)\] Import: Success') { $Matches[1] } } 300
+            if (-not $id) { Shot 'import'; throw 'The import did not finish.' }
+            Start-Sleep 3
+            Write-Host (Wgsm-Log).Substring($from)
+            $port = Get-Setting $id 'serverport'; $slots = Get-Setting $id 'servermaxplayer'
+            Report ($id -eq '3' -and $port -eq '25580' -and $slots -eq '33' -and (Wgsm-Log).Substring($from) -match 'Taken from the files of this server: port 25580, 33 slots') "The import takes port and slots from the files of the server: port '$port', slots '$slots'"
+            $files = "$Work\servers\$id\serverfiles"; $log = "$files\logs\latest.log"
+            $imported = @{
+                Id = [int]$id; Name = (Get-Setting $id 'servername'); Files = $files; Log = $log
+                Ready = { (Read-Shared $log) -match 'Done \(' }.GetNewClosure()
+                Tail = { Write-Host ((Read-Shared $log) -split "`n" | Select-Object -Last 15 | Out-String) }.GetNewClosure()
+                Saved = { param($since) (Get-Item "$files\world\level.dat").LastWriteTime -ge $since }.GetNewClosure()
+            }
+            Start-Server $imported
+            $now = Get-Content "$files\server.properties"
+            Report ([bool]($now -match '^server-port=25580$') -and [bool]($now -match '^max-players=33$')) 'The first start leaves port and slots in server.properties as they were'
+            Stop-Server $imported 'stop of the imported server'
         }
         Step 'Time limit' {
             # A paused process can't save or close, so only the limit can end the stop
