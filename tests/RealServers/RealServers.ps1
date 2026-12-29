@@ -388,7 +388,7 @@ function Find-Query([int]$Id) {
     [ServerWindows]::Dialogs() | ForEach-Object { Write-Host $_ }
     Console-Screens $Id
     if ($Game -match 'BlackWake') {
-        # The first start after an installation opens no port, the second does. What the game says about Steam and its network each time:
+        # What the game says about Steam and its network at each start:
         $root = "$Work\servers\$Id\serverfiles"
         Write-Host "  steam_appid.txt: $(if (Test-Path "$root\steam_appid.txt") { (Get-Content "$root\steam_appid.txt" -Raw).Trim() } else { 'missing' }); files next to the program: $((Get-ChildItem $root -File | ForEach-Object Name) -join ', ')"
         Get-Content "$Work\servers\$Id\serverfiles\BlackwakeServer_Data\output_log.txt" -ErrorAction SilentlyContinue |
@@ -1176,33 +1176,10 @@ switch ($Game) {
                 }
             }
             if ($Game -match 'BlackWake') {
-                # The server crashed four seconds after every start in three runs. Guides say it ends on a machine where
-                # the Windows Audio service is not running. And on its first start it trips over the Admin.txt it has just
-                # created, stays in its menu and opens no port. By hand: first and second start, then with the service started.
-                function Audio-State { (Get-Service Audiosrv, AudioEndpointBuilder -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Name) $($_.Status) ($($_.StartType))" }) -join ', ' }
-                function By-Hand([string]$What) {
-                    Write-Host "Admin.txt and Mod.txt before: $(Test-Path "$files\Admin.txt"), $(Test-Path "$files\Mod.txt")"
-                    $run = Start-Process "$files\BlackwakeServer.exe" -ArgumentList '-batchmode -nographics' -WorkingDirectory $files -PassThru
-                    $ended = $run.WaitForExit(60000)
-                    $ports = if ($ended) { '' } else { (@(Get-NetUDPEndpoint -OwningProcess $run.Id -ErrorAction SilentlyContinue | ForEach-Object { $_.LocalPort }) | Sort-Object -Unique) -join ' ' }
-                    Write-Host "By hand, ${What}: $(if ($ended) { "ended with exit code $($run.ExitCode)" } else { "still runs after 60 seconds, UDP ports: $(if ($ports) { $ports } else { 'none' })" })"
-                    if (-not $ended) { $run.Kill(); $run.WaitForExit(10000) | Out-Null }
-                    Get-ChildItem $files -Recurse -Filter output_log.txt -ErrorAction SilentlyContinue | ForEach-Object {
-                        Get-Content $_.FullName | Where-Object { $_ -match 'Exception|Sharing violation|master server|Server started|Hosting|listening' } | Select-Object -First 8 | ForEach-Object { Write-Host "    $($_.Substring(0, [math]::Min(190, $_.Length)))" }
-                    }
-                    Windows-Errors
-                }
-                Write-Host "Windows Audio: $(Audio-State)"
-                $sound = @(Get-CimInstance Win32_SoundDevice -ErrorAction SilentlyContinue)
-                Write-Host "Sound devices: $(if ($sound) { ($sound | ForEach-Object { "$($_.Name) [$($_.Status)]" }) -join ', ' } else { 'none' })"
-                By-Hand 'first start, as the machine is'
-                By-Hand 'second start, as the machine is'
-                try {
-                    Set-Service AudioEndpointBuilder -StartupType Manual; Set-Service Audiosrv -StartupType Manual
-                    Start-Service AudioEndpointBuilder; Start-Service Audiosrv
-                } catch { Write-Host "Windows Audio could not be started: $_" }
-                Write-Host "Windows Audio now: $(Audio-State)"
-                By-Hand 'with Windows Audio started'
+                # Started by hand after an installation, the game trips over the Admin.txt it has just created, stays in its menu
+                # and opens no port (run 52494337596). WindowsGSM puts Admin.txt and Mod.txt in place before the start.
+                # So the first start below has to show the players, and the files must not be there yet.
+                Write-Host "Admin.txt and Mod.txt before the first start: $(Test-Path "$files\Admin.txt"), $(Test-Path "$files\Mod.txt")"
             }
         }
         if ($Game -match 'SCP') {
