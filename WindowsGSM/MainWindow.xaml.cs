@@ -98,6 +98,7 @@ namespace WindowsGSM
             public bool AutoStart;
             public bool AutoUpdate;
             public bool UpdateOnStart;
+            public bool UpdateWaiting; // An update that the next planned restart installs
             public bool BackupOnStart;
             public bool AutoFirewall = true;
             public readonly SemaphoreSlim FirewallLock = new SemaphoreSlim(1, 1);
@@ -215,14 +216,7 @@ namespace WindowsGSM
             }
 
             // Since .NET 10 MahApps can't move the window by itself, see WindowMover
-            WindowMover.AttachTitleBar(this, GetTemplateChild("PART_WindowTitleThumb"), GetTemplateChild("PART_TitleBar"), GetTemplateChild("PART_FlyoutModalDragMoveThumb"));
-            if (Flyouts != null)
-            {
-                foreach (var flyout in Flyouts.Items.OfType<Flyout>())
-                {
-                    WindowMover.AttachHeader(this, flyout);
-                }
-            }
+            WindowMover.AttachWindow(this);
         }
 
         private void OnSourceInitialized(object sender, EventArgs e)
@@ -3133,6 +3127,7 @@ namespace WindowsGSM
 
             //Save the process of game server
             Process p = GetServerMetadata(server.ID).Process;
+            GetServerMetadata(server.ID).UpdateWaiting = false; // A new start looks for itself
 
             dynamic gameServer = GameServer.Data.Class.Get(server.Game, new ServerConfig(server.ID), PluginsList);
 
@@ -3270,32 +3265,30 @@ namespace WindowsGSM
         private async Task<bool> CountDownToRestart(ServerTable server, Process p)
         {
             var metadata = GetServerMetadata(server.ID);
-            if (!metadata.WarnPlayers || server.PlayersOnline == 0) { return true; }
+            var countdown = new RestartCountdown
+            {
+                Warns = () => metadata.WarnPlayers,
+                Players = () => server.PlayersOnline,
+                Running = () => !ServerStop.HasExited(p) && metadata.ServerStatus == ServerStatus.Started,
+                AutoUpdate = () => metadata.AutoUpdate,
+                Warn = minutes => WarnPlayers(server, minutes),
+                PlannedRestart = from => metadata.RestartCrontab && _crontabManagers.TryGetValue(server.ID, out CrontabManager schedule) ? schedule.NextRestart(from) : null,
+                Log = text => Log(server.ID, text)
+            };
 
             // The times stay as they were when the countdown began
-            int[] minutes = metadata.WarnMinutes;
-            DateTime lastLook = DateTime.Now;
-            DateTime restart = lastLook.AddMinutes(minutes[0]);
-            if (!await WarnPlayers(server, minutes[0])) { return true; } // Nobody can be told, so waiting helps nobody
-
-            while (true)
+            RestartCountdown.Result result = await countdown.Run(metadata.WarnMinutes);
+            if (result != RestartCountdown.Result.WithPlannedRestart)
             {
-                await Task.Delay(5000);
-
-                if (ServerStop.HasExited(p) || metadata.ServerStatus != ServerStatus.Started) { return false; }
-                if (!metadata.AutoUpdate)
-                {
-                    Log(server.ID, "[NOTICE] The update was not installed because Auto update was turned off.");
-                    return false;
-                }
-
-                DateTime now = DateTime.Now;
-                if (now >= restart || server.PlayersOnline == 0) { return true; }
-
-                int? due = PlayerWarning.Due(lastLook, now, restart, minutes);
-                lastLook = now;
-                if (due.HasValue) { await WarnPlayers(server, due.Value); }
+                metadata.UpdateWaiting = false;
             }
+            else if (!metadata.UpdateWaiting)
+            {
+                metadata.UpdateWaiting = true;
+                Log(server.ID, $"[NOTICE] An update is waiting. The planned restart at {countdown.PlannedAt.Value.ToString("HH:mm", CultureInfo.InvariantCulture)} installs it, so the players are warned once and see one restart.");
+            }
+
+            return result == RestartCountdown.Result.Restart;
         }
 
         /// <summary>Why Warn players can't be used for a server, as the line under the switch. Null when it can.</summary>
@@ -3318,23 +3311,48 @@ namespace WindowsGSM
             var config = new ServerConfig(server.ID);
             dynamic gameServer = GameServer.Data.Class.Get(server.Game, config, PluginsList);
             string template = PlayerWarning.GetTemplate(config.WarnCommand, (object)gameServer);
-            if (template.Length == 0) { return false; }
+            if (template.Length == 0)
+            {
+                Log(server.ID, "[NOTICE] The players could not be warned. No command is set for this game, see \"Warning command\" in Edit config.");
+                return false;
+            }
 
             string command = PlayerWarning.Format(template, config.WarnText, minutes);
-            bool sent = await SendToConsoleOrRcon(server, command, gameServer);
-            Log(server.ID, sent
-                ? $"Players warned: {command}"
-                : HasOwnRcon((object)gameServer)
+            var (sent, answer) = await SendToConsoleOrRcon(server, command, (object)gameServer);
+            if (sent)
+            {
+                Log(server.ID, string.IsNullOrWhiteSpace(answer) ? $"Players warned: {command}" : $"Players warned: {command} | Server answered: {answer.Trim()}");
+            }
+            else if (!string.IsNullOrWhiteSpace(answer))
+            {
+                Log(server.ID, $"[NOTICE] The players could not be warned. The server answered: {answer.Trim()}");
+            }
+            else
+            {
+                Log(server.ID, HasOwnRcon((object)gameServer)
                     ? "[NOTICE] The players could not be warned. WindowsGSM has no console for this server and RCON didn't answer."
                     : "[NOTICE] The players could not be warned. WindowsGSM has no console for this server.");
+            }
+
             return sent;
         }
+
+        // The schedule of each running server, so an update can see a planned restart coming
+        private readonly Dictionary<string, CrontabManager> _crontabManagers = new Dictionary<string, CrontabManager>();
 
         private async void StartRestartCrontabCheck(ServerTable server)
         {
             var crontabManager = new CrontabManager(this, server, GetServerMetadata(server.ID).Process);
+            _crontabManagers[server.ID] = crontabManager;
 
-            await crontabManager.MainLoop();
+            try
+            {
+                await crontabManager.MainLoop();
+            }
+            finally
+            {
+                if (_crontabManagers.TryGetValue(server.ID, out CrontabManager current) && current == crontabManager) { _crontabManagers.Remove(server.ID); }
+            }
         }
 
         // Some games decide their query port themselves, whatever Edit config says
@@ -3753,34 +3771,44 @@ namespace WindowsGSM
             return (true, string.Empty);
         }
 
-        // RCON is only for running servers that WindowsGSM picked up without their console
-        private async Task<bool> SendToConsoleOrRcon(ServerTable server, string command, dynamic gameServer)
+        // RCON is only for running servers that WindowsGSM picked up without their console.
+        // The answer is what the server said over RCON, when the game's own way hands it on.
+        private async Task<(bool Sent, string Answer)> SendToConsoleOrRcon(ServerTable server, string command, object gameServer)
         {
             var metadata = GetServerMetadata(server.ID);
-            if (metadata.Process == null) { return false; }
+            if (metadata.Process == null) { return (false, null); }
 
             bool redirected = false;
             try { redirected = metadata.Process.StartInfo.RedirectStandardInput; }
             catch (InvalidOperationException) { }
 
-            if ((redirected || metadata.MainWindow != IntPtr.Zero) && GameServer.Data.Class.SupportsConsoleInput((object)gameServer))
+            if ((redirected || metadata.MainWindow != IntPtr.Zero) && GameServer.Data.Class.SupportsConsoleInput(gameServer))
             {
-                return (await SendCommandAsync(server, command)).Sent;
+                return ((await SendCommandAsync(server, command)).Sent, null);
             }
 
             object game = gameServer;
-            return await Task.Run(() =>
+            return await Task.Run<(bool, string)>(() =>
             {
                 try
                 {
-                    // Every game has its own RCON, so only the way the game itself brings is used
+                    // Every game has its own RCON, so only the way the game itself brings is used.
+                    // A game that knows what its server answers checks that itself and hands the answer on.
+                    var withAnswer = game?.GetType().GetMethod("SendRcon", new[] { typeof(string), typeof(string).MakeByRefType() });
+                    if (withAnswer != null)
+                    {
+                        var arguments = new object[] { command, null };
+                        bool taken = withAnswer.Invoke(game, arguments) is bool result && result;
+                        return (taken, arguments[1] as string);
+                    }
+
                     var sendRcon = game?.GetType().GetMethod("SendRcon", new[] { typeof(string) });
-                    return sendRcon != null && sendRcon.Invoke(game, new object[] { command }) is bool sent && sent;
+                    return (sendRcon != null && sendRcon.Invoke(game, new object[] { command }) is bool sent && sent, (string)null);
                 }
                 catch (Exception)
                 {
                     // A plugin's own RCON may fail. The restart must not depend on it.
-                    return false;
+                    return (false, (string)null);
                 }
             });
         }

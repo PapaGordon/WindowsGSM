@@ -213,7 +213,8 @@ namespace WindowsGSM.Functions
             }
         }
 
-        private DateTime? NextRestart(DateTime now)
+        /// <summary>The next planned restart after the given time, null when the schedule has none.</summary>
+        public DateTime? NextRestart(DateTime now)
         {
             DateTime? next = null;
             foreach (CrontabEntry entry in crontabSchedules)
@@ -374,11 +375,14 @@ namespace WindowsGSM.Functions
 
                 await Window.Server_BeginStop(Server, Process);
 
-                if (Window.GetServerMetadata(Server.ID).UpdateOnStart)
+                // An update that waited for this restart is installed with it
+                bool waiting = Window.GetServerMetadata(Server.ID).UpdateWaiting;
+                Window.GetServerMetadata(Server.ID).UpdateWaiting = false;
+                if (waiting || Window.GetServerMetadata(Server.ID).UpdateOnStart)
                 {
                     //GameServer_Update only runs on a stopped server
                     _serverMetadata[int.Parse(Server.ID)].ServerStatus = ServerStatus.Stopped;
-                    await Window.GameServer_Update(Server, " | Update on start");
+                    await Window.GameServer_Update(Server, waiting ? " | Auto update" : " | Update on start");
                     _serverMetadata[int.Parse(Server.ID)].ServerStatus = ServerStatus.Restarting;
                     Window.SetServerStatus(Server, "Restarting");
                 }

@@ -33,12 +33,23 @@ namespace WindowsGSM.Functions
         // A template can be applied more than once, each part is only attached once
         private static readonly ConditionalWeakTable<object, object> Attached = new ConditionalWeakTable<object, object>();
 
-        /// <summary>The parts of the window that MahApps lets the user drag it by.</summary>
-        public static void AttachTitleBar(MetroWindow window, params object[] parts)
+        /// <summary>
+        /// Every window of the program calls this from OnApplyTemplate: the parts that MahApps lets the user drag it by,
+        /// and the headers of its panels.
+        /// </summary>
+        public static void AttachWindow(MetroWindow window)
         {
-            foreach (object part in parts)
+            if (!Needed || window?.Template == null) { return; }
+
+            foreach (string name in new[] { "PART_WindowTitleThumb", "PART_TitleBar", "PART_FlyoutModalDragMoveThumb" })
             {
-                Attach(window, part, () => true);
+                Attach(window, window.Template.FindName(name, window), () => true);
+            }
+
+            if (window.Flyouts == null) { return; }
+            foreach (object item in window.Flyouts.Items)
+            {
+                if (item is Flyout flyout) { AttachHeader(window, flyout); }
             }
         }
 
@@ -59,25 +70,28 @@ namespace WindowsGSM.Functions
         {
             if (!Needed || part == null || Attached.TryGetValue(part, out _)) { return; }
 
+            // Where the mouse went down, measured from the top of the part
+            double pressedAt = 0;
+            DragStartedEventHandler onStart = (sender, e) => pressedAt = e.VerticalOffset;
             DragDeltaEventHandler onDrag = (sender, e) =>
             {
-                if (allowed()) { Move(window, sender as IInputElement, e); }
+                if (allowed()) { Move(window, pressedAt, e); }
             };
 
-            if (part is IMetroThumb metroThumb) { metroThumb.DragDelta += onDrag; }
-            else if (part is Thumb thumb) { thumb.DragDelta += onDrag; }
+            if (part is IMetroThumb metroThumb) { metroThumb.DragStarted += onStart; metroThumb.DragDelta += onDrag; }
+            else if (part is Thumb thumb) { thumb.DragStarted += onStart; thumb.DragDelta += onDrag; }
             else { return; }
 
             Attached.Add(part, null);
         }
 
-        private static void Move(MetroWindow window, IInputElement thumb, DragDeltaEventArgs e)
+        private static void Move(MetroWindow window, double pressedAt, DragDeltaEventArgs e)
         {
-            if (thumb == null || !window.IsWindowDraggable || (Math.Abs(e.HorizontalChange) <= 2 && Math.Abs(e.VerticalChange) <= 2)) { return; }
+            if (!window.IsWindowDraggable || (Math.Abs(e.HorizontalChange) <= 2 && Math.Abs(e.VerticalChange) <= 2)) { return; }
 
-            // A maximized window is only taken along by its title bar
-            bool onTitleBar = window.TitleBarHeight > 0 && Mouse.GetPosition(thumb).Y <= window.TitleBarHeight;
-            if (window.WindowState == WindowState.Maximized && !onTitleBar) { return; }
+            // A maximized window is only taken along by its title bar. What counts is where the mouse went down:
+            // MahApps looks where the mouse is by now, and a quick pull has left the title bar before the window reacts.
+            if (window.WindowState == WindowState.Maximized && !StartsOnTitleBar(pressedAt, window.TitleBarHeight)) { return; }
 
             IntPtr handle = new WindowInteropHelper(window).Handle;
             if (handle == IntPtr.Zero) { return; }
@@ -85,6 +99,11 @@ namespace WindowsGSM.Functions
             ReleaseCapture();
             Point at = window.PointToScreen(Mouse.GetPosition(window));
             SendMessage(handle, WM_NCLBUTTONDOWN, (IntPtr)HTCAPTION, ScreenPoint((int)at.X, (int)at.Y));
+        }
+
+        public static bool StartsOnTitleBar(double pressedAt, int titleBarHeight)
+        {
+            return titleBarHeight > 0 && pressedAt <= titleBarHeight;
         }
 
         /// <summary>X in the low word, Y in the high word. Left of or above the main screen both are negative.</summary>

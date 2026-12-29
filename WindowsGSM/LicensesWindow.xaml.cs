@@ -40,6 +40,13 @@ namespace WindowsGSM
             listBox_Licenses.SelectedIndex = 0;
         }
 
+        // Since .NET 10 MahApps can't move a window by itself, see WindowMover
+        public override void OnApplyTemplate()
+        {
+            base.OnApplyTemplate();
+            Functions.WindowMover.AttachWindow(this);
+        }
+
         /// <summary>A new file in the licenses folder shows up here without a change in the code.</summary>
         public static List<LicenseEntry> GetEntries()
         {

@@ -21,10 +21,12 @@
     <Compile Include="..\..\WindowsGSM\Functions\LogTail.cs" />
     <Compile Include="..\..\WindowsGSM\Functions\PlayerWarning.cs" />
     <Compile Include="..\..\WindowsGSM\Functions\PluginPackage.cs" />
+    <Compile Include="..\..\WindowsGSM\Functions\RestartCountdown.cs" />
     <Compile Include="..\..\WindowsGSM\Functions\ServerConfig.cs" />
     <Compile Include="..\..\WindowsGSM\Functions\ServerIds.cs" />
     <Compile Include="..\..\WindowsGSM\Functions\ServerPath.cs" />
     <Compile Include="..\..\WindowsGSM\Functions\ServerTable.cs" />
+    <Compile Include="..\..\WindowsGSM\Functions\SourceRcon.cs" />
     <Compile Include="..\..\WindowsGSM\Functions\SteamClientFiles.cs" />
     <Compile Include="..\..\WindowsGSM\Functions\UdpClientHandler.cs" />
     <Compile Include="..\..\WindowsGSM\GameServer\Query\A2S.cs" />

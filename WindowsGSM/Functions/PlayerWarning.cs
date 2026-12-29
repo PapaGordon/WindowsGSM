@@ -88,9 +88,16 @@ namespace WindowsGSM.Functions
                 return minutes == 1 ? "Server restarts in 1 minute" : DefaultText.Replace("{minutes}", minutes.ToString(CultureInfo.InvariantCulture));
             }
 
-            // One line only: a line break would reach the server console as a second command
-            string line = new string(text.Select(c => char.IsControl(c) ? ' ' : c).ToArray()).Trim();
-            return line.Replace("{minutes}", minutes.ToString(CultureInfo.InvariantCulture));
+            return Plain(text).Replace("{minutes}", minutes.ToString(CultureInfo.InvariantCulture));
+        }
+
+        /// <summary>
+        /// An own text as it can stand inside a command. A line break would reach the server console as a second
+        /// command, a semicolon ends the command in Source games, and a quotation mark ends the text in Project Zomboid.
+        /// </summary>
+        public static string Plain(string text)
+        {
+            return new string(text.Select(c => char.IsControl(c) ? ' ' : c == ';' ? ',' : c == '"' ? '\'' : c).ToArray()).Trim();
         }
 
         /// <summary>The line for the server console: {message} becomes what the players read, {minutes} only the number.</summary>

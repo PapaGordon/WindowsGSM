@@ -15,6 +15,14 @@ namespace WindowsGSM.Functions
     {
         public static bool Send(string address, int port, string password, string command)
         {
+            string answer;
+            return Send(address, port, password, command, out answer);
+        }
+
+        /// <summary>The answer is what the server wrote back, empty when it wrote nothing or closed the connection.</summary>
+        public static bool Send(string address, int port, string password, string command, out string answer)
+        {
+            answer = string.Empty;
             try
             {
                 using (var client = new TcpClient())
@@ -29,12 +37,13 @@ namespace WindowsGSM.Functions
                     WritePacket(stream, 1, 3, password);
                     int id;
                     // Login: reply ID -1 means a wrong password
-                    do { id = ReadPacket(stream); } while (id != 1 && id != -1);
+                    string login;
+                    do { id = ReadPacket(stream, out login); } while (id != 1 && id != -1);
                     if (id == -1)
                         return false;
 
                     WritePacket(stream, 2, 2, command);
-                    try { ReadPacket(stream); }
+                    try { ReadPacket(stream, out answer); }
                     catch (IOException) { } // A stop command may close the connection before replying
                     return true;
                 }
@@ -99,13 +108,16 @@ namespace WindowsGSM.Functions
             stream.Flush();
         }
 
-        // Returns the request ID of the next packet and skips its body
-        private static int ReadPacket(Stream stream)
+        // Returns the request ID of the next packet. Its body is the text between the type and the two closing zeros.
+        private static int ReadPacket(Stream stream, out string body)
         {
+            body = string.Empty;
             int length = BitConverter.ToInt32(ReadExactly(stream, 4), 0);
             if (length < 10 || length > 1 << 20)
                 throw new IOException("Invalid RCON packet");
-            return BitConverter.ToInt32(ReadExactly(stream, length), 0);
+            byte[] packet = ReadExactly(stream, length);
+            body = Encoding.UTF8.GetString(packet, 8, length - 10).TrimEnd('\0');
+            return BitConverter.ToInt32(packet, 0);
         }
 
         private static byte[] ReadExactly(Stream stream, int count)

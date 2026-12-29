@@ -104,6 +104,16 @@ static class HelperChecks
             Run("Warnings: a late start leaves out what is over", WarningLate);
             Run("Warnings: own times, and what is refused", WarningOwnTimes);
             Run("Warnings: text, own text and own command", WarningText);
+            Run("Warnings: quotation marks and semicolons can't break the command", WarningPlain);
+            Run("Countdown before an update: three warnings, then the restart", CountdownFull);
+            Run("Countdown before an update: an empty server and a switch that is off don't wait", CountdownNoWait);
+            Run("Countdown before an update: the last player leaves, the restart comes at once", CountdownLastPlayer);
+            Run("Countdown before an update: without an answer from the server it waits the full time", CountdownUnknownPlayers);
+            Run("Countdown before an update: a server that can't be told is restarted at once", CountdownNobodyToTell);
+            Run("Countdown before an update: a stopped server and Auto update off end it without a restart", CountdownOff);
+            Run("Countdown before an update: a planned restart close by takes the update along", CountdownPlanned);
+            Run("Countdown before an update: own times", CountdownOwnTimes);
+            Run("RCON: the answer of the server comes back", RconAnswer);
             Run("Players online: known, empty, unknown", PlayersOnline);
             Run("Processor selection keeps the last bits", Processors);
             Run("Player list with challenge", () => Players(1));
@@ -752,6 +762,225 @@ static class HelperChecks
         ServerConfig.SetSetting("7", ServerConfig.SettingName.WarnCommand, "servermsg \"a=b {message}\"");
         Equal("servermsg \"a=b {message}\"", new ServerConfig("7").WarnCommand);
         Equal("servermsg \"a=b {message}\"", ServerConfig.GetSetting("7", ServerConfig.SettingName.WarnCommand));
+    }
+
+    static void WarningPlain()
+    {
+        // Source games end a command at a semicolon, so the rest would run as a command of its own
+        Equal("say Restart in 5 min, quit", PlayerWarning.Format("say {message}", "Restart in {minutes} min; quit", 5));
+        // In Project Zomboid a quotation mark would end the text early
+        Equal("servermsg \"Restart 'soon' in 5\"", PlayerWarning.Format("servermsg \"{message}\"", "Restart \"soon\" in {minutes}", 5));
+        Equal("a, b 'c' d", PlayerWarning.Plain(" a; b \"c\"\td "));
+        // The usual sentence has neither
+        Equal("say Server restarts in 15 minutes", PlayerWarning.Format("say {message}", "", 15));
+        // The command itself is the admin's and stays as it is
+        Equal("say \"x\"; echo Restart", PlayerWarning.Format("say \"x\"; echo {message}", "Restart", 5));
+    }
+
+    // ---- The wait before an update restarts a server ----
+    // A countdown against a clock that only moves when the countdown waits
+    class FakeServer
+    {
+        public DateTime Start = new DateTime(2026, 12, 29, 20, 0, 0);
+        public DateTime Clock;
+        public bool Warns = true, Running = true, AutoUpdate = true, CanBeTold = true;
+        public int? Players = 3;
+        public DateTime? Planned;
+        public Action<FakeServer> EachStep = server => { };
+        public List<string> Given = new List<string>();
+        public List<string> Logged = new List<string>();
+
+        public FakeServer() { Clock = Start; }
+        public double Minutes => (Clock - Start).TotalMinutes;
+
+        public RestartCountdown.Result Run(int[] minutes = null)
+        {
+            var countdown = new RestartCountdown
+            {
+                Now = () => Clock,
+                Wait = time => { Clock += time; EachStep(this); return Task.CompletedTask; },
+                Warns = () => Warns,
+                Players = () => Players,
+                Running = () => Running,
+                AutoUpdate = () => AutoUpdate,
+                Warn = before => { Given.Add($"{before}@{Minutes:0.#}"); return Task.FromResult(CanBeTold); },
+                PlannedRestart = from => Planned,
+                Log = Logged.Add
+            };
+            var result = countdown.Run(minutes ?? PlayerWarning.DefaultMinutes).GetAwaiter().GetResult();
+            PlannedAt = countdown.PlannedAt;
+            return result;
+        }
+
+        public DateTime? PlannedAt;
+    }
+
+    static void CountdownFull()
+    {
+        var server = new FakeServer();
+        Equal(RestartCountdown.Result.Restart, server.Run());
+        Equal("15@0,5@10,1@14", string.Join(",", server.Given));
+        Equal(15.0, server.Minutes);
+        Equal(0, server.Logged.Count);
+    }
+
+    static void CountdownNoWait()
+    {
+        var empty = new FakeServer { Players = 0 };
+        Equal(RestartCountdown.Result.Restart, empty.Run());
+        Equal(0, empty.Given.Count);
+        Equal(0.0, empty.Minutes);
+
+        var off = new FakeServer { Warns = false };
+        Equal(RestartCountdown.Result.Restart, off.Run());
+        Equal(0, off.Given.Count);
+        Equal(0.0, off.Minutes);
+
+        // With the switch off a planned restart changes nothing either
+        var offWithPlan = new FakeServer { Warns = false };
+        offWithPlan.Planned = offWithPlan.Start.AddMinutes(3);
+        Equal(RestartCountdown.Result.Restart, offWithPlan.Run());
+    }
+
+    static void CountdownLastPlayer()
+    {
+        var server = new FakeServer();
+        server.EachStep = s => { if (s.Minutes >= 7) { s.Players = 0; } };
+        Equal(RestartCountdown.Result.Restart, server.Run());
+        Equal("15@0", string.Join(",", server.Given));
+        Equal(7.0, server.Minutes);
+    }
+
+    static void CountdownUnknownPlayers()
+    {
+        var server = new FakeServer { Players = null };
+        Equal(RestartCountdown.Result.Restart, server.Run());
+        Equal("15@0,5@10,1@14", string.Join(",", server.Given));
+        Equal(15.0, server.Minutes);
+    }
+
+    static void CountdownNobodyToTell()
+    {
+        var server = new FakeServer { CanBeTold = false };
+        Equal(RestartCountdown.Result.Restart, server.Run());
+        Equal("15@0", string.Join(",", server.Given));
+        Equal(0.0, server.Minutes);
+    }
+
+    static void CountdownOff()
+    {
+        var stopped = new FakeServer();
+        stopped.EachStep = s => { if (s.Minutes >= 2) { s.Running = false; } };
+        Equal(RestartCountdown.Result.Off, stopped.Run());
+        Equal("15@0", string.Join(",", stopped.Given));
+        Equal(2.0, stopped.Minutes);
+        Equal(0, stopped.Logged.Count);
+
+        var switchedOff = new FakeServer();
+        switchedOff.EachStep = s => { if (s.Minutes >= 11) { s.AutoUpdate = false; } };
+        Equal(RestartCountdown.Result.Off, switchedOff.Run());
+        Equal("15@0,5@10", string.Join(",", switchedOff.Given));
+        Equal("[NOTICE] The update was not installed because Auto update was turned off.", string.Join("|", switchedOff.Logged));
+    }
+
+    static void CountdownPlanned()
+    {
+        // In 10 minutes: the planned restart comes before the countdown would end
+        var soon = new FakeServer();
+        soon.Planned = soon.Start.AddMinutes(10);
+        Equal(RestartCountdown.Result.WithPlannedRestart, soon.Run());
+        Equal(0, soon.Given.Count);
+        Equal(0.0, soon.Minutes);
+        Equal<DateTime?>(soon.Start.AddMinutes(10), soon.PlannedAt);
+
+        // In 30 minutes: its first warning would come as the countdown ends, the players would read two numbers
+        var mixing = new FakeServer();
+        mixing.Planned = mixing.Start.AddMinutes(30);
+        Equal(RestartCountdown.Result.WithPlannedRestart, mixing.Run());
+        Equal(0, mixing.Given.Count);
+
+        // Later than that the two don't meet, and the update restarts the server itself
+        var later = new FakeServer();
+        later.Planned = later.Start.AddMinutes(31);
+        Equal(RestartCountdown.Result.Restart, later.Run());
+        Equal("15@0,5@10,1@14", string.Join(",", later.Given));
+        Equal<DateTime?>(null, later.PlannedAt);
+
+        // No schedule
+        Equal(RestartCountdown.Result.Restart, new FakeServer().Run());
+    }
+
+    static void CountdownOwnTimes()
+    {
+        var server = new FakeServer();
+        Equal(RestartCountdown.Result.Restart, server.Run(new[] { 30, 10, 2 }));
+        Equal("30@0,10@20,2@28", string.Join(",", server.Given));
+        Equal(30.0, server.Minutes);
+
+        var one = new FakeServer();
+        Equal(RestartCountdown.Result.Restart, one.Run(new[] { 1 }));
+        Equal("1@0", string.Join(",", one.Given));
+        Equal(1.0, one.Minutes);
+    }
+
+    // ---- RCON ----
+    // Answers like a game server: the login, then one command
+    static string AskRcon(string password, string given, string reply, out bool sent)
+    {
+        var listener = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        int port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        var server = Task.Run(() =>
+        {
+            using (var client = listener.AcceptTcpClient())
+            {
+                var stream = client.GetStream();
+                byte[] Read()
+                {
+                    var head = new byte[4]; int got = 0;
+                    while (got < 4) { got += stream.Read(head, got, 4 - got); }
+                    var body = new byte[BitConverter.ToInt32(head, 0)]; got = 0;
+                    while (got < body.Length) { got += stream.Read(body, got, body.Length - got); }
+                    return body;
+                }
+                void Write(int id, int type, string text)
+                {
+                    byte[] bytes = Encoding.UTF8.GetBytes(text);
+                    var packet = new byte[14 + bytes.Length];
+                    BitConverter.GetBytes(10 + bytes.Length).CopyTo(packet, 0);
+                    BitConverter.GetBytes(id).CopyTo(packet, 4);
+                    BitConverter.GetBytes(type).CopyTo(packet, 8);
+                    bytes.CopyTo(packet, 12);
+                    stream.Write(packet, 0, packet.Length);
+                }
+                byte[] login = Read();
+                bool right = Encoding.UTF8.GetString(login, 8, login.Length - 10) == password;
+                Write(right ? BitConverter.ToInt32(login, 0) : -1, 2, "");
+                if (!right) { return; }
+                byte[] command = Read();
+                if (reply != null) { Write(BitConverter.ToInt32(command, 0), 0, reply); }
+            }
+        });
+        sent = SourceRcon.Send("127.0.0.1", port, given, "servermsg \"Server restarts in 1 minute\"", out string answer);
+        server.Wait(5000);
+        listener.Stop();
+        return answer;
+    }
+
+    static void RconAnswer()
+    {
+        Equal("Message sent.", AskRcon("secret", "secret", "Message sent.", out bool sent));
+        Equal(true, sent);
+        Equal("", AskRcon("secret", "secret", "", out sent));
+        Equal(true, sent);
+        Equal("Ünknown cömmand", AskRcon("secret", "secret", "Ünknown cömmand", out sent));
+        Equal(true, sent);
+        // A wrong password is no answer
+        Equal("", AskRcon("secret", "wrong", "Message sent.", out sent));
+        Equal(false, sent);
+        // A server that closes the connection without a word, as after "quit"
+        Equal("", AskRcon("secret", "secret", null, out sent));
+        Equal(true, sent);
     }
 
     static void PlayersOnline()

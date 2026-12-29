@@ -212,6 +212,16 @@ namespace WindowsGSM.GameServer.Bundled
         // For a running server that WindowsGSM picked up without its console
         public bool SendRcon(string command)
         {
+            string answer;
+            return SendRcon(command, out answer);
+        }
+
+        /// <summary>
+        /// The answer of the server comes along. A message to the players only counts as sent when the server confirms it.
+        /// </summary>
+        public bool SendRcon(string command, out string answer)
+        {
+            answer = string.Empty;
             var settings = SourceRcon.ReadSettings(GetSettingsFile(ServerPath.GetServers(serverData.ServerID), serverData.ServerParam));
             string password, portText;
             int port;
@@ -220,7 +230,16 @@ namespace WindowsGSM.GameServer.Bundled
             if (!settings.TryGetValue("RCONPort", out portText) || !int.TryParse(portText, out port))
                 port = 27015;
 
-            return SourceRcon.Send("127.0.0.1", port, password, command);
+            if (!SourceRcon.Send("127.0.0.1", port, password, command, out answer))
+                return false;
+
+            return !command.StartsWith("servermsg ", StringComparison.OrdinalIgnoreCase) || IsMessageConfirmed(answer);
+        }
+
+        /// <summary>The server answers "Message sent." when it has put a servermsg into the chat.</summary>
+        public static bool IsMessageConfirmed(string answer)
+        {
+            return (answer ?? string.Empty).IndexOf("Message sent", StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
         // Worlds and settings are in the Zomboid folder next to the server files, or where -cachedir points
