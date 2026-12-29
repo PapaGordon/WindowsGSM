@@ -1065,6 +1065,8 @@ switch ($Game) {
             # As most admins run it: the server keeps its own console window, and WindowsGSM types into it
             Stop-Process -Id $script:Wgsm.Id -Force; Set-Setting $Id 'embedconsole' '0'; Start-Wgsm
             Test-Warning $s 'warning in the window of the server' 'Console: Server restarts in 1 minute'
+            # As after an EXE update on a machine like ours: the server has its own hidden window and WindowsGSM comes back
+            Start-Server $s; $players = Wait-Until { Players } 30; Restart-WgsmOnly; Check-PickedUp $s $players; Stop-Server $s 'stop when picked up with its own hidden window'
             Stop-Process -Id $script:Wgsm.Id -Force; Set-Setting $Id 'embedconsole' '1'; Start-Wgsm
         }
         Step 'Update' { Update-Server $s; Update-Server $s 'Check and repair files' }
@@ -1141,64 +1143,85 @@ public static class Mouse {
         function Near([double]$A, [double]$B, [double]$By = 4) { return [math]::Abs($A - $B) -le $By }
         # A free spot of the title bar: right of the title, left of the buttons
         function Title-Spot { $r = Rect; return @(($r.X + $r.Width * 0.45), ([math]::Max($r.Y, 0) + 15)) }
-        function As-Normal { if ((State) -ne 'Normal') { (Shape).SetWindowVisualState('Normal'); Start-Sleep 1 }; try { $script:Window.SetFocus() } catch { }; Start-Sleep -Milliseconds 400 }
+        # Back to a known place with room on every side
+        function Home { if ((State) -ne 'Normal') { (Shape).SetWindowVisualState('Normal'); Start-Sleep 1 }; $place = $script:Window.GetCurrentPattern([System.Windows.Automation.TransformPattern]::Pattern); $place.Move(300, 150); $place.Resize(1100, 720); try { $script:Window.SetFocus() } catch { }; Start-Sleep -Milliseconds 600 }
+        function Click-At([double]$X, [double]$Y) { [Mouse]::SetCursorPos([int]$X, [int]$Y) | Out-Null; Start-Sleep -Milliseconds 300; [Mouse]::Down(); [Mouse]::Up(); Start-Sleep 1 }
+        # The buttons in the title bar, from left to right. The last three are minimize, maximize and close.
+        function Title-Buttons {
+            $r = Rect; $type = New-Object System.Windows.Automation.PropertyCondition $UIA::ControlTypeProperty, ([System.Windows.Automation.ControlType]::Button)
+            return @($script:Window.FindAll($Scope::Descendants, $type) | Where-Object { $b = $_.Current.BoundingRectangle; -not $b.IsEmpty -and $b.Y -lt $r.Y + 30 -and $b.Y + $b.Height -le $r.Y + 40 } | Sort-Object { $_.Current.BoundingRectangle.X })
+        }
 
         # Every move a person makes with the window, each with what came of it
         function Test-Moves {
             $screen = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
             $done = [ordered]@{}
-            As-Normal; $r = Rect; $t = Title-Spot
-            Drag $t[0] $t[1] ($t[0] - 150) ($t[1] - 60); $n = Rect
-            $done['drag the title bar'] = (Near $n.X ($r.X - 150)) -and (Near $n.Y ($r.Y - 60)) -and (Near $n.Width $r.Width)
+            Home; $r = Rect; $t = Title-Spot
+            Drag $t[0] $t[1] ($t[0] + 150) ($t[1] + 80); $n = Rect
+            $done['drag the title bar'] = (Near $n.X ($r.X + 150)) -and (Near $n.Y ($r.Y + 80)) -and (Near $n.Width $r.Width)
             Write-Host ("  title bar: from {0:0},{1:0} to {2:0},{3:0}" -f $r.X, $r.Y, $n.X, $n.Y)
 
-            As-Normal; $r = Rect
+            Home; $r = Rect
             Drag ($r.X + $r.Width - 3) ($r.Y + $r.Height / 2) ($r.X + $r.Width + 77) ($r.Y + $r.Height / 2); $n = Rect
             $done['drag the right edge'] = (Near $n.Width ($r.Width + 80) 8) -and (Near $n.X $r.X)
             Write-Host ("  right edge: width from {0:0} to {1:0}" -f $r.Width, $n.Width)
 
-            As-Normal; $r = Rect
+            Home; $r = Rect
             Drag ($r.X + $r.Width - 5) ($r.Y + $r.Height - 5) ($r.X + $r.Width + 45) ($r.Y + $r.Height + 35); $n = Rect
             $done['drag the corner'] = (Near $n.Width ($r.Width + 50) 8) -and (Near $n.Height ($r.Height + 40) 8)
             Write-Host ("  corner: size from {0:0}x{1:0} to {2:0}x{3:0}" -f $r.Width, $r.Height, $n.Width, $n.Height)
 
-            As-Normal; $t = Title-Spot
+            Home; $t = Title-Spot
             Double-Click $t[0] $t[1]; $up = State
             $t = Title-Spot; Double-Click $t[0] $t[1]; $down = State
             $done['double click on the title bar'] = $up -eq 'Maximized' -and $down -eq 'Normal'
             Write-Host "  double click: $up, then $down"
 
-            As-Normal
-            $button = Find 'PART_Max'
-            if ($button) {
-                $b = $button.Current.BoundingRectangle
-                [Mouse]::SetCursorPos([int]($b.X + $b.Width / 2), [int]($b.Y + $b.Height / 2)) | Out-Null; Start-Sleep -Milliseconds 300; [Mouse]::Down(); [Mouse]::Up(); Start-Sleep 1
-                $up = State
-                $b = (Find 'PART_Max').Current.BoundingRectangle
-                [Mouse]::SetCursorPos([int]($b.X + $b.Width / 2), [int]($b.Y + $b.Height / 2)) | Out-Null; Start-Sleep -Milliseconds 300; [Mouse]::Down(); [Mouse]::Up(); Start-Sleep 1
-                $down = State
+            Home; $buttons = Title-Buttons
+            Write-Host "  buttons in the title bar: $(($buttons | ForEach-Object { "'$($_.Current.Name)' $($_.Current.AutomationId)" }) -join ', ')"
+            if ($buttons.Count -ge 3) {
+                $b = $buttons[$buttons.Count - 2].Current.BoundingRectangle; Click-At ($b.X + $b.Width / 2) ($b.Y + $b.Height / 2); $up = State
+                $buttons = Title-Buttons
+                $b = $buttons[$buttons.Count - 2].Current.BoundingRectangle; Click-At ($b.X + $b.Width / 2) ($b.Y + $b.Height / 2); $down = State
                 $done['maximize button'] = $up -eq 'Maximized' -and $down -eq 'Normal'
                 Write-Host "  maximize button: $up, then $down"
-            } else { Write-Host '  maximize button: not found by its name' }
+            }
 
-            As-Normal; (Shape).SetWindowVisualState('Maximized'); Start-Sleep 1
+            Home; (Shape).SetWindowVisualState('Maximized'); Start-Sleep 1
             $t = Title-Spot
             Drag $t[0] $t[1] $t[0] ($t[1] + 220); $n = Rect
             $done['drag down from maximized'] = (State) -eq 'Normal' -and $n.Y -gt 120
             Write-Host ("  from maximized: {0}, top at {1:0}" -f (State), $n.Y)
 
-            # Windows docks a window that is dragged to the left edge of the screen
-            As-Normal; $t = Title-Spot
-            Drag $t[0] $t[1] ($screen.X + 1) ($screen.Y + $screen.Height / 2); $n = Rect
-            $done['dock at the left edge'] = (Near $n.X $screen.X 12) -and (Near $n.Width ($screen.Width / 2) 24) -and (Near $n.Height $screen.Height 24)
-            Write-Host ("  left edge of the screen: {0:0},{1:0} {2:0}x{3:0} on a screen of {4}x{5}" -f $n.X, $n.Y, $n.Width, $n.Height, $screen.Width, $screen.Height)
+            # Windows maximizes a window that is dragged to the top edge of the screen
+            Home; $t = Title-Spot
+            Drag $t[0] $t[1] $t[0] $screen.Y
+            $done['drag to the top edge maximizes'] = (State) -eq 'Maximized'
+            Write-Host "  top edge of the screen: $(State)"
+
+            # ... and docks one that is dragged to the left edge. Not every machine does that, so older releases are the measure.
+            Home; $t = Title-Spot
+            Drag $t[0] $t[1] $screen.X ($screen.Y + $screen.Height / 2); $n = Rect
+            $script:Docked = (Near $n.X $screen.X 12) -and (Near $n.Width ($screen.Width / 2) 24) -and (Near $n.Height $screen.Height 24)
+            Write-Host ("  left edge of the screen: {0:0},{1:0} {2:0}x{3:0} on a screen of {4}x{5}, docked: {6}" -f $n.X, $n.Y, $n.Width, $n.Height, $screen.Width, $screen.Height, $script:Docked)
             return $done
         }
 
         Start-Wgsm
         Step 'The window follows the mouse' {
-            $now = Test-Moves; Shot 'window-moves'
+            $now = Test-Moves; Shot 'window-moves'; $script:DockedNow = $script:Docked
             foreach ($move in $now.Keys) { Report $now[$move] "The window can do this: $move" }
+        }
+        Step 'The head of an open panel moves the window too' {
+            Home; $r = Rect
+            Click-Menu 'Servers' 'Install server'; Start-Sleep 2
+            $type = New-Object System.Windows.Automation.PropertyCondition $UIA::ControlTypeProperty, ([System.Windows.Automation.ControlType]::Text)
+            $head = @($script:Window.FindAll($Scope::Descendants, $type) | Where-Object { $_.Current.Name -eq 'Install server' -and -not $_.Current.BoundingRectangle.IsEmpty }) | Select-Object -First 1
+            if (-not $head) { Shot 'no-panel-head'; throw 'The head of the panel was not found.' }
+            $h = $head.Current.BoundingRectangle
+            Drag ($h.X + $h.Width + 40) ($h.Y + $h.Height / 2) ($h.X + $h.Width + 160) ($h.Y + $h.Height / 2 + 70); $n = Rect; Shot 'window-moved-by-panel'
+            Write-Host ("  head of the panel at {0:0},{1:0}: window from {2:0},{3:0} to {4:0},{5:0}" -f $h.X, $h.Y, $r.X, $r.Y, $n.X, $n.Y)
+            Report ((Near $n.X ($r.X + 120)) -and (Near $n.Y ($r.Y + 70))) 'Dragging the head of an open panel moves the window'
         }
         # The same moves with the releases before. Nothing is reported for them, the lines only show what they did.
         Step 'The same with older releases' {
@@ -1216,8 +1239,9 @@ public static class Mouse {
                 if (-not $script:Window) { Shot "no-window-$tag"; Write-Host "${tag}: its window did not open"; Stop-Process -Id $old.Id -Force -ErrorAction SilentlyContinue; continue }
                 Start-Sleep 6
                 Write-Host "$tag ($($script:Window.Current.Name)):"
-                try { $then = Test-Moves; Shot "window-moves-$tag"; Write-Host "$tag -> $(($then.Keys | ForEach-Object { "${_}: $($then[$_])" }) -join ', ')" }
+                try { $then = Test-Moves; Shot "window-moves-$tag"; Write-Host "$tag -> $(($then.Keys | ForEach-Object { "${_}: $($then[$_])" }) -join ', '), docked: $script:Docked" }
                 catch { Write-Host "${tag}: $_" }
+                if ($tag -eq 'v1.25.4.16') { Report ($script:DockedNow -eq $script:Docked) "Docking at the left edge of the screen works as in 1.25.4.16 (now: $script:DockedNow, then: $script:Docked)" }
                 Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -like "$folder\*" } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
                 Start-Sleep 2
             }
