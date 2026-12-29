@@ -3,6 +3,7 @@
     class TF2 : Engine.Source
     {
         public const string FullName = "Team Fortress 2 Dedicated Server";
+        public string WarnCommand = "say {message}"; // Tells the players about a planned restart. Tested with a real server.
         public override string Defaultmap { get { return "cp_badlands"; } }
         public override string Game { get { return "tf"; } }
         public override string AppId { get { return "232250"; } }

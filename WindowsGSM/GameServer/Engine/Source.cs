@@ -13,7 +13,6 @@ namespace WindowsGSM.GameServer.Engine
 
         public string Error;
         public string Notice;
-        public string WarnCommand = "say {message}"; // Tells the players about a planned restart
 
         public string StartPath = "srcds.exe";
         public bool AllowsEmbedConsole = true;

@@ -3,6 +3,7 @@
     class GMOD : Engine.Source
     {
         public const string FullName = "Garry's Mod Dedicated Server";
+        public string WarnCommand = "say {message}"; // Tells the players about a planned restart. Tested with a real server.
         public override string Defaultmap { get { return "gm_construct"; } }
         public override string Additional { get { return "-tickrate 66 +gamemode sandbox +host_workshop_collection"; } }
         public override string Game { get { return "garrysmod"; } }

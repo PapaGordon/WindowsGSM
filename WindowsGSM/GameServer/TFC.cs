@@ -3,6 +3,7 @@
     class TFC : Engine.GoldSource
     {
         public const string FullName = "Team Fortress Classic Dedicated Server";
+        public string WarnCommand = "say {message}"; // Tells the players about a planned restart. Tested with a real server.
         public override string Defaultmap { get { return "dustbowl"; } }
         public override string Game { get { return "tfc"; } }
         public override string AppId { get { return "20"; } }

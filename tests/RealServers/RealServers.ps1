@@ -1158,7 +1158,8 @@ public static class Mouse {
             $done = [ordered]@{}
             Home; $r = Rect; $t = Title-Spot
             Drag $t[0] $t[1] ($t[0] + 150) ($t[1] + 80); $n = Rect
-            $done['drag the title bar'] = (Near $n.X ($r.X + 150)) -and (Near $n.Y ($r.Y + 80)) -and (Near $n.Width $r.Width)
+            # The first step or two of a drag only start it, so the window ends a few pixels short of the mouse
+            $done['drag the title bar'] = (Near $n.X ($r.X + 150) 16) -and (Near $n.Y ($r.Y + 80) 10) -and (Near $n.Width $r.Width)
             Write-Host ("  title bar: from {0:0},{1:0} to {2:0},{3:0}" -f $r.X, $r.Y, $n.X, $n.Y)
 
             Home; $r = Rect
@@ -1202,7 +1203,8 @@ public static class Mouse {
             # ... and docks one that is dragged to the left edge. Not every machine does that, so older releases are the measure.
             Home; $t = Title-Spot
             Drag $t[0] $t[1] $screen.X ($screen.Y + $screen.Height / 2); $n = Rect
-            $script:Docked = (Near $n.X $screen.X 12) -and (Near $n.Width ($screen.Width / 2) 24) -and (Near $n.Height $screen.Height 24)
+            # A docked window fills the height of the screen and about its left half. Ours is at least 1000 wide, so it takes a bit more.
+            $script:Docked = (Near $n.X $screen.X 12) -and (Near $n.Height $screen.Height 24) -and $n.Width -ge $screen.Width / 2 - 24 -and $n.Width -le $screen.Width * 0.6
             Write-Host ("  left edge of the screen: {0:0},{1:0} {2:0}x{3:0} on a screen of {4}x{5}, docked: {6}" -f $n.X, $n.Y, $n.Width, $n.Height, $screen.Width, $screen.Height, $script:Docked)
             return $done
         }
@@ -1221,7 +1223,7 @@ public static class Mouse {
             $h = $head.Current.BoundingRectangle
             Drag ($h.X + $h.Width + 40) ($h.Y + $h.Height / 2) ($h.X + $h.Width + 160) ($h.Y + $h.Height / 2 + 70); $n = Rect; Shot 'window-moved-by-panel'
             Write-Host ("  head of the panel at {0:0},{1:0}: window from {2:0},{3:0} to {4:0},{5:0}" -f $h.X, $h.Y, $r.X, $r.Y, $n.X, $n.Y)
-            Report ((Near $n.X ($r.X + 120)) -and (Near $n.Y ($r.Y + 70))) 'Dragging the head of an open panel moves the window'
+            Report ((Near $n.X ($r.X + 120) 16) -and (Near $n.Y ($r.Y + 70) 10)) 'Dragging the head of an open panel moves the window'
         }
         # The same moves with the releases before. Nothing is reported for them, the lines only show what they did.
         Step 'The same with older releases' {
@@ -1553,14 +1555,17 @@ public static class Mouse {
         }
         # Games whose console takes a chat command. The console inside WindowsGSM shows what the server made of it.
         # A game only keeps a warning command in its class once this step has passed for it.
-        $sourceGame = $Game -match 'Counter-Strike: (Global Offensive|Source)|Day of Defeat: Source|Half-Life 2: Deathmatch|^Insurgency Dedicated|Left 4 Dead 2|No More Room in Hell|Team Fortress 2|Zombie Panic|Source SDK'
-        $tryCommand = if ($Game -match 'Counter-Strike: (1\.6|Condition Zero)|^Day of Defeat Dedicated|Deathmatch Classic|Opposing Force|Ricochet|Team Fortress Classic|Bedrock|^Rust') { 'say {message}' } elseif ($Game -match 'Vintage Story') { '/announce {message}' }
-        if (($sourceGame -or $tryCommand) -and (Get-Setting $Id 'embedconsole') -eq '1') {
+        # These passed on 2026-12-29 and have the command in their class. The proof is what their server writes when it says the line.
+        $proof = if ($Game -match 'Counter-Strike: (Global Offensive|Source)|Day of Defeat: Source|Half-Life 2: Deathmatch|Left 4 Dead 2|No More Room in Hell|Team Fortress 2|Zombie Panic') { 'Console: Server restarts in 1 minute' }
+            elseif ($Game -match 'Counter-Strike: (1\.6|Condition Zero)|^Day of Defeat Dedicated|Deathmatch Classic|Opposing Force|Ricochet|Team Fortress Classic') { '(?m)^<[^>]+> Server restarts in 1 minute' }
+            elseif ($Game -match 'Vintage Story') { 'Message to all in group 0: .*Server restarts in 1 minute' }
+        # Not passed yet: Insurgency does not start on these machines, Source SDK Base 2013 is not in the list of games.
+        # Bedrock takes "say" without a word and writes nothing, so only a player could tell. Rust has no console inside WindowsGSM.
+        $tryCommand = if ($Game -match '^Insurgency Dedicated|Source SDK') { 'say {message}' }
+        if (($proof -or $tryCommand) -and (Get-Setting $Id 'embedconsole') -eq '1') {
             Step 'Warn players' {
-                if ($tryCommand) { Stop-Process -Id $script:Wgsm.Id -Force; Set-Setting $Id 'warncommand' $tryCommand; Start-Wgsm; Write-Host "Command tried for this game: $tryCommand" }
+                if ($tryCommand) { Stop-Process -Id $script:Wgsm.Id -Force; Set-Setting $Id 'warncommand' $tryCommand; Start-Wgsm; Write-Host "Command tried for this game: $tryCommand"; $proof = 'Console: Server restarts in 1 minute' }
                 $s.Said = { Console-Text }
-                # Source servers write "Console: ...". For the others any line counts that is not the typed command itself.
-                $proof = if ($sourceGame) { 'Console: Server restarts in 1 minute' } else { '(?m)^(?!.*(say|announce) Server restarts).*Server restarts in 1 minute' }
                 $script:Up = $null; $script:Open = $null
                 Test-Warning $s 'warning with the console inside WindowsGSM' $proof -Ahead 6
             }

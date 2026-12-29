@@ -3,6 +3,7 @@
     class CSGO : Engine.Source
     {
         public const string FullName = "Counter-Strike: Global Offensive Dedicated Server";
+        public string WarnCommand = "say {message}"; // Tells the players about a planned restart. Tested with a real server.
         public override string Defaultmap { get { return "de_dust2"; } }
         public override string Additional { get { return "-tickrate 64 -usercon +game_type 0 +game_mode 0 +mapgroup mg_active"; } }
         public override string Game { get { return "csgo"; } }

@@ -3,6 +3,7 @@
     class CSS : Engine.Source
     {
         public const string FullName = "Counter-Strike: Source Dedicated Server";
+        public string WarnCommand = "say {message}"; // Tells the players about a planned restart. Tested with a real server.
         public override string Defaultmap { get { return "de_dust2"; } }
         public override string Additional { get { return "-tickrate 64"; } }
         public override string Game { get { return "cstrike"; } }
