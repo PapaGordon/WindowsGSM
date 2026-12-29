@@ -67,6 +67,7 @@ static class HelperChecks
             Run("Import keeps port, slots, map and name of the server", ImportKeeps);
             Run("Query port of games that decide it themselves", QueryPortOfTheGame);
             Run("Players column: running, stopped, no answer", PlayersColumn);
+            Run("Steam files for a server that comes without them", SteamFiles);
             Run("Processor selection keeps the last bits", Processors);
             Run("Player list with challenge", () => Players(1));
             Run("Player list without challenge", () => Players(0));
@@ -277,6 +278,23 @@ static class HelperChecks
         Write(Path.Combine(parent, "7.deleted-12345678", "rest"), "rest");
         DirectoryManagement.DeleteLeftovers(parent);
         Equal("6", string.Join("|", Directory.GetDirectories(parent).Select(Path.GetFileName)));
+    }
+
+    static void SteamFiles()
+    {
+        string steamCmd = Path.Combine(Root, "steamfiles", "steamcmd"), server = Path.Combine(Root, "steamfiles", "server");
+        Write(Path.Combine(steamCmd, "steamclient.dll"), "new");
+        Write(Path.Combine(steamCmd, "tier0_s.dll"), "new");
+        Write(Path.Combine(steamCmd, "steamcmd.exe"), "program");
+        Write(Path.Combine(server, "tier0_s.dll"), "own");
+
+        // What the server has stays, what SteamCMD does not have is skipped, nothing else is copied
+        Equal(1, SteamClientFiles.CopyMissing(steamCmd, server));
+        Equal("new", File.ReadAllText(Path.Combine(server, "steamclient.dll")));
+        Equal("own", File.ReadAllText(Path.Combine(server, "tier0_s.dll")));
+        Equal(false, File.Exists(Path.Combine(server, "steamcmd.exe")));
+        Equal(0, SteamClientFiles.CopyMissing(steamCmd, server));
+        Equal(0, SteamClientFiles.CopyMissing(Path.Combine(Root, "steamfiles", "missing"), server));
     }
 
     static readonly byte[] NoText = { 0x50, 0x4B, 0x03, 0x04, 0xFF, 0xFE, 0x00, 0x80, 0xC3, 0x28, 0xEF, 0xBB, 0xBF, 0x0D, 0x0A, 0x0A };

@@ -25,6 +25,9 @@ namespace WindowsGSM.GameServer.Engine
         public virtual string Maxplayers { get { return "24"; } }
         public virtual string Additional { get { return "-nocrashdialog +clientport {{clientport}}"; } }
 
+        /// <summary>True for a game whose server comes without the files it signs in to Steam with</summary>
+        protected virtual bool NeedsSteamClientFiles { get { return false; } }
+
         public virtual string Game { get { return string.Empty; } }
         public virtual string AppId { get { return string.Empty; } }
 
@@ -59,6 +62,7 @@ namespace WindowsGSM.GameServer.Engine
             // Redirecting even stdout passes WGSM's input handle to SRCDS.
             // A GUI process has no console input buffer, so SRCDS fails after loading.
             string root = Functions.ServerPath.GetServersServerFiles(serverData.ServerID);
+            if (NeedsSteamClientFiles) Functions.SteamClientFiles.CopyMissing(Functions.ServerPath.GetBin("steamcmd"), root);
             if (AllowsEmbedConsole) SourceConsoleLog.Rotate(Path.Combine(root, Game));
             var consoleLog = AllowsEmbedConsole ? new SourceConsoleLog(Path.Combine(root, Game)) : null;
             if (AllowsEmbedConsole) param += " -condebug";

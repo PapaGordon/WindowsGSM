@@ -7,6 +7,9 @@
         public override string Game { get { return "zps"; } }
         public override string AppId { get { return "17505"; } }
 
+        // Without them the server says "Unable to load Steam support library" and only runs in LAN mode
+        protected override bool NeedsSteamClientFiles { get { return true; } }
+
         public ZPS(Functions.ServerConfig serverData) : base(serverData)
         {
             base.serverData = serverData;

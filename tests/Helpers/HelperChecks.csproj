@@ -22,6 +22,7 @@
     <Compile Include="..\..\WindowsGSM\Functions\ServerIds.cs" />
     <Compile Include="..\..\WindowsGSM\Functions\ServerPath.cs" />
     <Compile Include="..\..\WindowsGSM\Functions\ServerTable.cs" />
+    <Compile Include="..\..\WindowsGSM\Functions\SteamClientFiles.cs" />
     <Compile Include="..\..\WindowsGSM\Functions\UdpClientHandler.cs" />
     <Compile Include="..\..\WindowsGSM\GameServer\Query\A2S.cs" />
     <Compile Include="..\..\WindowsGSM\GameServer\Query\RakNet.cs" />
