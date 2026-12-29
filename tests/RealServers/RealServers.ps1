@@ -382,6 +382,12 @@ function Find-Query([int]$Id) {
     [ServerWindows]::List([int[]]@($programs.ProcessId)) | ForEach-Object { Write-Host $_ }
     [ServerWindows]::Dialogs() | ForEach-Object { Write-Host $_ }
     Console-Screens $Id
+    if ($Game -match 'BlackWake') {
+        # The first start after an installation opens no port, the second does. What the game says about Steam and its network each time:
+        Get-Content "$Work\servers\$Id\serverfiles\BlackwakeServer_Data\output_log.txt" -ErrorAction SilentlyContinue |
+            Where-Object { $_ -match 'steam|server|port|network|listen|master|photon|lobby' -and $_ -notmatch 'password|token|secret|key|shader|Unloading' } | Select-Object -First 40 |
+            ForEach-Object { Write-Host "  log: $($_.Substring(0, [math]::Min(190, $_.Length)))" }
+    }
     $ids = @($programs).ProcessId
     $ports = Get-NetUDPEndpoint -ErrorAction SilentlyContinue | Where-Object { $ids -contains $_.OwningProcess } | ForEach-Object LocalPort | Sort-Object -Unique
     Write-Host "UDP ports: $($ports -join ', ') | TCP ports: $((Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue | Where-Object { $ids -contains $_.OwningProcess } | ForEach-Object LocalPort | Sort-Object -Unique) -join ', ')"
@@ -1059,17 +1065,17 @@ switch ($Game) {
         }
         if ($Game -match 'Heat|Reign') {
             # Both answer queries while they still load, and a /shutdown typed in that time is lost.
-            # They count as ready once their console log has said nothing new for 40 seconds.
+            # Their console says "Type /shutdown to shut down the server." once they are up.
             $script:BaseReady = $s.Ready
             $s.Ready = {
                 if (-not (& $script:BaseReady)) { return $false }
-                $log = Get-ChildItem "$Work\servers\$Id\serverfiles\Logs" -Filter 'Console*.txt' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
-                if (-not $log) { return $true }
-                $last = [string](@(Get-Content $log.FullName -ErrorAction SilentlyContinue | Where-Object { $_.Trim() -and $_ -notmatch 'Server has (responded|stopped responding)' } | Select-Object -Last 1))
-                if ($last -ne $script:LastLine -or $log.FullName -ne $script:LastLog) { $script:LastLine = $last; $script:LastLog = $log.FullName; $script:LastChange = Get-Date; return $false }
-                if (((Get-Date) - $script:LastChange).TotalSeconds -le 40) { return $false }
-                if (-not $script:SaidLoaded) { $script:SaidLoaded = $true; Write-Host "Loaded. Last line of the console log: $last" }
-                return $true
+                $wrapper = @(Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -like "$Work\servers\$Id\*" -and [ServerWindows]::Kind($_.ExecutablePath) -eq 3 }) | Select-Object -First 1
+                if (-not $wrapper) { return $true }
+                if ($script:LoadingSince -ne $wrapper.ProcessId) { $script:LoadingSince = $wrapper.ProcessId; $script:LoadingFrom = Get-Date }
+                $screen = (& powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\ConsoleScreen.ps1" -ProcessId $wrapper.ProcessId -Lines 200 2>&1 | Out-String)
+                if ($screen -match 'Type /shutdown') { return $true }
+                if (((Get-Date) - $script:LoadingFrom).TotalSeconds -gt 420) { Write-Host 'The console never said that the server is up.'; return $true }
+                return $false
             }
         }
         Step 'Start and stop' {
@@ -1102,8 +1108,9 @@ switch ($Game) {
             Step 'Players as a public server' {
                 $settings = "$Work\servers\$Id\serverfiles\serversettings.xml"
                 $text = Get-Content $settings -Raw
-                Write-Host "public before: $(([regex]::Match($text, '(?mi)^\s*public="[^"]*"')).Value.Trim())"
-                [IO.File]::WriteAllText($settings, ($text -replace '(?mi)^(\s*)public="[^"]*"', '$1public="true"'))
+                # The server writes the file anew in its own spelling, so the setting is looked for in both
+                Write-Host "before: $((([regex]::Matches($text, '(?i)\b(?:is)?public="[^"]*"|\b\w*port\w*="[^"]*"')) | ForEach-Object { $_.Value }) -join ' ')"
+                [IO.File]::WriteAllText($settings, ($text -replace '(?i)\b((?:is)?public)="[^"]*"', '$1="True"'))
                 $script:Up = $null; $script:Open = $null; $script:Asked = $false
                 Start-Server $s; Find-Query $Id
                 Report ([bool](Players) -and (Row-Has $s.Name 'Started')) "Barotrauma as a public server shows its players: $(Players)"
