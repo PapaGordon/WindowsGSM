@@ -962,6 +962,10 @@ switch ($Game) {
 
     # Any other game from the install list: install, start, answer, stop, start again, stop after a WindowsGSM restart
     default {
+        if ($Game -match 'SCP') {
+            # LocalAdmin asks for the EULA at its first start and waits for the answer. The test machine agrees this way.
+            $env:ACCEPT_SCPSL_EULA = '1'
+        }
         if ($Game -match 'Java Edition') {
             # Java runs from outside the server folder
             $env:JAVA_HOME = (Get-ChildItem env:JAVA_HOME_*_X64 | Sort-Object { [int]($_.Name -replace '\D+(\d+)_X64', '$1') } | Select-Object -Last 1).Value
@@ -1007,6 +1011,11 @@ switch ($Game) {
                     Windows-Errors
                 }
             }
+        }
+        if ($Game -match 'SCP') {
+            # Without it LocalAdmin asks at its first start whether the settings are right
+            Set-Setting $Id 'serverparam' '--useDefault'
+            Write-Host "Start parameters: $(Get-Setting $Id 'serverparam')"
         }
         $s = @{
             Id = $Id; Name = 'Test server'
