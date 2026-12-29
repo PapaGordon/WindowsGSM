@@ -68,6 +68,15 @@ namespace WindowsGSM.GameServer
                 Notice = $"{Path.GetFileName(configPath)} not found ({configPath})";
             }
 
+            // At its first start the game creates Admin.txt and Mod.txt and reads them while it still has them open.
+            // It then stays in its menu, plays the menu music and opens no port. With the files in place it starts as a server.
+            foreach (string name in new[] { "Admin.txt", "Mod.txt" })
+            {
+                string listPath = Functions.ServerPath.GetServersServerFiles(_serverData.ServerID, name);
+                try { if (!File.Exists(listPath)) { File.WriteAllText(listPath, string.Empty); } }
+                catch (IOException) { } // The game then creates them itself, as before
+            }
+
             string param = "-batchmode -nographics " + _serverData.ServerParam;
 
             Process p = new Process
