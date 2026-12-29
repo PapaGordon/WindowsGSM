@@ -6,7 +6,7 @@ A plugin teaches WindowsGSM a game that isn't built in. It's a single C# source 
 
 Look at the list under **Servers > Install server** first. Many games are built in. That includes all the servers we maintain ourselves, which other WindowsGSM builds only get through plugins. [Built-in servers](../servers/built-in-servers.md)
 
-If your game isn't in the list, look for a plugin. The original project keeps a [list of community plugins](https://github.com/WindowsGSM/WindowsGSM#plugins).
+If your game isn't in the list, look for a plugin. The quickest way is to search for the name of your game followed by "WindowsGSM" or "WGSM", on GitHub or in a search engine. A search for [Palworld WindowsGSM](https://github.com/search?q=Palworld+WindowsGSM&type=repositories) on GitHub, for example, finds several plugins. The original project also keeps a short [list of plugins](https://github.com/WindowsGSM/WindowsGSM#plugins), but it covers only a few of them.
 
 ## Only install plugins you trust
 

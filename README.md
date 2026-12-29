@@ -165,7 +165,7 @@ These servers are maintained by us and built in. Pick them under **Install** or 
 
 The **Query** column shows how WindowsGSM reads the player count. Servers without an entry run the same way, but the list doesn't show how many players are online.
 
-**Is your game missing?** The community has written plugins for many more games. You can use them here too, because the plugin format is the same as in the original WindowsGSM. We have not tested every single one. Plugins run with administrator rights, so only install them from sources you trust. [How plugins work](docs/reference/plugins.md) · [List of community plugins](https://github.com/WindowsGSM/WindowsGSM#plugins)
+**Is your game missing?** The community has written plugins for many more games. The quickest way to find one is to search for the name of your game followed by "WindowsGSM" or "WGSM", for example [Palworld WindowsGSM](https://github.com/search?q=Palworld+WindowsGSM&type=repositories). You can use these plugins here too, because the plugin format is the same. We have not tested every single one. Plugins run with administrator rights, so only install them from sources you trust. [How plugins work](docs/reference/plugins.md)
 
 ## Documentation
 
