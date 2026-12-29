@@ -216,6 +216,7 @@ function Check-Stopped([hashtable]$S, [string]$What, $Process, [int]$From, [date
 
 # What the server itself wrote around a stop that went wrong
 function Game-Logs([int]$Id, [datetime]$Since) {
+    Windows-Errors
     $files = Get-ChildItem "$Work\servers\$Id\serverfiles" -Recurse -File -Include *.log, *.txt -ErrorAction SilentlyContinue |
         Where-Object { $_.LastWriteTime -gt $Since.AddMinutes(-12) -and $_.FullName -notmatch 'steamapps|steamcmd|\\Engine\\' } | Sort-Object LastWriteTime -Descending | Select-Object -First 3
     foreach ($file in $files) {
@@ -224,6 +225,20 @@ function Game-Logs([int]$Id, [datetime]$Since) {
         # The reason for an early end often stands further up
         $problems = @(Get-Content $file.FullName -ErrorAction SilentlyContinue | Where-Object { $_ -match '\b(ERR|ERROR|Error|Exception|Fatal|FATAL|Shutdown|shutting down|Quit|Steam\w*|LogOnline\w*)\b' -and $_ -notmatch 'password|token|secret|key' } | Select-Object -First 16)
         if ($problems) { Write-Host "  lines that name a problem or an exit:"; $problems | ForEach-Object { Write-Host "    $($_.Substring(0, [math]::Min(190, $_.Length)))" } }
+    }
+}
+
+# What Windows noted about a server that ended with an error or could not load a file
+$script:ErrorsShownUntil = Get-Date
+function Windows-Errors {
+    $from = $script:ErrorsShownUntil; $script:ErrorsShownUntil = Get-Date
+    $events = @()
+    $events += Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'Application Error', 'SideBySide'; StartTime = $from } -ErrorAction SilentlyContinue
+    $events += Get-WinEvent -FilterHashtable @{ LogName = 'System'; ProviderName = 'Application Popup'; StartTime = $from } -ErrorAction SilentlyContinue
+    foreach ($entry in ($events | Sort-Object TimeCreated | Select-Object -First 6)) {
+        $text = (($entry.Message -split "`r?`n" | Where-Object { $_ -match 'application name|module name|Exception code|application path|module path|popup|not found|was not|manifest|Dependent' }) -join ' | ')
+        if (-not $text) { $text = ($entry.Message -replace '\s+', ' ') }
+        Write-Host "  Windows, $($entry.TimeCreated.ToString('HH:mm:ss')), $($entry.ProviderName): $($text.Substring(0, [math]::Min(600, $text.Length)))"
     }
 }
 
