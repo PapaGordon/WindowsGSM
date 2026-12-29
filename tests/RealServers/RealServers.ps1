@@ -287,7 +287,17 @@ function Install-Steam([int]$Id, [int]$App) {
 }
 
 # Installs a game like a user does. Returns the ID of the new server.
-function Install-Game([string]$GameName, [string]$Name, [switch]$Agree, [int]$Minutes = 45) {
+# A new server shows its console in a window of its own. Tests that read the console switch it into WindowsGSM, like an admin would.
+function Embed-Console([int]$Id, [string]$Name) {
+    Select-Server $Name
+    $switch = Find 'switch_embedconsole'
+    if (-not $switch -or -not $switch.Current.IsEnabled) { Write-Host 'This game has no embedded console.'; return }
+    $toggle = $switch.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)
+    if ($toggle.Current.ToggleState -ne 'On') { $toggle.Toggle(); Start-Sleep 1 }
+    Report ((Get-Setting $Id 'embedconsole') -eq '1') 'The console is switched into WindowsGSM'
+}
+
+function Install-Game([string]$GameName, [string]$Name, [switch]$Agree, [switch]$Embed, [int]$Minutes = 45) {
     $from = (Wgsm-Log).Length
     Click-Menu 'Servers' 'Install server'; Start-Sleep 1
     $combo = Find 'comboBox_InstallGameServer'
@@ -312,6 +322,7 @@ function Install-Game([string]$GameName, [string]$Name, [switch]$Agree, [int]$Mi
     }
     Start-Sleep 3 # The first config file is written after the installation
     Report $true "$GameName is installed"
+    if ($Embed) { Embed-Console ([int]$end) $Name }
     return [int]$end
 }
 
@@ -599,7 +610,7 @@ switch ($Game) {
     # Takes its stop command through the console window, which WindowsGSM hides
     'GMod' {
         Start-Wgsm
-        Step 'Install' { $script:Id = Install-Game "Garry's Mod Dedicated Server" 'GMod test' }
+        Step 'Install' { $script:Id = Install-Game "Garry's Mod Dedicated Server" 'GMod test' -Embed }
         if (-not $script:Id) { break }
         $log = "$Work\servers\$Id\serverfiles\garrysmod\console.log"
         $s = @{
@@ -625,8 +636,10 @@ switch ($Game) {
             New-Item -ItemType Directory -Force $crontab | Out-Null
             Set-Setting $Id 'restartcrontab' '1'; Set-Setting $Id 'crontabformat' '0 0 1 1 *'
             Set-Content "$crontab\test.csv" '* * * * *;ServerConsoleCommand;echo wgsm-from-schedule'
+            $from = (Wgsm-Log).Length
             Start-Wgsm
-            Report ([bool](Wait-Until { (Read-Shared $log) -match '(?m)^wgsm-from-schedule' } 130)) 'A scheduled command arrives'
+            Report ([bool](Wait-Log $Id 'Execute Scedules: echo wgsm-from-schedule' $from 130)) 'The schedule runs'
+            Report ([bool](Wait-Until { (Read-Shared $log) -match '(?m)^wgsm-from-schedule' } 20)) 'A scheduled command arrives'
             Stop-Process -Id $script:Wgsm.Id -Force
             Remove-Item "$crontab\test.csv"; Set-Setting $Id 'restartcrontab' '0'
             Start-Wgsm
@@ -653,7 +666,7 @@ switch ($Game) {
         Start-Wgsm
         $Name = 'HL2DM test'
         Step 'SourceMod' {
-            $id = Install-Game 'Half-Life 2: Deathmatch Dedicated Server' $Name
+            $id = Install-Game 'Half-Life 2: Deathmatch Dedicated Server' $Name -Embed
             $mod = "$Work\servers\$id\serverfiles\hl2mp"; $log = "$mod\console.log"
             Select-Server $Name
             Install-Addon 'SourceMod + MetaMod' "$mod\addons\metamod\bin", "$mod\addons\sourcemod\configs"
@@ -663,7 +676,7 @@ switch ($Game) {
             Stop-Server $s 'stop with SourceMod'; & $s.Tail
         }
         Step 'AMX Mod X' {
-            $id = Install-Game 'Counter-Strike: 1.6 Dedicated Server' 'CS test'
+            $id = Install-Game 'Counter-Strike: 1.6 Dedicated Server' 'CS test' -Embed
             $mod = "$Work\servers\$id\serverfiles\cstrike"
             Select-Server 'CS test'
             Install-Addon 'AMX Mod X + MetaMod-P' "$mod\addons\amxmodx\dlls\amxmodx_mm.dll", "$mod\addons\metamod\dlls\metamod.dll", "$mod\addons\metamod\plugins.ini"
@@ -679,7 +692,7 @@ switch ($Game) {
 
     'FiveM' {
         Start-Wgsm
-        Step 'Install' { $script:Id = Install-Game 'Grand Theft Auto V Dedicated Server (FiveM)' 'FiveM test' }
+        Step 'Install' { $script:Id = Install-Game 'Grand Theft Auto V Dedicated Server (FiveM)' 'FiveM test' -Embed }
         if (-not $script:Id) { break }
         $files = "$Work\servers\$Id\serverfiles"; $version = "$files\FiveM-version.txt"
         $s = @{ Id = $Id; Name = 'FiveM test' }
@@ -709,7 +722,7 @@ switch ($Game) {
 
     'PocketMine' {
         Start-Wgsm
-        Step 'Install' { $script:Id = Install-Game 'Minecraft: Pocket Edition Server (PocketMine-MP)' 'PocketMine test' }
+        Step 'Install' { $script:Id = Install-Game 'Minecraft: Pocket Edition Server (PocketMine-MP)' 'PocketMine test' -Embed }
         if (-not $script:Id) { break }
         $files = "$Work\servers\$Id\serverfiles"
         $s = @{
