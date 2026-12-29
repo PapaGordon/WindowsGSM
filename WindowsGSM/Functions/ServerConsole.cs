@@ -55,7 +55,12 @@ namespace WindowsGSM.Functions
         {
             System.Windows.Application.Current?.Dispatcher.Invoke(() =>
             {
-                MainWindow._serverMetadata[int.Parse(_serverId)].ServerConsole.Add(line);
+                // A line can still be on its way when its server is no longer known
+                MainWindow.ServerMetadata known;
+                if (int.TryParse(_serverId, out int id) && MainWindow._serverMetadata.TryGetValue(id, out known))
+                {
+                    known.ServerConsole.Add(line);
+                }
             });
         }
 
