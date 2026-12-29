@@ -196,12 +196,32 @@ internal static class ConsoleChecks
             }
             else if (noLogs) Wait(() => metadata.ServerConsole.Get().Contains("Remove -noLogs"), "Disabled RPT logging gives a useful console message");
             else Check(!process.StartInfo.Arguments.Contains("-doLogs"), "Native mode keeps the user's logging arguments unchanged");
+            if (embed && !noLogs && type.GetMethod("ResumeConsole") != null)
+            {
+                // WindowsGSM is opened again while the server runs: a new, empty console and a new object of the class
+                string profile = Path.Combine(root, "profile files");
+                string earlier = Path.Combine(profile, "DayZServer_before.RPT");
+                File.WriteAllText(earlier, "from an earlier start\r\n");
+                File.SetLastWriteTimeUtc(earlier, process.StartTime.ToUniversalTime().AddMinutes(-5));
+                metadata = new MainWindow.ServerMetadata { ServerConsole=new ServerConsole(id), Process=process };
+                MainWindow._serverMetadata[id] = metadata;
+                object reopened = Activator.CreateInstance(type, settings);
+                Check((bool)type.GetMethod("ResumeConsole").Invoke(reopened, new object[] { process }), "After WindowsGSM is opened again, DayZ finds the log of the running server");
+                var console = metadata.ServerConsole;
+                Wait(() => console.Get().Contains("fixture startup"), "The console of a DayZ server that was picked up starts with the last lines of its log");
+                File.AppendAllText(Path.Combine(profile, "DayZServer_fixture.rpt"), "written after opening again\r\n");
+                Wait(() => console.Get().Contains("written after opening again"), "The console of a DayZ server that was picked up follows the log from there on");
+                Check(!console.Get().Contains("from an earlier start"), "The log of an earlier start stays out of the console");
+                Check(ServerStop.GetWaitMs("20", reopened, 30000) == ServerStop.GetWaitMs("20", null, 30000) && ServerStop.GetWaitMs("20", reopened, 30000) < 20000
+                    && ServerStop.GetWaitMs("", reopened, 30000) == 30000, "DayZ waits for its shutdown within the Stop time limit of the server, 30 seconds without one");
+            }
             var factory = typeof(ServerConfig).Assembly.GetType("WindowsGSM.GameServer.Data.Class");
             Check(!(bool)Method(factory, "SupportsConsoleInput").Invoke(null, new[] { dayz }), "DayZ log display does not claim to accept console commands");
             Check((bool)Method(factory, "SupportsConsoleInput").Invoke(null, new object[] { new object() }), "Other server console input stays enabled by default");
             PostMessage(window, 0x10, IntPtr.Zero, IntPtr.Zero);
             Wait(() => process.HasExited, "Start fixture stops cleanly");
-            if (embed && !noLogs) Wait(() => metadata.ServerConsole.Get().Contains("fixture shutdown"), "Actual Start mirrors the final RPT line");
+            var last = metadata.ServerConsole;
+            if (embed && !noLogs) Wait(() => last.Get().Contains("fixture shutdown"), "Actual Start mirrors the final RPT line");
             else Check(!metadata.ServerConsole.Get().Contains("fixture startup"), "Disabled RPT mirroring does not copy log content");
         }
         finally
@@ -209,6 +229,40 @@ internal static class ConsoleChecks
             if (!process.HasExited) { if (window != IntPtr.Zero) PostMessage(window, 0x10, IntPtr.Zero, IntPtr.Zero); if (!process.WaitForExit(2000)) process.Kill(); }
             process.Dispose();
             MainWindow._serverMetadata.Remove(id);
+        }
+    }
+
+    // Arma 3 after WindowsGSM is opened again: the console is filled from the RPT of the running server
+    private static void ArmaPickedUp(int id)
+    {
+        string serverId = id.ToString();
+        string profile = Path.Combine(Root, id + " arma profile");
+        Directory.CreateDirectory(profile);
+        var settings = new ServerConfig(serverId) { ServerName="Arma console fixture", ServerParam="-port=2302 -profiles=\"" + profile + "\"" };
+        var factory = typeof(ServerConfig).Assembly.GetType("WindowsGSM.GameServer.Data.Class", true).GetMethod("Get", BindingFlags.Public | BindingFlags.Static);
+        object arma = factory.Invoke(null, new object[] { "Arma 3 Dedicated Server", settings, null });
+        Type type = arma.GetType();
+        string earlier = Path.Combine(profile, "arma3server_x64_earlier.rpt");
+        File.WriteAllText(earlier, "from an earlier start\r\n");
+        using (var child = new WindowProcess(Path.Combine(Root, id + ".window")))
+        {
+            File.SetLastWriteTimeUtc(earlier, child.Process.StartTime.ToUniversalTime().AddMinutes(-5));
+            var metadata = new MainWindow.ServerMetadata { ServerConsole=new ServerConsole(id), Process=child.Process };
+            MainWindow._serverMetadata[id] = metadata;
+            try
+            {
+                Check(!(bool)type.GetMethod("ResumeConsole").Invoke(arma, new object[] { child.Process }), "Arma 3 without a log of this start leaves the console to the window");
+                string active = Path.Combine(profile, "arma3server_x64_now.rpt");
+                File.WriteAllText(active, "mission loaded\r\n");
+                File.WriteAllText(Path.Combine(profile, "another-game.rpt"), "not Arma\r\n");
+                Check((bool)type.GetMethod("ResumeConsole").Invoke(arma, new object[] { child.Process }), "After WindowsGSM is opened again, Arma 3 finds the log of the running server");
+                Wait(() => metadata.ServerConsole.Get().Contains("mission loaded"), "The console of an Arma 3 server that was picked up starts with the last lines of its log");
+                File.AppendAllText(active, "player connected\r\n");
+                Wait(() => metadata.ServerConsole.Get().Contains("player connected"), "The console of an Arma 3 server that was picked up follows the log from there on");
+                Check(!metadata.ServerConsole.Get().Contains("from an earlier start") && !metadata.ServerConsole.Get().Contains("not Arma"), "Earlier and unrelated logs stay out of the Arma 3 console");
+                child.Close();
+            }
+            finally { MainWindow._serverMetadata.Remove(id); }
         }
     }
 
@@ -261,6 +315,7 @@ internal static class ConsoleChecks
                 Start(types[i], id + 4, true, true);
             }
             Imported(types[0], firstId + 5);
+            ArmaPickedUp(firstId + 6);
             Console.WriteLine(passed + " DayZ console checks passed using isolated fixtures.");
             return 0;
         }

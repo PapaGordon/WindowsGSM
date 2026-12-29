@@ -153,6 +153,8 @@ internal static class StartupHook
             foreach (string file in new[] { "DayZ", "ARMA3", "ATM10", "Minecraft_Java", "Minecraft_NeoForge" })
             {
                 string plugin = Path.Combine(root, "plugins", file + ".cs", file + ".cs");
+                // The standalone Java Edition plugin is no longer published. It is checked where a copy of it is at hand.
+                if (file == "Minecraft_Java" && !File.Exists(plugin)) { Console.WriteLine("SKIP No copy of the former Minecraft_Java plugin in this folder."); continue; }
                 Task task = (Task)manager.GetMethod("LoadPlugin").Invoke(instance, new object[] { plugin, false });
                 task.GetAwaiter().GetResult();
                 object metadata = task.GetType().GetProperty("Result").GetValue(task);

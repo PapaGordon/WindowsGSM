@@ -44,7 +44,7 @@ jobs:
       - uses: microsoft/setup-msbuild@v3
       - name: Build
         run: msbuild WindowsGSM.sln /restore /p:Configuration=Release /m /nologo
-      # Left out: RealServers has its own workflow, the others need the EXE or the standalone plugins
+      # Left out here: RealServers has its own workflow, the other three follow in "Plugins and published EXE"
       - name: Tests
         shell: powershell
         run: |
@@ -68,6 +68,58 @@ jobs:
             Write-Host "$name ended with code $code"
             if ($code -ne 0) { $failed += $name }
           }
+          if ($failed) { Write-Host "::error::Failed: $($failed -join ', ')"; exit 1 }
+      # These three need the standalone plugins and the EXE as it is released
+      - name: Publish
+        run: msbuild WindowsGSM/WindowsGSM.csproj /restore /t:Publish /p:Configuration=Release /p:RuntimeIdentifier=win-x64 /p:SelfContained=true /p:PublishSingleFile=true /p:PublishReadyToRun=false /p:PublishDir=${{ runner.temp }}\publish\ /m /nologo /v:minimal
+      - name: Plugins and published EXE
+        shell: powershell
+        run: |
+          $plugins = "$env:RUNNER_TEMP\plugins"
+          $names = 'ARMA3', 'ATM10', 'DayZ', 'Enshrouded', 'FarmingSimulator22', 'FarmingSimulator25', 'Minecraft_NeoForge', 'ProjectZomboid', 'SCPSL', 'Valheim'
+          foreach ($name in $names) {
+            git clone --quiet --depth 1 "https://github.com/PapaGordon/WindowsGSM.$name.git" "$plugins\$name"
+            if ($LASTEXITCODE -ne 0) { Write-Host "::error::No source for $name"; exit 1 }
+            Write-Host "$name at $(git -C "$plugins\$name" rev-parse --short HEAD)"
+          }
+          $failed = @()
+
+          Write-Host '::group::DayZConsole'
+          msbuild tests\DayZConsole\ConsoleChecks.csproj /restore /p:Configuration=Release /nologo /v:minimal
+          & tests\DayZConsole\bin\Release\net10.0-windows8.0\ConsoleChecks.exe "$plugins\DayZ\DayZ.cs\DayZ.cs"
+          $code = $LASTEXITCODE
+          Write-Host '::endgroup::'
+          Write-Host "DayZConsole ended with code $code"
+          if ($code -ne 0) { $failed += 'DayZConsole' }
+
+          Write-Host '::group::PluginCompatibility'
+          $rows = @(foreach ($name in $names | Where-Object { $_ -ne 'Minecraft_NeoForge' }) { @{ Repo = "WindowsGSM.$name"; Source = @("$plugins\$name\$name.cs\$name.cs") } })
+          # The check looks for the plugin examples of this repository one folder above the list
+          New-Item -ItemType Directory -Force "$env:GITHUB_WORKSPACE\_checks" | Out-Null
+          [IO.File]::WriteAllText("$env:GITHUB_WORKSPACE\_checks\manifest.json", (ConvertTo-Json $rows -Depth 3))
+          dotnet run --project tests\PluginCompatibility\PluginChecks.csproj -c Release -- "$env:GITHUB_WORKSPACE\_checks\manifest.json" "$plugins\Minecraft_NeoForge\Minecraft_NeoForge.cs\Minecraft_NeoForge.cs"
+          $code = $LASTEXITCODE
+          Write-Host '::endgroup::'
+          Write-Host "PluginCompatibility ended with code $code"
+          if ($code -ne 0) { $failed += 'PluginCompatibility' }
+
+          Write-Host '::group::PublishSmokeCheck'
+          # The EXE runs in a folder of its own and ends before its window opens, see tests/PublishSmokeCheck/README.md
+          $verify = "$env:RUNNER_TEMP\verify"
+          New-Item -ItemType Directory -Force "$verify\plugins" | Out-Null
+          Copy-Item "$env:RUNNER_TEMP\publish\WindowsGSM.exe" $verify
+          foreach ($name in 'DayZ', 'ARMA3', 'ATM10', 'Minecraft_NeoForge') { Copy-Item "$plugins\$name\$name.cs" "$verify\plugins\$name.cs" -Recurse }
+          dotnet build tests\PublishSmokeCheck\PublishSmokeCheck.csproj -c Release --nologo -v minimal
+          $env:DOTNET_STARTUP_HOOKS = (Resolve-Path tests\PublishSmokeCheck\bin\Release\net10.0-windows8.0\PublishSmokeCheck.dll).Path
+          $process = Start-Process "$verify\WindowsGSM.exe" -WorkingDirectory $verify -RedirectStandardOutput "$verify\out.txt" -RedirectStandardError "$verify\error.txt" -PassThru
+          if (-not $process.WaitForExit(300000)) { Stop-Process -Id $process.Id -Force; Write-Host 'The EXE did not end by itself.' }
+          $env:DOTNET_STARTUP_HOOKS = $null
+          Get-Content "$verify\out.txt", "$verify\error.txt"
+          $code = $process.ExitCode
+          Write-Host '::endgroup::'
+          Write-Host "PublishSmokeCheck ended with code $code"
+          if ($code -ne 0) { $failed += 'PublishSmokeCheck' }
+
           if ($failed) { Write-Host "::error::Failed: $($failed -join ', ')"; exit 1 }
       # The release ZIP must not hold links that lead nowhere
       - name: Release ZIP
