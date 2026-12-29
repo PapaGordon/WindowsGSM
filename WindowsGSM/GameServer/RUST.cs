@@ -1,4 +1,5 @@
-﻿using System.Diagnostics;
+﻿using System;
+using System.Diagnostics;
 using System.IO;
 using System.Threading.Tasks;
 
@@ -24,11 +25,11 @@ namespace WindowsGSM.GameServer
         public const string FullName = "Rust Dedicated Server";
         public string StartPath = "RustDedicated.exe";
         public bool AllowsEmbedConsole = false;
-        public int PortIncrements = 1;
+        public int PortIncrements = 2;
         public dynamic QueryMethod = new Query.A2S();
 
         public string Port = "28015";
-        public string QueryPort = "28015";
+        public string QueryPort = "28016";
         public string Defaultmap = "Procedural Map";
         public string Maxplayers = "50";
         public string Additional = string.Empty;
@@ -53,6 +54,21 @@ namespace WindowsGSM.GameServer
             }
         }
 
+        // The lines of server.cfg and the start parameters, the way they are handed to the game
+        private string OwnStartLine()
+        {
+            string configPath = Functions.ServerPath.GetServersServerFiles(_serverData.ServerID, "server.cfg");
+            string lines = File.Exists(configPath) ? string.Join(" ", File.ReadLines(configPath)) : string.Empty;
+            return $"{lines} {_serverData.ServerParam}".Trim();
+        }
+
+        // Rust refuses a query port that is its game port
+        public string GetQueryPort()
+        {
+            if (_serverData == null) { return null; }
+            return Functions.QueryPorts.Rust(_serverData.ServerPort, _serverData.ServerQueryPort, OwnStartLine());
+        }
+
         public async Task<Process> Start()
         {
             string configPath = Functions.ServerPath.GetServersServerFiles(_serverData.ServerID, "server.cfg");
@@ -71,12 +87,14 @@ namespace WindowsGSM.GameServer
             param += string.IsNullOrWhiteSpace(_serverData.ServerMap) ? string.Empty : $" +server.level \"{_serverData.ServerMap}\"";
             param += string.IsNullOrWhiteSpace(_serverData.ServerMaxPlayer) ? string.Empty : $" +server.maxplayers {_serverData.ServerMaxPlayer}";
 
-            foreach (string line in File.ReadLines(configPath))
+            string own = OwnStartLine();
+            if (!own.Contains("server.queryport", StringComparison.OrdinalIgnoreCase))
             {
-                param += $" {line}";
+                // Rust wants a query port of its own. Without one it picks a port itself, and nobody knows which.
+                param += $" +server.queryport {GetQueryPort()}";
             }
 
-            param += $" {_serverData.ServerParam}";
+            param += $" {own}";
 
             Process p = new Process
             {

@@ -15,7 +15,7 @@ namespace WindowsGSM.GameServer
         public string StartPath = "TheForestDedicatedServer.exe";
         public bool AllowsEmbedConsole = true;
         public int PortIncrements = 2;
-        public dynamic QueryMethod = null;
+        public dynamic QueryMethod = new Query.A2S();
 
         public string Port = "27015";
         public string QueryPort = "27016";

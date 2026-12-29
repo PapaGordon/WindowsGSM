@@ -13,6 +13,7 @@
     <Compile Include="..\..\WindowsGSM\Functions\Autostart.cs" />
     <Compile Include="..\..\WindowsGSM\Functions\Download.cs" />
     <Compile Include="..\..\WindowsGSM\Functions\ImportedSettings.cs" />
+    <Compile Include="..\..\WindowsGSM\Functions\QueryPorts.cs" />
     <Compile Include="..\..\WindowsGSM\Functions\JavaHelper.cs" />
     <Compile Include="..\..\WindowsGSM\Functions\LogTail.cs" />
     <Compile Include="..\..\WindowsGSM\Functions\PluginPackage.cs" />

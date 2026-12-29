@@ -881,15 +881,30 @@ switch ($Game) {
             Tail = { Write-Host (((Console-Text) -split "`n" | Where-Object { $_ -notmatch 'password|token' } | Select-Object -Last 40) -join "`n") }
             Saved = { $true }
         }
-        # Most servers answer the question for their players. Others only have to stay up.
+        # Games whose class names a way to ask for the players have to show them. Others only have to stay up.
+        $class = Get-ChildItem "$PSScriptRoot\..\..\WindowsGSM\GameServer" -Recurse -Filter *.cs | Where-Object { (Get-Content $_.FullName -Raw) -match ('FullName = "' + [regex]::Escape($Game) + '"') } | Select-Object -First 1
+        $asks = $class -and ((Get-Content $class.FullName -Raw) -notmatch 'QueryMethod\s*=\s*null')
+        Write-Host "Class: $($class.Name), asks for players: $asks"
         $script:Up = $null
         $s.Ready = {
             if (-not (Row-Has $s.Name 'Started')) { throw 'Not started.' }
             if (Players) { return $true }
             if (-not $script:Up) { $script:Up = Get-Date }
-            return ((Get-Date) - $script:Up).TotalSeconds -gt 240
+            return ((Get-Date) - $script:Up).TotalSeconds -gt $(if ($asks -and -not $script:Asked) { 600 } else { 240 })
         }
-        Step 'Start and stop' { Start-Server $s; Shot 'running'; & $s.Tail; Report $true "$Game runs, players shown: $(Players)"; Find-Query $Id; Stop-Server $s 'stop' }
+        Step 'Start and stop' {
+            Start-Server $s; Shot 'running'; & $s.Tail; Find-Query $Id
+            # Waited ten minutes once. The later starts do not wait that long again.
+            $script:Asked = $true
+            if ($asks) { Report ([bool](Players)) "$Game shows its players: $(Players)" } else { Report $true "$Game runs. Its class has no way to ask for players." }
+            if ($Game -match 'Reign Of Kings|Heat') {
+                Get-ChildItem "$Work\servers\$Id\serverfiles" -Recurse -Filter ServerSettings.cfg -ErrorAction SilentlyContinue | ForEach-Object {
+                    Write-Host "Settings file: $($_.FullName.Substring($_.FullName.IndexOf('serverfiles')))"
+                    Get-Content $_.FullName | Where-Object { $_ -match "^\s*(version|serverName|portNumber|steamAuthPort|bindIP|maxPlayers)\b" } | ForEach-Object { Write-Host "  $_" }
+                }
+            }
+            Stop-Server $s 'stop'
+        }
         Step 'Picked up after a WindowsGSM restart' { $script:Up = $null; Start-Server $s; $players = Players; Restart-WgsmOnly; Check-PickedUp $s $players; Shot 'picked-up'; Find-Query $Id; Stop-Server $s 'stop when picked up' }
         # The other way to run a server: its console inside WindowsGSM. Also shows what the server wrote.
         Step 'With the console inside WindowsGSM' {

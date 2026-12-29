@@ -3180,6 +3180,20 @@ namespace WindowsGSM
             await crontabManager.MainLoop();
         }
 
+        // Some games decide their query port themselves, whatever Edit config says
+        private string QueryPortInUse(ServerTable server)
+        {
+            try
+            {
+                object withSettings = GameServer.Data.Class.Get(server.Game, new ServerConfig(server.ID), PluginsList);
+                return QueryPorts.InUse(withSettings, server.QueryPort);
+            }
+            catch (Exception)
+            {
+                return server.QueryPort;
+            }
+        }
+
         private async void StartQuery(ServerTable server)
         {
             if (string.IsNullOrWhiteSpace(server.IP)) { return; }
@@ -3196,7 +3210,7 @@ namespace WindowsGSM
             // Changes in Edit config only apply after a restart, so keep asking the address this start uses
             //map "bind to all" ip to localhost
             string ip = server.IP.Contains("0.0.0.0") ? "127.0.0.1" : server.IP;
-            string portString = (gameServer.QueryMethod is EOS) ? server.Port : server.QueryPort;
+            string portString = (gameServer.QueryMethod is EOS) ? server.Port : QueryPortInUse(server);
 
             // Query server every 5 seconds
             while (!ServerStop.HasExited(p))
@@ -3850,8 +3864,9 @@ namespace WindowsGSM
                 return;
             }
 
-            string messageText = $"Server name: {row.Name}\nPublic IP: {publicIP}\nQuery port: {row.QueryPort}";
-            if (GlobalServerList.IsServerOnSteamServerList(publicIP, row.QueryPort))
+            string queryPort = QueryPortInUse(row);
+            string messageText = $"Server name: {row.Name}\nPublic IP: {publicIP}\nQuery port: {queryPort}";
+            if (GlobalServerList.IsServerOnSteamServerList(publicIP, queryPort))
             {
                 MessageBox.Show(messageText + "\n\nResult: listed\n\nPlayers can find your server in the Steam server list.", "Steam server list check", MessageBoxButton.OK, MessageBoxImage.Information);
             }

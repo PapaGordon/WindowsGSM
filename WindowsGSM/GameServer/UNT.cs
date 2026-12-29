@@ -19,7 +19,7 @@ namespace WindowsGSM.GameServer
         public bool loginAnonymous = true;
 
         public string Port = "27015";
-        public string QueryPort = "27016";
+        public string QueryPort = "27015";
         public string Defaultmap = "pei";
         public string Maxplayers = "20";
         public string Additional = "+secureserver/Default";
@@ -34,6 +34,12 @@ namespace WindowsGSM.GameServer
         public async void CreateServerCFG()
         {
 
+        }
+
+        // Unturned answers on its game port and plays on the next one. It has no setting for another query port.
+        public string GetQueryPort()
+        {
+            return _serverData?.ServerPort;
         }
 
         public async Task<Process> Start()

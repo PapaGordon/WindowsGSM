@@ -65,6 +65,7 @@ static class HelperChecks
             Run("Game update keeps own files in a folder that the game shares with the admin", UpdateMerges);
             Run("Game update that fails halfway changes nothing", UpdateFails);
             Run("Import keeps port, slots, map and name of the server", ImportKeeps);
+            Run("Query port of games that decide it themselves", QueryPortOfTheGame);
             Run("Players column: running, stopped, no answer", PlayersColumn);
             Run("Processor selection keeps the last bits", Processors);
             Run("Player list with challenge", () => Players(1));
@@ -129,6 +130,33 @@ static class HelperChecks
         ServerConfig.SetSetting("4", "stoptimeout", "90");
         // The line is replaced, no second one with the same name is added
         Equal("  // servername = \"Comment\"|ServerGame = \"Valheim\"|servername=\"New\"|serverport= 2456|stoptimeout=\"90\"", string.Join("|", File.ReadAllLines(file)));
+    }
+
+    class NamesPort { public string GetQueryPort() { return " 27015 "; } }
+    class NamesNothing { public string GetQueryPort() { return null; } }
+    class Throws { public string GetQueryPort() { throw new InvalidOperationException(); } }
+
+    static void QueryPortOfTheGame()
+    {
+        // A game class or plugin without the method keeps the port from Edit config
+        Equal("27016", QueryPorts.InUse(new object(), "27016"));
+        Equal("27016", QueryPorts.InUse(null, "27016"));
+        Equal("27015", QueryPorts.InUse(new NamesPort(), "27016"));
+        Equal("27016", QueryPorts.InUse(new NamesNothing(), "27016"));
+        Equal("27016", QueryPorts.InUse(new Throws(), "27016"));
+
+        // Rust: never the game port
+        Equal("28016", QueryPorts.Rust("28015", "28015", "+rcon.port \"28015\" +server.seed 1"));
+        Equal("28016", QueryPorts.Rust("28015", "", ""));
+        Equal("28020", QueryPorts.Rust("28015", "28020", null));
+        Equal("28099", QueryPorts.Rust("28015", "28016", "+server.tickrate 10 +server.queryport 28099"));
+        Equal("28099", QueryPorts.Rust("28015", "28015", "-server.queryport \"28099\""));
+        Equal("abc", QueryPorts.Rust("x", "abc", ""));
+
+        // Reign of Kings: the port for Steam from its settings file
+        Equal("27030", QueryPorts.FromSetting("# -- Server --\r\nportNumber = '7350'\r\n  steamAuthPort = '27030'   # The port\r\n", "steamAuthPort"));
+        Equal(null, QueryPorts.FromSetting("#steamAuthPort = '27030'\r\nsteamAuthPort = ''\r\n", "steamAuthPort"));
+        Equal(null, QueryPorts.FromSetting(null, "steamAuthPort"));
     }
 
     static void ImportKeeps()
