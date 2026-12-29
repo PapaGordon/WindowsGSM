@@ -52,15 +52,15 @@ Some folders have their own README with details. Before a release, run at least 
 1. Raise the version in `WindowsGSM/Properties/AssemblyInfo.cs` (`AssemblyVersion` and `AssemblyFileVersion`) and in `WindowsGSM/WindowsGSM.csproj` (`Version` and `ApplicationVersion`).
 2. Add the changes to `CHANGELOG.md` and write the release text in `releases/v<version>.md`. Update the pages in `docs/` that describe what you changed.
 3. Build and publish as shown above.
-4. Create the ZIP and the checksum file with the script:
+4. Create the ZIP, the checksum file and the release text with the script:
 
    ```powershell
    .\tools\Build-ReleaseZip.ps1 -Exe publish\MeFriendos\WindowsGSM.exe -Version <version> -Out release
    ```
 
-   It stops if `CHANGELOG.md` has no section for that version. The folder `release` then holds `WindowsGSM.exe`, `WindowsGSM-v<version>-win-x64.zip` and `WindowsGSM-v<version>-SHA256SUMS.txt`. The ZIP contains the EXE, `README.md`, `CHANGELOG.md`, `docs/`, `Encrypt-SteamPassword.cmd`, `tools/Set-SteamCredentials.ps1`, `LICENSE`, `CREDITS.md` and `licenses/`. Links in these pages to files that aren't in the ZIP are changed to point at the tag on GitHub.
+   It stops if `CHANGELOG.md` has no section for that version. The folder `release` then holds `WindowsGSM.exe`, `WindowsGSM-v<version>-win-x64.zip`, `WindowsGSM-v<version>-SHA256SUMS.txt` and `WindowsGSM-v<version>-release-notes.md`. That last file is `releases/v<version>.md` with the line `<!-- checksums -->` replaced by a table of the SHA-256 values of the EXE and the ZIP. The script stops if the release text has no such line. The ZIP contains the EXE, `README.md`, `CHANGELOG.md`, `docs/`, `Encrypt-SteamPassword.cmd`, `tools/Set-SteamCredentials.ps1`, `LICENSE`, `CREDITS.md` and `licenses/`. Links in these pages to files that aren't in the ZIP are changed to point at the tag on GitHub.
 5. Extract the ZIP into an empty folder and check the EXE, the docs and the Steam helper.
-6. Commit, tag `v<version>` on `main`, push, and publish a release named `WindowsGSM Evolved v<version>` on [GitHub](https://github.com/PapaGordon/WindowsGSM-Evolved/releases) with the EXE, the ZIP and the checksum file.
+6. Commit, tag `v<version>` on `main`, push, and publish a release named `WindowsGSM Evolved v<version>` on [GitHub](https://github.com/PapaGordon/WindowsGSM-Evolved/releases) with the EXE, the ZIP and the checksum file. Use `WindowsGSM-v<version>-release-notes.md` as the text of the release.
 
 The name shown in the app and its links (website, Discord, repository) are set in `WindowsGSM/AppInfo.cs`.
 

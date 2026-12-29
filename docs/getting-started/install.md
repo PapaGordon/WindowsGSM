@@ -16,6 +16,14 @@ The .NET runtime is built into `WindowsGSM.exe`. You don't have to install it.
 3. Extract the ZIP into that folder.
 4. Start `WindowsGSM.exe` and confirm the Windows prompt.
 
+The [releases page](https://github.com/PapaGordon/WindowsGSM-Evolved/releases) on GitHub is the only official download. We don't offer WindowsGSM Evolved anywhere else. If your copy came from another site, compare its SHA-256 with ours before you start it:
+
+```powershell
+Get-FileHash .\WindowsGSM.exe -Algorithm SHA256
+```
+
+Our values are in `WindowsGSM-v<version>-SHA256SUMS.txt`, attached to the release.
+
 The ZIP also contains this documentation, the license files and a helper for saving a Steam password encrypted. You only need the helper for games that download with a Steam account.
 
 ## What appears in the folder

@@ -24,6 +24,14 @@ It works with more than 50 games, among them Minecraft, DayZ, Garry's Mod, Valhe
 4. Select the server in the list and click **Start**.
 5. Join it from your own network, then open it to your friends.
 
+The [releases page](https://github.com/PapaGordon/WindowsGSM-Evolved/releases) of this repository is the only official download. We don't offer WindowsGSM Evolved anywhere else. If your copy came from another site, compare its SHA-256 with ours before you start it:
+
+```powershell
+Get-FileHash .\WindowsGSM.exe -Algorithm SHA256
+```
+
+Our values are in `WindowsGSM-v<version>-SHA256SUMS.txt`, attached to the release.
+
 Never run a game server before? These pages take you through it:
 
 - [Game servers in plain words](docs/getting-started/basics.md)
