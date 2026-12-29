@@ -112,6 +112,7 @@ jobs:
           dotnet build tests\PublishSmokeCheck\PublishSmokeCheck.csproj -c Release --nologo -v minimal
           $env:DOTNET_STARTUP_HOOKS = (Resolve-Path tests\PublishSmokeCheck\bin\Release\net10.0-windows8.0\PublishSmokeCheck.dll).Path
           $process = Start-Process "$verify\WindowsGSM.exe" -WorkingDirectory $verify -RedirectStandardOutput "$verify\out.txt" -RedirectStandardError "$verify\error.txt" -PassThru
+          $null = $process.Handle # Without it PowerShell can't read the exit code later
           if (-not $process.WaitForExit(300000)) { Stop-Process -Id $process.Id -Force; Write-Host 'The EXE did not end by itself.' }
           $env:DOTNET_STARTUP_HOOKS = $null
           Get-Content "$verify\out.txt", "$verify\error.txt"

@@ -202,6 +202,8 @@ internal static class ConsoleChecks
                 string profile = Path.Combine(root, "profile files");
                 string earlier = Path.Combine(profile, "DayZServer_before.RPT");
                 File.WriteAllText(earlier, "from an earlier start\r\n");
+                // A file counts as old by both of its times, see LogTail.WasWrittenSince
+                File.SetCreationTimeUtc(earlier, process.StartTime.ToUniversalTime().AddMinutes(-6));
                 File.SetLastWriteTimeUtc(earlier, process.StartTime.ToUniversalTime().AddMinutes(-5));
                 metadata = new MainWindow.ServerMetadata { ServerConsole=new ServerConsole(id), Process=process };
                 MainWindow._serverMetadata[id] = metadata;
@@ -246,6 +248,7 @@ internal static class ConsoleChecks
         File.WriteAllText(earlier, "from an earlier start\r\n");
         using (var child = new WindowProcess(Path.Combine(Root, id + ".window")))
         {
+            File.SetCreationTimeUtc(earlier, child.Process.StartTime.ToUniversalTime().AddMinutes(-6));
             File.SetLastWriteTimeUtc(earlier, child.Process.StartTime.ToUniversalTime().AddMinutes(-5));
             var metadata = new MainWindow.ServerMetadata { ServerConsole=new ServerConsole(id), Process=child.Process };
             MainWindow._serverMetadata[id] = metadata;
