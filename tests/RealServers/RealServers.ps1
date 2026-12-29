@@ -185,7 +185,7 @@ function Wait-Ready([hashtable]$S) {
     } 600
     if (-not $ready) {
         Shot "ready-$($S.Id)"; & $S.Tail
-        Write-Host "Row: $(Row-Has $S.Name 'Started')"; Find-Query $S.Id; Game-Logs $S.Id (Get-Date)
+        Write-Host "Row: $(Row-Has $S.Name 'Started')"; Write-Host ((Wgsm-Log) -split "`n" | Select-Object -Last 6 | Out-String); Find-Query $S.Id; Game-Logs $S.Id (Get-Date)
         Write-Host ((Wgsm-Log) -split "`n" | Select-Object -Last 12 | Out-String)
         throw "$($S.Name) did not get ready."
     }
@@ -193,7 +193,15 @@ function Wait-Ready([hashtable]$S) {
 }
 
 function Check-Stopped([hashtable]$S, [string]$What, $Process, [int]$From, [datetime]$Since, [switch]$Restarted) {
-    $done = Wait-Log $S.Id $(if ($Restarted) { 'Server: Restarted' } else { 'Server: Stopped' }) $From 400
+    $line = $(if ($Restarted) { 'Server: Restarted' } else { 'Server: Stopped' })
+    $done = Wait-Log $S.Id $line $From 40
+    if (-not $done) {
+        # A stop that takes this long: show what is left of the server and what its console says
+        Write-Host "Still stopping after 40 seconds:"
+        Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -like "$Work\servers\$($S.Id)\*" } | ForEach-Object { Write-Host "  process $($_.ProcessId): $($_.Name), parent $($_.ParentProcessId)" }
+        Console-Screens $S.Id
+        $done = Wait-Log $S.Id $line $From 360
+    }
     $seconds = [int]((Get-Date) - $Since).TotalSeconds
     $text = (Wgsm-Log).Substring($From)
     $forced = $text -match "\[#$($S.Id)\].*(did not close within|ended by force)"
@@ -314,6 +322,17 @@ public static class ServerWindows {
 }
 '@
 
+# What the hidden consoles of a server show right now
+function Console-Screens([int]$Id) {
+    $programs = @(Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -like "$Work\servers\$Id\*" })
+    foreach ($program in $programs) {
+        if ([ServerWindows]::Kind($program.ExecutablePath) -ne 3) { continue }
+        Write-Host "  console of $($program.ProcessId) ($($program.Name)):"
+        try { & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\ConsoleScreen.ps1" -ProcessId $program.ProcessId 2>&1 | ForEach-Object { Write-Host "    $_" } }
+        catch { Write-Host "    (not readable: $_)" }
+    }
+}
+
 function Find-Query([int]$Id) {
     $programs = @(Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -like "$Work\servers\$Id\*" })
     foreach ($program in $programs) {
@@ -321,6 +340,7 @@ function Find-Query([int]$Id) {
         Write-Host "Process $($program.ProcessId): $($program.Name), $kind, parent $($program.ParentProcessId)"
     }
     [ServerWindows]::List([int[]]@($programs.ProcessId)) | ForEach-Object { Write-Host $_ }
+    Console-Screens $Id
     $ids = @($programs).ProcessId
     $ports = Get-NetUDPEndpoint -ErrorAction SilentlyContinue | Where-Object { $ids -contains $_.OwningProcess } | ForEach-Object LocalPort | Sort-Object -Unique
     Write-Host "UDP ports: $($ports -join ', ') | TCP ports: $((Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue | Where-Object { $ids -contains $_.OwningProcess } | ForEach-Object LocalPort | Sort-Object -Unique) -join ', ')"
@@ -392,6 +412,13 @@ function Install-Game([string]$GameName, [string]$Name, [switch]$Agree, [switch]
     if ($end -notmatch '^\d+$') {
         Shot 'install-failed'
         Write-Host (Find 'textbox_InstallLog').GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value
+        # What Steam did put on the disk
+        $folder = Get-ChildItem "$Work\servers" -Directory -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 1
+        if ($folder) {
+            Write-Host "Files in servers\$($folder.Name)\serverfiles:"
+            Get-ChildItem "$($folder.FullName)\serverfiles" -ErrorAction SilentlyContinue | Select-Object -First 40 | ForEach-Object { Write-Host "  $($_.Name)$(if ($_.PSIsContainer) { '\' })" }
+            Get-ChildItem "$($folder.FullName)\serverfiles\steamapps" -Filter *.acf -ErrorAction SilentlyContinue | ForEach-Object { Get-Content $_.FullName | Where-Object { $_ -match 'appid|name|StateFlags|buildid|SizeOnDisk|installdir' } | ForEach-Object { Write-Host "  $($_.Trim())" } }
+        }
         throw "${GameName}: $(if ($end) { $end } else { 'the installation did not finish.' })"
     }
     Start-Sleep 3 # The first config file is written after the installation
@@ -918,7 +945,8 @@ switch ($Game) {
             Start-Server $s; Shot 'running'; & $s.Tail; Find-Query $Id
             # Waited eight minutes once. The later starts do not wait that long again.
             $script:Asked = $true
-            if ($asks) { Report ([bool](Players)) "$Game shows its players: $(Players)" } else { Report $true "$Game runs. Its class has no way to ask for players." }
+            # A stopped or crashed server shows "0 / limit" too, so the row has to say Started as well
+            if ($asks) { $shown = Players; Report ([bool]$shown -and (Row-Has $s.Name 'Started')) "$Game shows its players: $shown" } else { Report $true "$Game runs. Its class has no way to ask for players." }
             if ($Game -match 'Reign Of Kings|Heat') {
                 Get-ChildItem "$Work\servers\$Id\serverfiles" -Recurse -Filter ServerSettings.cfg -ErrorAction SilentlyContinue | ForEach-Object {
                     Write-Host "Settings file: $($_.FullName.Substring($_.FullName.IndexOf('serverfiles')))"
