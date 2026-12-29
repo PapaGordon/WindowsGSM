@@ -11,8 +11,8 @@ namespace WindowsGSM.DiscordBot
 {
     public class Actions
     {
-        // Discord allows 1024 characters in an embed field and 2000 in a message
-        private const int MAX_FIELD_LENGTH = 1024;
+        // Discord allows 4096 characters in the text of an embed and 2000 in a message
+        private const int MAX_DESCRIPTION_LENGTH = 4096;
         private const int SEND_LENGTH = 1800;
         private const int ANSWER_WAIT_IN_MS = 1000;
 
@@ -26,7 +26,7 @@ namespace WindowsGSM.DiscordBot
             return CreateServerList(Application.Current.Dispatcher.Invoke(() => Window.GetServerList(serverIds)));
         }
 
-        /// <summary>ID, status and name side by side. Discord refuses empty and too long fields, so a long list is shortened.</summary>
+        /// <summary>One line per server. Three columns side by side slip against each other as soon as a long name wraps. Discord refuses a too long text, so a long list is shortened.</summary>
         public static Embed CreateServerList(List<(string, string, string)> list)
         {
             var embed = new EmbedBuilder { Color = Color.Teal };
@@ -35,22 +35,18 @@ namespace WindowsGSM.DiscordBot
                 return embed.WithDescription("No servers").Build();
             }
 
-            string ids = string.Empty, status = string.Empty, names = string.Empty;
+            string lines = string.Empty;
             int shown = 0;
             foreach (var (id, state, name) in list)
             {
-                string idLine = $"`{id}`\n", statusLine = $"`{state}`\n", nameLine = $"`{name}`\n";
-                if (new[] { ids + idLine, status + statusLine, names + nameLine }.Any(field => field.Length > MAX_FIELD_LENGTH)) { break; }
+                string line = $"`{id}` `{state}` `{name}`\n";
+                if (lines.Length + line.Length > MAX_DESCRIPTION_LENGTH) { break; }
 
-                ids += idLine;
-                status += statusLine;
-                names += nameLine;
+                lines += line;
                 shown++;
             }
 
-            embed.AddField("ID", ids, inline: true);
-            embed.AddField("Status", status, inline: true);
-            embed.AddField("Name", names, inline: true);
+            embed.WithDescription(lines);
             if (shown < list.Count)
             {
                 embed.WithFooter($"{shown} of {list.Count} servers shown");

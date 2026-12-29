@@ -477,9 +477,24 @@ namespace WindowsGSM.DiscordBot
                 Color = Color.Teal
             };
 
+            // Command and explanation share a line. In two columns they slip apart as soon as one explanation wraps.
             string prefix = Configs.GetBotPrefix();
-            embed.AddField("Command", $"{prefix}wgsm check\n{prefix}wgsm list\n{prefix}wgsm stats\n{prefix}wgsm stopall\n{prefix}wgsm start <SERVERID>\n{prefix}wgsm stop <SERVERID>\n{prefix}wgsm restart <SERVERID>\n{prefix}wgsm update <SERVERID>\n{prefix}wgsm send <SERVERID> <COMMAND>\n{prefix}wgsm sendR <SERVERID> <COMMAND>\n{prefix}wgsm backup <SERVERID>\n{prefix}wgsm serverStats <SERVERID>\n{prefix}wgsm players <SERVERID>", inline: true);
-            embed.AddField("What it does", "Show which servers you may control\nList your servers\nShow CPU, memory and disk usage of the computer\nStop all servers\nStart a server\nStop a server\nRestart a server\nUpdate a server\nSend a command to the server console\nSend a command and show the answer\nBack up a server\nShow details of a server\nList the players, if the game tells", inline: true);
+            embed.Description = string.Join("\n", new[]
+            {
+                ("check", "Show which servers you may control"),
+                ("list", "List your servers"),
+                ("stats", "Show CPU, memory and disk usage of the computer"),
+                ("stopall", "Stop all servers"),
+                ("start <SERVERID>", "Start a server"),
+                ("stop <SERVERID>", "Stop a server"),
+                ("restart <SERVERID>", "Restart a server"),
+                ("update <SERVERID>", "Update a server"),
+                ("send <SERVERID> <COMMAND>", "Send a command to the server console"),
+                ("sendR <SERVERID> <COMMAND>", "Send a command and show the answer"),
+                ("backup <SERVERID>", "Back up a server"),
+                ("serverStats <SERVERID>", "Show details of a server"),
+                ("players <SERVERID>", "List the players, if the game tells")
+            }.Select(line => $"`{prefix}wgsm {line.Item1}` {line.Item2}"));
 
             await message.Channel.SendMessageAsync(embed: embed.Build());
         }

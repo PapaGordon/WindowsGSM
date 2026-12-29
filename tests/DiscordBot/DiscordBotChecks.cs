@@ -127,6 +127,9 @@ static class DiscordBotChecks
         }
         answer = await Slash(FULL, "list");
         Check("A long list still fits", answer.Contains("servers shown"), answer);
+        // ID, status and name in three columns slipped against each other when a long name wrapped
+        Check("The list keeps ID, status and name of a server in one line",
+            Regex.IsMatch(answer, @"`1` `\w+` `Zombies`\\n`2` `\w+` `Blocks`\\n") && answer.Contains("`10` `Stopped` `" + new string('n', 120) + "`\\n") && !answer.Contains("\"inline\":true"), answer);
 
         // Everyone
         File.AppendAllText(Path.Combine(folder, "adminIDs.txt"), "\n0 2");
@@ -148,7 +151,11 @@ static class DiscordBotChecks
         answer = await Text(LIMITED, "wgsm stop 2");
         Check("Text: a limited admin can't stop a foreign server", answer.Contains("permission") && !Did("stop 2"), answer);
         answer = await Text(LIMITED, "wgsm");
-        Check("Text: help", answer.Contains("Commands") && answer.Contains("What it does"), answer);
+        Check("Text: help", answer.Contains("Commands") && answer.Contains("Show which servers you may control"), answer);
+        // Two columns slipped apart when an explanation wrapped: "Stop all servers" stood next to "start"
+        Check("Text: help keeps each command and its explanation in one line",
+            Regex.IsMatch(answer, @"wgsm start <SERVERID>` Start a server\\n") && Regex.IsMatch(answer, @"wgsm stop <SERVERID>` Stop a server\\n")
+            && Regex.IsMatch(answer, @"wgsm stats` Show CPU, memory and disk usage of the computer\\n") && !answer.Contains("\"inline\":true"), answer);
         Window.ServerGrid.Items[1].PlayerList.AddRange(Enumerable.Range(1, 40).Select(i => new WindowsGSM.GameServer.Query.PlayerData { Id = i, Name = "p" + i }));
         answer = await Text(FULL, "wgsm players 2");
         Check("Text: more than 25 players", answer.Contains("25 of 40"), answer + string.Join(";", Window.Log));
