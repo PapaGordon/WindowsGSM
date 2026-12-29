@@ -153,11 +153,13 @@ namespace WindowsGSM.Functions
         {
             int serverId = int.Parse(Server.ID);
             runLoop = true;
+            DateTime lastLook = DateTime.Now;
             while (!ServerStop.HasExited(Process) && runLoop)
             {
                 //If not enable return
                 if (!Window.GetServerMetadata(serverId).RestartCrontab || crontabSchedules == null)
                 {
+                    lastLook = DateTime.Now;
                     await Task.Delay(1000);
                     continue;
                 }
@@ -175,6 +177,15 @@ namespace WindowsGSM.Functions
                 for (int i = 0; i < crontabSchedules.Count; i++)
                 {
                     nextOccurrences.Add((i, crontabSchedules[i].Expression?.GetNextOccurrence(DateTime.Now)));
+                }
+
+                DateTime now = DateTime.Now;
+                DateTime? restart = NextRestart(now);
+                int? warning = restart == null ? null : PlayerWarning.Due(lastLook, now, restart.Value, Window.GetServerMetadata(serverId).WarnMinutes);
+                lastLook = now;
+                if (warning.HasValue && Window.GetServerMetadata(serverId).WarnPlayers && Window.GetServerMetadata(serverId).ServerStatus == ServerStatus.Started)
+                {
+                    WarnInBackground(warning.Value);
                 }
 
                 //Delay 1 second for later compare
@@ -199,6 +210,33 @@ namespace WindowsGSM.Functions
                         }
                     }
                 }
+            }
+        }
+
+        private DateTime? NextRestart(DateTime now)
+        {
+            DateTime? next = null;
+            foreach (CrontabEntry entry in crontabSchedules)
+            {
+                if (entry.Type != CrontabType.Restart) { continue; }
+
+                DateTime? time = entry.Expression?.GetNextOccurrence(now);
+                if (next == null || time < next) { next = time; }
+            }
+
+            return next;
+        }
+
+        // Not awaited, so a server that doesn't take the command can't hold up the restart
+        private async void WarnInBackground(int minutes)
+        {
+            try
+            {
+                await Window.WarnPlayers(Server, minutes);
+            }
+            catch (Exception e)
+            {
+                Window.Log(Server.ID, $"[ERROR] {e.Message}");
             }
         }
 

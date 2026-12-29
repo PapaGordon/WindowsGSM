@@ -43,6 +43,16 @@ namespace WindowsGSM.Functions
             }
         }
 
+        /// <summary>Players online, null while the server gives no answer. Then nobody knows.</summary>
+        public int? PlayersOnline
+        {
+            get
+            {
+                string[] parts = (Maxplayers ?? string.Empty).Split('/');
+                return Status == "Started" && parts.Length == 2 && int.TryParse(parts[0], out int online) ? online : (int?)null;
+            }
+        }
+
         private bool Set(ref string field, string value, [CallerMemberName] string property = null)
         {
             if (field == value) { return false; }

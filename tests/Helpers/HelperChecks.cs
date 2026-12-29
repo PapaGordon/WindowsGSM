@@ -100,6 +100,11 @@ static class HelperChecks
                 Equal(false, RetiredGames.Contains("Rust Dedicated Server"));
                 Equal(false, RetiredGames.Contains(null));
             });
+            Run("Warnings: 15, 5 and 1 minute before a restart, each once", WarningTimes);
+            Run("Warnings: a late start leaves out what is over", WarningLate);
+            Run("Warnings: own times, and what is refused", WarningOwnTimes);
+            Run("Warnings: text, own text and own command", WarningText);
+            Run("Players online: known, empty, unknown", PlayersOnline);
             Run("Processor selection keeps the last bits", Processors);
             Run("Player list with challenge", () => Players(1));
             Run("Player list without challenge", () => Players(0));
@@ -642,6 +647,120 @@ static class HelperChecks
         Equal((IntPtr)1, Affinity.GetAffinityIntPtr("111" + last));
         Equal(new string('1', count), Affinity.GetAffinityValidatedString(""));
         Equal(new string('1', count), Affinity.GetAffinityValidatedString(new string('0', count)));
+    }
+
+    // ---- Warnings before a restart ----
+    static List<string> Warnings(DateTime start, DateTime restart, int stepSeconds, int[] minutes = null)
+    {
+        minutes = minutes ?? PlayerWarning.DefaultMinutes;
+        var given = new List<string>();
+        DateTime last = start;
+        for (DateTime now = start; now < restart.AddMinutes(2); now = now.AddSeconds(stepSeconds))
+        {
+            int? due = PlayerWarning.Due(last, now, restart, minutes);
+            if (due.HasValue) { given.Add($"{due}@{(restart - now).TotalMinutes:0}"); }
+            last = now;
+        }
+        return given;
+    }
+
+    static void WarningTimes()
+    {
+        var restart = new DateTime(2026, 12, 28, 6, 0, 0);
+        Equal("15@15 5@5 1@1", string.Join(" ", Warnings(restart.AddHours(-2), restart, 1)));
+        Equal("15@15 5@5 1@1", string.Join(" ", Warnings(restart.AddMinutes(-20), restart, 5)));
+        // The PC slept: only the warning that is still true
+        Equal<int?>(1, PlayerWarning.Due(restart.AddHours(-1), restart.AddSeconds(-30), restart, PlayerWarning.DefaultMinutes));
+        Equal<int?>(null, PlayerWarning.Due(restart.AddHours(-1), restart.AddSeconds(1), restart, PlayerWarning.DefaultMinutes));
+    }
+
+    static void WarningLate()
+    {
+        var restart = new DateTime(2026, 12, 28, 6, 0, 0);
+        Equal("5@5 1@1", string.Join(" ", Warnings(restart.AddMinutes(-8), restart, 1)));
+        Equal("", string.Join(" ", Warnings(restart.AddSeconds(-40), restart, 1)));
+        // An update waits 15 minutes after it gave the first warning itself
+        Equal("5@5 1@1", string.Join(" ", Warnings(restart.AddMinutes(-15), restart, 5)));
+    }
+
+    static void WarningOwnTimes()
+    {
+        Equal("15,5,1", string.Join(",", PlayerWarning.ParseMinutes("")));
+        Equal("15,5,1", string.Join(",", PlayerWarning.ParseMinutes(null)));
+        Equal("30,10,1", string.Join(",", PlayerWarning.ParseMinutes("1, 30,10")));
+        Equal("10,2", string.Join(",", PlayerWarning.ParseMinutes("10;2 10")));
+        Equal("120", string.Join(",", PlayerWarning.ParseMinutes(" 120 ")));
+        foreach (string refused in new[] { "0", "121", "-5", "5.5", "five", "1,2,3,4,5,6,7", ",", "5,x" })
+        {
+            Equal(true, PlayerWarning.ParseMinutes(refused) == null);
+            // A value broken by hand in the settings file must not stop the warnings
+            Equal("15,5,1", string.Join(",", PlayerWarning.GetMinutes(refused)));
+        }
+
+        Equal("15, 5 and 1 min before a restart", PlayerWarning.Describe(PlayerWarning.DefaultMinutes));
+        Equal("30 and 10 min before a restart", PlayerWarning.Describe(new[] { 30, 10 }));
+        Equal("2 min before a restart", PlayerWarning.Describe(new[] { 2 }));
+
+        var restart = new DateTime(2026, 12, 28, 6, 0, 0);
+        Equal("30@30 10@10 2@2", string.Join(" ", Warnings(restart.AddHours(-1), restart, 1, new[] { 30, 10, 2 })));
+        Equal("2@2", string.Join(" ", Warnings(restart.AddMinutes(-20), restart, 5, new[] { 2 })));
+        // The order in the settings doesn't matter
+        Equal("10@10 2@2", string.Join(" ", Warnings(restart.AddHours(-1), restart, 1, new[] { 2, 10 })));
+
+        // The times come back from the settings file as they were saved
+        Directory.CreateDirectory(ServerPath.GetServersConfigs("8"));
+        File.WriteAllText(ServerPath.GetServersConfigs("8", "WindowsGSM.cfg"), "warnminutes=\"\"\nwarntext=\"\"\n");
+        Equal("15,5,1", string.Join(",", PlayerWarning.GetMinutes(new ServerConfig("8").WarnMinutes)));
+        ServerConfig.SetSetting("8", ServerConfig.SettingName.WarnMinutes, "30, 10, 1");
+        ServerConfig.SetSetting("8", ServerConfig.SettingName.WarnText, "Neustart in {minutes} Minuten, bitte \"sicher\" ausloggen");
+        Equal("30,10,1", string.Join(",", PlayerWarning.GetMinutes(new ServerConfig("8").WarnMinutes)));
+        Equal("Neustart in {minutes} Minuten, bitte \"sicher\" ausloggen", new ServerConfig("8").WarnText);
+
+        // A server from an older version has no such lines yet. Saving adds them.
+        Directory.CreateDirectory(ServerPath.GetServersConfigs("9"));
+        File.WriteAllText(ServerPath.GetServersConfigs("9", "WindowsGSM.cfg"), "servername=\"Old\"\n");
+        Equal(false, new ServerConfig("9").WarnPlayers);
+        Equal("15,5,1", string.Join(",", PlayerWarning.GetMinutes(new ServerConfig("9").WarnMinutes)));
+        ServerConfig.SetSetting("9", ServerConfig.SettingName.WarnPlayers, "1");
+        ServerConfig.SetSetting("9", ServerConfig.SettingName.WarnMinutes, "5");
+        Equal(true, new ServerConfig("9").WarnPlayers);
+        Equal("5", string.Join(",", PlayerWarning.GetMinutes(new ServerConfig("9").WarnMinutes)));
+        Equal("Old", new ServerConfig("9").ServerName);
+    }
+
+    class WithCommand { public string WarnCommand = "say {message}"; }
+
+    static void WarningText()
+    {
+        Equal("say {message}", PlayerWarning.GetTemplate("", new WithCommand()));
+        Equal("say {message}", PlayerWarning.GetTemplate(null, new WithCommand()));
+        Equal("bc {minutes}", PlayerWarning.GetTemplate(" bc {minutes} ", new WithCommand()));
+        Equal("", PlayerWarning.GetTemplate("", new object()));
+        Equal("", PlayerWarning.GetTemplate("", null));
+        Equal("say Server restarts in 15 minutes", PlayerWarning.Format("say {message}", "", 15));
+        Equal("say Server restarts in 1 minute", PlayerWarning.Format("say {message}", null, 1));
+        Equal("servermsg \"Neustart in 5 min\"", PlayerWarning.Format("servermsg \"Neustart in {minutes} min\"", "", 5));
+        // Own text
+        Equal("say Neustart in 5 Minuten", PlayerWarning.Format("say {message}", " Neustart in {minutes} Minuten ", 5));
+        Equal("servermsg \"Restart soon\"", PlayerWarning.Format("servermsg \"{message}\"", "Restart soon", 15));
+        // A line break in the text must not become a second command on the server console
+        Equal("say Restart in 5  stop", PlayerWarning.Format("say {message}", "Restart in {minutes}\r\nstop", 5));
+
+        // Quotes and equal signs come back from the settings file as they were
+        Directory.CreateDirectory(ServerPath.GetServersConfigs("7"));
+        File.WriteAllText(ServerPath.GetServersConfigs("7", "WindowsGSM.cfg"), "warncommand=\"\"\n");
+        ServerConfig.SetSetting("7", ServerConfig.SettingName.WarnCommand, "servermsg \"a=b {message}\"");
+        Equal("servermsg \"a=b {message}\"", new ServerConfig("7").WarnCommand);
+        Equal("servermsg \"a=b {message}\"", ServerConfig.GetSetting("7", ServerConfig.SettingName.WarnCommand));
+    }
+
+    static void PlayersOnline()
+    {
+        Equal<int?>(3, new ServerTable { Status = "Started", Maxplayers = "3/40" }.PlayersOnline);
+        Equal<int?>(0, new ServerTable { Status = "Started", Maxplayers = "0/40" }.PlayersOnline);
+        Equal<int?>(null, new ServerTable { Status = "Started", Maxplayers = "40" }.PlayersOnline);
+        Equal<int?>(null, new ServerTable { Status = "Not responding", Maxplayers = "0/40" }.PlayersOnline);
+        Equal<int?>(null, new ServerTable { Status = "Started" }.PlayersOnline);
     }
 
     // ---- Player list ----

@@ -59,7 +59,7 @@ function New-Server([int]$Id, [string]$GameName, [string]$Name, [int]$Port, [int
         servermap = $Map; servermaxplayer = 10; servergslt = ''; serverparam = $Param
         autorestart = 0; autostart = 0; autoupdate = 0; updateonstart = 0; backuponstart = 0; autofirewall = 0
         discordalert = 0; discordmessage = ''; discordwebhook = ''; restartcrontab = 0; crontabformat = '0 6 * * *'
-        embedconsole = 1; showconsole = 0; cpupriority = 2; cpuaffinity = ''; autoscroll = 1; stoptimeout = ''
+        embedconsole = 1; showconsole = 0; cpupriority = 2; cpuaffinity = ''; autoscroll = 1; stoptimeout = ''; warnplayers = 0; warncommand = ''; warnminutes = ''; warntext = ''
     }
     [IO.File]::WriteAllLines("$Work\servers\$Id\configs\WindowsGSM.cfg", ($settings.GetEnumerator() | ForEach-Object { '{0}="{1}"' -f $_.Key, $_.Value }))
 }
@@ -303,6 +303,34 @@ function Check-PickedUp([hashtable]$S, [string]$Before) {
         $after = Wait-Until { Players } 30
         Report ($after -eq $Before) "$($S.Name): players before '$Before', after '$after'"
     }
+}
+
+# A scheduled restart a few minutes ahead: the players get the warning, then the server restarts.
+# Without own times it is the last of the usual three, one minute before.
+function Test-Warning([hashtable]$S, [string]$What, [string]$InGameLog = '', [switch]$PickedUp, [string]$Minutes = '', [string]$Text = '', [string]$Expect = 'Server restarts in 1 minute', [int]$Ahead = 3) {
+    function Set-Schedule([string]$On) {
+        Stop-Process -Id $script:Wgsm.Id -Force; $script:Wgsm.WaitForExit(10000) | Out-Null
+        Set-Setting $S.Id 'restartcrontab' $On; Set-Setting $S.Id 'warnplayers' $On
+        Set-Setting $S.Id 'warnminutes' $(if ($On -eq '1') { $Minutes } else { '' }); Set-Setting $S.Id 'warntext' $(if ($On -eq '1') { $Text } else { '' })
+        if ($On -eq '1') { Set-Setting $S.Id 'crontabformat' ((Get-Date).AddMinutes($Ahead).ToString('m HH', [cultureinfo]::InvariantCulture) + ' * * *') }
+        Start-Wgsm
+    }
+    if ($PickedUp) { Start-Server $S }
+    $from = (Wgsm-Log).Length
+    Set-Schedule '1'
+    if (-not $PickedUp) { Start-Server $S }
+    $warned = Wait-Log $S.Id "Players warned: .*$Expect" $from ($Ahead * 60 + 60)
+    $inGame = -not $InGameLog -or (Wait-Until { (Read-Shared $S.Log) -match $InGameLog } 15)
+    $restarted = Wait-Log $S.Id 'Server: Restarted \| Scheduled restart' $from 400
+    $text = (Wgsm-Log).Substring($from); Write-Host $text
+    # Each warning once, and none that the settings don't name
+    $count = ([regex]::Matches($text, 'Players warned: ')).Count
+    $once = if ($Minutes) { $count -eq 1 } else { $count -ge 1 -and $count -le 3 }
+    Report ($warned -and $inGame -and $restarted -and $once) "$($S.Name), ${What}: warned=$([bool]$warned) inGame=$([bool]$inGame) restarted=$([bool]$restarted) warnings=$count"
+    if (-not ($warned -and $inGame)) { & $S.Tail }
+    Wait-Ready $S
+    Set-Schedule '0'
+    Stop-Server $S "stop after a warning, $What"
 }
 
 # Steps that every game goes through
@@ -769,6 +797,23 @@ switch ($Game) {
             Click 'button_EC_SaveConfig'; Start-Sleep 1
             Report ((Get-Setting 2 'stoptimeout') -eq '') 'An empty time limit stays empty'
         }
+        Step 'Edit config: warning times and text' {
+            function Fill([string]$Id, [string]$Text) { (Find $Id).GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($Text) }
+            Select-Server $neo.Name; Click 'button_EditConfig'; Start-Sleep 2
+            Report ((Find 'textbox_EC_WarnMinutes') -and (Find 'textbox_EC_WarnText') -and (Find 'textbox_EC_WarnCommand') -and -not (Find 'text_EC_WarnMinutesError')) 'Edit config has the fields for the warning'
+            Fill 'textbox_EC_WarnMinutes' '0, 500'; Fill 'textbox_EC_WarnText' 'Restart in {minutes} min'
+            Click 'button_EC_SaveConfig'; Start-Sleep 1; Shot 'edit-config-times-refused'
+            Report ([bool](Find 'text_EC_WarnMinutesError') -and (Get-Setting 2 'warnminutes') -eq '' -and (Get-Setting 2 'warntext') -eq '') 'Times outside 1 to 120 are refused, and nothing is saved'
+            Fill 'textbox_EC_WarnMinutes' '1,30 10'
+            Click 'button_EC_SaveConfig'; Start-Sleep 1
+            $minutes = Get-Setting 2 'warnminutes'; $text = Get-Setting 2 'warntext'
+            Report ($minutes -eq '30, 10, 1' -and $text -eq 'Restart in {minutes} min') "Own times and text are saved: '$minutes', '$text'"
+            Select-Server $neo.Name; Start-Sleep 1; Shot 'warn-players-own-times'
+            Click 'button_EditConfig'; Start-Sleep 2
+            Fill 'textbox_EC_WarnMinutes' ''; Fill 'textbox_EC_WarnText' ''
+            Click 'button_EC_SaveConfig'; Start-Sleep 1
+            Report ((Get-Setting 2 'warnminutes') -eq '' -and (Get-Setting 2 'warntext') -eq '') 'Emptied fields go back to the default'
+        }
         Step 'An imported server keeps its port and slots' {
             # A copy of the first server with a port and slots of its own, as someone would bring it along from elsewhere
             $source = "$Work\import-source"
@@ -817,6 +862,10 @@ switch ($Game) {
             $text = (Wgsm-Log).Substring($from); Write-Host $text
             Report ($done -and $text -match 'did not close within 20 seconds' -and $process.HasExited -and $seconds -ge 20 -and $seconds -le 30) "A server that hangs is ended after the limit, and the log says so (after ${seconds}s)"
         }
+        Step 'Warn players' { Test-Warning $java 'warning with console' '\[Server\] Server restarts in 1 minute' }
+        Step 'Warn players, picked up' { Set-Rcon $java $true; Test-Warning $java 'warning over RCON' '\[Rcon\] Server restarts in 1 minute' -PickedUp }
+        Step 'Warn players, NeoForge picked up' { Set-Rcon $neo $true; Test-Warning $neo 'warning over RCON' '\[Rcon\] Server restarts in 1 minute' -PickedUp }
+        Step 'Warn players, own time and text' { Test-Warning $java 'own time and text' '\[Server\] Neustart in 2 Minuten' -Minutes '2' -Text 'Neustart in {minutes} Minuten' -Expect 'say Neustart in 2 Minuten' -Ahead 5 }
         Step 'Crash loop' {
             # Every restart gets killed again, after the third crash the server has to stay off
             Stop-Process -Id $script:Wgsm.Id -Force; Set-Setting 1 'autorestart' '1'; Set-Setting 1 'stoptimeout' ''; Start-Wgsm
@@ -911,6 +960,7 @@ switch ($Game) {
         Start-Wgsm
         Step 'First start' { Start-Server $s; Shot 'running'; Stop-Server $s 'stop'; & $s.Tail }
         Step 'Restart' { Start-Server $s; Stop-Server $s 'restart' 'button_Restart'; Wait-Ready $s; Stop-Server $s 'stop after restart' }
+        Step 'Warn players' { Set-Rcon $Password; Test-Warning $s 'warning over RCON' -PickedUp }
         Step 'Picked up with RCON' { Set-Rcon $Password; Start-Server $s; Restart-WgsmOnly; Stop-Server $s 'stop when picked up with RCON'; & $s.Tail }
         Step 'Picked up, RCON off' { Set-Rcon ''; Start-Server $s; Restart-WgsmOnly; Stop-Server $s 'stop when picked up without RCON'; & $s.Tail }
         Step 'Restore with a shared save folder' {
@@ -966,7 +1016,7 @@ switch ($Game) {
         if (-not $script:Id) { break }
         $log = "$Work\servers\$Id\serverfiles\garrysmod\console.log"
         $s = @{
-            Id = $Id; Name = 'GMod test'
+            Id = $Id; Name = 'GMod test'; Log = $log
             # On a machine without a way to Steam the server never logs in there, so the answer to the players query counts
             Ready = { (Row-Has 'GMod test' 'Started') -and (Players) }
             Tail = { Write-Host ((Read-Shared $log) -split "`n" | Where-Object { $_ -notmatch 'password' } | Select-Object -Last 15 | Out-String) }
@@ -997,6 +1047,9 @@ switch ($Game) {
             Start-Wgsm
             Stop-Server $s 'stop after a scheduled command'
         }
+        # The console of the server writes what it says as "Console: ..."
+        Step 'Warn players' { Test-Warning $s 'warning in the window of the server' 'Console: Server restarts in 1 minute' }
+        Step 'Warn players, picked up' { Test-Warning $s 'warning after a WindowsGSM restart' 'Console: Server restarts in 1 minute' -PickedUp }
         Step 'Update' { Update-Server $s; Update-Server $s 'Check and repair files' }
         Step 'Delete with an open file' {
             Select-Server $s.Name
@@ -1078,12 +1131,13 @@ switch ($Game) {
         if (-not $script:Id) { break }
         $files = "$Work\servers\$Id\serverfiles"
         $s = @{
-            Id = $Id; Name = 'PocketMine test'
+            Id = $Id; Name = 'PocketMine test'; Log = "$files\server.log"
             Ready = { (Console-Text) -match 'Done \(' }
             Tail = { Write-Host (Console-Text) }
             Saved = { param($since) $f = Newest "$files\worlds"; $f -and $f.LastWriteTime -ge $since }
         }
         Test-Common $s
+        Step 'Warn players' { Test-Warning $s 'warning with console' 'Server\] Server restarts in 1 minute' }
         Step 'Update' {
             $phar = (Get-FileHash "$files\PocketMine-MP.phar").Hash
             Update-Server $s
@@ -1128,6 +1182,7 @@ switch ($Game) {
             Saved = { param($since) (Read-Shared $log) -match 'Saved the game' -and (Get-Item "$files\world\level.dat").LastWriteTime -ge $since }
         }
         Test-Common $s
+        Step 'Warn players' { Test-Warning $s 'warning with console' '\[Server\] Server restarts in 1 minute' }
     }
 
     # Any other game from the install list: install, start, answer, stop, start again, stop after a WindowsGSM restart

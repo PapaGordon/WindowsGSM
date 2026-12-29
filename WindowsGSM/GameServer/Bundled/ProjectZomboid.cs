@@ -168,6 +168,9 @@ namespace WindowsGSM.GameServer.Bundled
         // - Time to save and close, big modded worlds need longer than other games
         public int StopSeconds = 120;
 
+        // - Tells the players about a planned restart
+        public string WarnCommand = "servermsg \"{message}\"";
+
         // - Stop server function: save, then quit. CTRL+C only when neither the console nor RCON is available.
         public async Task Stop(Process p)
         {
@@ -179,9 +182,9 @@ namespace WindowsGSM.GameServer.Bundled
                 if (SendToConsole(p, "save", "quit"))
                     return;
 
-                if (SendRconCommand("save"))
+                if (SendRcon("save"))
                 {
-                    SendRconCommand("quit");
+                    SendRcon("quit");
                     return;
                 }
 
@@ -206,7 +209,8 @@ namespace WindowsGSM.GameServer.Bundled
             catch (IOException) { return false; }
         }
 
-        private bool SendRconCommand(string command)
+        // For a running server that WindowsGSM picked up without its console
+        public bool SendRcon(string command)
         {
             var settings = SourceRcon.ReadSettings(GetSettingsFile(ServerPath.GetServers(serverData.ServerID), serverData.ServerParam));
             string password, portText;

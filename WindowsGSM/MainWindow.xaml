@@ -195,6 +195,24 @@
                            <TextBlock Text="Seconds, empty uses the default" Style="{StaticResource Home.FieldHint}"/>
                         </StackPanel>
                      </StackPanel>
+                     <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                        <StackPanel>
+                           <Label Content="Warning text"></Label>
+                           <TextBox x:Name="textbox_EC_WarnText" Height="23" Width="330" FontFamily="Consolas" VerticalAlignment="Top" ToolTip="What the players read when Warn players is on. Write {minutes} where the number belongs, for example &quot;Neustart in {minutes} Minuten&quot;. Leave the field empty for the English sentence it then shows."/>
+                           <TextBlock Text="{}{minutes} is the number, empty uses the default" Style="{StaticResource Home.FieldHint}"/>
+                        </StackPanel>
+                        <StackPanel Margin="5,0,0,0">
+                           <Label Content="Warning times"></Label>
+                           <TextBox x:Name="textbox_EC_WarnMinutes" Height="23" Width="165" FontFamily="Consolas" VerticalAlignment="Top" ToolTip="How many minutes before a restart the players are warned, separated by commas. Up to 6 times, each from 1 to 120 minutes. Before an update, Auto update waits for the longest of them when players are online."/>
+                           <TextBlock Text="Minutes, empty uses the default" Style="{StaticResource Home.FieldHint}"/>
+                           <TextBlock x:Name="text_EC_WarnMinutesError" Text="Up to 6 numbers from 1 to 120" Style="{StaticResource Home.FieldHint}" Foreground="{DynamicResource Home.Danger}" Visibility="Collapsed"/>
+                        </StackPanel>
+                     </StackPanel>
+                     <StackPanel Margin="0,0,0,10">
+                        <Label Content="Warning command"></Label>
+                        <TextBox x:Name="textbox_EC_WarnCommand" Height="23" Width="500" FontFamily="Consolas" VerticalAlignment="Top" ToolTip="The console command that writes into the game's chat, used by Warn players. {message} becomes the warning text. Leave the field empty to use the command for this game, which it then shows. A game without one needs a command here before the switch can be used."/>
+                        <TextBlock Text="{}{message} is the warning text, empty uses the default" Style="{StaticResource Home.FieldHint}"/>
+                     </StackPanel>
                      <StackPanel>
                         <Label Content="Start parameters" ToolTip="Extra options passed to the server"></Label>
                      </StackPanel>
@@ -792,6 +810,7 @@
                            <mah:ToggleSwitch x:Name="switch_backuponstart" Style="{StaticResource Home.Switch}" AutomationProperties.Name="Backup on start" OnContent="Saves a copy first" OffContent="Saves a copy first" Toggled="Button_BackupOnStart_Click" Grid.Row="2" Grid.Column="0"/>
                            <mah:ToggleSwitch x:Name="switch_autofirewall" Style="{StaticResource Home.Switch}" AutomationProperties.Name="Firewall rules" OnContent="Opens Windows Firewall" OffContent="Opens Windows Firewall" Toggled="Button_AutoFirewall_Click" Grid.Row="2" Grid.Column="2" ToolTip="WindowsGSM adds Windows Firewall rules for this server, for its program or its ports. Turning this off removes those rules and adds no new ones. Rules you made yourself stay as they are."/>
                            <mah:ToggleSwitch x:Name="switch_restartonhang" Style="{StaticResource Home.Switch}" AutomationProperties.Name="Restart when it hangs" OnContent="No answer for 5 minutes" OffContent="No answer for 5 minutes" Toggled="Button_RestartOnHang_Click" Grid.Row="3" Grid.Column="0" ToolTip="A server counts as hanging when it has answered queries since its last start and then gives no answer for 5 minutes while its process keeps running. WindowsGSM then restarts it and gives it the usual stop time to save first."/>
+                           <mah:ToggleSwitch x:Name="switch_warnplayers" Style="{StaticResource Home.Switch}" AutomationProperties.Name="Warn players" OnContent="15, 5 and 1 min before a restart" OffContent="15, 5 and 1 min before a restart" Toggled="Button_WarnPlayers_Click" Grid.Row="3" Grid.Column="2" ToolTip="Writes a message into the game's chat before a scheduled restart and before Auto update restarts the server. With players online, Auto update then waits as long as the first warning says. An empty server is updated at once. Times and text are set in Edit config."/>
                         </Grid>
 
                         <Border Style="{StaticResource Home.Separator}"/>

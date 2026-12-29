@@ -26,6 +26,10 @@ namespace WindowsGSM.Functions
             public const string UpdateOnStart = "updateonstart";
             public const string BackupOnStart = "backuponstart";
             public const string RestartOnHang = "restartonhang";
+            public const string WarnPlayers = "warnplayers";
+            public const string WarnCommand = "warncommand";
+            public const string WarnMinutes = "warnminutes";
+            public const string WarnText = "warntext";
             public const string AutoFirewall = "autofirewall";
             public const string DiscordAlert = "discordalert";
             public const string DiscordMessage = "discordmessage";
@@ -68,6 +72,10 @@ namespace WindowsGSM.Functions
         public bool UpdateOnStart;
         public bool BackupOnStart;
         public bool RestartOnHang;
+        public bool WarnPlayers;
+        public string WarnCommand; // Empty = default of the game
+        public string WarnMinutes; // Like "15, 5, 1". Empty = default
+        public string WarnText; // What the players read, {minutes} is the number. Empty = default
         public bool AutoFirewall = true;
         public bool DiscordAlert;
         public string DiscordMessage;
@@ -134,6 +142,10 @@ namespace WindowsGSM.Functions
                             case SettingName.UpdateOnStart: UpdateOnStart = keyvalue[1] == "1"; break;
                             case SettingName.BackupOnStart: BackupOnStart = keyvalue[1] == "1"; break;
                             case SettingName.RestartOnHang: RestartOnHang = keyvalue[1] == "1"; break;
+                            case SettingName.WarnPlayers: WarnPlayers = keyvalue[1] == "1"; break;
+                            case SettingName.WarnCommand: WarnCommand = keyvalue[1]; break;
+                            case SettingName.WarnMinutes: WarnMinutes = keyvalue[1]; break;
+                            case SettingName.WarnText: WarnText = keyvalue[1]; break;
                             case SettingName.AutoFirewall: AutoFirewall = keyvalue[1] == "1"; break;
                             case SettingName.DiscordAlert: DiscordAlert = keyvalue[1] == "1"; break;
                             case SettingName.DiscordMessage: DiscordMessage = keyvalue[1]; break;
@@ -192,6 +204,7 @@ namespace WindowsGSM.Functions
             UpdateOnStart = false;
             BackupOnStart = false;
             RestartOnHang = false;
+            WarnPlayers = false;
             AutoFirewall = true;
             DiscordAlert = false;
             DiscordMessage = string.Empty;
@@ -245,6 +258,10 @@ namespace WindowsGSM.Functions
                     textwriter.WriteLine($"{SettingName.UpdateOnStart}=\"0\"");
                     textwriter.WriteLine($"{SettingName.BackupOnStart}=\"0\"");
                     textwriter.WriteLine($"{SettingName.RestartOnHang}=\"0\"");
+                    textwriter.WriteLine($"{SettingName.WarnPlayers}=\"0\"");
+                    textwriter.WriteLine($"{SettingName.WarnCommand}=\"\"");
+                    textwriter.WriteLine($"{SettingName.WarnMinutes}=\"\"");
+                    textwriter.WriteLine($"{SettingName.WarnText}=\"\"");
                     textwriter.WriteLine($"{SettingName.AutoFirewall}=\"{(AutoFirewall ? "1" : "0")}\"");
                     textwriter.WriteLine(string.Empty);
                     textwriter.WriteLine($"{SettingName.DiscordAlert}=\"0\"");

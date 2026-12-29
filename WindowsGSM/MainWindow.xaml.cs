@@ -92,6 +92,10 @@ namespace WindowsGSM
             // Basic Game Server Settings
             public bool AutoRestart;
             public bool RestartOnHang;
+            public bool WarnPlayers;
+            public int[] WarnMinutes = PlayerWarning.DefaultMinutes;
+            public string WarnCommand;
+            public bool RconSet;
             public bool AutoStart;
             public bool AutoUpdate;
             public bool UpdateOnStart;
@@ -1016,6 +1020,10 @@ namespace WindowsGSM
             _serverMetadata[i].UpdateOnStart = serverConfig.UpdateOnStart;
             _serverMetadata[i].BackupOnStart = serverConfig.BackupOnStart;
             _serverMetadata[i].RestartOnHang = serverConfig.RestartOnHang;
+            _serverMetadata[i].WarnPlayers = serverConfig.WarnPlayers;
+            _serverMetadata[i].WarnMinutes = PlayerWarning.GetMinutes(serverConfig.WarnMinutes);
+            _serverMetadata[i].WarnCommand = serverConfig.WarnCommand;
+            _serverMetadata[i].RconSet = int.TryParse(serverConfig.RconPort, out int rconPort) && rconPort > 0;
             _serverMetadata[i].AutoFirewall = serverConfig.AutoFirewall;
 
             // Discord Alert Settings
@@ -1444,6 +1452,10 @@ namespace WindowsGSM
                     ? "No answer for 5 minutes"
                     : "WindowsGSM can't check this game";
                 switch_restartonhang.IsOn = switch_restartonhang.IsEnabled && GetServerMetadata(row.ID).RestartOnHang;
+                string warnObstacle = WarnPlayersObstacle(GetServerMetadata(row.ID), (object)gameServer);
+                switch_warnplayers.IsEnabled = warnObstacle == null;
+                switch_warnplayers.OnContent = switch_warnplayers.OffContent = warnObstacle ?? PlayerWarning.Describe(GetServerMetadata(row.ID).WarnMinutes);
+                switch_warnplayers.IsOn = switch_warnplayers.IsEnabled && GetServerMetadata(row.ID).WarnPlayers;
                 switch_autofirewall.IsOn = GetServerMetadata(row.ID).AutoFirewall;
                 switch_autofirewall.IsEnabled = GetServerMetadata(row.ID).FirewallLock.CurrentCount != 0
                     && GetServerMetadata(row.ID).ServerStatus != ServerStatus.Deleting
@@ -3157,6 +3169,8 @@ namespace WindowsGSM
 
                     if (localVersion != remoteVersion)
                     {
+                        if (!await CountDownToRestart(server, p)) { continue; }
+
                         _serverMetadata[int.Parse(server.ID)].Process = null;
 
                         //Begin stop
@@ -3239,6 +3253,69 @@ namespace WindowsGSM
                     Log(server.ID, $"[NOTICE] Failed to get remote build.");
                 }
             }
+        }
+
+        /// <summary>
+        /// Before an update restarts a server: warns the players and waits. An empty server doesn't wait.
+        /// False when the restart must not happen any more, because the server or the switch is off by now.
+        /// </summary>
+        private async Task<bool> CountDownToRestart(ServerTable server, Process p)
+        {
+            var metadata = GetServerMetadata(server.ID);
+            if (!metadata.WarnPlayers || server.PlayersOnline == 0) { return true; }
+
+            // The times stay as they were when the countdown began
+            int[] minutes = metadata.WarnMinutes;
+            DateTime lastLook = DateTime.Now;
+            DateTime restart = lastLook.AddMinutes(minutes[0]);
+            if (!await WarnPlayers(server, minutes[0])) { return true; } // Nobody can be told, so waiting helps nobody
+
+            while (true)
+            {
+                await Task.Delay(5000);
+
+                if (ServerStop.HasExited(p) || metadata.ServerStatus != ServerStatus.Started) { return false; }
+                if (!metadata.AutoUpdate)
+                {
+                    Log(server.ID, "[NOTICE] The update was not installed because Auto update was turned off.");
+                    return false;
+                }
+
+                DateTime now = DateTime.Now;
+                if (now >= restart || server.PlayersOnline == 0) { return true; }
+
+                int? due = PlayerWarning.Due(lastLook, now, restart, minutes);
+                lastLook = now;
+                if (due.HasValue) { await WarnPlayers(server, due.Value); }
+            }
+        }
+
+        /// <summary>Why Warn players can't be used for a server, as the line under the switch. Null when it can.</summary>
+        private static string WarnPlayersObstacle(ServerMetadata metadata, object gameServer)
+        {
+            // A game without console input can only be reached over RCON
+            bool reachable = GameServer.Data.Class.SupportsConsoleInput(gameServer)
+                || gameServer?.GetType().GetMethod("SendRcon", new[] { typeof(string) }) != null
+                || metadata.RconSet;
+            if (!reachable) { return "This game takes no commands"; }
+
+            return PlayerWarning.GetTemplate(metadata.WarnCommand, gameServer).Length == 0 ? "Set a command in Edit config" : null;
+        }
+
+        /// <summary>Writes the warning into the game's chat. False when WindowsGSM has no way to do that.</summary>
+        public async Task<bool> WarnPlayers(ServerTable server, int minutes)
+        {
+            var config = new ServerConfig(server.ID);
+            dynamic gameServer = GameServer.Data.Class.Get(server.Game, config, PluginsList);
+            string template = PlayerWarning.GetTemplate(config.WarnCommand, (object)gameServer);
+            if (template.Length == 0) { return false; }
+
+            string command = PlayerWarning.Format(template, config.WarnText, minutes);
+            bool sent = await SendToConsoleOrRcon(server, command, gameServer, config);
+            Log(server.ID, sent
+                ? $"Players warned: {command}"
+                : "[NOTICE] The players could not be warned. WindowsGSM has no console for this server and RCON didn't answer.");
+            return sent;
         }
 
         private async void StartRestartCrontabCheck(ServerTable server)
@@ -3662,6 +3739,39 @@ namespace WindowsGSM
             }
 
             return (true, string.Empty);
+        }
+
+        // RCON is only for running servers that WindowsGSM picked up without their console
+        private async Task<bool> SendToConsoleOrRcon(ServerTable server, string command, dynamic gameServer, ServerConfig config)
+        {
+            var metadata = GetServerMetadata(server.ID);
+            if (metadata.Process == null) { return false; }
+
+            bool redirected = false;
+            try { redirected = metadata.Process.StartInfo.RedirectStandardInput; }
+            catch (InvalidOperationException) { }
+
+            if ((redirected || metadata.MainWindow != IntPtr.Zero) && GameServer.Data.Class.SupportsConsoleInput((object)gameServer))
+            {
+                return (await SendCommandAsync(server, command)).Sent;
+            }
+
+            object game = gameServer;
+            return await Task.Run(() =>
+            {
+                try
+                {
+                    var sendRcon = game?.GetType().GetMethod("SendRcon", new[] { typeof(string) });
+                    if (sendRcon != null && sendRcon.Invoke(game, new object[] { command }) is bool sent && sent) { return true; }
+
+                    return int.TryParse(config.RconPort, out int port) && port > 0 && SourceRcon.Send(config.RconIp, port, config.RconPassword, command);
+                }
+                catch (Exception)
+                {
+                    // A plugin's own RCON may fail. The restart must not depend on it.
+                    return false;
+                }
+            });
         }
 
         private static bool IsValidIPAddress(string ip)
@@ -4099,6 +4209,13 @@ namespace WindowsGSM
             // Empty means the default of the game, shown as a hint in the field
             numericUpDown_EC_StopTimeout.Value = int.TryParse(serverConfig.StopTimeout, out var stopTimeout) && stopTimeout > 0 ? stopTimeout : (double?)null;
             TextBoxHelper.SetWatermark(numericUpDown_EC_StopTimeout, ServerStop.GetDefaultSeconds((object)gameServer).ToString());
+            textbox_EC_WarnMinutes.Text = serverConfig.WarnMinutes;
+            textbox_EC_WarnText.Text = serverConfig.WarnText;
+            textbox_EC_WarnCommand.Text = serverConfig.WarnCommand;
+            TextBoxHelper.SetWatermark(textbox_EC_WarnMinutes, string.Join(", ", PlayerWarning.DefaultMinutes));
+            TextBoxHelper.SetWatermark(textbox_EC_WarnText, PlayerWarning.DefaultText);
+            TextBoxHelper.SetWatermark(textbox_EC_WarnCommand, PlayerWarning.GetDefaultTemplate((object)gameServer));
+            text_EC_WarnMinutesError.Visibility = Visibility.Collapsed;
             return true;
         }
 
@@ -4106,6 +4223,15 @@ namespace WindowsGSM
         {
             var server = (ServerTable)ServerGrid.SelectedItem;
             if (server == null) { return; }
+
+            // Nothing is saved as long as the warning times can't be read
+            int[] warnMinutes = PlayerWarning.ParseMinutes(textbox_EC_WarnMinutes.Text);
+            text_EC_WarnMinutesError.Visibility = warnMinutes == null ? Visibility.Visible : Visibility.Collapsed;
+            if (warnMinutes == null)
+            {
+                textbox_EC_WarnMinutes.Focus();
+                return;
+            }
 
             ServerConfig.SetSetting(server.ID, ServerConfig.SettingName.ServerGame, textbox_EC_ServerGame.Text.Trim());
             ServerConfig.SetSetting(server.ID, ServerConfig.SettingName.ServerName, textbox_EC_ServerName.Text.Trim());
@@ -4117,6 +4243,9 @@ namespace WindowsGSM
             ServerConfig.SetSetting(server.ID, ServerConfig.SettingName.ServerGSLT, textbox_EC_ServerGSLT.Text.Trim());
             ServerConfig.SetSetting(server.ID, ServerConfig.SettingName.ServerParam, textbox_EC_ServerParam.Text.Trim());
             ServerConfig.SetSetting(server.ID, ServerConfig.SettingName.StopTimeout, numericUpDown_EC_StopTimeout.Value.HasValue ? ((int)numericUpDown_EC_StopTimeout.Value.Value).ToString() : string.Empty);
+            ServerConfig.SetSetting(server.ID, ServerConfig.SettingName.WarnMinutes, string.IsNullOrWhiteSpace(textbox_EC_WarnMinutes.Text) ? string.Empty : string.Join(", ", warnMinutes));
+            ServerConfig.SetSetting(server.ID, ServerConfig.SettingName.WarnText, textbox_EC_WarnText.Text.Trim());
+            ServerConfig.SetSetting(server.ID, ServerConfig.SettingName.WarnCommand, textbox_EC_WarnCommand.Text.Trim());
 
             LoadServerTable();
             MahAppFlyout_EditConfig.IsOpen = false;
@@ -4185,6 +4314,15 @@ namespace WindowsGSM
             if (!switch_restartonhang.IsEnabled) { return; }
             _serverMetadata[int.Parse(server.ID)].RestartOnHang = switch_restartonhang.IsOn;
             ServerConfig.SetSetting(server.ID, ServerConfig.SettingName.RestartOnHang, GetServerMetadata(server.ID).RestartOnHang ? "1" : "0");
+        }
+
+        private void Button_WarnPlayers_Click(object sender, RoutedEventArgs e)
+        {
+            var server = (ServerTable)ServerGrid.SelectedItem;
+            if (server == null) { return; }
+            if (!switch_warnplayers.IsEnabled) { return; }
+            _serverMetadata[int.Parse(server.ID)].WarnPlayers = switch_warnplayers.IsOn;
+            ServerConfig.SetSetting(server.ID, ServerConfig.SettingName.WarnPlayers, GetServerMetadata(server.ID).WarnPlayers ? "1" : "0");
         }
 
         private void Button_BackupOnStart_Click(object sender, RoutedEventArgs e)

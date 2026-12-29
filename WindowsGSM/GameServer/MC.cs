@@ -20,6 +20,7 @@ namespace WindowsGSM.GameServer
     {
         private readonly ServerConfig _serverData;
         public string Error, Notice;
+        public string WarnCommand = "say {message}"; // Tells the players about a planned restart
         public MC(ServerConfig serverData) { _serverData = serverData; }
 
         public string StartPath => "server.jar";
@@ -108,6 +109,12 @@ namespace WindowsGSM.GameServer
             return p;
         }
 
+        // For a running server that WindowsGSM picked up without its console
+        public bool SendRcon(string command)
+        {
+            return SourceRcon.SendToMinecraft(ServerPath.GetServersServerFiles(_serverData.ServerID), command);
+        }
+
         public async Task Stop(Process p)
         {
             await Task.Run(() =>
@@ -125,7 +132,7 @@ namespace WindowsGSM.GameServer
                 catch (Exception)
                 {
                     // WindowsGSM picked up a running server and has no console for it
-                    if (!SourceRcon.SendToMinecraft(ServerPath.GetServersServerFiles(_serverData.ServerID), "stop"))
+                    if (!SendRcon("stop"))
                         ServerStop.RequestOrKill(p);
                 }
                 // WindowsGSM waits longer if needed. This also lets the server finish when it doesn't.

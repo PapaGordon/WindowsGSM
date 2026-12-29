@@ -30,6 +30,7 @@ namespace WindowsGSM.GameServer.Bundled
 
         protected readonly ServerConfig _serverData;
         public string Error, Notice;
+        public string WarnCommand = "say {message}"; // Tells the players about a planned restart
 
         public ATM10(ServerConfig serverData) { _serverData = serverData; }
 
@@ -226,6 +227,11 @@ namespace WindowsGSM.GameServer.Bundled
             catch (InvalidOperationException) { }
             catch (IOException) { }
             return SendRconCommand(root, command);
+        }
+
+        public bool SendRcon(string command)
+        {
+            return SendRconCommand(ServerPath.GetServersServerFiles(_serverData.ServerID), command);
         }
 
         // Fallback for servers without console access: RCON from server.properties

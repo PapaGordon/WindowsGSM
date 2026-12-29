@@ -17,6 +17,7 @@ namespace WindowsGSM.GameServer
 
         public string Error;
         public string Notice;
+        public string WarnCommand = "say {message}"; // Tells the players about a planned restart
 
         public const string FullName = "Minecraft: Pocket Edition Server (PocketMine-MP)";
         public string StartPath = @"bin\php\php.exe";
