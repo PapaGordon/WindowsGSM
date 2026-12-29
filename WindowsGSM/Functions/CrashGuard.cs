@@ -31,6 +31,21 @@ namespace WindowsGSM.Functions
             Crashes = shortRun ? Crashes + 1 : 1;
         }
 
+        /// <summary>A server needs to have run at least this long before an end with exit code 0 counts as a shutdown of its own.</summary>
+        public static readonly TimeSpan CleanExitAfter = TimeSpan.FromMinutes(1);
+
+        /// <summary>
+        /// Exit code 0 is what a server returns after a normal shutdown: a command in the game, a mod that restarts the server for an update,
+        /// or the game's own restart schedule. Right after the start it rather means that the server could not start at all,
+        /// and without this limit "Restart after a crash" would start such a server forever.
+        /// </summary>
+        /// <param name="exitCode">Null when it is unknown</param>
+        /// <param name="ranFor">Time since the last start, null when it is unknown</param>
+        public static bool IsCleanExit(int? exitCode, TimeSpan? ranFor)
+        {
+            return exitCode == 0 && (!ranFor.HasValue || ranFor.Value >= CleanExitAfter);
+        }
+
         /// <summary>For every start and stop that was not caused by a crash.</summary>
         public void Reset()
         {

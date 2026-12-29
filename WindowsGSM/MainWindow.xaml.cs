@@ -2253,7 +2253,10 @@ namespace WindowsGSM
             string startError = null;
             try
             {
-                p = await gameServer.Start();
+                using (await ServerStop.BeginStartAsync())
+                {
+                    p = await gameServer.Start();
+                }
             }
             catch (Exception e)
             {
@@ -2880,19 +2883,30 @@ namespace WindowsGSM
 
                 if (GetServerMetadata(server.ID).ServerStatus == ServerStatus.Started && ReferenceEquals(GetServerMetadata(server.ID).Process, exited))
                 {
-                    ReportCrash(serverId);
+                    // A server that shut itself down has not crashed, but is started again like one
+                    int? exitCode = ServerStop.GetExitCode(exited);
                     CrashGuard crashGuard = GetServerMetadata(serverId).CrashGuard;
+                    bool closedItself = CrashGuard.IsCleanExit(exitCode, DateTime.UtcNow - GetServerMetadata(serverId).StartedAt);
+                    if (closedItself) { crashGuard.Reset(); } else { ReportCrash(serverId); }
                     bool gaveUp = GetServerMetadata(serverId).AutoRestart && !crashGuard.MayRestart;
                     bool autoRestart = GetServerMetadata(serverId).AutoRestart && !gaveUp;
                     _serverMetadata[int.Parse(server.ID)].ServerStatus = autoRestart ? ServerStatus.Restarting : ServerStatus.Stopped;
-                    Log(server.ID, "Server: Crashed");
+                    if (closedItself)
+                    {
+                        Log(server.ID, "Server: Closed on its own");
+                        Log(server.ID, "[NOTICE] The server shut itself down (exit code 0). That happens after a shutdown command in the game, a mod that restarts the server or the game's own restart schedule. WindowsGSM does not count it as a crash.");
+                    }
+                    else
+                    {
+                        Log(server.ID, exitCode.HasValue ? $"Server: Crashed | Exit code {exitCode}" : "Server: Crashed");
+                    }
                     if (gaveUp)
                     {
                         Log(server.ID, $"[NOTICE] The server crashed {crashGuard.Crashes} times in a row and never ran longer than {CrashGuard.ShortRun.TotalMinutes} minutes after a restart. WindowsGSM will not restart it again. Check the game's own log, then start it by hand.");
                     }
-                    SetServerStatus(server, autoRestart ? "Restarting" : "Crashed");
+                    SetServerStatus(server, autoRestart ? "Restarting" : closedItself ? "Stopped" : "Crashed");
 
-                    if (GetServerMetadata(serverId).DiscordAlert && GetServerMetadata(serverId).CrashAlert)
+                    if (!closedItself && GetServerMetadata(serverId).DiscordAlert && GetServerMetadata(serverId).CrashAlert)
                     {
                         if (CheckWebhookThreshold(ref GetServerMetadata(serverId).LastCrashAlert) || GetServerMetadata(serverId).LatestAlert != ServerStatus.Crashed || gaveUp)
                         {

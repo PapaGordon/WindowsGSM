@@ -36,6 +36,13 @@ static class CrashGuardChecks
         for (int i = 0; i < 5; i++) guard.ReportCrash(null);
         Check(guard.MayRestart, "an unknown run time never keeps a server off");
 
+        // A server that shuts itself down
+        Check(CrashGuard.IsCleanExit(0, TimeSpan.FromHours(8)), "exit code 0 after a long run is a shutdown, not a crash");
+        Check(CrashGuard.IsCleanExit(0, null), "also when the run time is unknown");
+        Check(!CrashGuard.IsCleanExit(0, TimeSpan.FromSeconds(59)), "exit code 0 right after the start is a failed start");
+        Check(!CrashGuard.IsCleanExit(1, TimeSpan.FromHours(8)) && !CrashGuard.IsCleanExit(-1073741819, TimeSpan.FromHours(8)), "any other exit code is a crash");
+        Check(!CrashGuard.IsCleanExit(null, TimeSpan.FromHours(8)), "an unknown exit code is a crash");
+
         CheckHangWatch();
 
         Console.WriteLine(_failed == 0 ? "All checks passed" : _failed + " checks failed");
