@@ -934,6 +934,20 @@ switch ($Game) {
             if ((Get-Setting $Id 'embedconsole') -ne '1') { return }
             $script:Up = $null; $script:Open = $null; Start-Server $s; Shot 'embedded'; & $s.Tail; Find-Query $Id; Stop-Server $s 'stop with the console inside WindowsGSM'
         }
+        if ($Game -match 'Bedrock') {
+            # Bedrock 1.26.5x and later speak a new network protocol by default and no longer answer the old status question
+            Step 'Players with the older network protocol' {
+                $properties = "$Work\servers\$Id\serverfiles\server.properties"
+                $text = Get-Content $properties -Raw
+                Write-Host "transport before: $(([regex]::Match($text, '(?m)^transport=.*')).Value)"
+                $text = if ($text -match '(?m)^transport=') { $text -replace '(?m)^transport=.*', 'transport=raknet' } else { $text.TrimEnd() + "`ntransport=raknet`n" }
+                [IO.File]::WriteAllText($properties, $text)
+                $script:Up = $null; $script:Open = $null; $script:Asked = $false
+                Start-Server $s; & $s.Tail; Find-Query $Id
+                Report ([bool](Players)) "Bedrock with transport=raknet shows its players: $(Players)"
+                Stop-Server $s 'stop with the older protocol'
+            }
+        }
     }
 }
 
