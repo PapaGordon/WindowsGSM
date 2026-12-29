@@ -1012,6 +1012,19 @@ switch ($Game) {
             if ((Get-Setting $Id 'embedconsole') -ne '1') { return }
             $script:Up = $null; $script:Open = $null; Start-Server $s; Shot 'embedded'; & $s.Tail; Find-Query $Id; Stop-Server $s 'stop with the console inside WindowsGSM'
         }
+        if ($Game -match 'Barotrauma') {
+            # The settings template makes the server private, and a private Barotrauma server opens no query port
+            Step 'Players as a public server' {
+                $settings = "$Work\servers\$Id\serverfiles\serversettings.xml"
+                $text = Get-Content $settings -Raw
+                Write-Host "public before: $(([regex]::Match($text, '(?mi)^\s*public="[^"]*"')).Value.Trim())"
+                [IO.File]::WriteAllText($settings, ($text -replace '(?mi)^(\s*)public="[^"]*"', '$1public="true"'))
+                $script:Up = $null; $script:Open = $null; $script:Asked = $false
+                Start-Server $s; Find-Query $Id
+                Report ([bool](Players) -and (Row-Has $s.Name 'Started')) "Barotrauma as a public server shows its players: $(Players)"
+                Stop-Server $s 'stop as a public server'
+            }
+        }
         if ($Game -match 'Bedrock') {
             # Bedrock 1.26.5x and later speak a new network protocol by default and no longer answer the old status question
             Step 'Players with the older network protocol' {
