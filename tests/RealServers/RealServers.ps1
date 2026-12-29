@@ -222,7 +222,7 @@ function Game-Logs([int]$Id, [datetime]$Since) {
         Write-Host "--- $($file.FullName.Substring("$Work\servers\$Id\".Length)) ($($file.LastWriteTime.ToString('HH:mm:ss')))"
         Get-Content $file.FullName -Tail 14 -ErrorAction SilentlyContinue | Where-Object { $_ -notmatch 'password|token|secret|key' } | ForEach-Object { Write-Host "  $($_.Substring(0, [math]::Min(190, $_.Length)))" }
         # The reason for an early end often stands further up
-        $problems = @(Get-Content $file.FullName -ErrorAction SilentlyContinue | Where-Object { $_ -match '\b(ERR|ERROR|Error|Exception|Fatal|FATAL|Shutdown|shutting down|Quit)\b' -and $_ -notmatch 'password|token|secret|key' } | Select-Object -First 12)
+        $problems = @(Get-Content $file.FullName -ErrorAction SilentlyContinue | Where-Object { $_ -match '\b(ERR|ERROR|Error|Exception|Fatal|FATAL|Shutdown|shutting down|Quit|Steam\w*|LogOnline\w*)\b' -and $_ -notmatch 'password|token|secret|key' } | Select-Object -First 16)
         if ($problems) { Write-Host "  lines that name a problem or an exit:"; $problems | ForEach-Object { Write-Host "    $($_.Substring(0, [math]::Min(190, $_.Length)))" } }
     }
 }
@@ -963,7 +963,11 @@ switch ($Game) {
             # Waited eight minutes once. The later starts do not wait that long again.
             $script:Asked = $true
             # A stopped or crashed server shows "0 / limit" too, so the row has to say Started as well
-            if ($asks) { $shown = Players; Report ([bool]$shown -and (Row-Has $s.Name 'Started')) "$Game shows its players: $shown" } else { Report $true "$Game runs. Its class has no way to ask for players." }
+            if ($asks) {
+                $shown = Players; Report ([bool]$shown -and (Row-Has $s.Name 'Started')) "$Game shows its players: $shown"
+                # Why a running server gives no answer often stands in its own log, for example a failed sign-in at Steam
+                if (-not $shown) { Game-Logs $Id (Get-Date) }
+            } else { Report $true "$Game runs. Its class has no way to ask for players." }
             if ($Game -match 'Reign Of Kings|Heat') {
                 Get-ChildItem "$Work\servers\$Id\serverfiles" -Recurse -Filter ServerSettings.cfg -ErrorAction SilentlyContinue | ForEach-Object {
                     Write-Host "Settings file: $($_.FullName.Substring($_.FullName.IndexOf('serverfiles')))"
