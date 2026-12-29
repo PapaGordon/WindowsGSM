@@ -274,7 +274,7 @@ function Stop-Server([hashtable]$S, [string]$What, [string]$Button = 'button_Sto
 
 # Ends WindowsGSM and every server of this test. Only Minecraft servers use Java from outside the work folder.
 function Stop-All {
-    Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -like "$Work\*" -or ($Game -match 'Minecraft|Showcase' -and $_.Name -eq 'java.exe') } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+    Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -like "$Work\*" -or ($Game -match 'Minecraft|Showcase|AutoUpdate' -and $_.Name -eq 'java.exe') } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 }
 
 function Step([string]$Name, [scriptblock]$Action) {
@@ -323,13 +323,15 @@ function Test-Warning([hashtable]$S, [string]$What, [string]$InGameLog = '', [sw
     # What the server itself wrote about it: its log, or its console inside WindowsGSM
     $said = if ($S.Said) { $S.Said } else { { Read-Shared $S.Log } }
     $inGame = -not $InGameLog -or (Wait-Until { (& $said) -match $InGameLog } 15)
-    if ($S.Said -or $S.Log) { (& $said) -split "`n" | Where-Object { $_ -match 'restarts in|Neustart in' -and $_ -notmatch 'password|token' } | Select-Object -Last 6 | ForEach-Object { Write-Host "  server: $($_.Trim())" } }
+    if ($S.Said -or $S.Log) { (& $said) -split "`n" | Where-Object { $_ -match 'restarts in|Neustart in|Message sent' -and $_ -notmatch 'password|token' } | Select-Object -Last 6 | ForEach-Object { Write-Host "  server: $($_.Trim())" } }
     $restarted = Wait-Log $S.Id 'Server: Restarted \| Scheduled restart' $from 400
     $text = (Wgsm-Log).Substring($from); Write-Host $text
-    # Each warning once, and none that the settings don't name
-    $count = ([regex]::Matches($text, 'Players warned: ')).Count
-    $once = if ($Minutes) { $count -eq 1 } else { $count -ge 1 -and $count -le 3 }
-    Report ($warned -and $inGame -and $restarted -and $once) "$($S.Name), ${What}: warned=$([bool]$warned) inGame=$([bool]$inGame) restarted=$([bool]$restarted) warnings=$count"
+    # Each warning once, and none that the settings don't name. Of the usual three only those fit that are shorter than the time ahead.
+    $lines = @([regex]::Matches($text, 'Players warned: [^\r\n|]*') | ForEach-Object { $_.Value.Trim() })
+    $count = $lines.Count; $twice = $count - @($lines | Select-Object -Unique).Count
+    $most = if ($Minutes) { 1 } else { @(15, 5, 1 | Where-Object { $_ -lt $Ahead }).Count }
+    $once = $count -ge 1 -and $count -le $most -and $twice -eq 0
+    Report ($warned -and $inGame -and $restarted -and $once) "$($S.Name), ${What}: warned=$([bool]$warned) inGame=$([bool]$inGame) restarted=$([bool]$restarted) warnings=$count (at most $most, twice: $twice)"
     if (-not ($warned -and $inGame)) { & $S.Tail }
     Wait-Ready $S
     Set-Schedule '0'
@@ -971,7 +973,19 @@ switch ($Game) {
         Start-Wgsm
         Step 'First start' { Start-Server $s; Shot 'running'; Stop-Server $s 'stop'; & $s.Tail }
         Step 'Restart' { Start-Server $s; Stop-Server $s 'restart' 'button_Restart'; Wait-Ready $s; Stop-Server $s 'stop after restart' }
-        Step 'Warn players' { Set-Rcon $Password; Test-Warning $s 'warning over RCON' -PickedUp }
+        # The server answers "Message sent." when it has put the text into the chat. With its console inside WindowsGSM
+        # the answer is in the console, over RCON it comes back to WindowsGSM, which only then counts the warning as sent.
+        Step 'Warn players' {
+            Test-Warning $s 'warning with console' 'Message sent'
+            Get-ChildItem "$home1\Logs" -Recurse -File -ErrorAction SilentlyContinue | ForEach-Object { $file = $_; (Read-Shared $file.FullName) -split "`n" | Where-Object { $_ -match 'restarts in' -and $_ -notmatch 'password' } | Select-Object -Last 3 | ForEach-Object { Write-Host "  $($file.Name): $($_.Trim())" } }
+        }
+        Step 'Warn players, picked up' {
+            Set-Rcon $Password
+            $rcon = $s.Clone(); $rcon.Said = { Wgsm-Log }
+            Test-Warning $rcon 'warning over RCON' 'Players warned: servermsg "Server restarts in 1 minute" \| Server answered: Message sent' -PickedUp
+            $wrong = (Wgsm-Log) -split "`n" | Where-Object { $_ -match 'could not be warned' }
+            Report (-not $wrong) "No warning was refused by the server$(if ($wrong) { ': ' + ($wrong -join ' / ') })"
+        }
         Step 'Picked up with RCON' { Set-Rcon $Password; Start-Server $s; Restart-WgsmOnly; Stop-Server $s 'stop when picked up with RCON'; & $s.Tail }
         Step 'Picked up, RCON off' { Set-Rcon ''; Start-Server $s; Restart-WgsmOnly; Stop-Server $s 'stop when picked up without RCON'; & $s.Tail }
         Step 'Restore with a shared save folder' {
@@ -1133,10 +1147,10 @@ public static class Mouse {
         function Rect { return $script:Window.Current.BoundingRectangle }
         function Shape { return $script:Window.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern) }
         function State { return [string](Shape).Current.WindowVisualState }
-        function Drag([double]$X1, [double]$Y1, [double]$X2, [double]$Y2) {
+        function Drag([double]$X1, [double]$Y1, [double]$X2, [double]$Y2, [int]$Steps = 25, [int]$Pause = 30) {
             [Mouse]::SetCursorPos([int]$X1, [int]$Y1) | Out-Null; Start-Sleep -Milliseconds 300
             [Mouse]::Down(); Start-Sleep -Milliseconds 200
-            foreach ($i in 1..25) { [Mouse]::SetCursorPos([int]($X1 + ($X2 - $X1) * $i / 25), [int]($Y1 + ($Y2 - $Y1) * $i / 25)) | Out-Null; [Mouse]::Nudge(); Start-Sleep -Milliseconds 30 }
+            foreach ($i in 1..$Steps) { [Mouse]::SetCursorPos([int]($X1 + ($X2 - $X1) * $i / $Steps), [int]($Y1 + ($Y2 - $Y1) * $i / $Steps)) | Out-Null; [Mouse]::Nudge(); Start-Sleep -Milliseconds $Pause }
             Start-Sleep -Milliseconds 400; [Mouse]::Up(); Start-Sleep -Milliseconds 900
         }
         function Double-Click([double]$X, [double]$Y) {
@@ -1191,11 +1205,21 @@ public static class Mouse {
                 Write-Host "  maximize button: $up, then $down"
             }
 
-            Home; (Shape).SetWindowVisualState('Maximized'); Start-Sleep 1
-            $t = Title-Spot
-            Drag $t[0] $t[1] $t[0] ($t[1] + 220); $n = Rect
-            $done['drag down from maximized'] = (State) -eq 'Normal' -and $n.Y -gt 120
-            Write-Host ("  from maximized: {0}, top at {1:0}" -f (State), $n.Y)
+            # Out of the maximized window, three times each way. Slowly: 2 pixels at a time, the mouse is still on the
+            # title bar when the window reacts. Quickly: 9 pixels at a time, the mouse has left the title bar by then.
+            # MahApps looks where the mouse is at that moment, so a quick pull only works with a window that reacts at once.
+            $slow = 0; $quick = 0; $tops = @()
+            foreach ($round in 1..3) {
+                Home; (Shape).SetWindowVisualState('Maximized'); Start-Sleep 2; $t = Title-Spot
+                Drag $t[0] $t[1] $t[0] ($t[1] + 220) -Steps 110 -Pause 15; $n = Rect
+                if ((State) -eq 'Normal' -and $n.Y -gt 120) { $slow++ }; $tops += "slow $(State) $([int]$n.Y)"
+                Home; (Shape).SetWindowVisualState('Maximized'); Start-Sleep 2; $t = Title-Spot
+                Drag $t[0] $t[1] $t[0] ($t[1] + 220); $n = Rect
+                if ((State) -eq 'Normal' -and $n.Y -gt 120) { $quick++ }; $tops += "quick $(State) $([int]$n.Y)"
+            }
+            $done['drag down from maximized, slowly'] = $slow -eq 3
+            $done['pull down from maximized, quickly'] = $quick -eq 3
+            Write-Host "  from maximized: slowly $slow of 3, quickly $quick of 3 ($($tops -join ', '))"
 
             # Windows maximizes a window that is dragged to the top edge of the screen
             Home; $t = Title-Spot
@@ -1213,9 +1237,59 @@ public static class Mouse {
         }
 
         Start-Wgsm
+        # Three rounds in a row, and every move has to work in each of them
         Step 'The window follows the mouse' {
-            $now = Test-Moves; Shot 'window-moves'; $script:DockedNow = $script:Docked
-            foreach ($move in $now.Keys) { Report $now[$move] "The window can do this: $move" }
+            $rounds = @(); $docked = @()
+            foreach ($round in 1..3) { Write-Host "Round ${round}:"; $rounds += , (Test-Moves); $docked += $script:Docked }
+            Shot 'window-moves'; $script:DockedNow = $docked[0]
+            foreach ($move in $rounds[0].Keys) {
+                $passed = @($rounds | Where-Object { $_[$move] }).Count
+                Report ($passed -eq $rounds.Count) "The window can do this: $move ($passed of $($rounds.Count) rounds)"
+            }
+            Report (@($docked | Select-Object -Unique).Count -eq 1) "Docking at the left edge of the screen gives the same in every round ($($docked -join ', '))"
+        }
+        # The second window of the program. It is opened from About and belongs to the main window.
+        Step 'The Licenses window follows the mouse too' {
+            Home; $main = $script:Window
+            Click-Menu 'Help' 'About'; Answer $false
+            $licenses = Wait-Until {
+                $own = New-Object System.Windows.Automation.PropertyCondition $UIA::ProcessIdProperty, $script:Wgsm.Id
+                foreach ($w in $UIA::RootElement.FindAll($Scope::Children, $own)) {
+                    if ($w.Current.Name -eq 'Licenses') { return $w }
+                    $inside = $w.FindFirst($Scope::Children, (New-Object System.Windows.Automation.PropertyCondition $UIA::NameProperty, 'Licenses'))
+                    if ($inside) { return $inside }
+                }
+            } 20
+            if (-not $licenses) { Shot 'no-licenses-window'; throw 'The Licenses window did not open.' }
+            Start-Sleep 2
+            try {
+                $script:Window = $licenses
+                $moved = 0; $places = @()
+                foreach ($round in 1..3) {
+                    $r = Rect; $t = Title-Spot
+                    Drag $t[0] $t[1] ($t[0] + 120) ($t[1] + 70); $n = Rect
+                    if ((Near $n.X ($r.X + 120) 16) -and (Near $n.Y ($r.Y + 70) 10) -and (Near $n.Width $r.Width)) { $moved++ }
+                    $places += ("{0:0},{1:0} to {2:0},{3:0}" -f $r.X, $r.Y, $n.X, $n.Y)
+                    $t = Title-Spot; Drag $t[0] $t[1] ($t[0] - 120) ($t[1] - 70)
+                }
+                Shot 'licenses-window-moved'
+                Write-Host "  Licenses window: $($places -join '; ')"
+                Report ($moved -eq 3) "Dragging the title bar moves the Licenses window ($moved of 3 rounds)"
+
+                $t = Title-Spot; Double-Click $t[0] $t[1]; $up = State
+                $pulled = 0
+                foreach ($round in 1..3) {
+                    if ((State) -ne 'Maximized') { (Shape).SetWindowVisualState('Maximized'); Start-Sleep 2 }
+                    $t = Title-Spot; Drag $t[0] $t[1] $t[0] ($t[1] + 220); $n = Rect
+                    if ((State) -eq 'Normal' -and $n.Y -gt 120) { $pulled++ }
+                }
+                Report ($up -eq 'Maximized' -and $pulled -eq 3) "The Licenses window maximizes with a double click ($up) and can be pulled down again ($pulled of 3 rounds)"
+            }
+            finally {
+                $script:Window = $main
+                try { $licenses.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).Close() } catch { Write-Host "Licenses window: $_" }
+                Start-Sleep 2
+            }
         }
         Step 'The head of an open panel moves the window too' {
             Home; $r = Rect
@@ -1251,6 +1325,97 @@ public static class Mouse {
                 Start-Sleep 2
             }
         }
+    }
+
+    # Auto update finds a new version while the servers run. WindowsGSM looks every 30 minutes, so three servers wait
+    # at the same time: one that doesn't tell how many players are on, one with a planned restart close by, and an empty one.
+    'AutoUpdate' {
+        $env:JAVA_HOME = $env:JAVA_HOME_21_X64
+        $old = '1.21.8'; $new = '1.21.10'
+        $list = Invoke-RestMethod 'https://piston-meta.mojang.com/mc/game/version_manifest_v2.json'
+        $meta = Invoke-RestMethod ($list.versions | Where-Object id -eq $old).url
+        Invoke-WebRequest $meta.downloads.server.url -OutFile "$Work\server-old.jar" -UseBasicParsing
+        $ports = @{ 1 = 25570; 2 = 25572; 3 = 25574 }
+        function New-Updating([int]$Id, [string]$Name) {
+            $port = $ports[$Id]
+            New-Server $Id 'Minecraft: Java Edition Server' $Name $port $port 'world'
+            $files = "$Work\servers\$Id\serverfiles"
+            Copy-Item "$Work\server-old.jar" "$files\server.jar"
+            Set-Content "$files\eula.txt" 'eula=true'
+            # The version the admin wants. The installed one is older, so Auto update has something to do.
+            Set-Content "$files\minecraft-version.txt" $new
+            Set-Content "$files\server.properties" @("server-port=$port", 'level-type=minecraft\:flat', 'view-distance=4', 'simulation-distance=4', 'online-mode=false')
+            Set-Setting $Id 'autoupdate' '1'; Set-Setting $Id 'warnplayers' '1'
+            $log = "$files\logs\latest.log"
+            return @{
+                Id = $Id; Name = $Name; Files = $files; Log = $log
+                Ready = { (Read-Shared $log) -match 'Done \(' }.GetNewClosure()
+                Tail = { Write-Host ((Read-Shared $log) -split "`n" | Select-Object -Last 15 | Out-String) }.GetNewClosure()
+                Saved = { param($since) (Get-Item "$files\world\level.dat").LastWriteTime -ge $since }.GetNewClosure()
+            }
+        }
+        function Server-Process([int]$Id) {
+            $owner = (Get-NetTCPConnection -State Listen -LocalPort $ports[$Id] -ErrorAction SilentlyContinue | Select-Object -First 1).OwningProcess
+            if ($owner) { return Get-CimInstance Win32_Process -Filter "ProcessId=$owner" }
+        }
+        function Version([hashtable]$S) { if ((Read-Shared $S.Log) -match 'Starting minecraft server version (\S+)') { return $Matches[1] } }
+
+        $silent = New-Updating 1 'Silent test'; $planned = New-Updating 2 'Planned test'; $empty = New-Updating 3 'Empty test'
+        Set-Setting 1 'warnminutes' '1'
+        Set-Setting 2 'warnminutes' '3'; Set-Setting 2 'restartcrontab' '1'
+        # The first two servers can't open their query port, because this test holds it. WindowsGSM gets no answer
+        # about their players, as with a game that has no query at all.
+        $held = foreach ($port in $ports[1], $ports[2]) {
+            $socket = New-Object System.Net.Sockets.Socket ([System.Net.Sockets.AddressFamily]::InterNetwork), ([System.Net.Sockets.SocketType]::Dgram), ([System.Net.Sockets.ProtocolType]::Udp)
+            $socket.ExclusiveAddressUse = $true; $socket.Bind((New-Object System.Net.IPEndPoint ([System.Net.IPAddress]::Any), $port)); $socket
+        }
+        $unknown = [string][char]0x2013 + ' / 10'
+
+        Step 'An update while the servers run' {
+            # The planned restart of the second server falls a few minutes after the moment Auto update looks
+            $restart = (Get-Date).AddMinutes(34)
+            Set-Setting 2 'crontabformat' ($restart.ToString('m HH', [cultureinfo]::InvariantCulture) + ' * * *')
+            Start-Wgsm
+            $from = (Wgsm-Log).Length
+            Start-Server $planned; Start-Server $silent; Start-Server $empty
+            foreach ($server in $planned, $silent, $empty) { Wait-Ready $server }
+            $rows = Wait-Until { (Row-Has $silent.Name $unknown) -and (Row-Has $planned.Name $unknown) -and (Row-Has $empty.Name '0 / 10') } 120
+            Shot 'auto-update-waiting'
+            Report ([bool]$rows -and (Version $silent) -eq $old -and (Version $planned) -eq $old -and (Version $empty) -eq $old) "Three servers run $old. Two don't tell their players, one is empty"
+
+            # What each server writes into its chat. Its log starts anew with the restart, so it is read while it happens.
+            $inChat = @{ 1 = @(); 2 = @(); 3 = @() }
+            $done = Wait-Until {
+                foreach ($server in $silent, $planned, $empty) {
+                    $log = Read-Shared $server.Log
+                    $said = @([regex]::Matches($log, '\[Server\] Server restarts in [^\r\n]*') | ForEach-Object { $_.Value })
+                    if ($log -match "Starting minecraft server version $([regex]::Escape($old))" -and $said.Count -gt $inChat[$server.Id].Count) { $inChat[$server.Id] = $said; Write-Host ("{0:HH:mm:ss} {1} has in its chat: {2}" -f (Get-Date), $server.Name, ($said -join ' / ')) }
+                }
+                $text = (Wgsm-Log).Substring($from)
+                ([regex]::Matches($text, "Server: Updated \($([regex]::Escape($new))\)")).Count -ge 3 -and $text -match '\[#2\] Server: Restarted \| Scheduled restart' -and (Version $silent) -eq $new -and (Version $empty) -eq $new -and (Version $planned) -eq $new
+            } (42 * 60)
+            # Nothing may follow: no second restart, no late warning
+            Start-Sleep 150
+            Shot 'auto-update-done'
+            $text = (Wgsm-Log).Substring($from); Write-Host $text
+            function Lines([int]$Id, [string]$Pattern) { return @([regex]::Matches($text, "\[#$Id\] $Pattern[^\r\n]*") | ForEach-Object { $_.Value }) }
+            Report ([bool]$done) "All three servers run $new after the update: $(Version $silent), $(Version $planned), $(Version $empty)"
+
+            $warned = Lines 1 'Players warned: '
+            Report ((Lines 1 "Checking: Version \($([regex]::Escape($old))\) => \($([regex]::Escape($new))\)").Count -eq 1 -and $warned.Count -eq 1 -and $warned[0] -match 'say Server restarts in 1 minute$' -and $inChat[1].Count -eq 1 -and $inChat[1][0] -match 'in 1 minute$') "Players unknown: the server is warned once, one minute before, and the text is in its chat (log: $($warned.Count), chat: $($inChat[1].Count))"
+            Report ((Lines 1 "Server: Updated \($([regex]::Escape($new))\)").Count -eq 1 -and (Row-Has $silent.Name 'Started') -and [bool](Server-Process 1)) 'Players unknown: after the minute the server is updated and runs again'
+
+            Report ((Lines 3 'Players warned: ').Count -eq 0 -and $inChat[3].Count -eq 0 -and (Lines 3 "Server: Updated \($([regex]::Escape($new))\)").Count -eq 1 -and (Row-Has $empty.Name 'Started') -and [bool](Server-Process 3)) 'Empty server: updated at once, without a warning'
+
+            $warned = Lines 2 'Players warned: '
+            Report ((Lines 2 ('\[NOTICE\] An update is waiting\. The planned restart at ' + $restart.ToString('HH:mm', [cultureinfo]::InvariantCulture))).Count -eq 1) 'Planned restart close by: the update waits for it, and the log says so once'
+            Report ($warned.Count -eq 1 -and $warned[0] -match 'say Server restarts in 3 minutes$' -and $inChat[2].Count -eq 1 -and $inChat[2][0] -match 'in 3 minutes$') "Planned restart close by: the players read one warning, the one of the planned restart (log: $($warned.Count), chat: $($inChat[2].Count))"
+            Report ((Lines 2 'Action: Restart').Count -eq 1 -and (Lines 2 'Action: Update \| Auto update').Count -eq 1 -and (Lines 2 "Server: Updated \($([regex]::Escape($new))\)").Count -eq 1 -and (Lines 2 'Server: Restarted \| Scheduled restart').Count -eq 1 -and (Row-Has $planned.Name 'Started') -and [bool](Server-Process 2)) 'Planned restart close by: one restart, and it installs the update'
+        }
+        Step 'Stop' {
+            foreach ($server in $silent, $planned, $empty) { Stop-Server $server "stop after the update" }
+        }
+        foreach ($socket in $held) { $socket.Close() }
     }
 
     'FiveM' {
