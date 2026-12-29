@@ -74,6 +74,8 @@ static class HelperChecks
             Run("Game update replaces the program and keeps worlds", UpdateKeeps);
             Run("Game update keeps own files in a folder that the game shares with the admin", UpdateMerges);
             Run("Game update that fails halfway changes nothing", UpdateFails);
+            Run("Bedrock update keeps packs, settings and worlds of the admin and takes everything else", BedrockKeeps);
+            Run("Bedrock update that fails halfway changes nothing", BedrockFails);
             Run("Import keeps port, slots, map and name of the server", ImportKeeps);
             Run("Query port of games that decide it themselves", QueryPortOfTheGame);
             Run("Players column: running, stopped, no answer", PlayersColumn);
@@ -514,6 +516,91 @@ static class HelperChecks
         Equal(true, refused);
         Equal(before, Tree(target));
         Equal(false, Directory.Exists(prepared + ".old"));
+    }
+
+    static (string Download, string Server) Bedrock(string name)
+    {
+        string download = Path.Combine(Root, name, "serverfiles", "__temp"), server = Path.Combine(Root, name, "serverfiles");
+        foreach (string file in new[] { "bedrock_server.exe", "server.properties", "allowlist.json", "permissions.json", "release-notes.txt" })
+        {
+            Write(Path.Combine(server, file), "mine"); Write(Path.Combine(download, file), "2");
+        }
+        // Packs of the game, one of them is gone in the new version of this pack
+        Write(Path.Combine(server, "behavior_packs", "vanilla", "manifest.json"), "1"); Write(Path.Combine(server, "behavior_packs", "vanilla", "gone.json"), "1");
+        Write(Path.Combine(download, "behavior_packs", "vanilla", "manifest.json"), "2"); Write(Path.Combine(download, "behavior_packs", "vanilla_2", "manifest.json"), "2");
+        Write(Path.Combine(server, "resource_packs", "vanilla", "manifest.json"), "1"); Write(Path.Combine(download, "resource_packs", "vanilla", "manifest.json"), "2");
+        Write(Path.Combine(server, "definitions", "old.json"), "1"); Write(Path.Combine(download, "definitions", "new.json"), "2");
+        // What the admin added
+        Write(Path.Combine(server, "behavior_packs", "MyAddon", "manifest.json"), "mine"); Write(Path.Combine(server, "resource_packs", "MyTextures", "pack.png"), "mine");
+        Write(Path.Combine(server, "resource_packs", "mine.mcpack"), "mine");
+        Write(Path.Combine(server, "worlds", "Bedrock level", "level.dat"), "mine"); Write(Path.Combine(server, "worlds", "Bedrock level", "world_behavior_packs.json"), "mine");
+        Write(Path.Combine(server, "config", "default", "permissions.json"), "mine"); Write(Path.Combine(server, "config", "my-pack", "variables.json"), "mine");
+        Write(Path.Combine(download, "config", "default", "permissions.json"), "2"); Write(Path.Combine(download, "config", "default", "added.json"), "2");
+        Write(Path.Combine(server, "MCBE-version.txt"), "1");
+        // A file and a folder that only a later version of the game brings
+        Write(Path.Combine(download, "new_part.dll"), "2"); Write(Path.Combine(download, "new_folder", "data.bin"), "2");
+        return (download, server);
+    }
+
+    static void BedrockKeeps()
+    {
+        var (download, server) = Bedrock("bedrock");
+        BedrockUpdate.Apply(download, server);
+        Equal(string.Join("|",
+            "MCBE-version.txt:1", "allowlist.json:mine", "bedrock_server.exe:2",
+            "behavior_packs/MyAddon/manifest.json:mine", "behavior_packs/vanilla/manifest.json:2", "behavior_packs/vanilla_2/manifest.json:2",
+            "config/default/added.json:2", "config/default/permissions.json:mine", "config/my-pack/variables.json:mine",
+            "definitions/new.json:2", "new_folder/data.bin:2", "new_part.dll:2", "permissions.json:mine", "release-notes.txt:2",
+            "resource_packs/MyTextures/pack.png:mine", "resource_packs/mine.mcpack:mine", "resource_packs/vanilla/manifest.json:2",
+            "server.properties:mine", "worlds/Bedrock level/level.dat:mine", "worlds/Bedrock level/world_behavior_packs.json:mine"), Tree(server));
+        Equal(false, Directory.Exists(download));
+        Equal(false, Directory.Exists(download + ".old"));
+
+        // A first server.properties arrives, a download without the program changes nothing
+        var (second, fresh) = Bedrock("bedrock-fresh");
+        File.Delete(Path.Combine(fresh, "server.properties"));
+        BedrockUpdate.Apply(second, fresh);
+        Equal("2", File.ReadAllText(Path.Combine(fresh, "server.properties")));
+
+        // A file that an update replaces although admins edit it: the previous one stays next to it
+        string ini = Path.Combine(Root, "php", "bin", "php", "php.ini");
+        Write(ini, "new");
+        Equal(true, DirectoryManagement.KeepPrevious(ini, System.Text.Encoding.UTF8.GetBytes("mine")));
+        Equal("mine", File.ReadAllText(ini + ".before-wgsm"));
+        Equal("new", File.ReadAllText(ini));
+        File.Delete(ini + ".before-wgsm");
+        Equal(false, DirectoryManagement.KeepPrevious(ini, System.Text.Encoding.UTF8.GetBytes("new")));
+        Equal(false, DirectoryManagement.KeepPrevious(ini, null));
+        Equal(false, File.Exists(ini + ".before-wgsm"));
+        File.Delete(ini);
+        Equal(false, DirectoryManagement.KeepPrevious(ini, System.Text.Encoding.UTF8.GetBytes("mine")));
+        Equal("mine", File.ReadAllText(ini));
+
+        var (broken, untouched) = Bedrock("bedrock-broken");
+        File.Delete(Path.Combine(broken, "bedrock_server.exe"));
+        string before = Tree(untouched);
+        bool refused = false;
+        try { BedrockUpdate.Apply(broken, untouched); } catch (IOException) { refused = true; }
+        Equal(true, refused);
+        Equal(before, Tree(untouched));
+    }
+
+    static void BedrockFails()
+    {
+        var (download, server) = Bedrock("bedrock-fails");
+        string before = Tree(server);
+        // An open file on Windows, a folder that can't be moved elsewhere. The packs before it are already replaced by then.
+        string locked = Path.Combine(server, "resource_packs", "vanilla");
+        FileStream open = OperatingSystem.IsWindows() ? File.Open(Path.Combine(locked, "manifest.json"), FileMode.Open, FileAccess.Read, FileShare.Read) : null;
+        if (open == null) File.SetUnixFileMode(Path.Combine(server, "resource_packs"), UnixFileMode.UserRead | UnixFileMode.UserExecute);
+        bool refused = false;
+        try { BedrockUpdate.Apply(download, server); } catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { refused = true; }
+        open?.Dispose();
+        if (open == null) File.SetUnixFileMode(Path.Combine(server, "resource_packs"), UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        if (!refused && !OperatingSystem.IsWindows() && Environment.UserName == "root") { Console.WriteLine("     (as root nothing is refused, checked on Windows)"); return; }
+        Equal(true, refused);
+        Equal(before, Tree(server));
+        Equal(false, Directory.Exists(download + ".old"));
     }
 
     // ---- Server list ----

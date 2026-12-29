@@ -201,12 +201,21 @@ namespace WindowsGSM.GameServer
             {
                 if (Directory.Exists(updatePath)) { Directory.Delete(updatePath, true); }
                 await Functions.Download.ToFile(release.PhpUrl, zipPath);
-                await Task.Run(() =>
+                bool iniSetAside = await Task.Run(() =>
                 {
                     ZipFile.ExtractToDirectory(zipPath, updatePath);
                     if (!File.Exists(Path.Combine(updatePath, StartPath))) { throw new IOException("The download contains no php.exe. Nothing was changed."); }
+
+                    // PHP comes as a whole folder with its own php.ini. One that was edited by hand must not be lost with it.
+                    string iniPath = Functions.ServerPath.GetServersServerFiles(_serverData.ServerID, Path.Combine(Path.GetDirectoryName(StartPath), "php.ini"));
+                    byte[] previousIni = File.Exists(iniPath) ? File.ReadAllBytes(iniPath) : null;
                     Functions.DirectoryManagement.ReplaceContent(updatePath, Functions.ServerPath.GetServersServerFiles(_serverData.ServerID));
+                    return Functions.DirectoryManagement.KeepPrevious(iniPath, previousIni);
                 });
+                if (iniSetAside)
+                {
+                    Notice = "The new PHP came with its own php.ini. Your previous one lies next to it as php.ini.before-wgsm.";
+                }
             }
             finally
             {

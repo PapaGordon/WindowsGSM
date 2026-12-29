@@ -13,9 +13,6 @@ namespace WindowsGSM.GameServer
 {
     class MCBE
     {
-        // What an update replaces. Sub folders may or may not exist in the various zip files.
-        private static readonly string[] ProgramParts = { "behavior_packs", "definitions", "resource_packs", "structures", "bedrock_server.exe", "bedrock_server.pdb", "release-notes.txt" };
-
         internal class MCBEWebclient : WebClient
         {
             protected override WebRequest GetWebRequest(Uri address)
@@ -226,20 +223,9 @@ namespace WindowsGSM.GameServer
                         string serverFilesPath = Functions.ServerPath.GetServersServerFiles(_serverData.ServerID);
                         await Task.Run(() =>
                         {
-                            // Only the program is replaced. Settings, lists and worlds from the download are thrown away.
-                            foreach (FileSystemInfo entry in new DirectoryInfo(tempPath).GetFileSystemInfos())
-                            {
-                                if (Array.Exists(ProgramParts, part => string.Equals(part, entry.Name, StringComparison.OrdinalIgnoreCase))) { continue; }
-                                if (entry is DirectoryInfo folder) { folder.Delete(true); } else { entry.Delete(); }
-                            }
-
-                            if (!File.Exists(Path.Combine(tempPath, "bedrock_server.exe")))
-                            {
-                                throw new IOException("The download contains no bedrock_server.exe. The installed server was not changed.");
-                            }
-
-                            // Everything at once or nothing: if a file can't be replaced, the old ones are put back
-                            Functions.DirectoryManagement.ReplaceContent(tempPath, serverFilesPath);
+                            // Settings, lists, worlds and packs of the admin stay, everything else comes from the download
+                            File.Delete(zipPath);
+                            Functions.BedrockUpdate.Apply(tempPath, serverFilesPath);
                         });
                     }
                     finally

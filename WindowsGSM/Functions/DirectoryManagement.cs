@@ -18,6 +18,18 @@ namespace WindowsGSM.Functions
         /// </param>
         public static void ReplaceContent(string preparedFolder, string targetFolder, params string[] mergeFolders)
         {
+            ReplaceContent(preparedFolder, targetFolder, mergeFolders, null, null);
+        }
+
+        /// <param name="packFolders">
+        /// Folders of the top level that hold one folder or file per pack: a pack that the prepared folder brings is replaced as a whole,
+        /// packs it does not bring stay. For folders in which admins put packs of their own next to those of the game.
+        /// </param>
+        /// <param name="keptEntries">
+        /// Files and folders of the top level that belong to the admin: nothing in them is replaced, only what is missing is added.
+        /// </param>
+        public static void ReplaceContent(string preparedFolder, string targetFolder, string[] mergeFolders, string[] packFolders, string[] keptEntries)
+        {
             string oldFolder = preparedFolder + ".old";
             if (Directory.Exists(oldFolder)) Directory.Delete(oldFolder, true);
             Directory.CreateDirectory(oldFolder);
@@ -28,8 +40,11 @@ namespace WindowsGSM.Functions
             {
                 foreach (FileSystemInfo entry in new DirectoryInfo(preparedFolder).GetFileSystemInfos())
                 {
-                    bool merge = entry is DirectoryInfo && mergeFolders != null && Array.Exists(mergeFolders, name => string.Equals(name, entry.Name, StringComparison.OrdinalIgnoreCase));
-                    Replace(entry, Path.Combine(targetFolder, entry.Name), Path.Combine(oldFolder, entry.Name), merge, undo);
+                    How how = Listed(keptEntries, entry) ? How.Keep
+                        : entry is DirectoryInfo && Listed(packFolders, entry) ? How.Packs
+                        : entry is DirectoryInfo && Listed(mergeFolders, entry) ? How.Merge
+                        : How.Replace;
+                    Replace(entry, Path.Combine(targetFolder, entry.Name), Path.Combine(oldFolder, entry.Name), how, undo);
                 }
             }
             catch
@@ -45,18 +60,29 @@ namespace WindowsGSM.Functions
             Directory.Delete(oldFolder, true);
         }
 
-        private static void Replace(FileSystemInfo entry, string target, string old, bool merge, Stack<Action> undo)
+        private enum How { Replace, Merge, Packs, Keep }
+
+        private static bool Listed(string[] names, FileSystemInfo entry)
+        {
+            return names != null && Array.Exists(names, name => string.Equals(name, entry.Name, StringComparison.OrdinalIgnoreCase));
+        }
+
+        private static void Replace(FileSystemInfo entry, string target, string old, How how, Stack<Action> undo)
         {
             string prepared = entry.FullName;
-            if (merge && Directory.Exists(target))
+            if (how != How.Replace && entry is DirectoryInfo && Directory.Exists(target))
             {
                 Directory.CreateDirectory(old);
                 foreach (FileSystemInfo inside in ((DirectoryInfo)entry).GetFileSystemInfos())
                 {
-                    Replace(inside, Path.Combine(target, inside.Name), Path.Combine(old, inside.Name), inside is DirectoryInfo, undo);
+                    How next = how == How.Keep ? How.Keep : how == How.Merge && inside is DirectoryInfo ? How.Merge : How.Replace;
+                    Replace(inside, Path.Combine(target, inside.Name), Path.Combine(old, inside.Name), next, undo);
                 }
                 return;
             }
+
+            // What the admin owns stays as it is. The copy of the update is thrown away with the prepared folder.
+            if (how == How.Keep && (File.Exists(target) || Directory.Exists(target))) { return; }
 
             if (File.Exists(target) || Directory.Exists(target))
             {
@@ -66,6 +92,27 @@ namespace WindowsGSM.Functions
 
             Directory.Move(prepared, target);
             undo.Push(() => Directory.Move(target, prepared));
+        }
+
+        /// <summary>
+        /// For a file that an update replaces although admins edit it by hand: if the new one differs, the previous one is written
+        /// next to it with the ending .before-wgsm. If the update brought none, the previous one is put back.
+        /// </summary>
+        /// <param name="previous">What the file held before the update, null if there was none</param>
+        /// <returns>True if the previous file was set aside</returns>
+        public static bool KeepPrevious(string path, byte[] previous)
+        {
+            if (previous == null) { return false; }
+            if (!File.Exists(path))
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(path));
+                File.WriteAllBytes(path, previous);
+                return false;
+            }
+
+            if (previous.SequenceEqual(File.ReadAllBytes(path))) { return false; }
+            File.WriteAllBytes(path + ".before-wgsm", previous);
+            return true;
         }
 
         /// <summary>
