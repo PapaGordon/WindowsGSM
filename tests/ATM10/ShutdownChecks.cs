@@ -199,6 +199,19 @@ static class ShutdownChecks
             Check(watch.ElapsedMilliseconds > 30000, "Fake save finished too early to prove anything");
             Check(p.HasExited && p.ExitCode == 0 && File.Exists(Path.Combine(root, "clean-exit")), "Slow save was killed");
         });
+        test("a short stop time limit also holds for a server that hangs while saving", () =>
+        {
+            string root = NewServer();
+            ServerPath.Root = root;
+            var p = StartFake(root, "hangs");
+            var watch = Stopwatch.StartNew();
+            new ATM10(new ServerConfig { StopTimeout = "20" }).Stop(p).GetAwaiter().GetResult();
+            long took = watch.ElapsedMilliseconds;
+            bool running = !p.HasExited;
+            p.Kill();
+            // WindowsGSM ends the server itself, the stop function only must not hold it up beyond the limit
+            Check(running && took >= 12000 && took <= 20000, "Stop returned after " + took + " ms, running " + running);
+        });
         test("RCON sends the command when there is no console", () =>
         {
             string root = NewServer();
@@ -243,7 +256,7 @@ static class ShutdownChecks
             {
                 File.AppendAllText(Path.Combine(root, "commands.txt"), line + "\n");
                 File.AppendAllText(log, Prefix + "Saving the game (this may take a moment!)\n");
-                Thread.Sleep(mode == "slow" ? 35000 : 1500);
+                Thread.Sleep(mode == "hangs" ? 600000 : mode == "slow" ? 35000 : 1500);
                 File.AppendAllText(log, Prefix + "Saved the game\n");
                 saved = true;
             }

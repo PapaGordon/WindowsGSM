@@ -97,24 +97,8 @@ namespace WindowsGSM.Functions
             //Get next available ServerID
             if (string.IsNullOrEmpty(serverid))
             {
-                for (int id = 1; id <= MainWindow.MAX_SERVER; id++)
-                {
-                    string serverid_dir = MainWindow.WGSM_PATH + @"\servers\" + id;
-                    if (Directory.Exists(serverid_dir))
-                    {
-                        string config = MainWindow.WGSM_PATH + @"\servers\" + id + @"\configs\WindowsGSM.cfg";
-                        if (!File.Exists(config))
-                        {
-                            ServerID = id.ToString();
-                            break;
-                        }
-                    }
-                    else
-                    {
-                        ServerID = id.ToString();
-                        break;
-                    }
-                }
+                int free = ServerIds.FindFree(MainWindow.WGSM_PATH, MainWindow.MAX_SERVER);
+                if (free != 0) { ServerID = free.ToString(); }
 
                 return;
             }
@@ -127,13 +111,10 @@ namespace WindowsGSM.Functions
             {
                 foreach (string line in ReadConfig(configpath))
                 {
-                    if (line.StartsWith("//"))
-                    {
-                        continue;
-                    }
-                    string[] keyvalue = line.Split(new[] { '=' }, 2);
+                    string[] keyvalue = SplitLine(line);
                     if (keyvalue.Length == 2)
                     {
+                        keyvalue[0] = keyvalue[0].ToLowerInvariant();
                         keyvalue[1] = Unquote(keyvalue[1]);
 
                         switch (keyvalue[0])
@@ -376,6 +357,16 @@ namespace WindowsGSM.Functions
             return RconPassword;
         }
 
+        // The file can be edited by hand, so the name may stand indented, with spaces around the equals sign or with capitals
+        private static string[] SplitLine(string line)
+        {
+            if (line.TrimStart().StartsWith("//")) { return new string[0]; }
+
+            string[] keyvalue = line.Split(new[] { '=' }, 2);
+            if (keyvalue.Length == 2) { keyvalue[0] = keyvalue[0].Trim(); }
+            return keyvalue;
+        }
+
         // The file can be edited by hand, so the quotes may be missing
         private static string Unquote(string value)
         {
@@ -395,10 +386,10 @@ namespace WindowsGSM.Functions
                 //Read all lines
                 foreach (string line in lines)
                 {
-                    string[] keyvalue = line.Split(new char[] { '=' }, 2);
+                    string[] keyvalue = SplitLine(line);
                     if (keyvalue.Length == 2)
                     {
-                        if (settingName == keyvalue[0])
+                        if (string.Equals(settingName, keyvalue[0], StringComparison.OrdinalIgnoreCase))
                         {
                             return Unquote(keyvalue[1]);
                         }
@@ -468,8 +459,8 @@ namespace WindowsGSM.Functions
                 string[] lines = ReadConfig(configFile);
                 for (int i = 0; i < lines.Length; i++)
                 {
-                    string[] keyvalue = lines[i].Split(new[] { '=' }, 2);
-                    if (keyvalue.Length == 2 && settingName == keyvalue[0])
+                    string[] keyvalue = SplitLine(lines[i]);
+                    if (keyvalue.Length == 2 && string.Equals(settingName, keyvalue[0], StringComparison.OrdinalIgnoreCase))
                     {
                         lines[i] = $"{settingName}=\"{data}\"";
                         saved = true;

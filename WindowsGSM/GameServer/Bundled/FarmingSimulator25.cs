@@ -32,6 +32,17 @@ namespace WindowsGSM.GameServer.Bundled
 
         private readonly ServerConfig _serverData;
 
+        // Savegames and the settings of the web interface are in the documents of the Windows user. Mods are not saves.
+        public string[] GetSaveFolders()
+        {
+            string profile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "My Games", "FarmingSimulator2025");
+            if (!Directory.Exists(profile)) { return new string[0]; }
+
+            var folders = new System.Collections.Generic.List<string>(Directory.GetDirectories(profile, "savegame*"));
+            folders.Add(Path.Combine(profile, "dedicated_server"));
+            return folders.ToArray();
+        }
+
         public string FullName = "Farming Simulator 25 Dedicated Server";
         public bool AllowsEmbedConsole = true;
         public int PortIncrements = 3;

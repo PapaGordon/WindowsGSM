@@ -41,7 +41,7 @@ namespace WindowsGSM.Functions
         }
 
         /// <summary>For the window: waits without blocking it</summary>
-        public static System.Threading.Tasks.Task<IDisposable> BeginStartAsync() => System.Threading.Tasks.Task.Run(BeginStart);
+        public static System.Threading.Tasks.Task<IDisposable> BeginStartAsync() => System.Threading.Tasks.Task.Run(() => BeginStart());
 
         private sealed class StartScope : IDisposable
         {
@@ -93,6 +93,15 @@ namespace WindowsGSM.Functions
                 return Math.Min(MaximumSeconds, Math.Max(MinimumSeconds, seconds));
 
             return GetDefaultSeconds(gameServer);
+        }
+
+        /// <summary>
+        /// How long a stop function may wait by itself, so that the time limit of the server holds:
+        /// the time it wants, but never more than the limit less the time every server gets after the stop command.
+        /// </summary>
+        public static int GetWaitMs(string setting, object gameServer, int wantedMs)
+        {
+            return Math.Max(1000, Math.Min(wantedMs, GetSeconds(setting, gameServer) * 1000 - MinimumAfterStopMs));
         }
 
         public static int GetDefaultSeconds(object gameServer)

@@ -1470,24 +1470,18 @@ namespace WindowsGSM
             }
         }
 
-        // Never takes a folder that already holds files, even if they don't belong to a listed server
+        // Never takes an ID under which files or backups of an earlier server are left
         private ServerConfig GetFreeServer(bool log = true)
         {
-            for (int id = 1; id <= MAX_SERVER; id++)
+            int id = ServerIds.FindFree(WGSM_PATH, MAX_SERVER, (skipped, use) =>
             {
-                if (File.Exists(ServerPath.GetServersConfigs(id.ToString(), "WindowsGSM.cfg"))) { continue; }
+                if (!log) { return; }
+                Log(skipped.ToString(), use == ServerIds.Use.HoldsBackups
+                    ? $"[NOTICE] The folder backups\\{skipped} still holds backups of a server that is no longer in the list. A new server does not get this ID, so those backups stay as they are. {AppInfo.ShortName} uses the next free ID."
+                    : $"[NOTICE] The folder servers\\{skipped} holds files but no WindowsGSM.cfg, so it is not in the list. {AppInfo.ShortName} leaves it as it is and uses the next free ID.");
+            });
 
-                string serverFiles = ServerPath.GetServersServerFiles(id.ToString());
-                if (Directory.Exists(serverFiles) && Directory.EnumerateFileSystemEntries(serverFiles).Any())
-                {
-                    if (log) Log(id.ToString(), "[NOTICE] This server folder holds files but has no WindowsGSM.cfg, so it is not in the list. WindowsGSM leaves it as it is and uses the next free ID.");
-                    continue;
-                }
-
-                return new ServerConfig(id.ToString());
-            }
-
-            return null;
+            return id == 0 ? null : new ServerConfig(id.ToString());
         }
 
         private async void Button_Install_Click(object sender, RoutedEventArgs e)
@@ -2753,7 +2747,14 @@ namespace WindowsGSM
                 var backupConfig = new BackupConfig(server.ID);
                 string backupLocation = string.IsNullOrWhiteSpace(backupConfig.BackupLocation) ? ServerPath.GetBackups(server.ID) : backupConfig.BackupLocation;
                 string serverFolder = ServerPath.GetServers(server.ID);
-                result = await Task.Run(() => ServerBackup.Create(server.ID, serverFolder, backupLocation, backupConfig.SavesLocations, backupConfig.MaximumBackups));
+
+                // Saves that the game keeps outside the server folder
+                var outside = new List<string>();
+                object gameServer = GameServer.Data.Class.Get(server.Game, new ServerConfig(server.ID), PluginsList);
+                List<string> locations = SaveFolders.Combine(backupConfig.SavesLocations, serverFolder, SaveFolders.Get(gameServer), outside);
+
+                result = await Task.Run(() => ServerBackup.Create(server.ID, serverFolder, backupLocation, locations, backupConfig.MaximumBackups));
+                result.Notices.InsertRange(0, outside.Select(folder => $"{server.Game} keeps saves outside the server folder. This folder is in the backup as well, and a restore of this backup replaces it: {folder}"));
             }
             catch (Exception e)
             {

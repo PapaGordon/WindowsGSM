@@ -13,6 +13,9 @@ namespace WindowsGSM.GameServer
 {
     class MCBE
     {
+        // What an update replaces. Sub folders may or may not exist in the various zip files.
+        private static readonly string[] ProgramParts = { "behavior_packs", "definitions", "resource_packs", "structures", "bedrock_server.exe", "bedrock_server.pdb", "release-notes.txt" };
+
         internal class MCBEWebclient : WebClient
         {
             protected override WebRequest GetWebRequest(Uri address)
@@ -213,55 +216,36 @@ namespace WindowsGSM.GameServer
 
                     Directory.CreateDirectory(tempPath);
 
-                    //Download zip and extract then delete zip - install to __temp folder
-                    string zipPath = Path.Combine(tempPath, fileName);
-                    await webClient.DownloadFileTaskAsync(downloadUrl, zipPath);
-                    await Task.Run(() => ZipFile.ExtractToDirectory(zipPath, tempPath));
-                    await Task.Run(() => File.Delete(zipPath));
-
-                    string serverFilesPath = Functions.ServerPath.GetServersServerFiles(_serverData.ServerID);
-
-                    //Delete old folder and files
-                    //List of sub folders that may or maynot exist in the various zip files
-                    List<string> serverSubFolder = new List<string>() { "behavior_packs", "definitions", "resource_packs", "structures" };
-
-                    await Task.Run(() =>
+                    try
                     {
-                        foreach (var folder in serverSubFolder)
+                        //Download zip and extract then delete zip - install to __temp folder
+                        string zipPath = Path.Combine(tempPath, fileName);
+                        await webClient.DownloadFileTaskAsync(downloadUrl, zipPath);
+                        await Task.Run(() => ZipFile.ExtractToDirectory(zipPath, tempPath));
+
+                        string serverFilesPath = Functions.ServerPath.GetServersServerFiles(_serverData.ServerID);
+                        await Task.Run(() =>
                         {
-                            if (Directory.Exists(Path.Combine(serverFilesPath, folder)))
+                            // Only the program is replaced. Settings, lists and worlds from the download are thrown away.
+                            foreach (FileSystemInfo entry in new DirectoryInfo(tempPath).GetFileSystemInfos())
                             {
-                                Directory.Delete(Path.Combine(serverFilesPath, folder), true);
+                                if (Array.Exists(ProgramParts, part => string.Equals(part, entry.Name, StringComparison.OrdinalIgnoreCase))) { continue; }
+                                if (entry is DirectoryInfo folder) { folder.Delete(true); } else { entry.Delete(); }
                             }
-                        }
 
-                        File.Delete(Path.Combine(serverFilesPath, "bedrock_server.exe"));
-                        if (File.Exists(Path.Combine(serverFilesPath, "bedrock_server.pdb")))
-                            File.Delete(Path.Combine(serverFilesPath, "bedrock_server.pdb"));
-                        if (File.Exists(Path.Combine(serverFilesPath, "release-notes.txt")))
-                            File.Delete(Path.Combine(serverFilesPath, "release-notes.txt"));
-                    });
+                            if (!File.Exists(Path.Combine(tempPath, "bedrock_server.exe")))
+                            {
+                                throw new IOException("The download contains no bedrock_server.exe. The installed server was not changed.");
+                            }
 
-                    //Move folder and files
-                    await Task.Run(() =>
+                            // Everything at once or nothing: if a file can't be replaced, the old ones are put back
+                            Functions.DirectoryManagement.ReplaceContent(tempPath, serverFilesPath);
+                        });
+                    }
+                    finally
                     {
-                        foreach (var folder in serverSubFolder)
-                        {
-                            if (Directory.Exists(Path.Combine(serverFilesPath, "__temp", folder)))
-                            {
-                                Directory.Move(Path.Combine(serverFilesPath, "__temp", folder), Path.Combine(serverFilesPath, folder));
-                            }
-                        }
-
-                        File.Move(Path.Combine(serverFilesPath, "__temp", "bedrock_server.exe"), Path.Combine(serverFilesPath, "bedrock_server.exe"));
-                        if (File.Exists(Path.Combine(serverFilesPath, "__temp", "bedrock_server.pdb")))
-                            File.Move(Path.Combine(serverFilesPath, "__temp", "bedrock_server.pdb"), Path.Combine(serverFilesPath, "bedrock_server.pdb"));
-                        if (File.Exists(Path.Combine(serverFilesPath, "__temp", "release-notes.txt")))
-                            File.Move(Path.Combine(serverFilesPath, "__temp", "release-notes.txt"), Path.Combine(serverFilesPath, "release-notes.txt"));
-                    });
-
-                    //Delete __temp folder
-                    await Task.Run(() => Directory.Delete(tempPath, true));
+                        if (Directory.Exists(tempPath)) { await Task.Run(() => Directory.Delete(tempPath, true)); }
+                    }
 
                     //Create MCBE-version.txt and write the version
                     File.WriteAllText(Functions.ServerPath.GetServersServerFiles(_serverData.ServerID, "MCBE-version.txt"), version);

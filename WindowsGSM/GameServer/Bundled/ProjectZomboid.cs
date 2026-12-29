@@ -202,6 +202,12 @@ namespace WindowsGSM.GameServer.Bundled
             return SourceRcon.Send("127.0.0.1", port, password, command);
         }
 
+        // Worlds and settings are in the Zomboid folder next to the server files, or where -cachedir points
+        public string[] GetSaveFolders()
+        {
+            return new[] { GetParameter(serverData.ServerParam, "cachedir") ?? Path.Combine(ServerPath.GetServers(serverData.ServerID), "Zomboid") };
+        }
+
         // <Zomboid folder>\Server\<server name>.ini, both can be changed in the start parameters
         internal static string GetSettingsFile(string serverFolder, string parameters)
         {

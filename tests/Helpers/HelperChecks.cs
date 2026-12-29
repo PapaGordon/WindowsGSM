@@ -44,6 +44,8 @@ static class HelperChecks
             Run("Settings: with, without and with half quotes", SettingsQuotes);
             Run("Settings: saving changes one line and keeps the rest", SettingsSave);
             Run("Settings: a new setting is added", SettingsAdd);
+            Run("Settings: spaces around the equals sign and capitals, as after editing by hand", SettingsSpaces);
+            Run("New server: an ID with leftover files or backups is not given out again", FreeIds);
             Run("Settings: a locked file is read, not damaged and written after a moment", SettingsLocked);
             Run("Delete: completely or not at all", DeleteAll);
             Run("Download: complete, cut off, refused", Downloads);
@@ -57,8 +59,10 @@ static class HelperChecks
             Run("Plugin ZIP from a release page", PluginRelease);
             Run("Plugin ZIP with only the plugin folder", PluginPlain);
             Run("ZIP without a plugin", PluginNone);
+            Run("Plugin ZIP keeps the folders inside the plugin", PluginFolders);
             Run("Plugin ZIP can't write outside its folder", PluginOutside);
             Run("Game update replaces the program and keeps worlds", UpdateKeeps);
+            Run("Game update keeps own files in a folder that the game shares with the admin", UpdateMerges);
             Run("Game update that fails halfway changes nothing", UpdateFails);
             Run("Players column: running, stopped, no answer", PlayersColumn);
             Run("Processor selection keeps the last bits", Processors);
@@ -110,6 +114,39 @@ static class HelperChecks
         Equal("// note|servergame=\"Valheim\"|servername=\"New = \"x\"\"|serverparam=\"a=b\"", string.Join("|", File.ReadAllLines(file)));
         Equal("New = \"x\"", ServerConfig.GetSetting("2", "servername"));
         Equal(1, Directory.GetFiles(Path.GetDirectoryName(file)).Length);
+    }
+
+    static void SettingsSpaces()
+    {
+        string file = Config(4, "  // servername = \"Comment\"", "ServerGame = \"Valheim\"", "  servername =  \" My server \"", "serverport= 2456", "stoptimeout =");
+        var config = new ServerConfig("4");
+        Equal("Valheim", config.ServerGame);
+        Equal(" My server ", config.ServerName);
+        Equal("2456", config.ServerPort);
+        Equal("2456", ServerConfig.GetSetting("4", "serverport"));
+        ServerConfig.SetSetting("4", "servername", "New");
+        ServerConfig.SetSetting("4", "stoptimeout", "90");
+        // The line is replaced, no second one with the same name is added
+        Equal("  // servername = \"Comment\"|ServerGame = \"Valheim\"|servername=\"New\"|serverport= 2456|stoptimeout=\"90\"", string.Join("|", File.ReadAllLines(file)));
+    }
+
+    static void FreeIds()
+    {
+        string root = Path.Combine(Root, "ids");
+        var skipped = new List<string>();
+        Action<int, ServerIds.Use> note = (id, use) => skipped.Add(id + " " + use);
+        Write(Path.Combine(root, "servers", "1", "configs", "WindowsGSM.cfg"), "servergame=\"x\"");
+        Directory.CreateDirectory(Path.Combine(root, "servers", "2", "serverfiles"));
+        Directory.CreateDirectory(Path.Combine(root, "backups", "2"));
+        Equal(2, ServerIds.FindFree(root, 100, note)); // Empty folders are no leftovers
+        Equal("", string.Join(",", skipped));
+
+        Write(Path.Combine(root, "servers", "2", "Zomboid", "Saves", "world.db"), "world"); // A world next to serverfiles
+        Write(Path.Combine(root, "backups", "3", "WGSM-Backup-Server-3.zip"), "backup"); // Backups of a deleted server
+        Equal(4, ServerIds.FindFree(root, 100, note));
+        Equal("2 HoldsFiles,3 HoldsBackups", string.Join(",", skipped));
+        Equal(0, ServerIds.FindFree(root, 3));
+        Equal(ServerIds.Use.Listed, ServerIds.Check(root, 1));
     }
 
     static void SettingsAdd()
@@ -193,6 +230,16 @@ static class HelperChecks
         Download.ToFile(url, file).Wait();
         Equal("ok", File.ReadAllText(file));
         Equal(false, File.Exists(file + ".part"));
+
+        // A web page in place of the file is thrown away
+        File.WriteAllText(file, "old");
+        string wrong = null;
+        try { Download.ToFile(url, file, Download.StartsLike("__HALT_COMPILER();", "not the program file")).Wait(); } catch (AggregateException e) { wrong = e.InnerException.Message; }
+        Equal("not the program file", wrong);
+        Equal("old", File.ReadAllText(file));
+        Equal(false, File.Exists(file + ".part"));
+        Download.ToFile(url, file, Download.StartsLike("ok", "wrong")).Wait();
+        Equal("ok", File.ReadAllText(file));
         listener.Stop();
     }
 
@@ -261,6 +308,9 @@ static class HelperChecks
 
     static void PluginNone() => Equal("", Unpack("none", 0, "Game.cs", "docs/README.md"));
 
+    static void PluginFolders() => Equal("Game.cs/Game.cs|Game.cs/de/text.json|Game.cs/en/text.json",
+        Unpack("folders", 3, "Repo-main/Game.cs/Game.cs", "Repo-main/Game.cs/de/text.json", "Repo-main/Game.cs/en/text.json", "Repo-main/README.md"));
+
     static void PluginOutside() => Equal("Game.cs/evil.txt", Unpack("outside", 1, "Game.cs/../../evil.txt"));
 
     // ---- Game updates ----
@@ -289,6 +339,16 @@ static class HelperChecks
         Equal(1, Directory.GetFileSystemEntries(Path.Combine(Root, "update")).Length);
     }
 
+    static void UpdateMerges()
+    {
+        var (prepared, target) = Update("merges");
+        Write(Path.Combine(target, "Mods", "game.dll"), "1"); Write(Path.Combine(target, "Mods", "mine.zip"), "mine"); Write(Path.Combine(target, "Mods", "pack", "own.json"), "mine");
+        Write(Path.Combine(prepared, "Mods", "game.dll"), "2"); Write(Path.Combine(prepared, "Mods", "pack", "base.json"), "2");
+        DirectoryManagement.ReplaceContent(prepared, target, "mods");
+        Equal("Lib/new.dll:2|Mods/game.dll:2|Mods/mine.zip:mine|Mods/pack/base.json:2|Mods/pack/own.json:mine|Server.exe:2|added.txt:2|data/world.db:world", Tree(target));
+        Equal(1, Directory.GetFileSystemEntries(Path.Combine(Root, "merges")).Length);
+    }
+
     static void UpdateFails()
     {
         var (prepared, target) = Update("fails");
@@ -303,6 +363,7 @@ static class HelperChecks
         if (!refused && !OperatingSystem.IsWindows() && Environment.UserName == "root") { Console.WriteLine("     (as root nothing is refused, checked on Windows)"); return; }
         Equal(true, refused);
         Equal(before, Tree(target));
+        Equal(false, Directory.Exists(prepared + ".old"));
     }
 
     // ---- Server list ----

@@ -8,5 +8,6 @@
   <ItemGroup>
     <Compile Include="BackupChecks.cs" />
     <Compile Include="..\..\WindowsGSM\Functions\ServerBackup.cs" />
+    <Compile Include="..\..\WindowsGSM\Functions\SaveFolders.cs" />
   </ItemGroup>
 </Project>

@@ -155,11 +155,10 @@ namespace WindowsGSM.GameServer.Bundled
             }
         }
 
-        // Shutdown: save everything first, then stop. Both together get at least three minutes.
+        // Shutdown: save everything first, then stop. Both together get three minutes, or the stop time limit of the server.
+        // Two thirds of that time are for saving.
         public int StopSeconds = StopTimeoutMs / 1000;
-        protected const int SaveTimeoutMs = 120000;
         protected const int StopTimeoutMs = 180000;
-        protected const int MinimumStopWaitMs = 60000;
         private static readonly Regex SaveResultLine = new Regex(@"\]: (?:\[Rcon: )?(Saved the game|Unable to save the game[^\]\r\n]*)\]?\s*$", RegexOptions.Multiline | RegexOptions.Compiled);
 
         public async Task Stop(Process p)
@@ -172,20 +171,22 @@ namespace WindowsGSM.GameServer.Bundled
                 try
                 {
                     var watch = Stopwatch.StartNew();
+                    int limitMs = ServerStop.GetSeconds(_serverData?.StopTimeout, this) * 1000;
                     string root = ServerRootForStop(p);
                     string log = root == null ? null : Path.Combine(root, "logs", "latest.log");
                     long offset = log == null ? -1 : LogLength(log);
 
                     // Write all chunks to disk and wait for the confirmation in the log
                     if (SendCommand(p, root, "save-all flush") && offset >= 0)
-                        WaitForSaveResult(p, log, offset, SaveTimeoutMs);
+                        WaitForSaveResult(p, log, offset, limitMs / 3 * 2);
 
                     // Without console and RCON: Java saves and closes on CTRL+C
                     if (!p.HasExited && !SendCommand(p, root, "stop"))
                         ServerStop.RequestOrKill(p);
 
-                    // WindowsGSM ends the process when it is still running after its own time limit
-                    ServerStop.WaitForExit(p, Math.Max(MinimumStopWaitMs, StopTimeoutMs - (int)watch.ElapsedMilliseconds));
+                    // WindowsGSM ends the process when it is still running after the time limit.
+                    // It always leaves a server some seconds after this function, so this wait ends that much earlier.
+                    ServerStop.WaitForExit(p, Math.Max(0, limitMs - ServerStop.MinimumAfterStopMs - (int)watch.ElapsedMilliseconds));
                 }
                 catch (Exception)
                 {
@@ -247,11 +248,18 @@ namespace WindowsGSM.GameServer.Bundled
                 return true;
             }
 
-            p.Refresh();
-            if (p.MainWindowHandle == IntPtr.Zero)
+            // A hidden console window is only known from the time before it was hidden, so the remembered one counts first
+            IntPtr window = p.MainWindowHandle;
+            if (window == IntPtr.Zero)
+            {
+                p.Refresh();
+                window = p.MainWindowHandle;
+            }
+
+            if (window == IntPtr.Zero)
                 return false;
 
-            ServerConsole.SendMessageToMainWindow(p.MainWindowHandle, command);
+            ServerConsole.SendMessageToMainWindow(window, command);
             return true;
         }
 

@@ -190,6 +190,10 @@ namespace WindowsGSM.Functions
                     }
 
                     foreach (Item item in items) RestoreItem(item, undo, replaced);
+
+                    // Folders that the game keeps elsewhere, so the admin knows what else has changed
+                    result.Notices.AddRange(items.Where(item => !IsInside(item.Target, serverFolder) && !IsInside(item.Target, ResolveFolder(serverFolder)))
+                        .Select(item => $"Restored outside the server folder as well: {item.Target}"));
                 }
             }
             catch (Exception e)
@@ -220,6 +224,27 @@ namespace WindowsGSM.Functions
             public string Prefix;
             public ZipArchiveEntry SingleFile;
             public List<ZipArchiveEntry> Entries;
+
+            private HashSet<string> _folders;
+
+            /// <summary>Does the backup hold this folder? The name is relative to the item and ends with a slash.</summary>
+            public bool HasFolder(string name)
+            {
+                if (_folders == null)
+                {
+                    _folders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    foreach (ZipArchiveEntry entry in Entries)
+                    {
+                        string path = GetName(entry);
+                        for (int slash = path.LastIndexOf('/'); slash >= Prefix.Length && _folders.Add(path.Substring(Prefix.Length, slash + 1 - Prefix.Length)); slash = path.LastIndexOf('/', slash - 1))
+                        {
+                            if (slash == 0) break;
+                        }
+                    }
+                }
+
+                return _folders.Contains(name);
+            }
         }
 
         private static List<Item> ReadItems(ZipArchive zip, string serverFolder, Result result)
@@ -290,6 +315,8 @@ namespace WindowsGSM.Functions
             MoveAside(target, old, undo, replaced);
 
             string root = Directory.CreateDirectory(target).FullName;
+            if (Directory.Exists(old)) KeepLinks(old, root, string.Empty, item, new[] { old, root }, undo, replaced);
+
             foreach (ZipArchiveEntry entry in item.Entries)
             {
                 string name = GetName(entry).Substring(item.Prefix.Length);
@@ -304,6 +331,42 @@ namespace WindowsGSM.Functions
 
                 Directory.CreateDirectory(Path.GetDirectoryName(path));
                 entry.ExtractToFile(path, true);
+            }
+        }
+
+        /// <summary>
+        /// A folder inside the server folder can be a link, for example a world that lies on another drive.
+        /// The backup holds the files behind it. So that the restore does not turn the link into a normal folder,
+        /// the link is moved over as it is, and the folder it points to is replaced like the server folder itself.
+        /// </summary>
+        private static void KeepLinks(string oldFolder, string newFolder, string relative, Item item, string[] roots, Stack<Action> undo, List<string> replaced)
+        {
+            foreach (DirectoryInfo sub in new DirectoryInfo(oldFolder).GetDirectories())
+            {
+                // What the backup does not hold is not there after the restore either
+                string name = relative + sub.Name + "/";
+                if (!item.HasFolder(name)) continue;
+
+                string place = Path.Combine(newFolder, sub.Name);
+                if (sub.LinkTarget == null)
+                {
+                    KeepLinks(sub.FullName, place, name, item, roots, undo, replaced);
+                    continue;
+                }
+
+                // A link to nowhere or into the folder that is being replaced becomes a normal folder
+                FileSystemInfo resolved = sub.ResolveLinkTarget(true);
+                if (resolved == null || !Directory.Exists(resolved.FullName) || roots.Any(root => IsInside(resolved.FullName, root))) continue;
+
+                string content = Path.TrimEndingDirectorySeparator(resolved.FullName), link = sub.FullName;
+                Directory.CreateDirectory(newFolder);
+                Directory.Move(link, place); // Moves the link, not what it points to
+                undo.Push(() => Directory.Move(place, link));
+
+                string oldContent = $"{content}.before-restore-{DateTime.Now:yyyyMMddHHmmss}-{replaced.Count}";
+                MoveAside(content, oldContent, undo, replaced);
+                Directory.CreateDirectory(content);
+                KeepLinks(oldContent, content, name, item, roots.Append(oldContent).Append(content).ToArray(), undo, replaced);
             }
         }
 

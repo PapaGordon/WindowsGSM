@@ -640,7 +640,8 @@ namespace WindowsGSM.GameServer
             if (process == null) return;
             await Task.Run(() =>
             {
-                if (ServerStop.SendCtrlC(process) && ServerStop.WaitForExit(process, 30000)) return;
+                int wait = ServerStop.GetWaitMs(_serverData?.StopTimeout, this, 30000);
+                if (ServerStop.SendCtrlC(process) && ServerStop.WaitForExit(process, wait)) return;
                 if (!ServerStop.HasExited(process)) process.CloseMainWindow();
             });
         }

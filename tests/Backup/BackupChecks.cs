@@ -38,6 +38,8 @@ static class BackupChecks
             Run("Open log file can be backed up", OpenFile);
             Run("Link to a parent folder does not loop", LinkLoop);
             Run("Server folder behind a link stays behind the link", LinkedFolder);
+            Run("Link inside the server folder stays a link, the restore goes behind it", LinkInside);
+            Run("Saves that a game keeps outside the server folder", SavesOutside);
             if (OperatingSystem.IsWindows()) Run("Folder in use: restore changes nothing", FolderInUse);
         }
         finally
@@ -296,6 +298,88 @@ static class BackupChecks
         Restore();
         Equal("a", File.ReadAllText(Path.Combine(real, "a.txt")));
         True(new DirectoryInfo(link).LinkTarget != null, "the link is gone");
+    }
+
+    static void LinkInside()
+    {
+        string real = Path.Combine(Root, "other-drive", "world");
+        Directory.CreateDirectory(real);
+        Write("serverfiles/server.txt", "a");
+        string link = Path.Combine(Files, "saves", "world");
+        Directory.CreateDirectory(Path.GetDirectoryName(link));
+        try { Directory.CreateSymbolicLink(link, real); }
+        catch (IOException) { return; }
+        File.WriteAllText(Path.Combine(real, "level.dat"), "first");
+        Backup(Files);
+
+        File.WriteAllText(Path.Combine(real, "level.dat"), "second");
+        File.WriteAllText(Path.Combine(real, "later.dat"), "later");
+        Restore();
+        True(new DirectoryInfo(link).LinkTarget != null, "the link became a normal folder");
+        Equal("first", File.ReadAllText(Path.Combine(real, "level.dat")));
+        True(!File.Exists(Path.Combine(real, "later.dat")), "a file added after the backup is still behind the link");
+        Equal("a", File.ReadAllText(Path.Combine(Files, "server.txt")));
+        NoLeftovers();
+
+        // An error halfway puts the link and what is behind it back
+        File.WriteAllText(Path.Combine(real, "level.dat"), "third");
+        string zip = ServerBackup.GetBackups(Backups, "1")[0].FullName;
+        byte[] bytes = File.ReadAllBytes(zip);
+        byte[] name = System.Text.Encoding.UTF8.GetBytes("server.txt");
+        int at = Enumerable.Range(0, bytes.Length - name.Length).First(i => bytes.AsSpan(i, name.Length).SequenceEqual(name));
+        bytes[at + name.Length] ^= 0xA5;
+        File.WriteAllBytes(zip, bytes);
+        True(!ServerBackup.Restore(zip, Server).Success, "the broken entry was accepted");
+        True(new DirectoryInfo(link).LinkTarget != null, "the link is gone after a failed restore");
+        Equal("third", File.ReadAllText(Path.Combine(real, "level.dat")));
+        NoLeftovers();
+    }
+
+    // Stands in for a game class or a plugin
+    class GameWithSaves
+    {
+        public string[] Folders;
+        public string[] GetSaveFolders() { return Folders; }
+    }
+
+    static void SavesOutside()
+    {
+        string profile = Path.Combine(Root, "profile", "saves"), missing = Path.Combine(Root, "profile", "not-there"), zomboid = Path.Combine(Server, "Zomboid");
+        string world = Path.Combine(profile, "world.db");
+        Directory.CreateDirectory(profile); Directory.CreateDirectory(zomboid);
+        File.WriteAllText(world, "first"); File.WriteAllText(Path.Combine(zomboid, "map.bin"), "map");
+        Write("serverfiles/server.txt", "a");
+
+        var named = SaveFolders.Get(new GameWithSaves { Folders = new[] { profile + Path.DirectorySeparatorChar, missing, zomboid, null, profile } });
+        Equal(profile + "|" + zomboid, string.Join("|", named));
+        Equal(0, SaveFolders.Get(new object()).Count);
+        Equal(0, SaveFolders.Get(null).Count);
+
+        // Default config: the folder outside is added, the one that is already in it is not
+        var added = new System.Collections.Generic.List<string>();
+        var locations = SaveFolders.Combine(new[] { Files, zomboid }, Server, named, added);
+        Equal(Files + "|" + zomboid + "|" + profile, string.Join("|", locations));
+        Equal(profile, string.Join("|", added));
+
+        // A config that was changed by hand counts as it is
+        added.Clear();
+        Equal(1, SaveFolders.Combine(new[] { Path.Combine(Files, "world") }, Server, named, added).Count);
+        Equal(1, SaveFolders.Combine(new[] { Path.Combine(Root, "elsewhere") }, Server, named, added).Count);
+        Equal(0, added.Count);
+
+        Equal("D:\\My Saves", SaveFolders.GetParameter("-batchmode -savefolderpath \"D:\\My Saves\" -x", "savefolderpath"));
+        Equal("saves", SaveFolders.GetParameter("-savefolderpath=saves", "savefolderpath"));
+        Equal(null, SaveFolders.GetParameter("-nosavefolderpath x", "savefolderpath"));
+
+        // The backup takes the folder along and the restore puts it back there
+        var backup = ServerBackup.Create("1", Server, Backups, locations, 3);
+        True(backup.Success, "backup failed: " + backup.Error);
+        File.WriteAllText(world, "second");
+        var restore = ServerBackup.Restore(ServerBackup.GetBackups(Backups, "1")[0].FullName, Server);
+        True(restore.Success, "restore failed: " + restore.Error);
+        Equal("first", File.ReadAllText(world));
+        Equal("Restored outside the server folder as well: " + profile, string.Join("|", restore.Notices));
+        NoLeftovers();
     }
 
     static void FolderInUse()

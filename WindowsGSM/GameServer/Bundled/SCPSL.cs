@@ -35,6 +35,14 @@ namespace WindowsGSM.GameServer.Bundled
 
         private readonly ServerConfig _serverData;
 
+        // SCP:SL keeps the settings of a server per port in the profile of the Windows user
+        public string[] GetSaveFolders()
+        {
+            string port = (_serverData.ServerPort ?? string.Empty).Trim();
+            if (port.Length == 0) { return new string[0]; }
+            return new[] { Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "SCP Secret Laboratory", "config", port) };
+        }
+
         public string FullName = "SCP: Secret Laboratory Dedicated Server";
         public bool AllowsEmbedConsole = true;
         public int PortIncrements = 1;

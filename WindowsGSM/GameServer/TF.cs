@@ -46,6 +46,16 @@ namespace WindowsGSM.GameServer
             }
         }
 
+        // Without -savefolderpath the saves are in the profile of the Windows user
+        public string[] GetSaveFolders()
+        {
+            string folder = Functions.SaveFolders.GetParameter(_serverData.ServerParam, "savefolderpath");
+            if (folder != null) { return new[] { Path.IsPathRooted(folder) ? folder : Functions.ServerPath.GetServersServerFiles(_serverData.ServerID, folder) }; }
+
+            string profile = System.Environment.GetFolderPath(System.Environment.SpecialFolder.UserProfile);
+            return new[] { Path.Combine(profile, "AppData", "LocalLow", "SKS", "TheForestDedicatedServer", "ds") };
+        }
+
         public async Task<Process> Start()
         {
             string configPath = Functions.ServerPath.GetServersServerFiles(_serverData.ServerID, "Server.cfg");

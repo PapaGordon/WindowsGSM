@@ -131,7 +131,7 @@ namespace WindowsGSM.GameServer
             {
                 var release = await GetRelease();
                 await InstallPhp(release);
-                await Functions.Download.ToFile(release.Url, Functions.ServerPath.GetServersServerFiles(_serverData.ServerID, PharName));
+                await Functions.Download.ToFile(release.Url, Functions.ServerPath.GetServersServerFiles(_serverData.ServerID, PharName), IsPhar);
             }
             catch (Exception e)
             {
@@ -148,7 +148,7 @@ namespace WindowsGSM.GameServer
                 var release = await GetRelease();
                 // The new version may need a newer PHP, and the old one runs with that as well
                 if (await Task.Run(() => GetPhpVersion()) != release.Php) { await InstallPhp(release); }
-                await Functions.Download.ToFile(release.Url, Functions.ServerPath.GetServersServerFiles(_serverData.ServerID, PharName));
+                await Functions.Download.ToFile(release.Url, Functions.ServerPath.GetServersServerFiles(_serverData.ServerID, PharName), IsPhar);
             }
             catch (Exception e)
             {
@@ -157,6 +157,9 @@ namespace WindowsGSM.GameServer
 
             return null;
         }
+
+        // Every .phar file carries this PHP instruction in front of its content. A web page in place of the file does not.
+        private static readonly Func<string, string> IsPhar = Functions.Download.StartsLike("__HALT_COMPILER();", $"The download is not a {PharName} program file.");
 
         private sealed class Release
         {

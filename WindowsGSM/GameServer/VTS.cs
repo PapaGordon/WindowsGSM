@@ -144,7 +144,7 @@ namespace WindowsGSM.GameServer
                     return null;
                 }
 
-                await Task.Run(() => DirectoryManagement.ReplaceContent(updatePath, ServerPath.GetServersServerFiles(_serverData.ServerID)));
+                await Task.Run(() => DirectoryManagement.ReplaceContent(updatePath, ServerPath.GetServersServerFiles(_serverData.ServerID), "Mods"));
             }
             catch (Exception e)
             {

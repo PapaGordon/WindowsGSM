@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 
 namespace WindowsGSM.Functions
@@ -11,7 +12,11 @@ namespace WindowsGSM.Functions
         /// Moves everything from a prepared folder into a server folder. Files and folders with the same name are replaced,
         /// everything else stays. If something can't be replaced, the server folder is put back as it was.
         /// </summary>
-        public static void ReplaceContent(string preparedFolder, string targetFolder)
+        /// <param name="mergeFolders">
+        /// Folders of the top level that are not replaced as a whole: only the files that the prepared folder brings are replaced in them,
+        /// what else lies there stays. For folders in which admins keep files of their own next to those of the game, like mods.
+        /// </param>
+        public static void ReplaceContent(string preparedFolder, string targetFolder, params string[] mergeFolders)
         {
             string oldFolder = preparedFolder + ".old";
             if (Directory.Exists(oldFolder)) Directory.Delete(oldFolder, true);
@@ -23,25 +28,44 @@ namespace WindowsGSM.Functions
             {
                 foreach (FileSystemInfo entry in new DirectoryInfo(preparedFolder).GetFileSystemInfos())
                 {
-                    string target = Path.Combine(targetFolder, entry.Name), old = Path.Combine(oldFolder, entry.Name), prepared = entry.FullName;
-                    if (File.Exists(target) || Directory.Exists(target))
-                    {
-                        Directory.Move(target, old); // Moves files as well
-                        undo.Push(() => Directory.Move(old, target));
-                    }
-
-                    Directory.Move(prepared, target);
-                    undo.Push(() => Directory.Move(target, prepared));
+                    bool merge = entry is DirectoryInfo && mergeFolders != null && Array.Exists(mergeFolders, name => string.Equals(name, entry.Name, StringComparison.OrdinalIgnoreCase));
+                    Replace(entry, Path.Combine(targetFolder, entry.Name), Path.Combine(oldFolder, entry.Name), merge, undo);
                 }
             }
             catch
             {
                 while (undo.Count > 0) undo.Pop()();
+
+                // Everything is back in place, so only empty folders are left here
+                if (!Directory.EnumerateFiles(oldFolder, "*", SearchOption.AllDirectories).Any()) Directory.Delete(oldFolder, true);
                 throw;
             }
 
             Directory.Delete(preparedFolder, true);
             Directory.Delete(oldFolder, true);
+        }
+
+        private static void Replace(FileSystemInfo entry, string target, string old, bool merge, Stack<Action> undo)
+        {
+            string prepared = entry.FullName;
+            if (merge && Directory.Exists(target))
+            {
+                Directory.CreateDirectory(old);
+                foreach (FileSystemInfo inside in ((DirectoryInfo)entry).GetFileSystemInfos())
+                {
+                    Replace(inside, Path.Combine(target, inside.Name), Path.Combine(old, inside.Name), inside is DirectoryInfo, undo);
+                }
+                return;
+            }
+
+            if (File.Exists(target) || Directory.Exists(target))
+            {
+                Directory.Move(target, old); // Moves files as well
+                undo.Push(() => Directory.Move(old, target));
+            }
+
+            Directory.Move(prepared, target);
+            undo.Push(() => Directory.Move(target, prepared));
         }
 
         /// <summary>
