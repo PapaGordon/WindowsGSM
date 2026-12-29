@@ -13,7 +13,8 @@ namespace WindowsGSM.GameServer
 
         public const string FullName = "Onset Dedicated Server";
         public string StartPath = "OnsetServer.exe";
-        public bool AllowsEmbedConsole = true;
+        // The server ends with an error right after the start when its output is redirected (exit code -1073740791)
+        public bool AllowsEmbedConsole = false;
         public int PortIncrements = 3;
         public dynamic QueryMethod = null;
 
