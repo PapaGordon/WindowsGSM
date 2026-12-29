@@ -65,11 +65,13 @@ WindowsGSM is already open, possibly hidden in the notification area next to the
 
 ## "Start with Windows" doesn't start WindowsGSM
 
-The switch runs the Windows command `schtasks` to create a scheduled task named `WindowsGSM`. Since a signature update on 28 December 2026, Microsoft Defender can block that command and report it as `Trojan:Win32/Commando.C!ml`. WindowsGSM keeps running then and writes `[ERROR] Could not create the scheduled task for Start with Windows` to its log. The task isn't created, although the switch still shows on.
+Up to 1.25.5.0 the switch runs the Windows command `schtasks` to create a scheduled task named `WindowsGSM`. Since a signature update on 28 December 2026, Microsoft Defender can block that command and report it as `Trojan:Win32/Commando.C!ml`. WindowsGSM keeps running then and writes `[ERROR] Could not create the scheduled task for Start with Windows` to its log. The task isn't created, although the switch still shows on.
+
+Since 1.25.6.0 WindowsGSM sets the task up through the Task Scheduler of Windows itself, without that command. If that fails too, the same error line appears in the log.
 
 - Open the Windows **Task Scheduler** and look for a task named `WindowsGSM`. If it's there, WindowsGSM starts about ten seconds after you sign in, whatever the switch shows.
 - A task that already exists keeps working. WindowsGSM only creates or removes it when you flip the switch, not at every start.
-- Turning the switch off removes the task. If your task works, leave the switch alone, because turning it on again may be blocked.
+- Turning the switch off removes the task. On 1.25.5.0 or older, leave the switch alone if your task works, because turning it on again may be blocked.
 
 Versions before 1.25.4.16 closed at start with "Access is denied" in this case.
 
