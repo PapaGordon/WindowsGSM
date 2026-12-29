@@ -12,7 +12,7 @@ It works with more than 50 games, among them Minecraft, DayZ, Garry's Mod, Valhe
 
 ![The main window of WindowsGSM Evolved: the server list on top, the selected server's settings at the bottom left and its console at the bottom right](docs/images/main-window.png)
 
-[First steps](#first-steps) | [New in 1.25.6.0](#new-in-12560) | [What it does](#what-it-does) | [Supported servers](#supported-servers) | [Docs](#documentation) | [Where it comes from](#where-it-comes-from)
+[First steps](#first-steps) | [New in 1.25.7.0](#new-in-12570) | [What it does](#what-it-does) | [Supported servers](#supported-servers) | [Docs](#documentation) | [Where it comes from](#where-it-comes-from)
 
 ## First steps
 

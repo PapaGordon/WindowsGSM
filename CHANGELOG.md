@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.25.7.0 - unreleased
+## 1.25.7.0 - 2026-12-30
 
 - New switch **Warn players** for each server, off by default. With it on, WindowsGSM writes into the game's chat before a scheduled restart, 15, 5 and 1 minute ahead: "Server restarts in 15 minutes".
 - Times and text are yours to change under **Edit config**. **Warning times** takes up to 6 times from 1 to 120 minutes, like `30, 10, 1`. **Warning text** takes your own sentence, with `{minutes}` where the number belongs, for example `Neustart in {minutes} Minuten`. Empty fields use the defaults they show. A quotation mark in your text is sent as `'` and a semicolon as a comma, because several games read them as part of the command.
