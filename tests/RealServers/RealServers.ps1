@@ -251,8 +251,55 @@ function Test-Common([hashtable]$S) {
 }
 
 # Asks every UDP port of the server the way Steam does. Shows which games could get a players column.
+# What a stop can reach: the windows of the server, and whether its program has a console at all
+Add-Type @'
+using System; using System.Text; using System.Collections.Generic; using System.Runtime.InteropServices;
+public static class ServerWindows {
+    delegate bool Callback(IntPtr window, IntPtr parameter);
+    [DllImport("user32.dll")] static extern bool EnumWindows(Callback callback, IntPtr parameter);
+    [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr parent, Callback callback, IntPtr parameter);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
+    [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr window, uint command);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr window, StringBuilder text, int count);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr window, StringBuilder text, int count);
+    static string Class(IntPtr window) { var text = new StringBuilder(128); GetClassName(window, text, text.Capacity); return text.ToString(); }
+    static string Text(IntPtr window) { var text = new StringBuilder(300); GetWindowText(window, text, text.Capacity); return text.ToString(); }
+    public static string[] List(int[] ids) {
+        var lines = new List<string>();
+        EnumWindows(delegate(IntPtr window, IntPtr parameter) {
+            uint id; GetWindowThreadProcessId(window, out id);
+            if (Array.IndexOf(ids, (int)id) < 0) return true;
+            string name = Class(window);
+            if (name == "IME" || name == "MSCTFIME UI") return true;
+            string line = "  window of " + id + ": " + name + " \"" + Text(window) + "\" " + (IsWindowVisible(window) ? "visible" : "hidden") + (GetWindow(window, 4) != IntPtr.Zero ? ", owned" : "");
+            if (name == "#32770") EnumChildWindows(window, delegate(IntPtr child, IntPtr unused) { string text = Text(child); if (text.Length > 0) line += " | " + text; return true; }, IntPtr.Zero);
+            lines.Add(line);
+            return true;
+        }, IntPtr.Zero);
+        return lines.ToArray();
+    }
+    // 2 = program with windows, 3 = console program
+    public static int Kind(string file) {
+        try {
+            using (var stream = new System.IO.FileStream(file, System.IO.FileMode.Open, System.IO.FileAccess.Read, System.IO.FileShare.ReadWrite | System.IO.FileShare.Delete))
+            using (var reader = new System.IO.BinaryReader(stream)) {
+                stream.Position = 0x3C; int header = reader.ReadInt32();
+                stream.Position = header + 0x5C; return reader.ReadUInt16();
+            }
+        } catch (Exception) { return 0; }
+    }
+}
+'@
+
 function Find-Query([int]$Id) {
-    $ids = @(Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -like "$Work\servers\$Id\*" }).ProcessId
+    $programs = @(Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -like "$Work\servers\$Id\*" })
+    foreach ($program in $programs) {
+        $kind = @{ 2 = 'program with windows'; 3 = 'console program' }[[ServerWindows]::Kind($program.ExecutablePath)]
+        Write-Host "Process $($program.ProcessId): $($program.Name), $kind, parent $($program.ParentProcessId)"
+    }
+    [ServerWindows]::List([int[]]@($programs.ProcessId)) | ForEach-Object { Write-Host $_ }
+    $ids = @($programs).ProcessId
     $ports = Get-NetUDPEndpoint -ErrorAction SilentlyContinue | Where-Object { $ids -contains $_.OwningProcess } | ForEach-Object LocalPort | Sort-Object -Unique
     Write-Host "UDP ports: $($ports -join ', ') | TCP ports: $((Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue | Where-Object { $ids -contains $_.OwningProcess } | ForEach-Object LocalPort | Sort-Object -Unique) -join ', ')"
     foreach ($port in (Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue | Where-Object { $ids -contains $_.OwningProcess } | ForEach-Object LocalPort | Sort-Object -Unique)) {
@@ -441,6 +488,17 @@ switch ($Game) {
             Start-Server $java
             Report (-not (Row-Has $java.Name 'Crashed')) 'Crashed is gone after the next start'
             Stop-Server $java 'stop after a crash'
+        }
+        Step 'A crash of a picked up server' {
+            # Long enough that a clean exit would count as one
+            Start-Server $java; Start-Sleep 60; Restart-WgsmOnly
+            $from = (Wgsm-Log).Length
+            Stop-Process -Id (Server-Process 1).ProcessId -Force
+            $done = Wait-Log 1 'Server: Crashed' $from 60
+            Start-Sleep 2
+            $text = (Wgsm-Log).Substring($from); Write-Host $text
+            Report ([bool]$done -and (Row-Has $java.Name 'Crashed') -and $text -notmatch 'Closed on its own') 'A picked up server that crashes is called crashed, not closed on its own'
+            Start-Server $java; Stop-Server $java 'stop after a crash when picked up'
         }
         Step 'A shutdown from inside the game is no crash' {
             Start-Server $java; Start-Sleep 60
@@ -827,7 +885,7 @@ switch ($Game) {
             return ((Get-Date) - $script:Up).TotalSeconds -gt 240
         }
         Step 'Start and stop' { Start-Server $s; Shot 'running'; & $s.Tail; Report $true "$Game runs, players shown: $(Players)"; Find-Query $Id; Stop-Server $s 'stop' }
-        Step 'Picked up after a WindowsGSM restart' { $script:Up = $null; Start-Server $s; $players = Players; Restart-WgsmOnly; Check-PickedUp $s $players; Shot 'picked-up'; Stop-Server $s 'stop when picked up' }
+        Step 'Picked up after a WindowsGSM restart' { $script:Up = $null; Start-Server $s; $players = Players; Restart-WgsmOnly; Check-PickedUp $s $players; Shot 'picked-up'; Find-Query $Id; Stop-Server $s 'stop when picked up' }
         # The other way to run a server: its console inside WindowsGSM. Also shows what the server wrote.
         Step 'With the console inside WindowsGSM' {
             Embed-Console $Id $s.Name
