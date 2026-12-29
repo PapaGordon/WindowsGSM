@@ -2,7 +2,7 @@
 
 If you already run a game server, by hand or with another tool, you don't have to download it again. **Import** copies an existing server folder into WindowsGSM.
 
-If you're coming from the original WindowsGSM or another fork, you don't need this page. Your servers are already in the right place. See [Coming from WindowsGSM](../getting-started/install.md#coming-from-windowsgsm).
+If you're coming from WindowsGSM or one of its forks, you don't need this page. Your servers are already in the right place. See [Coming from WindowsGSM](../getting-started/install.md#coming-from-windowsgsm).
 
 ## Before you start
 

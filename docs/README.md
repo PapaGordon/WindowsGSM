@@ -9,7 +9,7 @@ For the download and the list of supported games, see the [project README](../RE
 ## Getting started
 
 - [Game servers in plain words](getting-started/basics.md): what a dedicated server is, what you need and what the terms mean.
-- [Install WindowsGSM Evolved](getting-started/install.md): download, first start, and how to switch over from the original WindowsGSM.
+- [Install WindowsGSM Evolved](getting-started/install.md): download, first start, and how to switch over from WindowsGSM.
 - [Your first server](getting-started/first-server.md): install a server, start it, join it and let friends in.
 - [The main window](getting-started/main-window.md): every menu, button and switch in one place.
 

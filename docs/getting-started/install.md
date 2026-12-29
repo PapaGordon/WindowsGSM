@@ -51,7 +51,7 @@ A few settings of the app itself, like the theme or **Start with Windows**, are 
 
 ## Coming from WindowsGSM
 
-If you already use the original WindowsGSM or another fork of it, you can keep your installation. WindowsGSM Evolved uses the same folders and the same settings files.
+If you already use WindowsGSM or one of its forks, you can keep your installation. WindowsGSM Evolved uses the same folders and the same settings files.
 
 1. Make a copy of your WindowsGSM folder, or at least of `WindowsGSM.exe`, the `configs` folder and each `servers/<ID>/configs` folder.
 2. End `WindowsGSM.exe` in Task Manager under **Details** with **End task**. Your game servers keep running.
