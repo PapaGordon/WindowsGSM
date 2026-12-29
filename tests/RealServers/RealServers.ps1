@@ -981,10 +981,16 @@ switch ($Game) {
         }
         Step 'Warn players, picked up' {
             Set-Rcon $Password
+            $began = Get-Date
             $rcon = $s.Clone(); $rcon.Said = { Wgsm-Log }
             Test-Warning $rcon 'warning over RCON' 'Players warned: servermsg "Server restarts in 1 minute" \| Server answered: Message sent' -PickedUp
             $wrong = (Wgsm-Log) -split "`n" | Where-Object { $_ -match 'could not be warned' }
             Report (-not $wrong) "No warning was refused by the server$(if ($wrong) { ': ' + ($wrong -join ' / ') })"
+            # What the server itself wrote down in this step: the message went into the chat
+            $inChat = @(Get-ChildItem "$home1\Logs" -Recurse -File -Filter '*chat.txt' -ErrorAction SilentlyContinue | ForEach-Object { (Read-Shared $_.FullName) -split "`n" } |
+                Where-Object { $_ -match '\[(\d\d-\d\d-\d\d \d\d:\d\d:\d\d)\.\d+\] Server alert message: ''Server restarts in 1 minute'' sent' -and [datetime]::ParseExact($Matches[1], 'dd-MM-yy HH:mm:ss', $null) -ge $began })
+            $inChat | ForEach-Object { Write-Host "  chat log: $($_.Trim())" }
+            Report ($inChat.Count -eq 1) "The chat log of the server has the message that came over RCON: $($inChat.Count) time(s)"
         }
         Step 'Picked up with RCON' { Set-Rcon $Password; Start-Server $s; Restart-WgsmOnly; Stop-Server $s 'stop when picked up with RCON'; & $s.Tail }
         Step 'Picked up, RCON off' { Set-Rcon ''; Start-Server $s; Restart-WgsmOnly; Stop-Server $s 'stop when picked up without RCON'; & $s.Tail }
@@ -1205,21 +1211,28 @@ public static class Mouse {
                 Write-Host "  maximize button: $up, then $down"
             }
 
-            # Out of the maximized window, three times each way. Slowly: 2 pixels at a time, the mouse is still on the
-            # title bar when the window reacts. Quickly: 9 pixels at a time, the mouse has left the title bar by then.
-            # MahApps looks where the mouse is at that moment, so a quick pull only works with a window that reacts at once.
-            $slow = 0; $quick = 0; $tops = @()
+            # Out of the maximized window, three times each way. The window counts as pulled down when it is no longer
+            # maximized and has come along, lower than the place it goes back to on its own (150).
+            # Slowly: 2 pixels at a time. Quickly: 9 pixels at a time. In one jerk: the first step alone leaves the title bar.
+            # MahApps looks where the mouse is when the window reacts, not where it went down, so up to 1.25.5.0 a jerk
+            # leaves the window maximized, and a quick pull does whenever the window reacts a moment late.
+            $pulled = [ordered]@{ slow = 0; quick = 0; jerk = 0 }; $tops = @()
             foreach ($round in 1..3) {
-                Home; (Shape).SetWindowVisualState('Maximized'); Start-Sleep 2; $t = Title-Spot
-                Drag $t[0] $t[1] $t[0] ($t[1] + 220) -Steps 110 -Pause 15; $n = Rect
-                if ((State) -eq 'Normal' -and $n.Y -gt 120) { $slow++ }; $tops += "slow $(State) $([int]$n.Y)"
-                Home; (Shape).SetWindowVisualState('Maximized'); Start-Sleep 2; $t = Title-Spot
-                Drag $t[0] $t[1] $t[0] ($t[1] + 220); $n = Rect
-                if ((State) -eq 'Normal' -and $n.Y -gt 120) { $quick++ }; $tops += "quick $(State) $([int]$n.Y)"
+                foreach ($way in 'slow', 'quick', 'jerk') {
+                    Home; (Shape).SetWindowVisualState('Maximized'); Start-Sleep 2; $t = Title-Spot
+                    switch ($way) {
+                        'slow' { Drag $t[0] $t[1] $t[0] ($t[1] + 220) -Steps 110 -Pause 15 }
+                        'quick' { Drag $t[0] $t[1] $t[0] ($t[1] + 220) }
+                        'jerk' { Drag $t[0] $t[1] $t[0] ($t[1] + 220) -Steps 4 -Pause 120 }
+                    }
+                    $n = Rect
+                    if ((State) -eq 'Normal' -and $n.Y -gt 180) { $pulled[$way]++ }; $tops += "$way $(State) $([int]$n.Y)"
+                }
             }
-            $done['drag down from maximized, slowly'] = $slow -eq 3
-            $done['pull down from maximized, quickly'] = $quick -eq 3
-            Write-Host "  from maximized: slowly $slow of 3, quickly $quick of 3 ($($tops -join ', '))"
+            $done['drag down from maximized, slowly'] = $pulled.slow -eq 3
+            $done['pull down from maximized, quickly'] = $pulled.quick -eq 3
+            $done['pull down from maximized, in one jerk'] = $pulled.jerk -eq 3
+            Write-Host "  from maximized: slowly $($pulled.slow) of 3, quickly $($pulled.quick) of 3, in one jerk $($pulled.jerk) of 3 ($($tops -join ', '))"
 
             # Windows maximizes a window that is dragged to the top edge of the screen
             Home; $t = Title-Spot
@@ -1251,7 +1264,7 @@ public static class Mouse {
         # The second window of the program. It is opened from About and belongs to the main window.
         Step 'The Licenses window follows the mouse too' {
             Home; $main = $script:Window
-            Click-Menu 'Help' 'About'; Answer $false
+            Click-Menu 'Help' 'About WindowsGSM Evolved'; Answer $false
             $licenses = Wait-Until {
                 $own = New-Object System.Windows.Automation.PropertyCondition $UIA::ProcessIdProperty, $script:Wgsm.Id
                 foreach ($w in $UIA::RootElement.FindAll($Scope::Children, $own)) {
@@ -1279,11 +1292,14 @@ public static class Mouse {
                 $t = Title-Spot; Double-Click $t[0] $t[1]; $up = State
                 $pulled = 0
                 foreach ($round in 1..3) {
-                    if ((State) -ne 'Maximized') { (Shape).SetWindowVisualState('Maximized'); Start-Sleep 2 }
-                    $t = Title-Spot; Drag $t[0] $t[1] $t[0] ($t[1] + 220); $n = Rect
-                    if ((State) -eq 'Normal' -and $n.Y -gt 120) { $pulled++ }
+                    # From a place near the top, so a window that only goes back there doesn't count as pulled down
+                    if ((State) -ne 'Normal') { (Shape).SetWindowVisualState('Normal'); Start-Sleep 1 }
+                    $licenses.GetCurrentPattern([System.Windows.Automation.TransformPattern]::Pattern).Move(300, 40); Start-Sleep -Milliseconds 600
+                    (Shape).SetWindowVisualState('Maximized'); Start-Sleep 2
+                    $t = Title-Spot; Drag $t[0] $t[1] $t[0] ($t[1] + 220) -Steps 4 -Pause 120; $n = Rect
+                    if ((State) -eq 'Normal' -and $n.Y -gt 180) { $pulled++ }
                 }
-                Report ($up -eq 'Maximized' -and $pulled -eq 3) "The Licenses window maximizes with a double click ($up) and can be pulled down again ($pulled of 3 rounds)"
+                Report ($up -eq 'Maximized' -and $pulled -eq 3) "The Licenses window maximizes with a double click ($up) and can be pulled down again in one jerk ($pulled of 3 rounds)"
             }
             finally {
                 $script:Window = $main
@@ -1401,13 +1417,13 @@ public static class Mouse {
             function Lines([int]$Id, [string]$Pattern) { return @([regex]::Matches($text, "\[#$Id\] $Pattern[^\r\n]*") | ForEach-Object { $_.Value }) }
             Report ([bool]$done) "All three servers run $new after the update: $(Version $silent), $(Version $planned), $(Version $empty)"
 
-            $warned = Lines 1 'Players warned: '
+            $warned = @(Lines 1 'Players warned: ')
             Report ((Lines 1 "Checking: Version \($([regex]::Escape($old))\) => \($([regex]::Escape($new))\)").Count -eq 1 -and $warned.Count -eq 1 -and $warned[0] -match 'say Server restarts in 1 minute$' -and $inChat[1].Count -eq 1 -and $inChat[1][0] -match 'in 1 minute$') "Players unknown: the server is warned once, one minute before, and the text is in its chat (log: $($warned.Count), chat: $($inChat[1].Count))"
             Report ((Lines 1 "Server: Updated \($([regex]::Escape($new))\)").Count -eq 1 -and (Row-Has $silent.Name 'Started') -and [bool](Server-Process 1)) 'Players unknown: after the minute the server is updated and runs again'
 
             Report ((Lines 3 'Players warned: ').Count -eq 0 -and $inChat[3].Count -eq 0 -and (Lines 3 "Server: Updated \($([regex]::Escape($new))\)").Count -eq 1 -and (Row-Has $empty.Name 'Started') -and [bool](Server-Process 3)) 'Empty server: updated at once, without a warning'
 
-            $warned = Lines 2 'Players warned: '
+            $warned = @(Lines 2 'Players warned: ')
             Report ((Lines 2 ('\[NOTICE\] An update is waiting\. The planned restart at ' + $restart.ToString('HH:mm', [cultureinfo]::InvariantCulture))).Count -eq 1) 'Planned restart close by: the update waits for it, and the log says so once'
             Report ($warned.Count -eq 1 -and $warned[0] -match 'say Server restarts in 3 minutes$' -and $inChat[2].Count -eq 1 -and $inChat[2][0] -match 'in 3 minutes$') "Planned restart close by: the players read one warning, the one of the planned restart (log: $($warned.Count), chat: $($inChat[2].Count))"
             Report ((Lines 2 'Action: Restart').Count -eq 1 -and (Lines 2 'Action: Update \| Auto update').Count -eq 1 -and (Lines 2 "Server: Updated \($([regex]::Escape($new))\)").Count -eq 1 -and (Lines 2 'Server: Restarted \| Scheduled restart').Count -eq 1 -and (Row-Has $planned.Name 'Started') -and [bool](Server-Process 2)) 'Planned restart close by: one restart, and it installs the update'
