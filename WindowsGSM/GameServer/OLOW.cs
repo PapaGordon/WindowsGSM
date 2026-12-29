@@ -36,6 +36,12 @@ namespace WindowsGSM.GameServer
             _serverData = serverData;
         }
 
+        // The server saves and closes its log within seconds, but its program then stays open
+        public bool HasShutDown(System.DateTime stopRequested)
+        {
+            return Functions.ServerStop.LogEndsWith(Functions.ServerPath.GetServersServerFiles(_serverData.ServerID, @"Outlaws\Saved\Logs\Outlaws.log"), "Log file closed", stopRequested);
+        }
+
         public async void CreateServerCFG()
         {
             //No server config

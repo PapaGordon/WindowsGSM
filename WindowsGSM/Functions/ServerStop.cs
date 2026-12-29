@@ -339,12 +339,18 @@ namespace WindowsGSM.Functions
                 Kill(process);
         }
 
+        // Processes that WindowsGSM ended itself. Tells them apart from a server that ends itself with the same exit code.
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Process, object> Ended = new System.Runtime.CompilerServices.ConditionalWeakTable<Process, object>();
+
         public static void Kill(Process process)
         {
             try
             {
                 if (!process.HasExited)
+                {
                     process.Kill();
+                    Ended.GetValue(process, key => new object());
+                }
             }
             catch (InvalidOperationException) { }
             catch (Win32Exception) { }
@@ -371,6 +377,61 @@ namespace WindowsGSM.Functions
             try { return process != null && process.HasExited ? process.ExitCode : (int?)null; }
             catch (InvalidOperationException) { return null; }
             catch (Win32Exception) { return null; }
+        }
+
+        /// <summary>
+        /// True when the stop did not end the way the server ends itself: something ended its process.
+        /// A game class whose server leaves with exit code -1 after its own stop command (Rust does, after it has saved)
+        /// says so with the field QuitExitCode. Then only a kill by WindowsGSM counts.
+        /// </summary>
+        public static bool WasForced(Process process, object gameServer)
+        {
+            if (!WasKilled(process)) { return false; }
+
+            object unused;
+            if (Ended.TryGetValue(process, out unused)) { return true; }
+
+            var field = gameServer == null ? null : gameServer.GetType().GetField("QuitExitCode");
+            return !(field != null && field.FieldType == typeof(int) && (int)field.GetValue(gameServer) == -1);
+        }
+
+        /// <summary>
+        /// Some servers finish their shutdown, close their log and then never end their program.
+        /// A game class or plugin that knows this says so with a method bool HasShutDown(DateTime stopRequestedUtc).
+        /// </summary>
+        public static bool SaysItHasShutDown(object gameServer, DateTime stopRequestedUtc)
+        {
+            try
+            {
+                var method = gameServer == null ? null : gameServer.GetType().GetMethod("HasShutDown", new[] { typeof(DateTime) });
+                return method != null && method.ReturnType == typeof(bool) && (bool)method.Invoke(gameServer, new object[] { stopRequestedUtc });
+            }
+            catch (Exception)
+            {
+                return false; // A broken plugin must not turn a stop into a kill
+            }
+        }
+
+        /// <summary>True when the log was written after the stop was asked for and its last lines contain the text.</summary>
+        public static bool LogEndsWith(string file, string text, DateTime stopRequestedUtc)
+        {
+            try
+            {
+                var info = new System.IO.FileInfo(file);
+                if (!info.Exists || info.LastWriteTimeUtc < stopRequestedUtc.AddSeconds(-2)) { return false; }
+
+                using (var stream = new System.IO.FileStream(file, System.IO.FileMode.Open, System.IO.FileAccess.Read, System.IO.FileShare.ReadWrite | System.IO.FileShare.Delete))
+                {
+                    stream.Seek(-Math.Min(stream.Length, 2048), System.IO.SeekOrigin.End);
+                    using (var reader = new System.IO.StreamReader(stream))
+                    {
+                        return reader.ReadToEnd().IndexOf(text, StringComparison.OrdinalIgnoreCase) >= 0;
+                    }
+                }
+            }
+            catch (System.IO.IOException) { return false; }
+            catch (UnauthorizedAccessException) { return false; }
+            catch (ArgumentException) { return false; }
         }
 
         /// <summary>Process.Kill ends a process with exit code -1. Shows when a game class or plugin ended the server itself.</summary>

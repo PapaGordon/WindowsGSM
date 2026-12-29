@@ -184,6 +184,7 @@ namespace WindowsGSM
         // {0} seconds
         private const string STOP_WAITING_TEXT = "[NOTICE] Waiting for the server to save and close (time limit: {0} seconds)";
         private const string STOP_TIMEOUT_TEXT = "[NOTICE] The server did not close within {0} seconds, so WindowsGSM ended its process. Changes since the last save may be lost.";
+        private const string STOP_LEFT_OPEN_TEXT = "[NOTICE] The server finished shutting down, but its program stayed open. WindowsGSM closed it.";
         private const string STOP_KILLED_TEXT = "[NOTICE] The server did not shut down normally. Its process was ended by force. Changes since the last save may be lost.";
 
         private readonly NotifyIcon notifyIcon;
@@ -2455,8 +2456,9 @@ namespace WindowsGSM
             var serverConfig = new ServerConfig(server.ID);
             object gameServer = GameServer.Data.Class.Get(server.Game, serverConfig, PluginsList);
             int seconds = ServerStop.GetSeconds(serverConfig.StopTimeout, gameServer);
-            bool timedOut = false;
+            bool timedOut = false, leftOpen = false;
             var watch = Stopwatch.StartNew();
+            DateTime stopRequested = DateTime.UtcNow;
 
             try
             {
@@ -2491,6 +2493,13 @@ namespace WindowsGSM
                         noticeSent = true;
                     }
 
+                    // The server says in its log that it is done, but its program stays open. Seen with Outlaws of the Old West.
+                    if (stopSentAt >= 0 && watch.ElapsedMilliseconds - stopSentAt >= 5000 && ServerStop.SaysItHasShutDown(gameServer, stopRequested))
+                    {
+                        leftOpen = true;
+                        break;
+                    }
+
                     // A save that takes long must not use up the time for closing
                     bool limitReached = stopSentAt >= 0 && watch.ElapsedMilliseconds >= Math.Max(seconds * 1000L, stopSentAt + ServerStop.MinimumAfterStopMs);
 
@@ -2515,7 +2524,7 @@ namespace WindowsGSM
                 ServerCache.SaveWindowsIntPtr(server.ID, (IntPtr)0);
             }
 
-            if (timedOut)
+            if (timedOut || leftOpen)
             {
                 ServerStop.Kill(p);
             }
@@ -2528,6 +2537,12 @@ namespace WindowsGSM
                 return false;
             }
 
+            if (leftOpen)
+            {
+                Log(server.ID, STOP_LEFT_OPEN_TEXT);
+                return true;
+            }
+
             if (timedOut)
             {
                 Log(server.ID, string.Format(STOP_TIMEOUT_TEXT, seconds));
@@ -2535,7 +2550,7 @@ namespace WindowsGSM
                 return false;
             }
 
-            if (ServerStop.WasKilled(p))
+            if (ServerStop.WasForced(p, gameServer))
             {
                 Log(server.ID, STOP_KILLED_TEXT);
                 return false;
@@ -3324,7 +3339,7 @@ namespace WindowsGSM
             await SendHangAlert(server, DiscordWebhook.NOT_RESPONDING_STATUS);
             await GameServer_Restart(server, true);
 
-            // The same message as after a crash, so nobody has to wonder whether the server came back
+            // Follows the same switch as the message after a crash, so nobody has to wonder whether the server came back
             if (metadata.ServerStatus == ServerStatus.Started && metadata.DiscordAlert && metadata.AutoRestartAlert)
             {
                 await SendAlert(server, "Restarted | Restart when it hangs");

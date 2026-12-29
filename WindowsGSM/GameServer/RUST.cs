@@ -26,6 +26,8 @@ namespace WindowsGSM.GameServer
         public string StartPath = "RustDedicated.exe";
         public bool AllowsEmbedConsole = false;
         public int PortIncrements = 2;
+        // After "quit" Rust saves the world and then ends its own process with this exit code
+        public int QuitExitCode = -1;
         public dynamic QueryMethod = new Query.A2S();
 
         public string Port = "28015";

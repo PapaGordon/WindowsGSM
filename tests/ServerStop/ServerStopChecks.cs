@@ -19,6 +19,9 @@ static class ServerStopChecks
     class WithField { public int StopSeconds = 180; }
     class TooSmall { public int StopSeconds = 1; }
     class WrongType { public string StopSeconds = "180"; }
+    class ClosesItsLog { public string File; public bool HasShutDown(DateTime asked) { return ServerStop.LogEndsWith(File, "Log file closed", asked); } }
+    class QuitsLikeRust { public int QuitExitCode = -1; }
+    class Throws { public bool HasShutDown(DateTime asked) { throw new InvalidOperationException(); } }
 
     static int Main(string[] args)
     {
@@ -31,6 +34,23 @@ static class ServerStopChecks
             ServerStop.GetSeconds("", new object()) == 60 && ServerStop.GetSeconds("", null) == 60 && ServerStop.GetSeconds("", new WrongType()) == 60));
         Test("values stay between 10 seconds and 30 minutes", () => Check(
             ServerStop.GetSeconds("3", null) == 10 && ServerStop.GetSeconds("99999", null) == 1800 && ServerStop.GetSeconds("0", null) == 60 && ServerStop.GetSeconds("", new TooSmall()) == 10));
+        Test("a server that closed its log counts as shut down, an old or open log does not", () =>
+        {
+            string file = Path.Combine(Path.GetTempPath(), "wgsm-stop-" + Guid.NewGuid().ToString("N") + ".log");
+            try
+            {
+                DateTime asked = DateTime.UtcNow;
+                File.WriteAllText(file, new string('x', 5000) + "\nLogExit: Exiting.\nLog file closed, 12/29/26 03:43:47\n");
+                Check(ServerStop.LogEndsWith(file, "Log file closed", asked));
+                Check(ServerStop.SaysItHasShutDown(new ClosesItsLog { File = file }, asked));
+                Check(!ServerStop.LogEndsWith(file, "Log file closed", asked.AddMinutes(5)));
+                File.WriteAllText(file, "Log file closed\n" + new string('x', 5000));
+                Check(!ServerStop.LogEndsWith(file, "Log file closed", asked));
+                Check(!ServerStop.LogEndsWith(file + ".missing", "Log file closed", asked));
+                Check(!ServerStop.SaysItHasShutDown(new object(), asked) && !ServerStop.SaysItHasShutDown(null, asked) && !ServerStop.SaysItHasShutDown(new Throws(), asked));
+            }
+            finally { File.Delete(file); }
+        });
         Test("a missing process counts as closed", () => Check(ServerStop.HasExited(null) && ServerStop.SendCtrlC(null) && !ServerStop.WasKilled(null)));
 
         if (!OperatingSystem.IsWindows())
@@ -119,6 +139,19 @@ static class ServerStopChecks
                 ServerStop.Kill(p);
                 p.WaitForExit();
                 Check(ServerStop.WasKilled(p), "Exit code " + p.ExitCode);
+                Check(ServerStop.WasForced(p, null) && ServerStop.WasForced(p, new QuitsLikeRust()), "A kill by WindowsGSM did not count as forced");
+            }
+        });
+
+        Test("a server that ends itself with exit code -1 after saving is not called killed, if its class says so", () =>
+        {
+            string file = TempFile();
+            using (var p = StartServer(file, -1, true))
+            {
+                Check(ServerStop.SendCtrlC(p), "CTRL+C was not sent");
+                Check(ServerStop.WaitForExit(p, 15000) && p.ExitCode == -1 && File.ReadAllText(file) == "saved", "The server did not save");
+                Check(!ServerStop.WasForced(p, new QuitsLikeRust()), "Its own exit counted as forced");
+                Check(ServerStop.WasForced(p, null) && ServerStop.WasForced(p, new WithField()), "Exit code -1 of other games has to count as forced");
             }
         });
 
@@ -154,9 +187,10 @@ static class ServerStopChecks
         Console.CancelKeyPress += (s, e) => { e.Cancel = true; stop.Set(); };
         File.WriteAllText(file + ".ready", "");
         if (!stop.Wait(60000)) return 7;
-        Thread.Sleep(saveMs);
+        // Minus one: saves at once and leaves the way Rust does
+        Thread.Sleep(Math.Max(0, saveMs));
         File.WriteAllText(file, "saved");
-        return 0;
+        return saveMs < 0 ? -1 : 0;
     }
 
     static void Check(bool condition, string message = "Wrong value")
