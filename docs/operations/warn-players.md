@@ -47,7 +47,7 @@ The message goes out with the chat command of the game. WindowsGSM knows that co
 The line below the switch tells you where your server stands:
 
 - **"Set a command in Edit config"**, switch gray: WindowsGSM has no chat command for this game yet. That goes for every game that isn't in the table, and for plugins. Enter the command yourself, see the next section.
-- **"This game takes no commands"**, switch gray: the game accepts no commands from WindowsGSM at all, DayZ and Arma 3 for example. Its players can't be warned this way.
+- **"This game takes no commands"**, switch gray: the game accepts no commands from WindowsGSM at all, DayZ for example. Its players can't be warned this way.
 
 ## Enter the command for another game
 
@@ -63,7 +63,7 @@ The author of a plugin can build the command in, with a field `WarnCommand`. The
 
 Each warning is in the WindowsGSM log as "Players warned:" with the line that was sent. When a warning can't be sent, the log says that too. The restart happens all the same.
 
-Project Zomboid confirms each message with "Message sent.", and the log shows that answer behind the line.
+Over RCON, Project Zomboid confirms each message with "Message sent.", and the log shows that answer behind the line.
 
 ## Good to know
 
