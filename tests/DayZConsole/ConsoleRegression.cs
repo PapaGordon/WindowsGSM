@@ -302,6 +302,7 @@ internal static class ConsoleChecks
     private static int Main(string[] args)
     {
         var app = new Application { ShutdownMode=ShutdownMode.OnExplicitShutdown };
+        new WindowsGSM.Core.ServerCore(work => app.Dispatcher.Invoke(work)); // The console asks it for its thread
         Directory.CreateDirectory(Root);
         int firstId = 1000000 + Math.Abs(Guid.NewGuid().GetHashCode() % 1000000);
         try
