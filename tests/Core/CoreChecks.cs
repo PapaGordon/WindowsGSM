@@ -31,7 +31,7 @@ static class CoreChecks
             var checks = new Dictionary<string, Func<Task>>
             {
                 ["Life"] = Life, ["Busy"] = Busy, ["Many"] = Many, ["KillEarly"] = KillEarly, ["KillBetween"] = KillBetween,
-                ["EndsAlone"] = EndsAlone, ["CrashInBetween"] = CrashInBetween, ["GivesUp"] = GivesUp, ["Trouble"] = Trouble
+                ["EndsAlone"] = EndsAlone, ["CrashInBetween"] = CrashInBetween, ["GivesUp"] = GivesUp, ["Trouble"] = Trouble, ["Reasons"] = Reasons, ["Waiting"] = Waiting
             };
             foreach (Action look in Names) { look(); }
             await Task.WhenAll(checks.Select(async check =>
@@ -237,6 +237,59 @@ static class CoreChecks
         Check(Count(Log, id, "will not restart it again") + Count(Log, id, "won't try again") == 1, "After three crashes it stays off");
         Remove(id, "crash-always");
         Check((await Start(id)).Done && Status(id) == "Started", "By hand it starts again");
+        await Stop(id);
+    }
+
+    // One way for all restarts, and what each reason leaves out
+    private static async Task Reasons()
+    {
+        string id = Add(10, "backuponstart=1", "updateonstart=1");
+        Put(id, "notice");
+        await Start(id);
+        foreach (var (reason, status, line, backups, updates, cleared, counts) in new[]
+        {
+            (RestartReason.ByHand, "Restarting", "Server: Restarted", 0, 1, true, false),
+            (RestartReason.Schedule, "Restarting", "Server: Restarted | Scheduled restart", 0, 1, false, false),
+            (RestartReason.Hang, "Restarting", "Server: Restarted", 0, 1, false, true),
+            (RestartReason.AutoUpdate, "Stopping", "Server: Started | Auto update", 0, 0, false, false)
+        })
+        {
+            string name = $"{reason.By.Kind}: ";
+            Core.Run(() => { ServerCore.Metadata(id).ServerConsole.Add("a line from before"); ServerCore.Metadata(id).CrashGuard.ReportCrash(TimeSpan.Zero); });
+            int log = Log.Count, calls = StandInGame.Calls.Count, states = States.Count, installed = 0;
+            Answer answer = await Give(id, s => Core.Restart(s, reason.By, reason, install: () => { installed++; return Task.CompletedTask; }));
+            var lines = Log.Skip(log).ToList();
+            Check(answer.Done && Status(id) == "Started" && Processes(id) == 1, name + "the server is back");
+            Check(States.Skip(states).First(s => s.StartsWith(id + " ")) == $"{id} {status}", name + "what the list says first");
+            Check(lines.Count(l => l.EndsWith($"[#{id}] {line}")) == 1 && Count(lines, id, "[Notice] Something to know") == 1, name + "the log says why, and shows what the game has to say");
+            Check(Count(lines, id, "Action: Backup") == backups && Count(StandInGame.Calls.Skip(calls), id, "update") == updates && installed == (reason.IsUpdate ? 1 : 0), name + "backup and update");
+            Check(Core.Run(() => ServerCore.Metadata(id).ServerConsole.Get().Contains("a line from before")) != cleared, name + "the console");
+            Check((Core.Run(() => ServerCore.Metadata(id).CrashGuard.Crashes) > 0) == counts, name + "the row of crashes");
+        }
+        await Stop(id);
+    }
+
+    private static async Task Waiting()
+    {
+        string id = Add(11, "autorestart=1", "autoupdate=1");
+        await Start(id);
+        Put(id, "newest", "2");
+        Core.Run(() => ServerCore.Metadata(id).UpdateWaiting = true);
+        await Restart(id);
+        Check(File.ReadAllText(ServerPath.GetServersServerFiles(id, "version")) == "2" && Count(Log, id, "Action: Update | Auto update") == 1, "An update that waits goes in with a restart by hand");
+        Check(!Core.Run(() => ServerCore.Metadata(id).UpdateWaiting), "After that it waits no more");
+
+        Put(id, "newest", "3");
+        Core.Run(() => ServerCore.Metadata(id).UpdateWaiting = true);
+        Put(id, "crash");
+        await Until(() => Count(Log, id, "Restart after a crash") == 1 && Idle(id), "the restart");
+        Check(File.ReadAllText(ServerPath.GetServersServerFiles(id, "version")) == "3", "And with one after a crash");
+
+        // Edited by hand while it runs
+        string config = ServerPath.GetServersConfigs(id, "WindowsGSM.cfg");
+        File.WriteAllText(config, File.ReadAllText(config) + "updateonstart=\"1\"" + Environment.NewLine);
+        await Restart(id);
+        Check(Count(Log, id, "Action: Update | Update on start") == 1, "A restart reads the settings again");
         await Stop(id);
     }
 

@@ -89,6 +89,7 @@ public class StandInGame
         Note("start");
         if (File.Exists(In("slow-start"))) { await Task.Delay(3000); }
         if (File.Exists(In("no-start"))) { Error = "No start today"; return null; }
+        if (File.Exists(In("notice"))) { Notice = "Something to know"; }
 
         var p = new Process
         {

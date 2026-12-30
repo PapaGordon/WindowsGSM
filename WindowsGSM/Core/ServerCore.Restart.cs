@@ -15,58 +15,88 @@ namespace WindowsGSM.Core
 {
     public partial class ServerCore
     {
-        public async Task<Answer> Restart(ServerTable server, Sender by)
+        public async Task<Answer> Restart(ServerTable server, Sender by) => StillUp(server, await Restart(server, by, RestartReason.ByHand));
+
+        // Every restart goes this way: stop, backup, update, start. What a reason leaves out is in its table.
+        // prepare: what comes before anything else, once the server is taken
+        // install: installs the update that is the reason
+        public async Task<Answer> Restart(ServerTable server, Sender by, RestartReason reason, Func<Task> prepare = null, Func<Task> install = null)
         {
+            ServerMetadata metadata = Metadata(server);
+
+            // The server isn't taken yet, until the time is up it can still be stopped or restarted
+            if (reason.WarnsPlayers && !await CountDownToRestart(server, metadata.Process)) { return Answer.No("Not now."); }
+
             Answer answer = await Do(server, Job.Restart, by, async operation =>
             {
-                ServerMetadata metadata = Metadata(server);
-                bool afterHang = by == Sender.Hang;
                 Process p = metadata.Process;
                 if (p == null) { return false; }
-
                 metadata.Process = null;
 
-                Log(server.ID, "Action: Restart");
-                SetState(server, ServerStatus.Restarting);
+                // For an update the log says why, two lines further up
+                if (!reason.HasEnded && !reason.IsUpdate) { Log(server.ID, "Action: Restart"); }
+                SetState(server, reason.IsUpdate ? ServerStatus.Stopping : ServerStatus.Restarting);
+                if (prepare != null) { await prepare(); }
 
-                await BeginStop(server, p, afterHang);
-                if (!afterHang) { metadata.ServerConsole.Clear(); }
-
-                await Task.Delay(500);
-
-                if (metadata.UpdateOnStart && !operation.Killed)
+                if (!reason.HasEnded)
                 {
-                    await RunUpdate(server, " | Update on start");
-                    SetState(server, ServerStatus.Restarting);
+                    await BeginStop(server, p, reason.CountsAsCrash);
+                    if (!ServerStop.HasExited(p)) { ServerStop.Kill(p); }
+                    if (reason.ClearsConsole) { metadata.ServerConsole.Clear(); }
+                    await Task.Delay(500);
                 }
 
-                await Task.Delay(500);
+                ReloadSettings(server);
 
-                return await ComeBack(server, operation, "Server: Restarted");
+                if (reason.HasEnded && metadata.BackupOnStart && !metadata.CrashGuard.MayBackup)
+                {
+                    Log(server.ID, "[NOTICE] Backup on start skipped because the server closed again right after a restart. This keeps your older backups from being replaced.");
+                }
+                else if (reason.HasEnded && metadata.BackupOnStart && !operation.Killed)
+                {
+                    await RunBackup(server, " | Backup on start");
+                }
+
+                // An update that waited for the next restart goes in with it
+                bool waiting = metadata.UpdateWaiting;
+                metadata.UpdateWaiting = false;
+                if (operation.Killed) { }
+                else if (reason.IsUpdate)
+                {
+                    SetState(server, ServerStatus.Updating);
+                    await install();
+                }
+                else if (waiting || metadata.UpdateOnStart)
+                {
+                    bool updated = await RunUpdate(server, waiting ? " | Auto update" : " | Update on start");
+                    if (waiting && !updated) { ReportFailedUpdate(server); }
+                }
+
+                SetState(server, reason.IsUpdate ? ServerStatus.Starting : ServerStatus.Restarting);
+                var gameServer = await BeginStartUnattended(server, operation);
+                if (gameServer == null) { return false; }
+
+                IsUp(server, gameServer, reason.Line);
+                return true;
             });
 
-            return StillUp(server, answer);
+            if (answer.Done && metadata.ServerStatus == ServerStatus.Started && metadata.DiscordAlert && reason.Tells(metadata))
+            {
+                // One that keeps crashing would write all the time
+                if (!reason.HasEnded || CheckWebhookThreshold(ref metadata.LastAutoRestartAlert))
+                {
+                    await ServerAlerts.Send(server, reason.Alert);
+                    metadata.LatestAlert = ServerStatus.Restarted;
+                }
+            }
+
+            return answer;
         }
 
         // It can have ended again already
         private static Answer StillUp(ServerTable server, Answer answer)
         {
             return answer.Done && Metadata(server).ServerStatus != ServerStatus.Started ? Answer.Failed : answer;
-        }
-
-        // The end of every restart. line: what the log says once the server is up.
-        private async Task<bool> ComeBack(ServerTable server, Operation operation, string line)
-        {
-            var gameServer = await BeginStartUnattended(server, operation);
-            if (gameServer == null) { return false; }
-
-            Log(server.ID, line);
-            if (!string.IsNullOrWhiteSpace(gameServer.Notice))
-            {
-                Log(server.ID, "[Notice] " + gameServer.Notice);
-            }
-            SetState(server, ServerStatus.Started, pid: ServerCache.GetPID(server.ID));
-            return true;
         }
 
         private async void OnExited(ServerTable server, Process exited)
@@ -155,75 +185,8 @@ namespace WindowsGSM.Core
                     return;
                 }
 
-                Answer answer = await Do(server, Job.Restart, Sender.Crash, async operation =>
-                {
-                    metadata.Process = null;
-                    SetState(server, ServerStatus.Restarting);
-                    await Tell();
-
-                    if (metadata.BackupOnStart && !crashGuard.MayBackup)
-                    {
-                        Log(server.ID, "[NOTICE] Backup on start skipped because the server closed again right after a restart. This keeps your older backups from being replaced.");
-                    }
-                    else if (metadata.BackupOnStart && !operation.Killed)
-                    {
-                        await RunBackup(server, " | Backup on start");
-                    }
-
-                    if (metadata.UpdateOnStart && !operation.Killed)
-                    {
-                        await RunUpdate(server, " | Update on start");
-                    }
-
-                    SetState(server, ServerStatus.Restarting);
-
-                    // After its own shutdown that's the reason. "Restart after a crash" would read like a crash that never happened.
-                    return await ComeBack(server, operation, closedItself ? "Server: Started | Closed on its own" : "Server: Started | Restart after a crash");
-                });
-
-                if (answer.Done && metadata.DiscordAlert && metadata.AutoRestartAlert)
-                {
-                    // Webhook_Start only if there was no retry in the last X min
-                    if (CheckWebhookThreshold(ref metadata.LastAutoRestartAlert))
-                    {
-                        await ServerAlerts.Send(server, closedItself ? Alert.ClosedAndRestarted : Alert.CrashedAndRestarted);
-                        metadata.LatestAlert = metadata.ServerStatus;
-                    }
-                }
-            }
-        }
-
-        public async Task RestartOnSchedule(ServerTable server)
-        {
-            ServerMetadata metadata = Metadata(server);
-            Answer answer = await Do(server, Job.Restart, Sender.Schedule, async operation =>
-            {
-                Process p = metadata.Process;
-                if (p == null) { return false; }
-
-                Log(server.ID, "Action: Restart");
-                SetState(server, ServerStatus.Restarting);
-
-                await BeginStop(server, p);
-
-                // an update that waited for this restart goes in with it
-                bool waiting = metadata.UpdateWaiting;
-                metadata.UpdateWaiting = false;
-                if ((waiting || metadata.UpdateOnStart) && !operation.Killed)
-                {
-                    bool updated = await RunUpdate(server, waiting ? " | Auto update" : " | Update on start");
-                    if (waiting && !updated) { ReportFailedUpdate(server); }
-                    SetState(server, ServerStatus.Restarting);
-                }
-
-                return await ComeBack(server, operation, "Server: Restarted | Scheduled restart");
-            });
-
-            if (answer.Refused != null) { Log(server.ID, $"[NOTICE] The scheduled restart was skipped. {answer.Refused}"); }
-            if (answer.Done && metadata.DiscordAlert && metadata.RestartCrontabAlert)
-            {
-                await ServerAlerts.Send(server, Alert.ScheduledRestart);
-                metadata.LatestAlert = ServerStatus.Restarted;
+                RestartReason reason = closedItself ? RestartReason.ClosedItself : RestartReason.Crash;
+                await Restart(server, reason.By, reason, Tell);
             }
         }
 

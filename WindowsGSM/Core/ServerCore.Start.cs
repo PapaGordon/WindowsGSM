@@ -299,8 +299,7 @@ namespace WindowsGSM.Core
                     return false;
                 }
 
-                // Somebody could have edited WindowsGSM.cfg
-                ReadSettings(new ServerConfig(server.ID));
+                ReloadSettings(server);
                 metadata.CrashGuard.Reset();
 
                 if (metadata.BackupOnStart)
@@ -337,16 +336,34 @@ namespace WindowsGSM.Core
                 }
                 if (gameServer == null) { return false; }
 
-                Log(server.ID, "Server: Started");
-                if (!string.IsNullOrWhiteSpace(gameServer.Notice))
-                {
-                    Log(server.ID, "[Notice] " + gameServer.Notice);
-                }
-                SetState(server, ServerStatus.Started, pid: ServerCache.GetPID(server.ID));
+                IsUp(server, gameServer, "Server: Started");
                 return true;
             });
 
             return StillUp(server, answer);
+        }
+
+        private void IsUp(ServerTable server, dynamic gameServer, string line)
+        {
+            Log(server.ID, line);
+            if (!string.IsNullOrWhiteSpace(gameServer.Notice))
+            {
+                Log(server.ID, "[Notice] " + gameServer.Notice);
+            }
+            SetState(server, ServerStatus.Started, pid: ServerCache.GetPID(server.ID));
+        }
+
+        // Before every start, somebody could have edited WindowsGSM.cfg
+        private void ReloadSettings(ServerTable server)
+        {
+            try
+            {
+                if (File.Exists(ServerPath.GetServersConfigs(server.ID, "WindowsGSM.cfg"))) { ReadSettings(new ServerConfig(server.ID)); }
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                Log(server.ID, $"[NOTICE] WindowsGSM.cfg couldn't be read, so the settings from before still count. {e.Message}");
+            }
         }
 
         public async void AutoStart()

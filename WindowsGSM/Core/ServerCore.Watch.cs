@@ -124,10 +124,8 @@ namespace WindowsGSM.Core
                         UpdateRetry retry = metadata.UpdateRetry;
                         if (!retry.MayTry(remoteVersion, DateTime.UtcNow)) { continue; }
 
-                        if (!await CountDownToRestart(server, p)) { continue; }
-
-                        Answer answer = await Do(server, Job.Restart, Sender.AutoUpdate, operation => RestartForUpdate(server, p, gameServer, remoteVersion, operation));
-                        if (answer.Refused != null) { continue; } // Somebody was faster, look again next time
+                        Answer answer = await Restart(server, Sender.AutoUpdate, RestartReason.AutoUpdate, install: () => InstallAutoUpdate(server, gameServer, remoteVersion));
+                        if (answer.Refused != null) { continue; } // Not now or somebody was faster, look again next time
 
                         break;
                     }
@@ -143,22 +141,9 @@ namespace WindowsGSM.Core
             }
         }
 
-        private async Task<bool> RestartForUpdate(ServerTable server, Process p, dynamic gameServer, string remoteVersion, Operation operation)
+        private async Task InstallAutoUpdate(ServerTable server, dynamic gameServer, string remoteVersion)
         {
             ServerMetadata metadata = Metadata(server);
-            metadata.Process = null;
-
-            SetState(server, ServerStatus.Stopping);
-
-            await BeginStop(server, p);
-
-            if (!ServerStop.HasExited(p))
-            {
-                ServerStop.Kill(p);
-            }
-
-            SetState(server, ServerStatus.Updating);
-
             string updateError;
             try
             {
@@ -189,14 +174,6 @@ namespace WindowsGSM.Core
                 ReportFailedUpdate(server);
                 await SendUpdateFailedAlert(server);
             }
-
-            SetState(server, ServerStatus.Starting);
-
-            var gameServerStart = await BeginStartUnattended(server, operation);
-            if (gameServerStart == null) { return false; }
-
-            SetState(server, ServerStatus.Started, pid: ServerCache.GetPID(server.ID));
-            return true;
         }
 
         // Before an update restarts a server: warns the players and waits. An empty server doesn't wait.
@@ -446,13 +423,7 @@ namespace WindowsGSM.Core
 
             Log(server.ID, $"[NOTICE] The server has not answered queries for {HangWatch.Limit.TotalMinutes} minutes. WindowsGSM is restarting it because \"Restart when it hangs\" is on.");
             await SendHangAlert(server, Alert.NotResponding);
-            Answer answer = await Restart(server, Sender.Hang);
-
-            // same switch as the message after a crash, so nobody has to wonder whether the server came back
-            if (answer.Done && metadata.DiscordAlert && metadata.AutoRestartAlert)
-            {
-                await ServerAlerts.Send(server, Alert.HungAndRestarted);
-            }
+            await Restart(server, Sender.Hang, RestartReason.Hang);
         }
 
         private async Task SendHangAlert(ServerTable server, Alert alert)
