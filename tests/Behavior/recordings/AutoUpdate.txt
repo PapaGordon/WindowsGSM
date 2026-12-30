@@ -4,13 +4,11 @@
 log     Action: Backup | Backup on start
 list    Backing up
 log     Server: Backed up
-list    Stopped
 log     Action: Update | Update on start
 list    Updating
 log     Checking: Version (1) => (2)
 call    Update while Updating
 log     Server: Updated (2)
-list    Stopped
 log     Action: Start
 list    Starting
 call    Start with "number 12" while Starting
@@ -26,6 +24,8 @@ log     Server: Updated (3)
 discord WindowsGSM Evolved | Message 12 | Status: :orange_circle: Updated | Auto update | Game: Stand-in Server [Behavior.cs] | Address: 127.0.0.1:28012 | Server 12 | <version> - Discord alert
 list    Starting
 call    Start with "number 12" while Starting
+log     Server: Started | Auto update
+log     [Notice] Something to know
 list    Started
         The console still has its old lines
         Files: pid running, name "StandIn", window 0, state Running. Started, crashes 0, short runs 0, update waits False, backups 1, version 3
@@ -55,6 +55,7 @@ log     [NOTICE] Auto update will try again in 6 hours.
 discord WindowsGSM Evolved | Message 13 | Status: :orange_circle: Update failed, old version kept | Game: Stand-in Server [Behavior.cs] | Address: 127.0.0.1:28013 | Server 13 | <version> - Discord alert
 list    Starting
 call    Start with "number 13" while Starting
+log     Server: Started | Auto update
 list    Started
         The console still has its old lines
         Files: pid running, name "StandIn", window 0, state Running. Started, crashes 0, short runs 0, update waits False, backups 0, version nothing
@@ -86,7 +87,6 @@ list    Updating
 log     Checking: Version (1) => (2)
 call    Update while Updating
 log     Server: Updated (2)
-list    Stopped
 list    Restarting
 call    Start with "number 14" while Restarting
 log     Server: Restarted | Scheduled restart
@@ -117,11 +117,17 @@ log     [NOTICE] An update is waiting. The planned restart at <time> installs it
 log     Action: Restart
 list    Restarting
 call    Stop while Restarting
+log     Action: Update | Auto update
+list    Updating
+log     Checking: Version (1) => (2)
+call    Update while Updating
+log     Server: Updated (2)
+list    Restarting
 call    Start with "number 15" while Restarting
 log     Server: Restarted
 list    Started
         The console was cleared
-        Files: pid running, name "StandIn", window 0, state Running. Started, crashes 0, short runs 0, update waits False, backups 0, version nothing
+        Files: pid running, name "StandIn", window 0, state Running. Started, crashes 0, short runs 0, update waits False, backups 0, version 2
 log     Players warned: say Server restarts in 3 minutes
 log     Action: Restart
 list    Restarting
@@ -130,7 +136,7 @@ call    Start with "number 15" while Restarting
 log     Server: Restarted | Scheduled restart
 list    Started
 discord WindowsGSM Evolved | Message 15 | Status: :blue_circle: Restarted | Scheduled restart | Game: Stand-in Server [Behavior.cs] | Address: 127.0.0.1:28015 | Server 15 | <version> - Discord alert
-        Files: pid running, name "StandIn", window 0, state Running. Started, crashes 0, short runs 0, update waits False, backups 0, version nothing
+        Files: pid running, name "StandIn", window 0, state Running. Started, crashes 0, short runs 0, update waits False, backups 0, version 2
 >       Stop
 log     Action: Stop
 list    Stopping
@@ -153,12 +159,18 @@ log     [NOTICE] An update is waiting. The planned restart at <time> installs it
 log     Server: Crashed | Exit code 3
 list    Restarting
 discord WindowsGSM Evolved | Message 16 | Status: :red_circle: Crashed | Game: Stand-in Server [Behavior.cs] | Address: 127.0.0.1:28016 | Server 16 | <version> - Discord alert
+log     Action: Update | Auto update
+list    Updating
+log     Checking: Version (1) => (2)
+call    Update while Updating
+log     Server: Updated (2)
+list    Restarting
 call    Start with "number 16" while Restarting
 log     Server: Started | Restart after a crash
 list    Started
 discord WindowsGSM Evolved | Message 16 | Status: :blue_circle: Restarted | Restart after a crash | Game: Stand-in Server [Behavior.cs] | Address: 127.0.0.1:28016 | Server 16 | <version> - Discord alert
         The console still has its old lines
-        Files: pid running, name "StandIn", window 0, state Running. Started, crashes 1, short runs 0, update waits False, backups 0, version nothing
+        Files: pid running, name "StandIn", window 0, state Running. Started, crashes 1, short runs 0, update waits False, backups 0, version 2
 >       Stop
 log     Action: Stop
 list    Stopping
@@ -184,6 +196,7 @@ log     Server: Updated (2)
 discord WindowsGSM Evolved | Message 17 | Status: :orange_circle: Updated | Auto update | Game: Stand-in Server [Behavior.cs] | Address: 127.0.0.1:28017 | Server 17 | <version> - Discord alert
 list    Starting
 call    Start with "number 17" while Starting
+log     Server: Started | Auto update
 list    Started
         The console still has its old lines
         Files: pid running, name "StandIn", window 0, state Running. Started, crashes 0, short runs 0, update waits False, backups 0, version 2
