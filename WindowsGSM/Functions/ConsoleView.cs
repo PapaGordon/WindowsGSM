@@ -75,9 +75,6 @@ namespace WindowsGSM.Functions
         /// <summary>True while the view moves along with new output.</summary>
         public bool Follows => _follow;
 
-        /// <summary>The scroll change that last stopped the view from moving along, for the checks.</summary>
-        public string LastStop { get; private set; } = string.Empty;
-
         /// <summary>True while a kind or a search leaves lines out.</summary>
         public bool IsFiltered => Filter != ConsoleKind.Other || _search.Length > 0;
 
@@ -258,7 +255,6 @@ namespace WindowsGSM.Functions
             bool byHand = unchecked(Environment.TickCount - _byHandAt) < 300;
             if (e.VerticalChange < 0 && (byHand || (!resized && e.ExtentHeightChange >= 0)))
             {
-                if (_follow) { LastStop = $"offset {e.VerticalOffset:0.0} ({e.VerticalChange:0.0}), extent {e.ExtentHeight:0.0} ({e.ExtentHeightChange:0.0}), viewport {e.ViewportHeight:0.0}, by hand {byHand}"; }
                 _follow = false;
             }
             if (atBottom || wasAtBottom || (byHand && e.VerticalChange > 0 && NearBottom)) { _follow = true; }

@@ -51,10 +51,8 @@ static class ConsoleViewChecks
         }
         Check(moved == 0, $"after scrolling up the view stays at the same line, also while old lines are removed (moved in {moved} of 25 updates)");
 
-        Note(box, view, "before going back to the end");
         box.ScrollToEnd();
         Wait();
-        Note(box, view, "after going back to the end");
         away = 0;
         for (int round = 0; round < 30; round++)
         {
@@ -295,7 +293,7 @@ static class ConsoleViewChecks
     {
         if (++_notes > 24) return;
         var text = box.TextArea.TextView;
-        Console.WriteLine($"NOTE {when}: follows {view.Follows}, text itself {text.VerticalOffset:0.0} + {text.ActualHeight:0.0} of {text.DocumentHeight:0.0}, offset {box.VerticalOffset:0.0}, viewport {box.ViewportHeight:0.0}, extent {box.ExtentHeight:0.0}, {box.Document.LineCount} lines, written {_number}, last stop: {view.LastStop}");
+        Console.WriteLine($"NOTE {when}: follows {view.Follows}, text itself {text.VerticalOffset:0.0} + {text.ActualHeight:0.0} of {text.DocumentHeight:0.0}, offset {box.VerticalOffset:0.0}, viewport {box.ViewportHeight:0.0}, extent {box.ExtentHeight:0.0}, {box.Document.LineCount} lines, written {_number}");
     }
 
     static bool AtBottom(TextEditor box) => box.VerticalOffset + box.ViewportHeight >= box.ExtentHeight - 2;
