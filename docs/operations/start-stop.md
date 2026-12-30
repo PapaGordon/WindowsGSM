@@ -36,7 +36,7 @@ Since 1.25.6.0 a server that closes by itself is told apart from a crash. When i
 
 The next line in the log is then `Server: Started | Closed on its own`. Up to 1.25.7.0 it was `Server: Started | Restart after a crash`. That named the switch that started the server, not a crash.
 
-DayZ is a special case. It ends with exit code -1 after a finished shutdown, the same code a crash leaves behind. Up to 1.25.7.0 every `#shutdown`, every restart by a mod and every restart schedule of the game was therefore logged as `Server: Crashed | Exit code -1`. Since 1.25.8.0 WindowsGSM reads the end of the newest `.RPT` file in the profile folder. When it ends with `Termination successfully completed`, the server closed on its own. [DayZ](../servers/dayz.md#restarts-of-the-game-itself)
+DayZ is a special case. A DayZ server can end with exit code -1 after a finished shutdown, the same code a crash leaves behind. Up to 1.25.7.0 a shutdown through `#shutdown`, a mod or a restart schedule of the game was therefore logged as `Server: Crashed | Exit code -1`. Since 1.25.8.0 WindowsGSM reads the end of the `.RPT` file the server created in the profile folder when it started. When it ends with `Termination successfully completed`, the server closed on its own. [DayZ](../servers/dayz.md#restarts-of-the-game-itself)
 
 A server that hangs while its process keeps running is a different case: [When a server hangs](automation.md#when-a-server-hangs)
 

@@ -45,7 +45,7 @@ To update, you replace `WindowsGSM.exe`. Your servers can keep running while you
 
 A small version for everybody who runs DayZ. [Release notes](releases/v1.25.8.0.md)
 
-- **A DayZ shutdown isn't a crash.** DayZ ends with the same exit code after a finished shutdown as after a crash. WindowsGSM now reads the end of the server's own log and only reports a crash when there was one.
+- **A DayZ shutdown isn't a crash.** A DayZ server can end with the same exit code after a finished shutdown as after a crash. WindowsGSM now reads the end of the server's own log before it calls that a crash.
 - **Clearer log after a shutdown.** A server that closed on its own and is started again shows "Server: Started | Closed on its own".
 
 ## New in 1.25.7.0

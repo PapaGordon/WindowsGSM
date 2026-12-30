@@ -22,7 +22,7 @@ Work through [Firewall, ports and your router](../operations/network.md). In sho
 WindowsGSM logs `Server: Crashed` and shows that status in the list whenever a running server's process ends without WindowsGSM stopping it. With **Restart after a crash** on, it's started again.
 
 - If you shut the server down from inside the game, that counts too. Use **Stop** in WindowsGSM when it should stay off.
-- A DayZ server that restarts on its own schedule or after `#shutdown` was logged as `Server: Crashed | Exit code -1` up to 1.25.7.0, although nothing was wrong. Since 1.25.8.0 WindowsGSM tells such a shutdown from a crash. [DayZ](../servers/dayz.md#restarts-of-the-game-itself)
+- A DayZ server that shut itself down, on its own schedule or after `#shutdown`, could be logged as `Server: Crashed | Exit code -1` up to 1.25.7.0, although nothing was wrong. Since 1.25.8.0 WindowsGSM tells such a shutdown from a crash. [DayZ](../servers/dayz.md#restarts-of-the-game-itself)
 - If it happens by itself, look at the game's own logs in `serverfiles` for the reason. WindowsGSM only sees that the process is gone.
 
 `[NOTICE] The server crashed 3 times in a row and never ran longer than 10 minutes after a restart` means **Restart after a crash** gave up, and the server stays off with the status `Crashed`. This exists since 1.25.6.0. Find the reason in the game's own logs, fix it and click **Start**. That also sets the count back. [Come back after a crash](../operations/automation.md#come-back-after-a-crash)

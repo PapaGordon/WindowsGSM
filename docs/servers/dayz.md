@@ -63,18 +63,20 @@ The pane shows the log only, DayZ doesn't take commands there. **Console window*
 
 DayZ can shut itself down: with `#shutdown`, through a mod or through the restart schedule in `messages.xml`. With **Restart after a crash** on, WindowsGSM starts the server again afterwards.
 
-DayZ ends with exit code -1 after such a shutdown, the same code a crash leaves behind. Up to 1.25.7.0 WindowsGSM went by that code, so every one of these restarts was logged as `Server: Crashed | Exit code -1` and, with crash alerts on, sent an alert to Discord. Without **Restart after a crash**, the server also stayed in the list as a red **Crashed**.
+A DayZ server can end with exit code -1 after such a shutdown, the same code a crash leaves behind. Up to 1.25.7.0 WindowsGSM went by that code, so such a restart was logged as `Server: Crashed | Exit code -1` and, with crash alerts on, sent an alert to Discord. Without **Restart after a crash**, the server also stayed in the list as a red **Crashed**.
 
-Since 1.25.8.0 WindowsGSM reads the end of the newest `.RPT` file in the profile folder. A server that got through its shutdown writes this as its last line:
+Since 1.25.8.0 WindowsGSM reads the end of the server's own log, the `.RPT` file the server created in the profile folder when it started. A server that got through its shutdown writes this as its last line:
 
 ```text
 --- Termination successfully completed ---
 ```
 
-When the log ends with it, WindowsGSM writes `Server: Closed on its own`, sends no crash alert and starts the count of crashes in a row over. The line below names the exit code and the reason. A server that really crashed never gets to that line and is reported as crashed, as before.
+When the log ends with it, WindowsGSM writes `Server: Closed on its own`, sends no crash alert and starts the count of crashes in a row over. The line below names the exit code and the reason. A server that crashed doesn't get to that line and is reported as crashed, as before.
 
 - The profile folder is the one from `-profiles=` in the start parameters, `profile` if you never set it.
-- Only the log of the run that just ended counts. An older file with a clean end doesn't.
+- The log has to be the one this run created in the minute after its start. An older file with a clean end doesn't count, and subfolders aren't read.
+- When two logs appeared in that minute, WindowsGSM takes neither and reports the end as before. That happens when two DayZ servers share one profile folder and start together. Give each server its own folder.
+- Without logs there is nothing to read. A server started with `-noLogs` is reported as before.
 - A server that ends in its first minute still counts as crashed. Going down right after the start is a failed start, whatever the log says.
 
 ## Bohemia's documentation
