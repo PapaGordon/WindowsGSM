@@ -1119,19 +1119,53 @@ namespace WindowsGSM
             }
         }
 
+        private ConsoleView _consoleView;
+
         private async void StartConsoleRefresh()
         {
-            var view = new ConsoleView(console);
-            while (true)
+            _consoleView = new ConsoleView(console);
+            for (int pass = 0; ; pass++)
             {
                 await Task.Delay(100);
                 var row = (ServerTable)ServerGrid.SelectedItem;
                 if (row != null)
                 {
                     var metadata = GetServerMetadata(int.Parse(row.ID));
-                    view.Show(metadata.ServerConsole.Lines, metadata.AutoScroll);
+                    _consoleView.Show(metadata.ServerConsole.Lines, metadata.AutoScroll);
                 }
+                RefreshConsoleHint();
+
+                // Once a second: how the lines of each game are sorted, and the numbers in the list and above the console
+                if (pass % 10 != 0) { continue; }
+
+                foreach (ServerTable server in ServerGrid.Items.Cast<ServerTable>())
+                {
+                    ConsoleLines lines = GetServerMetadata(server.ID).ServerConsole.Lines;
+                    lines.Rules = ConsoleRules.For(server.Game);
+                    server.Errors = lines.Errors;
+                }
+
+                ConsoleLines shown = row == null ? null : GetServerMetadata(row.ID).ServerConsole.Lines;
+                textBlock_ConsoleErrors.Text = ServerTable.ErrorCount(shown?.Errors ?? 0);
+                textBlock_ConsoleWarnings.Text = ServerTable.ErrorCount(shown?.Warnings ?? 0);
             }
+        }
+
+        private void ConsoleFilter_Checked(object sender, RoutedEventArgs e)
+        {
+            // The first button is checked while the window is still being built
+            if (_consoleView == null) { return; }
+
+            _consoleView.Filter = ReferenceEquals(sender, filter_ConsoleErrors) ? ConsoleKind.Error
+                : ReferenceEquals(sender, filter_ConsoleWarnings) ? ConsoleKind.Warning
+                : ReferenceEquals(sender, filter_ConsoleNetwork) ? ConsoleKind.Network
+                : ReferenceEquals(sender, filter_ConsolePlayers) ? ConsoleKind.Player
+                : ConsoleKind.Other;
+        }
+
+        private void Textbox_ConsoleSearch_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            if (_consoleView != null) { _consoleView.Search = textbox_ConsoleSearch.Text; }
         }
 
         private async void StartDashBoardRefresh()
@@ -3659,8 +3693,23 @@ namespace WindowsGSM
         private void RefreshConsoleHint()
         {
             var row = (ServerTable)ServerGrid.SelectedItem;
-            bool empty = row != null && console.Text.Length == 0;
-            panel_ConsoleHint.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
+            bool empty = row != null && GetServerMetadata(row.ID).ServerConsole.Lines.Count == 0;
+            bool nothingFound = row != null && !empty && _consoleView != null && _consoleView.IsFiltered && _consoleView.IsEmpty;
+            panel_ConsoleHint.Visibility = empty || nothingFound ? Visibility.Visible : Visibility.Collapsed;
+            if (nothingFound)
+            {
+                string kind = _consoleView.Filter == ConsoleKind.Error ? "errors"
+                    : _consoleView.Filter == ConsoleKind.Warning ? "warnings"
+                    : _consoleView.Filter == ConsoleKind.Network ? "network lines"
+                    : _consoleView.Filter == ConsoleKind.Player ? "player lines"
+                    : "lines";
+                bool searching = _consoleView.Search.Length > 0;
+                textBlock_ConsoleHintTitle.Text = searching ? $"No {kind} with \"{_consoleView.Search}\"." : $"No {kind} so far.";
+                textBlock_ConsoleHintText.Text = searching
+                    ? "The search looks through the lines that are still in the console."
+                    : "They show up here as soon as the server writes one.";
+                return;
+            }
             if (!empty) { return; }
 
             bool embedded = switch_embedconsole.IsOn;

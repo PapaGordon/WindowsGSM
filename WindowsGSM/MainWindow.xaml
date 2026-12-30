@@ -6,6 +6,7 @@
         xmlns:local="clr-namespace:WindowsGSM"
         xmlns:mah="http://metro.mahapps.com/winfx/xaml/controls"          
         xmlns:lvc="clr-namespace:LiveCharts.Wpf;assembly=LiveCharts.Wpf"
+        xmlns:avalonedit="http://icsharpcode.net/sharpdevelop/avalonedit"
         mc:Ignorable="d"
         Title="WindowsGSM" 
         TitleCharacterCasing="Normal"
@@ -763,7 +764,30 @@
                         </DataTemplate>
                      </DataGridTemplateColumn.CellTemplate>
                   </DataGridTemplateColumn>
-                  <DataGridTextColumn Header="Server name" IsReadOnly="True" Binding="{Binding Path=Name}" ElementStyle="{StaticResource Home.CellText}" Width="10*" MinWidth="120"/>
+                  <DataGridTemplateColumn Header="Server name" IsReadOnly="True" Width="10*" MinWidth="120" SortMemberPath="Name">
+                     <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                           <DockPanel>
+                              <!-- Errors in the console of this server: a cross and their number -->
+                              <StackPanel x:Name="errors" DockPanel.Dock="Right" Orientation="Horizontal" Margin="6,0,6,0" VerticalAlignment="Center" Background="Transparent" ToolTip="{Binding ErrorsTip}">
+                                 <Path x:Name="errorSign" Data="M1,1 L8,8 M1,8 L8,1" Stroke="{DynamicResource Home.Danger}" StrokeThickness="1.8" Width="9" Height="9" Margin="0,1,4,0" VerticalAlignment="Center"/>
+                                 <TextBlock x:Name="errorCount" Text="{Binding ErrorsText}" Foreground="{DynamicResource Home.Danger}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                              </StackPanel>
+                              <TextBlock Text="{Binding Name}" Style="{StaticResource Home.CellText}"/>
+                           </DockPanel>
+                           <DataTemplate.Triggers>
+                              <DataTrigger Binding="{Binding Errors}" Value="0">
+                                 <Setter TargetName="errors" Property="Visibility" Value="Collapsed"/>
+                              </DataTrigger>
+                              <!-- Red would be hard to read in the blue row -->
+                              <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=DataGridRow}}" Value="True">
+                                 <Setter TargetName="errorSign" Property="Stroke" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=DataGridCell}}"/>
+                                 <Setter TargetName="errorCount" Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=DataGridCell}}"/>
+                              </DataTrigger>
+                           </DataTemplate.Triggers>
+                        </DataTemplate>
+                     </DataGridTemplateColumn.CellTemplate>
+                  </DataGridTemplateColumn>
                   <DataGridTextColumn Header="IP address" IsReadOnly="True" Binding="{Binding Path=IP}" ElementStyle="{StaticResource Home.CellText}" Width="112"/>
                   <DataGridTextColumn Header="Port" IsReadOnly="True" Binding="{Binding Path=Port}" ElementStyle="{StaticResource Home.CellText}" Width="58"/>
                   <DataGridTextColumn Header="Query port" IsReadOnly="True" Binding="{Binding Path=QueryPort}" ElementStyle="{StaticResource Home.CellText}" Width="90"/>
@@ -863,6 +887,39 @@
                         <TextBlock x:Name="textBlock_ConsoleServer" Foreground="#A0A0A6" Margin="14,0,8,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                      </DockPanel>
                   </Border>
+                  <!-- What to show: every line or one kind, and a search. The signs are the ones in front of the lines. -->
+                  <Border DockPanel.Dock="Top" BorderBrush="#2A2A2D" BorderThickness="0,0,0,1" Padding="5,0,6,0">
+                     <WrapPanel>
+                        <RadioButton x:Name="filter_ConsoleAll" Style="{StaticResource Home.ConsoleFilter}" Content="All" IsChecked="True" Checked="ConsoleFilter_Checked"/>
+                        <RadioButton x:Name="filter_ConsoleErrors" Style="{StaticResource Home.ConsoleFilter}" AutomationProperties.Name="Errors" Checked="ConsoleFilter_Checked" ToolTip="Only errors. The number counts them since the server started or the console was cleared.">
+                           <StackPanel Orientation="Horizontal">
+                              <Path Data="M1,1 L8,8 M1,8 L8,1" Stroke="#FF8F8F" StrokeThickness="1.8" Width="9" Height="9" Margin="0,1,6,0" VerticalAlignment="Center"/>
+                              <TextBlock Text="Errors"/>
+                              <TextBlock x:Name="textBlock_ConsoleErrors" Foreground="#FF8F8F" FontWeight="SemiBold" Margin="5,0,0,0"/>
+                           </StackPanel>
+                        </RadioButton>
+                        <RadioButton x:Name="filter_ConsoleWarnings" Style="{StaticResource Home.ConsoleFilter}" AutomationProperties.Name="Warnings" Checked="ConsoleFilter_Checked" ToolTip="Only warnings. The number counts them since the server started or the console was cleared.">
+                           <StackPanel Orientation="Horizontal">
+                              <Path Data="M4.5,1 L8,8 L1,8 Z" Fill="#F0C04A" Width="9" Height="9" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                              <TextBlock Text="Warnings"/>
+                              <TextBlock x:Name="textBlock_ConsoleWarnings" Foreground="#F0C04A" FontWeight="SemiBold" Margin="5,0,0,0"/>
+                           </StackPanel>
+                        </RadioButton>
+                        <RadioButton x:Name="filter_ConsoleNetwork" Style="{StaticResource Home.ConsoleFilter}" AutomationProperties.Name="Network" Checked="ConsoleFilter_Checked" ToolTip="Only lines about connections, ports and Steam.">
+                           <StackPanel Orientation="Horizontal">
+                              <Path Data="M4.5,1 L8,4.5 L4.5,8 L1,4.5 Z" Stroke="#6FB9F0" StrokeThickness="1.4" Width="9" Height="9" Margin="0,1,6,0" VerticalAlignment="Center"/>
+                              <TextBlock Text="Network"/>
+                           </StackPanel>
+                        </RadioButton>
+                        <RadioButton x:Name="filter_ConsolePlayers" Style="{StaticResource Home.ConsoleFilter}" AutomationProperties.Name="Players" Checked="ConsoleFilter_Checked" ToolTip="Only players: who joins, who leaves, and the chat.">
+                           <StackPanel Orientation="Horizontal">
+                              <Ellipse Fill="#6FD694" Width="7" Height="7" Margin="1,1,6,0" VerticalAlignment="Center"/>
+                              <TextBlock Text="Players"/>
+                           </StackPanel>
+                        </RadioButton>
+                        <TextBox x:Name="textbox_ConsoleSearch" Style="{StaticResource Home.ConsoleSearch}" Margin="8,2,0,2" TextChanged="Textbox_ConsoleSearch_TextChanged" ToolTip="Shows only the lines with this text"/>
+                     </WrapPanel>
+                  </Border>
                   <Border DockPanel.Dock="Bottom" BorderBrush="#333336" BorderThickness="0,1,0,0">
                      <DockPanel>
                         <Button x:Name="button_servercommand" DockPanel.Dock="Right" Style="{StaticResource Home.ConsoleButton}" Content="Send" Width="70" Height="32" Click="Button_ServerCommand_Click" IsEnabled="False"/>
@@ -870,7 +927,14 @@
                      </DockPanel>
                   </Border>
                   <Grid>
-                     <TextBox x:Name="console" FontFamily="Consolas" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Background="#0C0C0D" IsReadOnly="True" Padding="8,4,0,4" Foreground="White" BorderThickness="0" SelectionBrush="White" TextWrapping="Wrap"/>
+                     <avalonedit:TextEditor x:Name="console" FontFamily="Consolas" FontSize="{DynamicResource MahApps.Font.Size.Content}" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Background="#0C0C0D" Foreground="#C8C8CC" IsReadOnly="True" Padding="2,4,0,4" BorderThickness="0" WordWrap="True" ShowLineNumbers="False">
+                        <avalonedit:TextEditor.ContextMenu>
+                           <ContextMenu>
+                              <MenuItem Header="Copy" Command="ApplicationCommands.Copy" CommandTarget="{Binding PlacementTarget.TextArea, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
+                              <MenuItem Header="Select all" Command="ApplicationCommands.SelectAll" CommandTarget="{Binding PlacementTarget.TextArea, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
+                           </ContextMenu>
+                        </avalonedit:TextEditor.ContextMenu>
+                     </avalonedit:TextEditor>
                      <StackPanel x:Name="panel_ConsoleHint" Margin="14,14,14,0" IsHitTestVisible="False" Visibility="Collapsed">
                         <TextBlock x:Name="textBlock_ConsoleHintTitle" Foreground="#D8D8DC" FontWeight="SemiBold" TextWrapping="Wrap"/>
                         <TextBlock x:Name="textBlock_ConsoleHintText" Foreground="#A0A0A6" TextWrapping="Wrap" Margin="0,2,0,0"/>

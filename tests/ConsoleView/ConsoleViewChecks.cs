@@ -6,6 +6,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
+using ICSharpCode.AvalonEdit;
 using WindowsGSM.Functions;
 
 // Schreibt viel Ausgabe in die Konsole und prüft, ob die Ansicht unten bleibt oder dort, wo man hingescrollt hat
@@ -20,10 +21,7 @@ static class ConsoleViewChecks
     {
         CheckLines();
 
-        TextBox box = OpenWindow(out Window window);
-        OldWay(box, "calm", true, true);
-        OldWay(box, "busy", true, false);
-        OldWay(box, "auto scroll off", false, true);
+        TextEditor box = OpenWindow(out Window window);
 
         var view = new ConsoleView(box);
         var server = new ConsoleLines();
@@ -37,7 +35,7 @@ static class ConsoleViewChecks
         }
         Check(away == 0, $"moves along with {_number} lines of output (not at the bottom after {away} of 300 updates)");
         Check(box.Text.EndsWith(server[server.Count - 1]), "the last line is shown");
-        Check(box.LineCount > 0 && box.Text.Split('\n').Length <= ConsoleLines.MaxLines + 100, "old lines are removed");
+        Check(box.Document.LineCount > 0 && box.Document.LineCount <= ConsoleLines.MaxLines + 100, "old lines are removed");
 
         box.ScrollToVerticalOffset(box.VerticalOffset - 600);
         Wait();
@@ -76,9 +74,9 @@ static class ConsoleViewChecks
         var other = new ConsoleLines();
         Write(other, 300);
         view.Show(other, true); Wait();
-        Check(AtBottom(box) && box.Text == other.ToString(), "another server shows its own output from the end");
+        Check(AtBottom(box) && box.Text == Text(other), "another server shows its own output from the end");
         view.Show(server, true); Wait();
-        Check(AtBottom(box) && box.Text == server.ToString(), "back at the first server the end is shown");
+        Check(AtBottom(box) && box.Text == Text(server), "back at the first server the end is shown");
 
         view.Show(server, false);
         box.ScrollToVerticalOffset(200); Wait();
@@ -91,7 +89,11 @@ static class ConsoleViewChecks
         server.Clear(); view.Show(server, true); Wait();
         Check(box.Text.Length == 0, "Clear empties the view");
         Write(server, 2); view.Show(server, true); Wait();
-        Check(box.Text == server.ToString(), "output after Clear is shown");
+        Check(box.Text == Text(server), "output after Clear is shown");
+
+        CheckKinds(box, view);
+        CheckSelection(box, view);
+        CheckFlood(box, view);
 
         window.Close();
         Console.WriteLine(_failed == 0 ? "All checks passed" : _failed + " checks failed");
@@ -112,41 +114,128 @@ static class ConsoleViewChecks
         Check(lines.ReadFrom(ref next).Single() == "after", "reads on after Clear");
     }
 
-    // How the console was filled up to 1.25.4.16. Only reported, as a comparison.
-    static void OldWay(TextBox box, string name, bool autoScroll, bool calm)
+    // Only one kind of line, only lines with a text, and both together
+    static void CheckKinds(TextEditor box, ConsoleView view)
     {
         var server = new ConsoleLines();
-        int away = 0, top = 0;
-        for (int round = 0; round < 150; round++)
+        string[] lines =
         {
-            Write(server, _random.Next(1, 12));
-            string text = server.ToString();
-            if (text.Length != box.Text.Length && text != box.Text)
-            {
-                box.Text = text;
-                if (autoScroll) box.ScrollToEnd();
-            }
-            if (calm) Wait(); else Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.Render);
-            if (!AtBottom(box)) away++;
-            if (box.VerticalOffset < 1 && box.ExtentHeight > box.ViewportHeight * 2) top++;
-        }
-        Console.WriteLine($"NOTE old way, {name}: not at the bottom after {away} of 150 updates, at the very top after {top}");
-        box.Clear();
-        _number = 0;
+            "Server is starting",
+            "ERROR: could not load the map",
+            "Warning: the config has an unknown key",
+            "Player Anna joined the game",
+            "Listening on port 27015",
+            "java.lang.IllegalStateException: Needle is gone",
+            "\tat net.example.World.tick(World.java:12)",
+            "Saved the world, needle and all",
+        };
+        foreach (string line in lines) server.Add(line);
+
+        view.Show(server, true); Wait();
+        Check(box.Document.LineCount == lines.Length && !view.IsFiltered, "all lines are shown without a filter");
+        Check(server.Errors == 2 && server.Warnings == 1, $"two errors and one warning are counted, the frame of the stack trace is no error of its own (errors {server.Errors}, warnings {server.Warnings})");
+
+        view.Filter = ConsoleKind.Error; view.Show(server, true); Wait();
+        Check(box.Text == "ERROR: could not load the map\njava.lang.IllegalStateException: Needle is gone\n\tat net.example.World.tick(World.java:12)" && view.IsFiltered, "Errors shows the errors with the frames below them");
+        view.Filter = ConsoleKind.Warning; view.Show(server, true); Wait();
+        Check(box.Text == "Warning: the config has an unknown key", "Warnings shows the warning");
+        view.Filter = ConsoleKind.Player; view.Show(server, true); Wait();
+        Check(box.Text == "Player Anna joined the game", "Players shows who joined");
+        view.Filter = ConsoleKind.Network; view.Show(server, true); Wait();
+        Check(box.Text == "Listening on port 27015", "Network shows the port");
+
+        view.Filter = ConsoleKind.Other; view.Search = "NEEDLE"; view.Show(server, true); Wait();
+        Check(box.Document.LineCount == 2 && box.Text.StartsWith("java.lang") && box.Text.EndsWith("needle and all"), "the search finds a text in any case");
+        view.Filter = ConsoleKind.Error; view.Show(server, true); Wait();
+        Check(box.Text == "java.lang.IllegalStateException: Needle is gone", "kind and search together");
+        view.Search = "nothing like this"; view.Show(server, true); Wait();
+        Check(view.IsEmpty && view.IsFiltered, "a search that finds nothing leaves the view empty");
+
+        server.Add("ERROR: nothing like this ever happened"); view.Show(server, true); Wait();
+        Check(box.Text == "ERROR: nothing like this ever happened", "a new line that fits shows up while the search is on");
+
+        view.Search = ""; view.Filter = ConsoleKind.Other; view.Show(server, true); Wait();
+        Check(box.Document.LineCount == lines.Length + 1 && !view.IsFiltered, "without filter and search everything is back");
+
+        // The errors stay readable when the console has moved on
+        for (int i = 0; i < 2000; i++) server.Add("Tick " + i);
+        view.Filter = ConsoleKind.Error; view.Show(server, true); Wait();
+        Check(box.Document.LineCount == 4 && box.Text.StartsWith("ERROR: could not load the map"), "after 2,000 other lines the errors are still there");
+        view.Filter = ConsoleKind.Other; view.Show(server, true); Wait();
     }
 
-    static TextBox OpenWindow(out Window window)
+    // What is marked stays marked while lines come in, and Copy gives the marked text
+    static void CheckSelection(TextEditor box, ConsoleView view)
+    {
+        var server = new ConsoleLines();
+        for (int i = 0; i < 300; i++) server.Add("Line number " + i);
+        view.Show(server, true); Wait();
+
+        const string marked = "Line number 250\nLine number 251";
+        box.Select(box.Text.IndexOf(marked, StringComparison.Ordinal), marked.Length);
+        bool selected = box.SelectedText == marked;
+        for (int i = 300; i < 560; i++) { server.Add("Line number " + i); if (i % 25 == 0) { view.Show(server, true); Wait(); } }
+        view.Show(server, true); Wait();
+        Check(selected && box.SelectedText == marked, "marked text stays marked while new lines come in");
+
+        // Past 600 lines the oldest are cut off at the top
+        for (int i = 560; i < 620; i++) server.Add("Line number " + i);
+        view.Show(server, true); Wait();
+        Check(box.Document.LineCount == ConsoleLines.MaxLines && box.SelectedText == marked, $"and while old lines are removed above it ({box.Document.LineCount} lines left)");
+
+        string copied;
+        try
+        {
+            box.Copy();
+            copied = Clipboard.GetText();
+        }
+        catch (Exception e)
+        {
+            copied = e.GetType().Name + ": " + e.Message;
+        }
+        Check(copied == "Line number 250" + Environment.NewLine + "Line number 251", "Copy puts the marked lines on the clipboard" + (copied.StartsWith("Line number 250") ? "" : " (got: " + copied + ")"));
+        box.Select(0, 0);
+    }
+
+    // As much as DayZ writes while it starts: 20,000 lines in bursts of 200
+    static void CheckFlood(TextEditor box, ConsoleView view)
+    {
+        var server = new ConsoleLines();
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        double longest = 0;
+        for (int burst = 0; burst < 100; burst++)
+        {
+            for (int i = 0; i < 200; i++)
+            {
+                int n = burst * 200 + i;
+                server.Add(n % 40 == 0 ? "SCRIPT (E): NULL pointer to instance " + n : n % 15 == 0 ? "Warning: slow frame " + n : "12:00:00 Item spawned at 1234.5, 67.8, 910.1 number " + n);
+            }
+            double before = clock.Elapsed.TotalMilliseconds;
+            view.Show(server, true);
+            Wait();
+            longest = Math.Max(longest, clock.Elapsed.TotalMilliseconds - before);
+        }
+        double each = clock.Elapsed.TotalMilliseconds / 100;
+        Console.WriteLine($"NOTE 20,000 lines in 100 updates: {each:0.0} ms per update with layout and drawing, the longest {longest:0.0} ms");
+        Check(each < 100, $"the view keeps up with a flood of lines ({each:0.0} ms per update, WindowsGSM updates every 100 ms)");
+        Check(AtBottom(box) && box.Text.EndsWith("number 19999"), "and is at the last line afterwards");
+    }
+
+    static TextEditor OpenWindow(out Window window)
     {
         // The same settings as the console in MainWindow.xaml
-        var box = new TextBox
+        var box = new TextEditor
         {
             FontFamily = new FontFamily("Consolas"),
+            FontSize = 14,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            Background = new SolidColorBrush(Color.FromRgb(0x0C, 0x0C, 0x0D)),
             IsReadOnly = true,
-            Padding = new Thickness(8, 4, 0, 4),
+            Padding = new Thickness(2, 4, 0, 4),
             BorderThickness = new Thickness(0),
-            TextWrapping = TextWrapping.Wrap
+            WordWrap = true,
+            ShowLineNumbers = false
         };
         window = new Window { Width = 900, Height = 500, Content = box, ShowInTaskbar = false, ShowActivated = false };
         window.Show();
@@ -161,13 +250,17 @@ static class ConsoleViewChecks
         }
     }
 
-    static bool AtBottom(TextBox box) => box.VerticalOffset + box.ViewportHeight >= box.ExtentHeight - 2;
+    static bool AtBottom(TextEditor box) => box.VerticalOffset + box.ViewportHeight >= box.ExtentHeight - 2;
 
-    static string FirstLine(TextBox box)
+    // The view keeps one console line in one line of its own
+    static string Text(ConsoleLines lines) => lines.ToString().Replace("\r", "");
+
+    // The number in front of the console line at the top of the view
+    static string FirstLine(TextEditor box)
     {
-        int index = box.GetCharacterIndexFromLineIndex(box.GetFirstVisibleLineIndex());
-        int start = index == 0 ? 0 : box.Text.LastIndexOf('\n', index - 1) + 1;
-        return box.Text.Substring(start, box.Text.IndexOf(']', start) - start);
+        var line = box.TextArea.TextView.GetDocumentLineByVisualTop(box.VerticalOffset);
+        string text = box.Document.GetText(line);
+        return text.Substring(0, text.IndexOf(']'));
     }
 
     // Lets the window lay out and draw, including the background work of the text box

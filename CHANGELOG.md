@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.25.9.0 - unreleased
+
+- **The console has colors.** Errors are red, warnings yellow, lines about the network blue, players and chat green, everything else stays gray. Every colored line also has a small sign in front of it, a cross for an error, a triangle for a warning, a diamond for the network and a dot for players, so nobody has to tell the lines apart by color alone.
+- Above the console you choose what to read: **All**, **Errors**, **Warnings**, **Network** or **Players**. Next to it is a search field that keeps only the lines with your text and marks the text in them. Search and choice work together, "timed out" under **Network** for example.
+- **Errors** and **Warnings** show how many there were since the server started or the console was cleared. An error with a stack trace counts once, however many lines it has.
+- The list shows the number of errors next to the server name, with a red cross. You see which server has something to say without clicking through all of them.
+- The console keeps the last 500 lines, as before. The last 500 errors, warnings, network lines and player lines are kept on top of that, so an error from an hour ago can still be read under **Errors** after the console has long moved on.
+- Every game writes its console in its own way. Minecraft (Java, NeoForge, ATM10), Garry's Mod and the other Source and GoldSource games, Project Zomboid and DayZ have rules of their own, and Arma 3 goes by the ones of DayZ. All other games and the plugins are sorted by words like "error", "warning" or "connected", which is less exact.
+- Marking and copying work as before, with the mouse, CTRL+C and a right click for **Copy** and **Select all**.
+
 ## 1.25.8.0 - 2026-12-30
 
 - **DayZ:** a server that shut itself down is no longer called crashed. A DayZ server can end with exit code -1 after a finished shutdown, the same code a crash leaves behind, and WindowsGSM went by that code. A shutdown through `#shutdown`, a mod or a restart schedule then left "Server: Crashed | Exit code -1" in the log and a crash alert in Discord, and without **Restart after a crash** a red **Crashed** in the list. On our own server that happened at every scheduled restart, three times a day. WindowsGSM now looks at the end of the server's own log, the `.RPT` file the server created in the profile folder when it started. When it ends with "Termination successfully completed", the log says "Server: Closed on its own", no crash alert goes out and the count of crashes in a row starts over.

@@ -606,6 +606,15 @@ switch ($Game) {
             if ($owner) { return Get-CimInstance Win32_Process -Filter "ProcessId=$owner" }
         }
 
+        if ($Game -eq 'Showcase') {
+            # A function file that is no command. The server reports it as an error with a stack trace when it loads the world,
+            # so the console has a real error to show.
+            $pack = "$($java.Files)\world\datapacks\broken"
+            New-Item -ItemType Directory -Force "$pack\data\demo\function" | Out-Null
+            Set-Content "$pack\pack.mcmeta" '{"pack":{"pack_format":81,"description":"A function that is no command"}}'
+            Set-Content "$pack\data\demo\function\hello.mcfunction" 'this is not a command'
+        }
+
         Start-Wgsm
         Shot 'main-dark'
 
@@ -625,6 +634,50 @@ switch ($Game) {
                 $ok = (Row-Has $java.Name 'Started') -and (Row-Has $neo.Name 'Started') -and (Row-Has $java.Name '0 / 10') -and (Row-Has $neo.Name '0 / 10')
                 Shot 'show-01-running'
                 Report $ok 'Picture 1: both servers run and show their players'
+            }
+            # The number of errors next to the name of a server in the list, empty without errors
+            function Row-Errors([string]$Name) {
+                $type = New-Object System.Windows.Automation.PropertyCondition $UIA::ControlTypeProperty, ([System.Windows.Automation.ControlType]::DataItem)
+                foreach ($r in (Find 'ServerGrid').FindAll($Scope::Children, $type)) {
+                    if ($r.Current.Name -ne $Name) { continue }
+                    $count = $r.FindFirst($Scope::Descendants, (New-Object System.Windows.Automation.PropertyCondition $UIA::AutomationIdProperty, 'errorCount'))
+                    if ($count) { return $count.Current.Name }
+                }
+                return ''
+            }
+            function Choose([string]$Id) { (Find $Id).GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select(); Start-Sleep -Milliseconds 900 }
+            function Search-Console([string]$Text) { (Find 'textbox_ConsoleSearch').GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($Text); Start-Sleep -Milliseconds 900 }
+            function Shown { return @((Console-Text) -split "`r?`n" | Where-Object { $_.Trim() }) }
+
+            Step 'The console in colors' {
+                Need $java
+                Select-Server $java.Name
+                Send-Command 'say Restart tonight at 22:00'
+                $said = Wait-Until { (Console-Text) -match '\[Server\] Restart tonight at 22:00' } 20
+                Start-Sleep 2
+                $all = Shown
+                Shot 'show-11-console'
+                Report ([bool]$said -and @($all -match '/ERROR\]').Count -ge 1 -and @($all -match '/WARN\]').Count -ge 1) "Picture 11: the console with errors, warnings, network and player lines ($($all.Count) lines)"
+
+                $errors = (Find 'textBlock_ConsoleErrors').Current.Name; $warnings = (Find 'textBlock_ConsoleWarnings').Current.Name
+                Choose 'filter_ConsoleErrors'; $shown = Shown; Shot 'show-12-console-errors'
+                $wrong = @($shown | Where-Object { $_ -notmatch '/ERROR\]|Exception|Error\b|^\s+at |^Caused by|^\s+\.\.\. \d+ more' })
+                Report ($shown.Count -ge 1 -and $wrong.Count -eq 0 -and $errors -match '^\d+$') "Picture 12: Errors shows only the errors ($($shown.Count) lines, counted as '$errors'$(if ($wrong) { ', wrong: ' + $wrong[0] }))"
+                Report ((Row-Errors $java.Name) -eq $errors -and $errors) "The list shows the same number next to the server name ('$(Row-Errors $java.Name)')"
+
+                Choose 'filter_ConsoleWarnings'; $shown = Shown
+                $wrong = @($shown | Where-Object { $_ -notmatch '/WARN\]|^\s' })
+                Report ($shown.Count -ge 1 -and $wrong.Count -eq 0 -and $warnings -match '^\d+$') "Warnings shows only the warnings ($($shown.Count) lines, counted as '$warnings'$(if ($wrong) { ', wrong: ' + $wrong[0] }))"
+                Choose 'filter_ConsolePlayers'; $shown = Shown
+                Report (@($shown -match '\[Server\] Restart tonight at 22:00').Count -eq 1 -and @($shown -match '/(ERROR|WARN)\]').Count -eq 0) "Players shows what was said ($($shown.Count) lines)"
+                Choose 'filter_ConsoleNetwork'; $shown = Shown
+                Report (@($shown -match 'RCON').Count -ge 1 -and @($shown -match '/(ERROR|WARN)\]').Count -eq 0) "Network shows RCON and the port ($($shown.Count) lines)"
+
+                Choose 'filter_ConsoleAll'; Search-Console 'rcon'; $shown = Shown; Shot 'show-13-console-search'
+                $wrong = @($shown | Where-Object { $_ -notmatch 'rcon' })
+                Report ($shown.Count -ge 1 -and $shown.Count -lt $all.Count -and $wrong.Count -eq 0) "Picture 13: the search shows only the lines with the text ($($shown.Count) of $($all.Count) lines)"
+                Search-Console ''
+                Report ((Shown).Count -ge $all.Count) 'Without filter and search all lines are back'
             }
             Step 'WindowsGSM is opened again' {
                 Need $java; Need $neo
@@ -716,6 +769,14 @@ switch ($Game) {
                 $ok = (Row-Has $java.Name 'Crashed') -and (Row-Has $neo.Name 'Started')
                 Shot 'show-10-light'
                 Report $ok 'Picture 10: Crashed stays in the list after WindowsGSM is opened again'
+                # The same console in the light theme, with the number of errors in the list
+                Start-Server $java; Select-Server $java.Name
+                Send-Command 'say Back in a minute'
+                $said = Wait-Until { (Console-Text) -match '\[Server\] Back in a minute' } 20
+                Wait-Until { Row-Errors $java.Name } 15 | Out-Null
+                Start-Sleep 2; Shot 'show-14-console-light'
+                Report ([bool]$said -and (Row-Errors $java.Name) -match '^\d+$') "Picture 14: light theme, the console keeps its colors and the list shows the errors of the server ('$(Row-Errors $java.Name)')"
+                Stop-Server $java 'stop at the end, after the console pictures'
                 Stop-Server $neo 'stop at the end'
             }
             break

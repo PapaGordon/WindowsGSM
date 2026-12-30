@@ -154,6 +154,50 @@
       <Setter Property="mah:TextBoxHelper.Watermark" Value="Type a command"/>
    </Style>
 
+   <!-- All, Errors, Warnings, Network, Players above the console. The chosen one is white with a line under it. -->
+   <Style x:Key="Home.ConsoleFilter" TargetType="RadioButton">
+      <Setter Property="GroupName" Value="ConsoleFilter"/>
+      <Setter Property="Foreground" Value="#A0A0A6"/>
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="Height" Value="28"/>
+      <Setter Property="Padding" Value="7,0"/>
+      <Setter Property="Margin" Value="0,0,2,0"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <Setter Property="Template">
+         <Setter.Value>
+            <ControlTemplate TargetType="RadioButton">
+               <Border x:Name="back" Background="Transparent" BorderBrush="Transparent" BorderThickness="0,0,0,2" Padding="{TemplateBinding Padding}" SnapsToDevicePixels="True">
+                  <ContentPresenter VerticalAlignment="Center" RecognizesAccessKey="False"/>
+               </Border>
+               <ControlTemplate.Triggers>
+                  <Trigger Property="IsMouseOver" Value="True">
+                     <Setter Property="Foreground" Value="White"/>
+                  </Trigger>
+                  <Trigger Property="IsKeyboardFocused" Value="True">
+                     <Setter TargetName="back" Property="Background" Value="#26262A"/>
+                  </Trigger>
+                  <Trigger Property="IsChecked" Value="True">
+                     <Setter Property="Foreground" Value="White"/>
+                     <Setter TargetName="back" Property="BorderBrush" Value="#CFCFD4"/>
+                  </Trigger>
+               </ControlTemplate.Triggers>
+            </ControlTemplate>
+         </Setter.Value>
+      </Setter>
+   </Style>
+   <Style x:Key="Home.ConsoleSearch" TargetType="TextBox" BasedOn="{StaticResource Home.CommandBox}">
+      <Setter Property="Width" Value="170"/>
+      <Setter Property="Height" Value="24"/>
+      <Setter Property="MinHeight" Value="24"/>
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="Padding" Value="4,0"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="BorderBrush" Value="#333336"/>
+      <Setter Property="mah:TextBoxHelper.Watermark" Value="Search the console"/>
+      <Setter Property="mah:TextBoxHelper.ClearTextButton" Value="True"/>
+   </Style>
+
    <!-- "1 server crashed: ..." next to the buttons -->
    <Style x:Key="Home.CrashAlert" TargetType="Button">
       <Setter Property="Foreground" Value="{DynamicResource Home.Danger}"/>

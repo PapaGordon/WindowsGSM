@@ -61,6 +61,7 @@ Thanks to the authors and maintainers of the libraries used by WindowsGSM:
 - **CoreRCON** for RCON support.
 - **Discord.Net** for the Discord integration.
 - **MahApps.Metro and ControlzEx** for the desktop interface.
+- **AvalonEdit** for the console view.
 - **LiveCharts** for charts.
 - **Fluent UI System Icons** by Microsoft for the icons in the menus and on the buttons, MIT License.
 - **NCrontab** for cron schedules. This product includes software developed by the OpenSymphony Group (http://www.opensymphony.com/).

@@ -10,6 +10,10 @@
   <ItemGroup>
     <Compile Include="ConsoleViewChecks.cs" />
     <Compile Include="..\..\WindowsGSM\Functions\ConsoleLines.cs" />
+    <Compile Include="..\..\WindowsGSM\Functions\ConsoleRules.cs" />
     <Compile Include="..\..\WindowsGSM\Functions\ConsoleView.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="AvalonEdit" Version="6.3.1.120" />
   </ItemGroup>
 </Project>

@@ -9,6 +9,7 @@ namespace WindowsGSM.Functions
     public class ServerTable : INotifyPropertyChanged
     {
         private string _pid, _status, _name, _maxplayers, _uptime;
+        private int _errors;
 
         public event PropertyChangedEventHandler PropertyChanged;
 
@@ -41,6 +42,32 @@ namespace WindowsGSM.Functions
                 // A running server that doesn't answer queries may have players
                 return parts.Length == 2 && Status == "Started" ? $"{parts[0].Trim()} / {limit}" : $"– / {limit}";
             }
+        }
+
+        /// <summary>Errors in the console since the server started or the console was cleared.</summary>
+        public int Errors
+        {
+            get => _errors;
+            set
+            {
+                if (_errors == value) { return; }
+
+                _errors = value;
+                Changed(nameof(Errors));
+                Changed(nameof(ErrorsText));
+                Changed(nameof(ErrorsTip));
+            }
+        }
+
+        /// <summary>The number next to the server name. Empty without errors.</summary>
+        public string ErrorsText => ErrorCount(_errors);
+
+        public string ErrorsTip => _errors <= 0 ? null
+            : $"{ErrorCount(_errors)} {(_errors == 1 ? "error" : "errors")} in the console of this server. Select it and choose Errors above the console to read {(_errors == 1 ? "it" : "them")}.";
+
+        public static string ErrorCount(int errors)
+        {
+            return errors <= 0 ? string.Empty : errors > 999 ? "999+" : errors.ToString(System.Globalization.CultureInfo.InvariantCulture);
         }
 
         /// <summary>Players online, null while the server gives no answer. Then nobody knows.</summary>

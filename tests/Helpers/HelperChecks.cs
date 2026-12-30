@@ -114,6 +114,13 @@ static class HelperChecks
             Run("Countdown before an update: a planned restart close by takes the update along", CountdownPlanned);
             Run("Countdown before an update: own times", CountdownOwnTimes);
             Run("RCON: the answer of the server comes back", RconAnswer);
+            Run("Console: Minecraft lines by their level, players and connections", ConsoleMinecraft);
+            Run("Console: Garry's Mod and other Source games", ConsoleSource);
+            Run("Console: Project Zomboid", ConsoleZomboid);
+            Run("Console: DayZ", ConsoleDayZ);
+            Run("Console: other games go by words", ConsoleWords);
+            Run("Console: an error over several lines counts once and stays readable when the console moved on", ConsoleCounts);
+            Run("Console: the number of errors next to the server name", ConsoleErrorsOnRow);
             Run("Players online: known, empty, unknown", PlayersOnline);
             Run("DayZ: the log tells a shutdown from a crash", DayZLogEnd);
             Run("DayZ: only the log of this run counts", DayZLogOfThisRun);
@@ -1130,6 +1137,34 @@ static class HelperChecks
         Equal(true, sent);
     }
 
+    static void ConsoleErrorsOnRow()
+    {
+        var row = new ServerTable { Name = "Test" };
+        var changed = new List<string>();
+        row.PropertyChanged += (sender, e) => changed.Add(e.PropertyName);
+
+        Equal("", row.ErrorsText);
+        Equal(null, row.ErrorsTip);
+
+        row.Errors = 1;
+        Equal("1", row.ErrorsText);
+        Equal("1 error in the console of this server. Select it and choose Errors above the console to read it.", row.ErrorsTip);
+        Equal("Errors,ErrorsText,ErrorsTip", string.Join(",", changed));
+
+        // The same number again tells the list nothing
+        row.Errors = 1;
+        Equal(3, changed.Count);
+
+        row.Errors = 12;
+        Equal("12 errors in the console of this server. Select it and choose Errors above the console to read them.", row.ErrorsTip);
+        row.Errors = 999;
+        Equal("999", row.ErrorsText);
+        row.Errors = 1000;
+        Equal("999+", row.ErrorsText);
+        row.Errors = 0;
+        Equal("", row.ErrorsText);
+    }
+
     static void PlayersOnline()
     {
         Equal<int?>(3, new ServerTable { Status = "Started", Maxplayers = "3/40" }.PlayersOnline);
@@ -1211,6 +1246,212 @@ static class HelperChecks
                 Equal("01000000000000000000FFFF00FEFEFEFEFDFDFDFD123456780000000000000000", Convert.ToHexString(request));
             }
         }
+    }
+
+    static void Kinds(ConsoleRules rules, ConsoleKind expected, params string[] lines)
+    {
+        foreach (string line in lines)
+        {
+            ConsoleKind kind = rules.Classify(line);
+            if (kind != expected) throw new Exception($"expected {expected}, got {kind} for: {line}");
+        }
+    }
+
+    static void ConsoleMinecraft()
+    {
+        foreach (string game in new[] { "Minecraft: Java Edition Server", "Minecraft: NeoForge", "Minecraft: All the Mods 10 (ATM10)" })
+        {
+            ConsoleRules rules = ConsoleRules.For(game);
+            Kinds(rules, ConsoleKind.Error,
+                "[18:32:00] [Server thread/ERROR]: Encountered an unexpected exception",
+                "[29Dec2026 18:38:00.829] [Server thread/FATAL] [net.minecraft.server.MinecraftServer/]: Failed to start the minecraft server",
+                "java.lang.NullPointerException: Cannot invoke \"net.minecraft.world.level.Level.m_46467_()\"",
+                "\tat net.minecraft.server.MinecraftServer.tickServer(MinecraftServer.java:912)",
+                "Caused by: java.io.IOException: Stream closed");
+            Kinds(rules, ConsoleKind.Warning,
+                "[18:32:00] [Server thread/WARN]: Can't keep up! Is the server overloaded? Running 2500ms or 50 ticks behind",
+                "[29Dec2026 18:38:00.829] [main/WARN] [mixin/]: Reference map 'x.refmap.json' could not be read");
+            Kinds(rules, ConsoleKind.Player,
+                "[18:32:00] [Server thread/INFO]: Steve joined the game",
+                "[18:32:00] [Server thread/INFO]: Steve left the game",
+                "[18:32:00] [Server thread/INFO]: <Steve> hello there",
+                "[18:32:00] [Server thread/INFO]: [Not Secure] <Steve> hello there",
+                "[18:32:00] [Server thread/INFO]: [Not Secure] [Server] Server restarts in 1 minute",
+                "[29Dec2026 18:38:00.829] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Not Secure] [Rcon] Server restarts in 1 minute",
+                "[18:32:00] [Server thread/INFO]: Steve[/127.0.0.1:50000] logged in with entity id 12 at (1.0, 64.0, 1.0)",
+                "[18:32:00] [User Authenticator #1/INFO]: UUID of player Steve is 00000000-0000-0000-0000-000000000000",
+                "[18:32:00] [Server thread/INFO]: Steve has made the advancement [Stone Age]");
+            Kinds(rules, ConsoleKind.Network,
+                "[18:32:00] [Server thread/INFO]: Steve lost connection: Disconnected",
+                "[18:32:00] [Server thread/INFO]: Starting Minecraft server on *:25565",
+                "[18:32:00] [Server thread/INFO]: RCON running on 0.0.0.0:25575",
+                "[18:32:00] [RCON Listener #1/INFO]: Thread RCON Client /127.0.0.1 started");
+            // The level decides. A line of the level INFO is no error because it has the word in it.
+            Kinds(rules, ConsoleKind.Other,
+                "[18:32:00] [Server thread/INFO]: Done (12.345s)! For help, type \"help\"",
+                "[18:32:00] [Server thread/INFO]: Preparing spawn area: 84%",
+                "[18:32:00] [Server thread/INFO]: Saved the game",
+                "[18:32:00] [Worker-Main-1/INFO]: Loaded 7 recipes, 0 errors",
+                "");
+        }
+
+        // Bedrock writes the level at the end of the bracket
+        ConsoleRules bedrock = ConsoleRules.For("Minecraft: Bedrock Edition Server");
+        Kinds(bedrock, ConsoleKind.Other, "[2026-12-29 18:15:18:450 INFO] Server started.");
+        Kinds(bedrock, ConsoleKind.Error, "[2026-12-29 18:15:18:450 ERROR] Unable to open the level");
+        Kinds(bedrock, ConsoleKind.Warning, "[2026-12-29 18:15:18:450 WARN] Pack has no manifest");
+    }
+
+    static void ConsoleSource()
+    {
+        foreach (string game in new[] { "Garry's Mod Dedicated Server", "Counter-Strike: Source Dedicated Server", "Team Fortress 2 Dedicated Server", "Half-Life: Opposing Force Dedicated Server" })
+        {
+            ConsoleRules rules = ConsoleRules.For(game);
+            Kinds(rules, ConsoleKind.Error,
+                "[ERROR] addons/example/lua/autorun/server/sv_example.lua:12: attempt to index a nil value",
+                "  1. unknown - addons/example/lua/autorun/server/sv_example.lua:12",
+                "   2. include - [C]:-1",
+                "ERROR: Couldn't open file maps/missing.bsp");
+            Kinds(rules, ConsoleKind.Warning,
+                "WARNING: Port 27015 was unavailable - bound to port 27016 instead",
+                "Warning: Unable to open sound/missing.wav for transfer");
+            Kinds(rules, ConsoleKind.Player,
+                "Client \"Gordon\" connected (127.0.0.1:27005).",
+                "Dropped Gordon from server (Disconnect by user.)",
+                "Console: Server restarts in 1 minute",
+                "L 12/29/2026 - 18:00:00: \"Gordon<2><STEAM_0:1:1><>\" entered the game",
+                "L 12/29/2026 - 18:00:00: \"Gordon<2><STEAM_0:1:1><CT>\" say \"hello\"");
+            Kinds(rules, ConsoleKind.Network,
+                "Network: IP 10.1.0.190, mode MP, dedicated Yes, ports 27015 SV / 45565 CL",
+                "Connection to Steam servers successful.",
+                "   VAC secure mode is activated.",
+                "WS: No +host_workshop_collection or it is invalid!",
+                "Mounted 0 of 0 workshop addons!",
+                "Adding master server 208.64.200.65:27015");
+            Kinds(rules, ConsoleKind.Other,
+                "Using map cycle file cfg/mapcycle.txt.",
+                "'banned_user.cfg' not present; not executing.",
+                "No account token specified; logging into anonymous game server account.  (Use sv_setsteamaccount to login to a persistent account.)",
+                "Executing dedicated server config file server.cfg",
+                "\"host_workshop_collection\" = \"\"");
+        }
+    }
+
+    static void ConsoleZomboid()
+    {
+        ConsoleRules rules = ConsoleRules.For("Project Zomboid Dedicated Server");
+        Kinds(rules, ConsoleKind.Error,
+            "ERROR: General     , 1766000000000> 0> ExceptionLogger.logException> Exception thrown java.lang.RuntimeException",
+            "\tat zombie.network.GameServer.main(GameServer.java:700)");
+        Kinds(rules, ConsoleKind.Warning, "WARN : Mod         , 1766000000000> 0> ZomboidFileSystem.loadModAndRequired> required mod \"x\" not found");
+        Kinds(rules, ConsoleKind.Network, "LOG  : Network     , 1766000000000> 0> [29-12-26 18:00:00.000] > ConnectionManager: [RakNet] \"new-incoming-connection\"");
+        // Build 42 writes the frame and the time since the start instead
+        Kinds(rules, ConsoleKind.Error,
+            "ERROR: General      f:0 st:2,308,833> ExceptionLogger.logException> Exception thrown",
+            "ERROR: General      f:12 st:1,002,308,833 the save could not be read");
+        Kinds(rules, ConsoleKind.Warning,
+            "WARN : General      f:0 st:2,308,833 the option is unknown",
+            "WARN : Lua          f:0 st:2,308,833 the file failed to load",
+            "WARN : Mod          f:0 st:2,308,833 cannot find the mod",
+            "WARN : ActionSystem f:1200 st:2,308,833 no action for this state");
+        Kinds(rules, ConsoleKind.Network,
+            "LOG  : Network      f:0 st:2,308,833> a client connected",
+            "LOG  : General      f:0 st:2,308,833> RCON: listening on port 27015",
+            "LOG  : General      f:0 st:2,321,111> RCON: password doesn't match");
+        Kinds(rules, ConsoleKind.Other,
+            "LOG  : General      f:0 st:2,308,833> the map has a warning sign",
+            "LOG  : Mod          f:0 st:2,308,833> loaded for every player",
+            "LOG  : Lua          f:1200 st:2,308,833> the player list is empty");
+        Kinds(rules, ConsoleKind.Other,
+            "LOG  : General     , 1766000000000> 0> *** SERVER STARTED ****",
+            "LOG  : Lua         , 1766000000000> 0> Loading: media/lua/shared/a.lua");
+    }
+
+    static void ConsoleDayZ()
+    {
+        foreach (string game in new[] { "DayZ Dedicated Server", "Arma 3 Dedicated Server" })
+        {
+            ConsoleRules rules = ConsoleRules.For(game);
+            Kinds(rules, ConsoleKind.Error,
+                "18:00:00 !!! [CE][Point] Missing position for event",
+                "18:00:00 SCRIPT    (E): NULL pointer to instance",
+                "18:00:00 Error: file not found",
+                " 0:00:12.345  WORLD     (E): Error while loading the object",
+                " 0:00:12.345 !!! [CE][Storage] the file failed to load");
+            // A warning stays one when its text has "error" or "cannot" in small letters
+            Kinds(rules, ConsoleKind.Warning,
+                "18:00:00 Warning Message: No entry 'bin\\config.bin/CfgVehicles/x.scope'.",
+                "18:00:00 SCRIPT    (W): unused variable",
+                " 0:00:12.345 Warning Message: Sound: error, cannot load the sample",
+                " 0:00:12.345 Warning Message: The picture was not found",
+                " 0:00:12.345 [CE][Hive] :: warning: the group was not found");
+            Kinds(rules, ConsoleKind.Network,
+                " 0:00:12.345  NETWORK      : the player data was sent",
+                "18:00:00 BattlEye Server: Initialized (v1.220)",
+                "18:00:00 BattlEye Server: Player #0 Gordon (127.0.0.1:50000) connected");
+            Kinds(rules, ConsoleKind.Player,
+                "18:00:00 Player Gordon connected (id=abc).",
+                "18:00:00 Player Gordon disconnected.");
+            Kinds(rules, ConsoleKind.Other, "18:00:00 Mission read.", "18:00:00 Game started.", " 0:00:12.345  SCRIPT       : the module is loaded for every player");
+        }
+    }
+
+    static void ConsoleWords()
+    {
+        ConsoleRules rules = ConsoleRules.For("Valheim Dedicated Server");
+        if (!ReferenceEquals(rules, ConsoleRules.General) || !ReferenceEquals(ConsoleRules.For(null), ConsoleRules.General)) throw new Exception("an unknown game goes by words");
+        Kinds(rules, ConsoleKind.Error,
+            "Error: could not load the world",
+            "[Error  : Unity Log] NullReferenceException: Object reference not set to an instance of an object",
+            "   at System.IO.FileStream..ctor(String path)",
+            "Loading the map failed");
+        Kinds(rules, ConsoleKind.Warning, "Warning: the save is from an older version", "[Warning: Unity Log] Shader is deprecated");
+        Kinds(rules, ConsoleKind.Player, "Gordon joined the game", "Player Gordon disconnected after 12 minutes");
+        Kinds(rules, ConsoleKind.Network, "Connected to Steam", "Listening on port 2456", "Connection timed out");
+        Kinds(rules, ConsoleKind.Other, "World saved", "Loaded 120 mods with 0 errors", "Finished with no warnings", "Terrorist team wins", "");
+    }
+
+    static void ConsoleCounts()
+    {
+        var lines = new ConsoleLines { Rules = ConsoleRules.For("Minecraft: Java Edition Server") };
+        lines.Add("[18:00:00] [Server thread/INFO]: Starting");
+        lines.Add("[18:00:01] [Server thread/ERROR]: Encountered an unexpected exception");
+        lines.Add("java.lang.IllegalStateException: Boom");
+        lines.Add("\tat net.minecraft.server.MinecraftServer.tickServer(MinecraftServer.java:912)");
+        lines.Add("\tat java.base/java.lang.Thread.run(Thread.java:1583)");
+        lines.Add("Caused by: java.io.IOException: Stream closed");
+        lines.Add("\t... 3 more");
+        lines.Add("[18:00:02] [Server thread/ERROR]: A second one");
+        lines.Add("[18:00:02] [Server thread/ERROR]: And a third right behind it");
+        lines.Add("[18:00:03] [Server thread/WARN]: Can't keep up!");
+        lines.Add("[18:00:04] [Server thread/INFO]: Steve joined the game");
+        Equal(3, lines.Errors);
+        Equal(1, lines.Warnings);
+        Equal(ConsoleKind.Error, lines.KindAt(6)); // "... 3 more" still belongs to the error
+        Equal(8, lines.Only(ConsoleKind.Error).Count);
+        Equal(1, lines.Only(ConsoleKind.Player).Count);
+        Equal(11, lines.Only(ConsoleKind.Other).Count); // all lines
+
+        // The console moves on, the errors stay readable
+        for (int i = 0; i < ConsoleLines.MaxLines + 20; i++) { lines.Add("[18:10:00] [Server thread/INFO]: Preparing spawn area: " + i); }
+        Equal(ConsoleLines.MaxLines, lines.Count);
+        Equal(ConsoleKind.Other, lines.KindAt(0));
+        Equal(8, lines.Only(ConsoleKind.Error).Count);
+        Equal(3, lines.Errors);
+
+        // A reader gets what is new, with the kinds
+        long number = 0; var kinds = new List<ConsoleKind>();
+        Equal(8, lines.Only(ConsoleKind.Error).ReadFrom(ref number, kinds).Count);
+        Equal(8, kinds.Count);
+        lines.Add("[18:11:00] [Server thread/ERROR]: Late");
+        kinds.Clear();
+        Equal("[18:11:00] [Server thread/ERROR]: Late", lines.Only(ConsoleKind.Error).ReadFrom(ref number, kinds)[0]);
+        Equal(ConsoleKind.Error, kinds[0]);
+
+        lines.Clear();
+        Equal(0, lines.Errors);
+        Equal(0, lines.Only(ConsoleKind.Error).Count);
+        Equal(0, lines.Count);
     }
 
     static void Ports()

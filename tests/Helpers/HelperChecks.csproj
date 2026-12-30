@@ -10,6 +10,8 @@
     <Compile Include="..\..\WindowsGSM\Functions\BackupConfig.cs" />
     <Compile Include="..\..\WindowsGSM\Functions\BedrockUpdate.cs" />
     <Compile Include="..\..\WindowsGSM\Functions\CPU\Affinity.cs" />
+    <Compile Include="..\..\WindowsGSM\Functions\ConsoleLines.cs" />
+    <Compile Include="..\..\WindowsGSM\Functions\ConsoleRules.cs" />
     <Compile Include="..\..\WindowsGSM\Functions\DirectoryManagement.cs" />
     <Compile Include="..\..\WindowsGSM\Functions\Autostart.cs" />
     <Compile Include="..\..\WindowsGSM\Functions\DayZShutdown.cs" />
