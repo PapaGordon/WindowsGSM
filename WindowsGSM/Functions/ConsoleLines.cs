@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text.RegularExpressions;
 
 namespace WindowsGSM.Functions
 {
@@ -89,6 +90,14 @@ namespace WindowsGSM.Functions
             ConsoleLines lines;
             if (_only != null && _only.TryGetValue(kind, out lines)) { return lines; }
             return debug || _quiet == null ? this : _quiet;
+        }
+
+        // Some games color their lines for a terminal, like Necesse with ESC[39m. Here that's only junk in front of the text.
+        private static readonly Regex TerminalCodes = new Regex(@"\x1B(\[[0-?]*[ -/]*[@-~]|\][^\x07\x1B]*(\x07|\x1B\\)|[ -/]+[0-~]|[@-Z\\^_])", RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
+        public static string WithoutTerminalCodes(string line)
+        {
+            return line == null || line.IndexOf('\x1B') < 0 ? line : TerminalCodes.Replace(line, string.Empty);
         }
 
         public void Add(string line)

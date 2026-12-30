@@ -120,6 +120,7 @@ static class HelperChecks
             Run("Console: Project Zomboid", ConsoleZomboid);
             Run("Console: DayZ", ConsoleDayZ);
             Run("Console: other games go by words", ConsoleWords);
+            Run("Console: no terminal codes in the lines", ConsoleTerminalCodes);
             Run("Console: an error over several lines counts once and stays readable when the console moved on", ConsoleCounts);
             Run("Console: the number of errors next to the server name", ConsoleErrorsOnRow);
             Run("Players online: known, empty, unknown", PlayersOnline);
@@ -1623,6 +1624,16 @@ static class HelperChecks
             "Tasks: 12 done, 0 failed", "Error reporting is disabled", "Crash handler installed");
         // Good news about one thing doesn't hide bad news about another
         Kinds(rules, ConsoleKind.Error, "Build finished with 10 errors", "0 warnings, 2 errors", "Crash handler installed a second time: failed", "3 done, 1 failed, 0 errors");
+    }
+
+    static void ConsoleTerminalCodes()
+    {
+        Equal("[2026-12-30 08:26:08] Type help for list of commands.", ConsoleLines.WithoutTerminalCodes("\x1B[39m[2026-12-30 08:26:08] Type help for list of commands."));
+        Equal("Error: no map", ConsoleLines.WithoutTerminalCodes("\x1B[1;31mError:\x1B[0m no map\x1B[K\x1B(B"));
+        Equal("ready", ConsoleLines.WithoutTerminalCodes("\x1B]0;My server\x07ready\x1B[?25h"));
+        Equal("[39m stays, there's no code in it", ConsoleLines.WithoutTerminalCodes("[39m stays, there's no code in it"));
+        Equal("", ConsoleLines.WithoutTerminalCodes("\x1B[2J\x1B[H"));
+        if (ConsoleLines.WithoutTerminalCodes(null) != null) throw new Exception("null stays null");
     }
 
     static void Counts(string game, int errors, int warnings, params string[] text)

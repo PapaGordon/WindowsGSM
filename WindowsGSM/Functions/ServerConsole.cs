@@ -162,6 +162,8 @@ namespace WindowsGSM.Functions
 
         public void Add(string text)
         {
+            text = ConsoleLines.WithoutTerminalCodes(text);
+
             if (_serverId == "0")
             {
                 _lineNumber = _consoleList.Count + 1;
