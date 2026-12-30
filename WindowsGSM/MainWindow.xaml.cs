@@ -623,7 +623,7 @@ namespace WindowsGSM
         {
             foreach (string error in await Task.Run(() => PrivateFiles.Protect(WGSM_PATH)))
             {
-                Log("System", $"[NOTICE] Other users of this PC may still be able to read this. {error}");
+                Log("System", $"[NOTICE] Couldn't limit who can read this. Other users of this PC may still be able to. {error}");
             }
         }
 

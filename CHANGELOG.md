@@ -26,10 +26,10 @@
 - An error in one spot no longer closes the whole program. It's in the log and in `logs\ERROR_date.log`.
 - A server whose plugin or settings can't be read used to just vanish from the list. Now the log names it.
 - After a crash with **Update on start** or **Backup on start**, the player count and the hang detection were gone until the next restart. Fixed.
-- A Minecraft server can still be running after WindowsGSM lost track of it. Start, backup and restore now stop there and the log names the process. It isn't ended for you.
+- **Minecraft, NeoForge and ATM10:** If the old Java process is still running and has the world open, WindowsGSM no longer starts, backs up or restores the server. The log names the process and its number. You have to end it yourself.
 - ATM10 and NeoForge updates check the free space first and no longer freeze the window. A damaged ATM10 server pack ZIP stops the update and the server stays as it was.
 - Closing or updating WindowsGSM while a server installs or imports now waits or asks. Enter in the closing question no longer stops all servers.
-- The Discord bot's token and the Steam login could be read by every user of the PC. Now it's only administrators and the account WindowsGSM runs under.
+- The files with the Discord bot's token and the Steam login could be read by every Windows user on the PC. Now only administrators, Windows itself and the account WindowsGSM runs under can read them.
 - Scheduled commands no longer show passwords in the log. The Discord bot's player list works on full servers too, above roughly 60 players.
 
 ## 1.25.9.0 - 2026-12-30
