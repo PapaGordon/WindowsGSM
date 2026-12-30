@@ -19,6 +19,19 @@ static class DisplayTextChecks
         Same(DisplayText.Game("Minecraft: Java Edition Server"), "Minecraft: Java Edition Server");
         Same(DisplayText.Game(null), "");
 
+        Same(DisplayText.Command("say Restart in 5 minutes"), "say Restart in 5 minutes");
+        Same(DisplayText.Command("rcon_password abc"), "rcon_password ***");
+        Same(DisplayText.Command("rcon_password=abc"), "rcon_password ***");
+        Same(DisplayText.Command("sv_password \"my secret 1\""), "sv_password ***");
+        Same(DisplayText.Command("setpassword \"Alex\" \"abc\""), "setpassword ***");
+        Same(DisplayText.Command("adduser Alex abc"), "adduser ***");
+        Same(DisplayText.Command("#login abc"), "#login ***");
+        Same(DisplayText.Command("curl -H \"Authorization: Bearer abc\""), "curl ***");
+        Same(DisplayText.Command("tool.exe -pw abc"), "tool.exe ***");
+        Same(DisplayText.Command("\"password\" abc"), "***");
+        Same(DisplayText.Command("login"), "login");
+        Same(DisplayText.Command(null), "");
+
         Same(DisplayText.Schedule(""), "No schedule set");
         Same(DisplayText.Schedule("every day"), "Not a valid schedule");
         Same(DisplayText.Schedule("0 */8 * * *"), "Every 8 hours");

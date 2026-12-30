@@ -1438,6 +1438,20 @@ public static class SteamStandIn {
             Set-Setting 1 'updateonstart' '0'
             Restart-WgsmOnly
         }
+        Step 'Kill between two tries' {
+            Rename-Item "$files\valheim_server.exe" 'valheim_server.real'
+            $from = (Wgsm-Log).Length
+            Select-Server $s.Name
+            Click 'button_Restart'
+            $waits = Wait-Log 1 'Trying again in' $from 120
+            Click 'button_Kill'
+            $off = Wait-Until { Row-Has $s.Name 'Stopped' } 5
+            Start-Sleep 20
+            Write-Host (Since $from)
+            Report ($waits -and $off -and (Since $from) -match '\[#1\] Server: Killed' -and ([regex]::Matches((Since $from), 'Trying again in')).Count -eq 1) 'Kill ends it, there is no second try'
+            Rename-Item "$files\valheim_server.real" 'valheim_server.exe'
+            Start-Server $s
+        }
         Step 'The server does not start again' {
             # A running EXE can be renamed. The restart then finds none. (Three crashes in a row are in Showcase.)
             Rename-Item "$files\valheim_server.exe" 'valheim_server.real'
@@ -1791,8 +1805,19 @@ public static class StandIn {
             Report (-not $script:Wgsm.HasExited) 'It goes on waiting'
             Click 'button_UpdateCancel'
             Report ([bool](Wait-Until { -not (Bar) -and -not (Leftovers) } 20)) 'Canceled while it waits'
+        }
+        Step 'Closed while the update waits' {
+            Offer; Click 'button_UpdateInstall'
+            Wait-Bar 'after PocketMine test restarts' 120 | Out-Null
+            [Windows]::PostMessage([IntPtr]$script:Window.Current.NativeWindowHandle, 0x10, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null
+            Answer $true
+            $closed = $script:Wgsm.WaitForExit(90000)
+            Start-Sleep 15
+            Report ($closed -and -not (Get-Process WindowsGSM* -ErrorAction SilentlyContinue) -and -not (Server-Process $Id)) 'WindowsGSM and the server are closed and stay closed'
+            Report ((Get-FileHash "$Work\WindowsGSM.exe").Hash -eq $mine -and -not (Leftovers)) "Nothing was installed, left over: '$(Leftovers)'"
             Set-Setting $Id 'restartcrontab' '0'
-            Restart-WgsmOnly
+            Start-Wgsm
+            Start-Server $s; $script:Running = (Server-Process $Id).ProcessId
         }
         Step 'A new version that closes right away' {
             Publish (Broken 'ends' 'return 3;')
@@ -1827,13 +1852,21 @@ return 4;
             Same-Server 'With the new version still locked'
             Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*hold-it*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
             Report ([bool](Wait-Until { (Get-FileHash "$Work\WindowsGSM.exe").Hash -eq $mine } 60)) 'Once the file is free, WindowsGSM.exe is the old version again'
+            $second = Start-Process "$Work\WindowsGSM.exe" -WorkingDirectory $Work -PassThru
+            $told = Wait-Until { $second.Refresh(); $second.MainWindowTitle -match 'already running' } 60
+            Shot 'update-7-second-start'
+            Report ([bool]$told) "A second start sees that one is open: '$($second.MainWindowTitle)'"
+            Stop-Process -Id $second.Id -Force
             Restart-WgsmOnly
             Same-Server 'After the next start'
         }
         Step 'The real update' {
             Publish $newer
             Offer; Click 'button_UpdateInstall'
-            $gap = Next-Wgsm
+            # update.json can't be written for a moment, like with a virus scanner
+            $gap = Next-Wgsm { $script:Held = [IO.File]::Open("$Work\update.json", 'Open', 'Read', 'Read') }
+            Start-Sleep 3; $script:Held.Dispose()
+            Report ([bool](Wait-Until { (Get-Content "$Work\update.json" -Raw) -match '"Phase": "Done"' } 20)) 'A locked update.json is written as soon as it is free'
             Report ($script:Window.Current.Name -match 'v99\.0\.0\.0') "The new version runs, $gap s without WindowsGSM: $($script:Window.Current.Name)"
             Report ([bool](Wait-Bar 'now have version 99')) "The bar says so: $(Bar)"
             Shot 'update-6-done'
@@ -1900,6 +1933,15 @@ return 4;
             $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
         }
         Start-Wgsm
+        Step 'The menu' {
+            $type = New-Object System.Windows.Automation.PropertyCondition $UIA::ControlTypeProperty, ([System.Windows.Automation.ControlType]::MenuItem)
+            $menu = $script:Window.FindAll($Scope::Descendants, $type) | Where-Object { $_.Current.Name -eq 'Servers' } | Select-Object -First 1
+            $open = $menu.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern)
+            $open.Expand(); Start-Sleep 1
+            Report ([bool](Named 'Archive server')) 'The menu Servers has Archive server'
+            Shot 'archive-0-menu'
+            $open.Collapse(); Start-Sleep 1
+        }
         Step 'Into the archive' {
             Report (-not (Archived)) 'Without archived servers there is no archive to see'
             Report ((Wgsm-Log) -match '\[#3\] Action: Start \| Auto start') 'Before that, WindowsGSM starts the server with Auto start'
@@ -1928,6 +1970,40 @@ return 4;
             $from = (Wgsm-Log).Length
             Restart-WgsmOnly
             Report ([bool](Wait-Log 3 'Action: Start \| Auto start' $from 30)) 'Auto start works again'
+        }
+        Step 'Into the archive while others start' {
+            # A big backup of the first server holds up the rest of "Start all"
+            Set-Setting 1 'backuponstart' '1'
+            $data = New-Object byte[] 104857600; (New-Object Random 1).NextBytes($data)
+            New-Item -ItemType Directory -Force "$Work\servers\1\serverfiles" | Out-Null
+            foreach ($i in 1..5) { [IO.File]::WriteAllBytes("$Work\servers\1\serverfiles\big$i.bin", $data) }
+            Restart-WgsmOnly; Start-Sleep 8
+            $from = (Wgsm-Log).Length
+            Click-Menu 'Actions' 'Servers' 'Start all'
+            $busy = Wait-Until { Row-Has 'Survival world' 'Backing up' } 20
+            Select-Server 'Prop Hunt test'; Click-Menu 'Servers' 'Archive server'
+            $archived = Wait-Until { -not (In-List 'Prop Hunt test') } 10
+            $still = Row-Has 'Survival world' 'Backing up'
+            $next = Wait-Log 2 'Action: Start' $from 120
+            Start-Sleep 10
+            $text = (Wgsm-Log).Substring($from); Write-Host $text
+            Report ($busy -and $archived -and $still) 'It goes into the archive while the first server is still being backed up'
+            Report ($next -and $text -notmatch '\[#3\] (Action: Start|Server:)') 'The others are started, the archived one is not'
+            Set-Setting 1 'backuponstart' '0'; Remove-Item "$Work\servers\1\serverfiles\big*.bin"
+            Restart-WgsmOnly; Open-Archive; Bring-Back 'Prop Hunt test'
+            Report ([bool](Wait-Until { In-List 'Prop Hunt test' } 10)) 'And back'
+        }
+        Step 'A backup without its settings' {
+            $file = "$Work\servers\1\configs\BackupConfig.cfg"
+            $lock = [IO.File]::Open($file, 'Open', 'ReadWrite', 'None')
+            try {
+                $from = (Wgsm-Log).Length
+                Select-Server 'Survival world'; Click 'button_Backup'
+                if (Wait-Until { Find 'PART_AffirmativeButton' } 5) { Answer $true }
+                $failed = Wait-Log 1 'Server: Failed to back up' $from 30
+                $text = (Wgsm-Log).Substring($from); Write-Host $text
+                Report ($failed -and $text -match "BackupConfig\.cfg couldn't be read" -and $text -notmatch 'Server: Backed up') 'It fails and says why'
+            } finally { $lock.Dispose() }
         }
         Step 'The port is taken by now' {
             Set-Setting 1 'serverport' '28015'; Restart-WgsmOnly

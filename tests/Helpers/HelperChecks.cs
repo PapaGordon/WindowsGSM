@@ -424,6 +424,7 @@ static class HelperChecks
         Write(Path.Combine(root, "backups", "3", "WGSM-Backup-Server-3.zip"), "backup"); // Backups of a deleted server
         Equal(4, ServerIds.FindFree(root, 100, note));
         Equal("2 HoldsFiles,3 HoldsBackups", string.Join(",", skipped));
+        Equal(6, ServerIds.FindFree(root, 100, null, "4", null, "5")); // One is being installed, one imported
         Equal(0, ServerIds.FindFree(root, 3));
         Equal(ServerIds.Use.Listed, ServerIds.Check(root, 1));
     }
@@ -1377,6 +1378,14 @@ static class HelperChecks
             var config = new BackupConfig("77");
             Equal(count, config.MaximumBackups);
             Equal(count == 5, config.Problem == null);
+            Equal(false, config.Unreadable);
+        }
+
+        using (new FileStream(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            var locked = new BackupConfig("77");
+            Equal(true, locked.Unreadable);
+            Equal(int.MaxValue, locked.MaximumBackups);
         }
     }
 
