@@ -28,11 +28,11 @@ At the bottom of the bar:
 
 | Menu | What's in it |
 | --- | --- |
-| **Servers** | **Install server** downloads a new server. **Import server** takes over a server folder you already have. **Delete server** removes the selected server and its files. |
+| **Servers** | **Install server** downloads a new server. **Import server** takes over a server folder you already have. **Archive server** puts a stopped server away without deleting anything, see [The archive](#the-archive). **Delete server** removes the selected server and its files. |
 | **Actions** | Start, stop and restart the selected server. **More...** does the same for all servers at once. Also **Toggle console**, **Update**, **Check and repair files** (called **Update Validate** up to 1.25.5.0), **Backup** and **Restore backup**. |
 | **Browse** | Opens folders of the selected server in Explorer: **Server files**, **Server configs**, and under **Server backups** the backup files and the backup settings. |
 | **Tools** | **Steam server list check** asks Steam whether your server is listed publicly. **Install addons** adds mod frameworks to servers that support them, such as SourceMod or Oxide. |
-| **Help** | **Documentation** opens these docs. **Report an issue** opens our issue tracker. **Check for updates** checks for a newer version. **About** shows the version and where the program comes from. Its **Licenses** button opens a window with all license texts. |
+| **Help** | **Documentation** opens these docs. **Report an issue** opens our issue tracker. **Check for updates** checks for a newer version. After an update with one click, **Go back to version ...** brings the previous version back. **About** shows the version and where the program comes from. Its **Licenses** button opens a window with all license texts. |
 
 ## Server list
 
@@ -55,6 +55,16 @@ Click a row to select it. The buttons above the list and the switches below it a
 A server whose process ended without you stopping it shows `Crashed` in a red row. The status stays until you start, update or back up the server. [When a server stops by itself](../operations/start-stop.md#when-a-server-stops-by-itself)
 
 Since 1.25.6.0, a running server that answered before and then gives no answer for 5 minutes shows `Not responding`. Its process is still there, so it still counts as running. The status goes back to `Started` when the server answers again. [When a server hangs](../operations/automation.md#when-a-server-hangs)
+
+### The update bar
+
+Since 1.26.0.0 WindowsGSM looks for a new version when it starts and once a day. When there is one, a bar above the server list says so, for example "Version 1.26.1.0 is out, you have 1.26.0.0. Your servers keep running during the update." **Install now** installs it, **Release notes** opens the page of the release, **Later** closes the bar. Nothing is installed without a click. [Update WindowsGSM itself](../operations/start-stop.md#update-windowsgsm-itself)
+
+### The archive
+
+A server you don't need right now doesn't have to be deleted. Stop it, select it and choose **Servers > Archive server**. It leaves the list, is no longer started or updated, and the Discord bot doesn't see it. Its files, settings and backups stay where they are.
+
+The archive is a line below the list that says how many servers are in it. Open it and click **Bring back** next to a server to put it into the list again. Since 1.26.0.0.
 
 ## Buttons above the list
 
@@ -92,7 +102,7 @@ Below that is the **WindowsGSM log**. Every action WindowsGSM takes shows up her
 
 ## Bottom right: the console
 
-The header names the selected server. With **Console inside WindowsGSM** on, the server's output appears here. For games that accept commands, type one into the field below and press Enter or **Send**. **Auto scroll: on** keeps the newest line in view. Click it to switch that off. **Clear** empties the pane. What a server wrote stays readable after it stops and is cleared at its next start.
+The header names the selected server. With **Console inside WindowsGSM** on, the server's output appears here. For games that accept commands, type one into the field below and press Enter or **Send**. When the field is locked, it says why: "This game takes no commands", "Commands work once the server is running" or "Commands work again once you restart the server here". The last one is for a server that was already running when WindowsGSM started. **Auto scroll: on** keeps the newest line in view. Click it to switch that off. **Clear** empties the pane. What a server wrote stays readable after it stops and is cleared at its next start.
 
 An empty console says why it's empty: the server hasn't written anything yet, it uses its own console window, the game can't be shown here, or the server was already running when WindowsGSM started. In that last case WindowsGSM can't show the output or send commands until the server has been started again through WindowsGSM. **Stop** and **Restart** still save and close Minecraft, NeoForge, ATM10, Project Zomboid and Valheim servers in that case. Since 1.25.6.0 they also send the stop command to Source and GoldSource games, Rust, Barotrauma, Reign of Kings, Heat, FiveM and Avorion, and Source games, DayZ and Arma 3 keep showing their output. Up to 1.25.5.0 such a server was ended when its time limit was up.
 
@@ -109,10 +119,15 @@ Since 1.25.9.0 the lines in the console have a color by what they are about. Col
 | Network | blue | diamond | Ports, connections, Steam, RCON. |
 | Players | green | dot | Who joins, who leaves, and the chat. |
 | Everything else | gray | none | |
+| Debug | dark gray | none | What a server or a mod writes all day and nobody needs. Since 1.26.0.0. |
 
 The console stays dark in the light theme too, so the colors look the same in both.
 
-Above the console you choose what to see: **All**, **Errors**, **Warnings**, **Network** or **Players**. **Errors** and **Warnings** show how many there were since the server started or since you clicked **Clear**. An error with a stack trace counts once, however many lines it has, and gets one cross at its first line. A warning with a stack trace counts as one warning. When nothing fits your choice, the console says so, for example "No errors so far."
+Above the console you choose what to see: **All**, **Errors**, **Warnings**, **Network**, **Players** or **Debug**. **Errors** and **Warnings** show how many there were since the server started or since you clicked **Clear**. An error with a stack trace counts once, however many lines it has, and gets one cross at its first line. A warning with a stack trace counts as one warning. When nothing fits your choice, the console says so, for example "No errors so far."
+
+Since 1.26.0.0 the numbers behind **Errors** and **Warnings** have a small cross. It sets the number back to 0. The lines themselves stay.
+
+Debug lines are hidden under **All** unless you ask for them. Some games write a lot of them, DayZ dozens a second, and they would push everything else out of sight. **Debug** at the end of the row shows only these lines. **Debug: off** in the header of the console switches to **Debug: on** and mixes them in under **All**. That choice is kept per server. Hidden debug lines don't count for the last 500 lines the console keeps.
 
 The field **Search the console** keeps only the lines with your text and marks the text in them. It works together with the choice on its left: "timed out" under **Network**, a player's name under **Players**. Escape or the cross next to the field brings everything back.
 
@@ -121,7 +136,7 @@ In the server list, a red cross with a number next to the server name counts the
 Good to know:
 
 - The console keeps the last 500 lines, as before. On top of that it keeps the last 500 errors, warnings, network lines and player lines. An error from an hour ago can still be read under **Errors** after the console has moved on.
-- Every game writes its console in its own way. Minecraft (Java, NeoForge, ATM10), Minecraft: Bedrock Edition, Garry's Mod and the other Source and GoldSource games, Project Zomboid and DayZ have rules of their own, and Arma 3 goes by the ones of DayZ. In Minecraft, DayZ and Project Zomboid the chat and the names of players don't count as errors. In Garry's Mod a chat message with "error" in it can still turn red. All other games and the plugins are sorted by words like "error", "warning" or "connected". That is less exact: a line can end up gray that you would call a warning, and a harmless line with "failed" in it turns red.
+- Every game writes its console in its own way. Minecraft (Java, NeoForge, ATM10), Minecraft: Bedrock Edition, Garry's Mod and the other Source and GoldSource games, Project Zomboid and DayZ have rules of their own, and Arma 3 goes by the ones of DayZ. In Minecraft, DayZ and Project Zomboid the chat and the names of players don't count as errors. Since 1.26.0.0 that also goes for Garry's Mod and the other Source games: WindowsGSM remembers who joined, so it knows the names. Only a player who is called "Error" still gets red chat. All other games and the plugins are sorted by words like "error", "warning" or "connected". That is less exact: a line can end up gray that you would call a warning, and a harmless line with "failed" in it turns red.
 - Some games call things errors that are none. A modded Minecraft server can write dozens of them while it starts and run fine afterwards, and DayZ writes hundreds. WindowsGSM counts what the game says, it doesn't judge it. Look at a server once after it has started. From then on a number in the list means that something happened.
 - Marking and copying work as before, with the mouse, CTRL+C, and a right click for **Copy** and **Select all**.
 - With **Auto scroll** on, the console moves along with new lines. Scroll up and it stays where you are reading. Scroll back down to the end and it moves along again.

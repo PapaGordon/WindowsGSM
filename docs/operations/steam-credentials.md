@@ -60,3 +60,7 @@ You need a WindowsGSM build with support for encrypted passwords, such as ours f
 ## For developers
 
 `steamPassEncrypted` contains the UTF-8 password encrypted with Windows DPAPI (CurrentUser scope, no extra entropy), encoded as Base64. PowerShell's `ConvertFrom-SecureString` uses a different format, so write the field with the included helper.
+
+## Who can read the file
+
+Since 1.26.0.0 only administrators, Windows itself and the account WindowsGSM runs under can read the files with your Steam login. Anyone who works on the PC as an administrator can still read them.

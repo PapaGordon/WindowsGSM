@@ -90,6 +90,8 @@ WindowsGSM writes the details to `CRASH_<date>.log` in the `logs` folder. Your g
 
 Turn on **Reopen after a crash** in the [app settings](settings.md) so WindowsGSM comes back by itself after ten seconds. The log then says `WindowsGSM crashed unexpectedly` and names the crash file.
 
+Since 1.26.0.0 an error in one spot no longer closes the whole program. WindowsGSM writes it to its log and to `ERROR_<date>.log` in the `logs` folder and keeps going.
+
 ## Report a bug
 
 **Help > Report an issue** opens our issue tracker on GitHub. Please include:
@@ -97,6 +99,6 @@ Turn on **Reopen after a crash** in the [app settings](settings.md) so WindowsGS
 - the WindowsGSM version from **Help > About**,
 - the game and what you did,
 - the lines from the log around the problem,
-- the `CRASH_<date>.log` if WindowsGSM crashed.
+- the `CRASH_<date>.log` if WindowsGSM crashed, and the `ERROR_<date>.log` of that day if there is one.
 
 Remove passwords, tokens, webhook URLs and your public IP address from anything you post. You can also ask on the [MeFriendos Discord](https://discord.gg/vNJPTWY3UW).

@@ -73,4 +73,6 @@ The ZIP remembers which folders it came from. A restore puts them back in the sa
 - `maximumbackups` counts per server. Three backups of a 20 GB folder are 60 GB.
 - A backup on the same machine doesn't help when the machine is gone. Copy important worlds somewhere else from time to time.
 - Deleting a server in WindowsGSM leaves its backups in place.
+- Since 1.26.0.0 a backup setting that can't be read deletes nothing. Before that, older backups could be removed in such a case.
+- Minecraft, NeoForge and ATM10: when an old Java process of the server is still running and has the world open, WindowsGSM doesn't start, back up or restore that server. The log names the process and its number. End it yourself, for example in Task Manager, and try again. Since 1.26.0.0.
 - Some games bring their own protection on top of this. Minecraft and ATM10 updates in WindowsGSM keep the replaced server files, and Workshop updates keep the previous version of each mod. Those are described in the guides for these features and don't replace a world backup.

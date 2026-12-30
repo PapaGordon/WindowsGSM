@@ -9,6 +9,7 @@ These settings belong to WindowsGSM Evolved itself and apply to all servers. Ope
 | **Dark theme** | Switches between a light and a dark window. |
 | **Start with Windows** | Starts WindowsGSM about ten seconds after you sign in to Windows. It creates a scheduled task named `WindowsGSM` for that. Antivirus software can block this, see [Common problems](troubleshooting.md#start-with-windows-doesnt-start-windowsgsm). |
 | **Start in tray** | Starts WindowsGSM hidden in the notification area next to the clock. |
+| **Look for updates** | Looks for a new version of WindowsGSM at the start and once a day and shows a bar above the server list when there is one. It never installs on its own. Since 1.26.0.0. [Update WindowsGSM itself](../operations/start-stop.md#update-windowsgsm-itself) |
 | **Reopen after a crash** | Starts WindowsGSM again after ten seconds if the program itself crashes. Your game servers keep running in the meantime. |
 | **Accent color** | The color of buttons and highlights. |
 

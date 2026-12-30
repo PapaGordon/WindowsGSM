@@ -46,6 +46,8 @@ From the second crash in a row, **Backup on start** is skipped and the log notes
 
 **Reopen after a crash** under **Settings** covers WindowsGSM itself. If the program crashes, it starts again after ten seconds and finds the running servers. The crash details are saved in `logs/CRASH_<date>.log`.
 
+Since 1.26.0.0 the same care goes for starting. With **Restart after a crash** on, a server that doesn't come back after a scheduled restart, an update or a crash gets 3 tries. A server that shuts itself down 5 times in a row, each time after less than 10 minutes of running, stays off. [When a server stops by itself](start-stop.md#when-a-server-stops-by-itself)
+
 ## When a server hangs
 
 A server can stop working while its process keeps running. Nobody can join, but for Windows nothing has happened, so **Restart after a crash** doesn't react.
@@ -75,6 +77,8 @@ What WindowsGSM can't judge:
 If an update fails, the server starts with the files it has and the log shows `Server: Failed to update` with the reason. [Failed SteamCMD updates](steam-updates.md)
 
 For DayZ and Arma 3, Workshop mods are updated before every start on top of this. [Workshop mods](workshop.md)
+
+Since 1.26.0.0 a failed update no longer costs you the server. When SteamCMD hangs, it is ended after 10 minutes of doing nothing, and the server starts with the files it had. The log says so, and Discord does when the update ran by itself. An **Auto update** that fails is tried again after 6 hours, at most 3 times for the same version of the game.
 
 ## Restart on a schedule
 

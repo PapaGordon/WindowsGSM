@@ -69,3 +69,7 @@ The bot also registers slash commands when it connects. Type `/` in Discord and 
 - To give the bot its own picture, save it as `configs/discordbot/avatar.png` and restart the bot. A changed name also takes effect at the bot's next start.
 - The token, prefix, name and admin list are stored as text files in `configs/discordbot`. Leave that folder out when you share your WindowsGSM folder with someone.
 - What the bot did is logged in `logs/L<date>-DiscordBot.log`.
+
+## Who can read the file
+
+Since 1.26.0.0 only administrators, Windows itself and the account WindowsGSM runs under can read the file with the bot's token. Anyone who works on the PC as an administrator can still read it.

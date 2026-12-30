@@ -21,3 +21,7 @@ SteamCMD may print a few lines with `depotreconstruct.cpp` during the second run
 WindowsGSM first tries a normal validation. If the installation is stuck, it sets Steam's record of the old build (`serverfiles/steamapps/appmanifest_<app ID>.acf`) aside and has SteamCMD check all files against the current build. Only missing or changed files are downloaded. Files that don't belong to the game, such as addons, stay.
 
 If Steam really can't be reached, WindowsGSM puts the old record back and you can try again later.
+
+## When SteamCMD hangs
+
+Since 1.26.0.0 WindowsGSM ends a SteamCMD that has done nothing for 10 minutes. The server then starts with the files it had, and the log tells you that the update failed. Discord does too when the update ran by itself, through **Update on start** or **Auto update**. The log has the reason SteamCMD gave, whichever way the update was started. With **Auto update** on, WindowsGSM tries again after 6 hours, at most 3 times for the same version of the game.

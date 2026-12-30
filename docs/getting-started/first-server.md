@@ -6,7 +6,7 @@ This walk-through installs a Garry's Mod server, because it downloads without a 
 
 1. In the menu bar, choose **Servers > Install server**.
 
-   ![The Servers menu with Install server, Import server and Delete server](../images/servers-menu.png)
+   ![The Servers menu with Install server, Import server, Archive server and Delete server](../images/servers-menu.png)
 
 2. Under **Game**, pick **Garry's Mod Dedicated Server**.
 3. Under **Server name**, enter a name. This is the name in the WindowsGSM list, and many games start with it as their public server name.

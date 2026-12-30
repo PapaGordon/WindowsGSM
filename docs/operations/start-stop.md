@@ -40,6 +40,8 @@ DayZ is a special case. A DayZ server can end with exit code -1 after a finished
 
 A server that hangs while its process keeps running is a different case: [When a server hangs](automation.md#when-a-server-hangs)
 
+Since 1.26.0.0 two more cases are handled. A server that doesn't come back after a scheduled restart, an update or a crash gets 3 tries, if **Restart after a crash** is on. **Kill process** ends the tries. If it still doesn't start, the list shows `Crashed` and Discord gets "Failed to start, server is off". Without the switch, the message comes after the first failed start. And a server that shuts itself down 5 times in a row, each time after less than 10 minutes of running, isn't started again. Discord gets "Keeps closing, not restarted".
+
 ## Hiding and closing WindowsGSM
 
 There are three ways to get the window out of sight, and they do different things:
@@ -54,7 +56,21 @@ While WindowsGSM isn't running, nothing watches your servers: no automatic resta
 
 ## Update WindowsGSM itself
 
-**Help > Check for updates** compares your version with the newest release. To install a new version you replace one file. Your servers can keep running while you do it.
+Since 1.26.0.0 WindowsGSM updates itself with one click. It looks for a new version when it starts and once a day, and shows a bar above the server list when there is one. Nothing is installed until you click **Install now**. **Release notes** shows what changed, **Later** closes the bar.
+
+After the click, WindowsGSM downloads `WindowsGSM.exe` from the release page, compares it with the checksum of the release, swaps the file and opens again. Your servers keep running. If a server is busy at that moment, or a scheduled restart is due within 15 minutes, the update waits for it, and the bar says what it is waiting for.
+
+If the new version doesn't open, the old one comes back by itself. After an update, **Help > Go back to version ...** returns to the version you had before. It is kept next to the program as `WindowsGSM.exe.old`.
+
+Good to know:
+
+- This works from 1.26.0.0 on. To get from an older version to 1.26.0.0 you still replace the file by hand, as described below.
+- Some games don't write their console to a file. For their running servers the console stays empty after an update, until you restart the server. The same happens after a swap by hand.
+- **Look for updates** under **Settings** switches the daily look off. **Help > Check for updates** still asks when you want it to.
+
+### By hand
+
+You can also replace the file yourself.
 
 1. Download the new `WindowsGSM.exe` or the ZIP from the [releases page](https://github.com/PapaGordon/WindowsGSM-Evolved/releases).
 2. Open Task Manager, go to **Details**, select `WindowsGSM.exe` and choose **End task**. Don't use **End process tree**, because that ends the game servers too.

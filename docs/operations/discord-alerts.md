@@ -38,6 +38,9 @@ Click **What to report** under **Discord alerts** to choose which of them you wa
 | `Crashed repeatedly, not restarted` | The server crashed 3 times in a row and **Restart after a crash** gave up. The server stays off until you start it. Since 1.25.6.0. |
 | `Not responding, process running` | The server has given no answer for 5 minutes, but its process is still there. With **Restart when it hangs** on, WindowsGSM restarts it right after this message, unless the server has reached the limit of 3 in a row. Once the server is running again, Discord gets `Restarted \| Restart when it hangs`. That message belongs to **Restart after a crash**, not to **Crash**. Since 1.25.6.0. |
 | `Responding again` | A server that was not responding answers again. Since 1.25.6.0. |
+| `Keeps closing, not restarted` | The server shut itself down 5 times in a row, each time after less than 10 minutes of running. It stays off until you start it. Belongs to **Crash**. Since 1.26.0.0. |
+| `Failed to start, server is off` | The server didn't come back after a scheduled restart, an update or a crash. With **Restart after a crash** on it gets 3 tries first, without it the message comes after the first failed start. Belongs to **Crash**. Since 1.26.0.0. |
+| `Update failed, old version kept` | An update that ran by itself, through **Update on start** or **Auto update**, failed or SteamCMD hung. The server runs with the files it had. An update you clicked yourself only reports this in the log. Belongs to **Auto update** or **Crash**. Since 1.26.0.0. |
 | `Stop timed out, process ended` | The server didn't close within its [stop time limit](start-stop.md#how-long-a-stop-may-take) and WindowsGSM ended it. |
 
 How WindowsGSM decides that a server crashes too often or hangs: [Automation](automation.md#come-back-after-a-crash)
