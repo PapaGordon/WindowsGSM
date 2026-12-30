@@ -739,20 +739,39 @@ public static class Hand {
             Add-Type 'using System; using System.Runtime.InteropServices; public static class HandWindow { [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr window, int how); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr window); [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr window); [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr window); }'
             # Minimize and Hide both send the window to the notification area. A click on the icon there brings it back.
             function On-Screen { return [HandWindow]::IsWindowVisible($script:Handle) -and -not [HandWindow]::IsIconic($script:Handle) }
-            function By-Name($Root, [string]$Name) { return $Root.FindFirst($Scope::Descendants, (New-Object System.Windows.Automation.PropertyCondition $UIA::NameProperty, $Name)) }
-            function Window-Of([string]$Class) { return $UIA::RootElement.FindFirst($Scope::Children, (New-Object System.Windows.Automation.PropertyCondition $UIA::ClassNameProperty, $Class)) }
+            Add-Type @'
+using System; using System.Collections.Generic; using System.Runtime.InteropServices;
+public static class TrayIcon {
+    [StructLayout(LayoutKind.Sequential)] struct Id { public int Size; public IntPtr Window; public uint Number; public Guid Item; }
+    [StructLayout(LayoutKind.Sequential)] struct Box { public int Left, Top, Right, Bottom; }
+    delegate bool Each(IntPtr window, IntPtr more);
+    [DllImport("user32.dll")] static extern bool EnumWindows(Each each, IntPtr more);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint process);
+    [DllImport("shell32.dll")] static extern int Shell_NotifyIconGetRect(ref Id id, out Box box);
+    // middle of the icon, or of the arrow while the icon is behind it. Null without an icon.
+    public static int[] Find(int process) {
+        int[] found = null;
+        EnumWindows((window, more) => {
+            uint owner; GetWindowThreadProcessId(window, out owner);
+            for (uint n = 0; owner == process && found == null && n < 10; n++) {
+                var id = new Id { Size = Marshal.SizeOf(typeof(Id)), Window = window, Number = n }; Box box;
+                if (Shell_NotifyIconGetRect(ref id, out box) == 0 && box.Right > box.Left) { found = new[] { (box.Left + box.Right) / 2, (box.Top + box.Bottom) / 2 }; }
+            }
+            return found == null;
+        }, IntPtr.Zero);
+        return found;
+    }
+}
+'@
             function Click-Tray {
-                # Windows keeps new icons behind the arrow
-                $icon = By-Name (Window-Of 'Shell_TrayWnd') 'WindowsGSM Evolved'
-                if (-not $icon) {
-                    $bar = Window-Of 'Shell_TrayWnd'
-                    $arrow = @('Notification Chevron', 'Show hidden icons' | ForEach-Object { By-Name $bar $_ } | Where-Object { $_ })[0]
-                    if (-not $arrow) { Shot 'no-tray-arrow'; throw 'The arrow next to the clock was not found.' }
-                    $r = $arrow.Current.BoundingRectangle; [Hand]::To($r.X + $r.Width / 2, $r.Y + $r.Height / 2); [Hand]::Click()
-                    $icon = Wait-Until { By-Name (Window-Of 'NotifyIconOverflowWindow') 'WindowsGSM Evolved' } 5
+                # Windows keeps new icons behind the arrow. Then the first click only opens that.
+                foreach ($try in 1, 2) {
+                    $at = [TrayIcon]::Find($script:Wgsm.Id)
+                    if (-not $at) { Shot 'no-tray-icon'; throw 'The icon next to the clock was not found.' }
+                    [Hand]::To($at[0], $at[1]); [Hand]::Click()
+                    if (Wait-Until { On-Screen } 2) { return }
                 }
-                if (-not $icon) { Shot 'no-tray-icon'; throw 'The icon next to the clock was not found.' }
-                $r = $icon.Current.BoundingRectangle; [Hand]::To($r.X + $r.Width / 2, $r.Y + $r.Height / 2); [Hand]::Click()
+                Shot 'tray-no-answer'
             }
             function Send-Rcon([int]$Port, [string[]]$Commands) {
                 $client = New-Object Net.Sockets.TcpClient '127.0.0.1', $Port
