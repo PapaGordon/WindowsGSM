@@ -604,6 +604,8 @@ namespace WindowsGSM
                 Log("System", $"{AppInfo.ShortName} crashed unexpectedly, please view the crash log {logFile}");
             }
 
+            LimitPrivateFiles();
+
             AutoStartServer();
 
             StartConsoleRefresh();
@@ -615,6 +617,14 @@ namespace WindowsGSM
             StartAutpIpUpdate();
 
             StartAppUpdateCheck();
+        }
+
+        private async void LimitPrivateFiles()
+        {
+            foreach (string error in await Task.Run(() => PrivateFiles.Protect(WGSM_PATH)))
+            {
+                Log("System", $"[NOTICE] Other users of this PC may still be able to read this. {error}");
+            }
         }
 
         // Some games write their console into a file. For those the output goes on after a restart of WindowsGSM,
@@ -1790,6 +1800,7 @@ namespace WindowsGSM
         {
             var steamCMD = new Installer.SteamCMD();
             steamCMD.CreateUserDataTxtIfNotExist();
+            LimitPrivateFiles();
 
             string userDataPath = ServerPath.GetBin("steamcmd", "userData.txt");
             if (File.Exists(userDataPath))

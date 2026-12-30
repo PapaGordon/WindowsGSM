@@ -1704,8 +1704,38 @@ public static class StandIn {
             Report ($now -and $now.ProcessId -eq $script:Running -and (Wait-Until { Row-Has 'PocketMine test' "$($script:Running)" } 20)) "${When}: the server ran on (process $($script:Running)) and is in the list"
         }
 
+        # Who can read the token of the bot and the Steam login. The values are made up.
+        New-Item -ItemType Directory -Force "$Work\configs\discordbot", "$Work\bin\steamcmd\config" | Out-Null
+        $secrets = "$Work\configs\discordbot\token.txt", "$Work\bin\steamcmd\userData.txt", "$Work\bin\steamcmd\config\config.vdf"
+        foreach ($file in $secrets) { Set-Content $file 'made-up' }
+        Set-Content "$Work\configs\discordbot\prefix.txt" 'made-up!'
+        Add-Type 'using System; using System.Runtime.InteropServices; public static class MenuClick { [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y); [DllImport("user32.dll")] static extern void mouse_event(uint flags, uint dx, uint dy, int data, UIntPtr extra); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr window); public static void At(double x, double y) { SetCursorPos((int)x, (int)y); System.Threading.Thread.Sleep(200); mouse_event(2, 0, 0, 0, UIntPtr.Zero); mouse_event(4, 0, 0, 0, UIntPtr.Zero); System.Threading.Thread.Sleep(900); } }'
+        function Open-Page([string]$Name) {
+            [MenuClick]::SetForegroundWindow([IntPtr]$script:Window.Current.NativeWindowHandle) | Out-Null
+            $items = (Find 'HamburgerMenuControl').FindAll($Scope::Descendants, (New-Object System.Windows.Automation.PropertyCondition $UIA::ControlTypeProperty, ([System.Windows.Automation.ControlType]::ListItem)))
+            $entry = $items[@{ 'Home' = 0; 'Discord Bot' = 2 }[$Name]]
+            if (-not $entry) { throw "No menu entry $Name." }
+            $box = $entry.Current.BoundingRectangle
+            [MenuClick]::At($box.X + [math]::Min(20, $box.Width / 2), $box.Y + $box.Height / 2)
+        }
+        # The bot's page shows its prefix, which is in the same folder as the token
+        function Check-Bot([string]$When) {
+            Open-Page 'Discord Bot'
+            $prefix = Wait-Until { $v = (Find 'textBox_DiscordBotPrefix').GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value; if ($v) { $v } } 10
+            Shot "bot-$($When -replace '\W+', '-')"
+            Report ($prefix -eq 'made-up!') "${When}: WindowsGSM reads the settings of its bot ('$prefix')"
+            Open-Page 'Home'
+        }
+        function Check-Secrets([string]$When) {
+            foreach ($file in $secrets) {
+                $wide = Wait-Until { $w = @((Get-Acl $file).Access | Where-Object { $_.IdentityReference -match '\\Users$|Authenticated Users|Everyone' }); if (-not $w) { 'closed' } } 20
+                Report ($wide -and (Get-Content $file) -eq 'made-up') "${When}: other users can't read $(Split-Path $file -Leaf), WindowsGSM's account can"
+            }
+        }
+
         Publish $newer
         Start-Wgsm
+        Step 'Token and Steam login' { Check-Secrets 'At the start'; Check-Bot 'At the start' }
         Step 'Offer' {
             Report ([bool](Wait-Bar "99\.0\.0\.0 is out, you have $([regex]::Escape($version))" 60)) "A newer version is offered on its own: $(Bar)"
             Shot 'update-1-offer'
@@ -1800,6 +1830,7 @@ return 4;
             Same-Server 'After the update'
             Report ((Get-FileHash "$Work\WindowsGSM.exe.old").Hash -eq $mine) 'The old version is kept'
             Report ([bool](Wait-Until { @(Get-Process WindowsGSM*).Count -eq 1 } 20)) 'The helper is gone'
+            Check-Secrets 'After the update'; Check-Bot 'After the update'
         }
         Step 'Back to the old version' {
             Click-Menu 'Help' "Go back to version $version"; Answer $true
@@ -1829,6 +1860,18 @@ return 4;
             Write-Host (Wgsm-Log).Substring($from)
             Start-Server $s
             Stop-Server $s 'stop after the update'
+        }
+        Step 'An older version by hand' {
+            # 1.25.9.0 knows nothing of the limited rights and has to get along with them
+            Invoke-WebRequest 'https://github.com/PapaGordon/WindowsGSM-Evolved/releases/download/v1.25.9.0/WindowsGSM.exe' -OutFile "$Work\older.exe" -UseBasicParsing
+            if ((Get-FileHash "$Work\older.exe").Hash -ne 'e95992df37daa7ee6b861b0ee5ecaaa5ec930e4783ef69415b1c86f39954dc69') { throw 'That is not the released EXE.' }
+            Stop-Process -Id $script:Wgsm.Id -Force; $script:Wgsm.WaitForExit(10000) | Out-Null
+            Move-Item "$Work\older.exe" "$Work\WindowsGSM.exe" -Force
+            Start-Wgsm
+            Report ($script:Window.Current.Name -match '1\.25\.9\.0' -and (Row-Has 'PocketMine test' 'Stopped')) "It opens with the server: $($script:Window.Current.Name)"
+            Check-Bot 'With 1.25.9.0'
+            Start-Server $s
+            Stop-Server $s 'stop with 1.25.9.0'
         }
         Stop-Job $web
     }

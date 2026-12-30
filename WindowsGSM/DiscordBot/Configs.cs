@@ -91,6 +91,7 @@ namespace WindowsGSM.DiscordBot
         {
             Directory.CreateDirectory(_botPath);
             File.WriteAllText(Path.Combine(_botPath, "token.txt"), token.Trim());
+            PrivateFiles.Protect(MainWindow.WGSM_PATH);
         }
 
         public static string GetDashboardChannel()

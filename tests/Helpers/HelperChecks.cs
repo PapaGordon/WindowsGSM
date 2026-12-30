@@ -135,6 +135,7 @@ static class HelperChecks
             Run("Player list with challenge", () => Players(1));
             Run("Player list without challenge", () => Players(0));
             Run("Player list from a server that only sends challenges", () => Players(9));
+            Run("Token and Steam login: only for administrators and the own account", SecretFiles);
             Run("Player list in several packets", () => PlayersInParts(false));
             Run("Player list in several packets, old games", () => PlayersInParts(true));
             Run("Backup number that can't be read", BackupCount);
@@ -1327,6 +1328,42 @@ static class HelperChecks
             Equal(60, players.Count);
             Equal("Player number 59", players[59].Name);
         }
+    }
+
+    static void SecretFiles()
+    {
+        string folder = Path.Combine(Path.GetTempPath(), "wgsm-private-" + Guid.NewGuid().ToString("N"));
+        Equal(0, PrivateFiles.Protect(folder).Count); // Nothing there yet
+        string bot = Path.Combine(folder, "configs", "discordbot"), token = Path.Combine(bot, "token.txt"), login = Path.Combine(folder, "bin", "steamcmd", "userData.txt");
+        Directory.CreateDirectory(bot); Directory.CreateDirectory(Path.GetDirectoryName(login));
+        File.WriteAllText(token, "one"); File.WriteAllText(login, "two");
+        try
+        {
+            var errors = PrivateFiles.Protect(folder);
+            if (!OperatingSystem.IsWindows()) { Equal(2, errors.Count); Equal("one", File.ReadAllText(token)); return; } // An error doesn't throw
+
+            Equal("", string.Join("; ", errors));
+            var me = System.Security.Principal.WindowsIdentity.GetCurrent().User.Value;
+            string[] Readers(string file) => new FileInfo(file).GetAccessControl().GetAccessRules(true, true, typeof(System.Security.Principal.SecurityIdentifier))
+                .Cast<System.Security.AccessControl.FileSystemAccessRule>().Select(rule => rule.IdentityReference.Value).Distinct().ToArray();
+            string[] allowed = { "S-1-5-32-544", "S-1-5-18", me };
+            Equal("", string.Join(", ", Readers(token).Except(allowed)));
+            Equal("", string.Join(", ", Readers(login).Except(allowed)));
+
+            // Reading, writing and new files go on as before
+            Equal("one", File.ReadAllText(token));
+            File.WriteAllText(token, "three"); Equal("three", File.ReadAllText(token));
+            File.WriteAllText(Path.Combine(bot, "new.txt"), "x");
+            Equal("", string.Join(", ", Readers(Path.Combine(bot, "new.txt")).Except(allowed)));
+
+            // An account that the admin lets in stays in
+            var info = new FileInfo(login); var security = info.GetAccessControl();
+            security.AddAccessRule(new System.Security.AccessControl.FileSystemAccessRule(new System.Security.Principal.SecurityIdentifier("S-1-5-19"), System.Security.AccessControl.FileSystemRights.Read, System.Security.AccessControl.AccessControlType.Allow));
+            info.SetAccessControl(security);
+            Equal(0, PrivateFiles.Protect(folder).Count);
+            Equal(true, Readers(login).Contains("S-1-5-19"));
+        }
+        finally { Directory.Delete(folder, true); }
     }
 
     // A number nobody can read must not delete backups

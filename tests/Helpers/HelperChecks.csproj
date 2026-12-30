@@ -18,6 +18,7 @@
     <Compile Include="..\..\WindowsGSM\Functions\Download.cs" />
     <Compile Include="..\..\WindowsGSM\Functions\Github.cs" />
     <Compile Include="..\..\WindowsGSM\Functions\ImportedSettings.cs" />
+    <Compile Include="..\..\WindowsGSM\Functions\PrivateFiles.cs" />
     <Compile Include="..\..\WindowsGSM\Functions\QueryPorts.cs" />
     <Compile Include="..\..\WindowsGSM\Functions\RetiredGames.cs" />
     <Compile Include="..\..\WindowsGSM\Functions\JavaHelper.cs" />

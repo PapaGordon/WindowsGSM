@@ -29,6 +29,7 @@
 - A Minecraft server can still be running after WindowsGSM lost track of it. Start, backup and restore now stop there and the log names the process. It isn't ended for you.
 - ATM10 and NeoForge updates check the free space first and no longer freeze the window. A damaged ATM10 server pack ZIP stops the update and the server stays as it was.
 - Closing or updating WindowsGSM while a server installs or imports now waits or asks. Enter in the closing question no longer stops all servers.
+- The Discord bot's token and the Steam login could be read by every user of the PC. Now it's only administrators and the account WindowsGSM runs under.
 - Scheduled commands no longer show passwords in the log. The Discord bot's player list works on full servers too, above roughly 60 players.
 
 ## 1.25.9.0 - 2026-12-30
