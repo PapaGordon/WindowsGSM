@@ -862,8 +862,19 @@ log     Server: Started
 list    Started
         Files: pid running, name "StandIn", window 0, state Running. Started, crashes 0, short runs 0, update waits False, backups 0, version nothing
 log     [NOTICE] The server was running when WindowsGSM was last open. It has ended since then.
+log     Action: Start | Ended while WindowsGSM was closed
+list    Starting
+call    Start with "number 33" while Starting
+log     Server: Started
+list    Started
 ==      opened again
-        Files: pid gone, name "StandIn", window 0, state Stopped. Stopped, crashes 0, short runs 0, update waits False, backups 0, version nothing
+        Files: pid running, name "StandIn", window 0, state Running. Started, crashes 0, short runs 0, update waits False, backups 0, version nothing
+>       Stop
+log     Action: Stop
+list    Stopping
+call    Stop while Stopping
+log     Server: Stopped
+list    Stopped
 
 ##### Server 34
 log     Action: Start | Auto start
@@ -880,27 +891,11 @@ call    Stop while Stopping
 log     Server: Stopped
 list    Stopped
         Files: pid -1, name "", window 0, state Stopped. Stopped, crashes 0, short runs 0, update waits False, backups 0, version nothing
-log     Action: Start | Auto start
-list    Starting
-call    Start with "number 34" while Starting
-log     Server: Started
-list    Started
-discord WindowsGSM Evolved | Message 34 | Status: :green_circle: Started | Auto start | Game: Stand-in Server [Behavior.cs] | Address: 127.0.0.1:28034 | Server 34 | <version> - Discord alert
+log     [NOTICE] Auto start leaves the server off, because somebody stopped it.
 ==      opened again
-        Files: pid running, name "StandIn", window 0, state Running. Started, crashes 0, short runs 0, update waits False, backups 0, version nothing
->       Stop
-log     Action: Stop
-list    Stopping
-call    Stop while Stopping
-log     Server: Stopped
-list    Stopped
-log     Action: Start | Auto start
-list    Starting
-call    Start with "number 34" while Starting
-log     Server: Started
-list    Started
-discord WindowsGSM Evolved | Message 34 | Status: :green_circle: Started | Auto start | Game: Stand-in Server [Behavior.cs] | Address: 127.0.0.1:28034 | Server 34 | <version> - Discord alert
-        Files: pid running, name "StandIn", window 0, state Running. Started, crashes 0, short runs 0, update waits False, backups 0, version nothing
+        Files: pid -1, name "", window 0, state Stopped. Stopped, crashes 0, short runs 0, update waits False, backups 0, version nothing
+log     [NOTICE] Auto start leaves the server off, because somebody stopped it.
+        Files: pid -1, name "", window 0, state Stopped. Stopped, crashes 0, short runs 0, update waits False, backups 0, version nothing
 
 ##### Server 35
 log     Action: Backup | Backup on start
@@ -970,27 +965,12 @@ list    Crashed
 discord WindowsGSM Evolved | Message 36 | Status: :red_circle: Crashed repeatedly, not restarted | Game: Stand-in Server [Behavior.cs] | Address: 127.0.0.1:28036 | Server 36 | <version> - Discord alert
         Files: pid gone, name "StandIn", window 0, state Crashed. Stopped, crashes 3, short runs 0, update waits False, backups 0, version nothing
 list    Crashed
-log     Action: Start | Auto start
-list    Starting
-call    Start with "number 36" while Starting
-log     Server: Started
-list    Started
-discord WindowsGSM Evolved | Message 36 | Status: :green_circle: Started | Auto start | Game: Stand-in Server [Behavior.cs] | Address: 127.0.0.1:28036 | Server 36 | <version> - Discord alert
+log     [NOTICE] Auto start leaves the server off, because it crashed and wasn't restarted.
 ==      opened again
-        Files: pid running, name "StandIn", window 0, state Running. Started, crashes 0, short runs 0, update waits False, backups 0, version nothing
->       Stop
-log     Action: Stop
-list    Stopping
-call    Stop while Stopping
-log     Server: Stopped
-list    Stopped
-log     Action: Start | Auto start
-list    Starting
-call    Start with "number 36" while Starting
-log     Server: Started
-list    Started
-discord WindowsGSM Evolved | Message 36 | Status: :green_circle: Started | Auto start | Game: Stand-in Server [Behavior.cs] | Address: 127.0.0.1:28036 | Server 36 | <version> - Discord alert
-        Files: pid running, name "StandIn", window 0, state Running. Started, crashes 0, short runs 0, update waits False, backups 0, version nothing
+        Files: pid gone, name "StandIn", window 0, state Crashed. Stopped, crashes 0, short runs 0, update waits False, backups 0, version nothing
+list    Crashed
+log     [NOTICE] Auto start leaves the server off, because it crashed and wasn't restarted.
+        Files: pid gone, name "StandIn", window 0, state Crashed. Stopped, crashes 0, short runs 0, update waits False, backups 0, version nothing
 
 ##### Server 37
 ==      crashed, no restart, no auto start
