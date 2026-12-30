@@ -5,7 +5,6 @@ on:
     branches: [main]
     paths:
       - 'WindowsGSM/**'
-      - 'WindowsGSM-Plugin-Development/**'
       - 'tests/**'
       - '!tests/RealServers/**'
       - 'WindowsGSM.sln'
@@ -17,7 +16,6 @@ on:
     branches: [main]
     paths:
       - 'WindowsGSM/**'
-      - 'WindowsGSM-Plugin-Development/**'
       - 'tests/**'
       - '!tests/RealServers/**'
       - 'WindowsGSM.sln'
@@ -94,7 +92,7 @@ jobs:
 
           Write-Host '::group::PluginCompatibility'
           $rows = @(foreach ($name in $names | Where-Object { $_ -ne 'Minecraft_NeoForge' }) { @{ Repo = "WindowsGSM.$name"; Source = @("$plugins\$name\$name.cs\$name.cs") } })
-          # The check looks for the plugin examples of this repository one folder above the list
+          # The check looks for the test plugins of this repository one folder above the list
           New-Item -ItemType Directory -Force "$env:GITHUB_WORKSPACE\_checks" | Out-Null
           [IO.File]::WriteAllText("$env:GITHUB_WORKSPACE\_checks\manifest.json", (ConvertTo-Json $rows -Depth 3))
           dotnet run --project tests\PluginCompatibility\PluginChecks.csproj -c Release -- "$env:GITHUB_WORKSPACE\_checks\manifest.json" "$plugins\Minecraft_NeoForge\Minecraft_NeoForge.cs\Minecraft_NeoForge.cs"

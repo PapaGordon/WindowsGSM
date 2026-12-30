@@ -1,4 +1,5 @@
-// Made by PapaGordon
+// DayZAuto by Raziel7893, MIT license, https://github.com/raziel7893/WindowsGSM.DayZAuto
+// With my changes to the Steam login. Only here as a test plugin that logs in by itself.
 using System.Threading.Tasks;
 using System.Diagnostics;
 using System.IO;

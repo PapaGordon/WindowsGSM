@@ -36,7 +36,7 @@ If you used one of our plugins before, you don't have to change anything. Window
 
 ## Write your own
 
-The folder `WindowsGSM-Plugin-Development` in the repository contains a skeleton and many example plugins to start from. The properties and methods a plugin needs are the ones you see in `Examples/Skeleton.cs`.
+Start from the [template plugin](../../tests/PluginTemplate). It runs a real game, and the comments in it say what goes where.
 
 One field is new in WindowsGSM Evolved and optional: `public int StopSeconds` sets how many seconds your server gets to save and close before WindowsGSM ends its process. Without it the limit is 60 seconds. Let your `Stop` function only ask the server to close and leave the waiting to WindowsGSM. [Stop time limit](../operations/start-stop.md#how-long-a-stop-may-take)
 

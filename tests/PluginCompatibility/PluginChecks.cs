@@ -114,15 +114,18 @@ internal static class PluginChecks
             object canonical = factory.Invoke(null, new object[] { "Minecraft: NeoForge", settings, null });
             foreach (string suffix in new[] { "NeoForge.cs", "Minecraft_NeoForge.cs" })
                 Check(factory.Invoke(null, new object[] { "Minecraft: NeoForge [" + suffix + "]", settings, null }).GetType() == canonical.GetType(), "NeoForge identifier " + suffix + " resolves to the built-in module");
-            string sdkPath = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(manifestPath)), "../WindowsGSM-Plugin-Development/Plugins/DayZAuto.cs"));
-            var sdk = Compile(sdkPath, "DayZAuto SDK example");
+            string tests = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(manifestPath)), "../tests"));
+            var template = Activator.CreateInstance(Compile(Path.Combine(tests, "PluginTemplate/Necesse.cs/Necesse.cs"), "Template plugin").GetType("WindowsGSM.Plugins.Necesse", true), settings);
+            await CheckSteamAgent(template, "Template plugin", file);
+            string sdkPath = Path.Combine(tests, "PluginCompatibility/Fixtures/DayZAuto.cs");
+            var sdk = Compile(sdkPath, "DayZAuto");
             object dayzAuto = Activator.CreateInstance(sdk.GetType("WindowsGSM.Plugins.DayZAuto", true), settings);
             string encrypted = Convert.ToBase64String(ProtectedData.Protect(Encoding.UTF8.GetBytes("fixture-pass=123"), null, DataProtectionScope.CurrentUser));
             File.WriteAllText(file, "steamUser=fixture-user\nsteamPassEncrypted=" + encrypted);
             var getLogin = dayzAuto.GetType().GetMethod("GetLogin", BindingFlags.Instance | BindingFlags.NonPublic);
-            Check(((string)getLogin.Invoke(dayzAuto, null)).Contains("fixture-pass=123"), "DayZAuto SDK example reads encrypted credentials through the shared reader");
+            Check(((string)getLogin.Invoke(dayzAuto, null)).Contains("fixture-pass=123"), "DayZAuto reads encrypted credentials through the shared reader");
             File.WriteAllText(file, "steamUser=fixture-user\nsteamPass=fixture-fallback\nsteamPassEncrypted=broken!");
-            Check(getLogin.Invoke(dayzAuto, null) == null, "DayZAuto SDK example rejects broken encrypted data without plaintext fallback");
+            Check(getLogin.Invoke(dayzAuto, null) == null, "DayZAuto rejects broken encrypted data without plaintext fallback");
             dayzAuto.GetType().GetMethod("DownloadMods", BindingFlags.Instance | BindingFlags.NonPublic)
                 .Invoke(dayzAuto, new object[] { new Dictionary<string, string> { { "1559212036", "@Fixture" } } });
             Check(((SteamCMDAgent)dayzAuto).Error != null, "DayZAuto does not start a Workshop download after a credential error");

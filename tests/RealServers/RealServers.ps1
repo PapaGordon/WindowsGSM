@@ -1534,6 +1534,30 @@ public static class StandIn {
         }
     }
 
+    # The template plugin as somebody would use it: folder into plugins, then install and run its game
+    'Template' {
+        New-Item -ItemType Directory -Force "$Work\plugins" | Out-Null
+        Copy-Item "$PSScriptRoot\..\PluginTemplate\Necesse.cs" "$Work\plugins\Necesse.cs" -Recurse
+        Start-Wgsm
+        Step 'Install' { $script:Id = Install-Game 'Necesse Dedicated Server [Necesse.cs]' 'Necesse test' -Embed }
+        if (-not $script:Id) { break }
+        $files = "$Work\servers\$Id\serverfiles"
+        $s = @{
+            Id = $Id; Name = 'Necesse test'
+            Ready = { [bool](Newest "$files\saves" '*.zip') -and (Console-Text) -match 'Type help' }.GetNewClosure()
+            Tail = { Write-Host (Console-Text); Get-ChildItem $files | Select-Object Name, LastWriteTime | Out-String | Write-Host }.GetNewClosure()
+            Saved = { param($since) $f = Newest "$files\saves" '*.zip'; $f -and $f.LastWriteTime -ge $since }.GetNewClosure()
+        }
+        Step 'Start' { Start-Server $s; Shot 'template-running'; & $s.Tail; Send-Command 'say hello'; Start-Sleep 2; Report ((Console-Text) -match 'hello') 'A command arrives'; Stop-Server $s 'stop' }
+        Step 'Restart' { Start-Server $s; Stop-Server $s 'restart' 'button_Restart'; Wait-Ready $s; Stop-Server $s 'stop after restart' }
+        Step 'Picked up after a WindowsGSM restart' {
+            $s.Ready = { Row-Has 'Necesse test' 'Started' }
+            Start-Server $s; Start-Sleep 20; Restart-WgsmOnly; Check-PickedUp $s $null; Stop-Server $s 'stop when picked up'
+        }
+        Step 'Update' { Update-Server $s }
+        Shot 'template-plugins'
+    }
+
     # Takes its stop command through the console window, which WindowsGSM hides
     'GMod' {
         Start-Wgsm

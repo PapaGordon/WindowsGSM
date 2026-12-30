@@ -33,7 +33,7 @@ The MeFriendos versions are maintained by PapaGordon. Imported code is credited 
 | Minecraft NeoForge | **PapaGordon / MeFriendos**, [WindowsGSM.Minecraft_NeoForge](https://github.com/PapaGordon/WindowsGSM.Minecraft_NeoForge). The NeoForge loader and installer are by the **NeoForged team and contributors**. See [license](licenses/WindowsGSM.Minecraft_NeoForge.txt). |
 | DayZ and Vanilla Minecraft | Original WindowsGSM server support, with the current MeFriendos implementations and integration maintained by **PapaGordon**. See [DayZ](https://github.com/PapaGordon/WindowsGSM.DayZ) with its [license](licenses/WindowsGSM.DayZ.txt), and the [built-in Vanilla module](docs/servers/minecraft-java.md). |
 
-Import revisions and links to the maintained plugins are recorded in the [built-in servers guide](docs/servers/built-in-servers.md). Other server modules and plugin examples inherited from WindowsGSM remain credited through their source and upstream history.
+Import revisions and links to the maintained plugins are recorded in the [built-in servers guide](docs/servers/built-in-servers.md). Other server modules inherited from WindowsGSM remain credited through their source and upstream history.
 
 ## Artwork and game assets
 

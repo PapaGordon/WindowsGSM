@@ -1377,7 +1377,19 @@ static class HelperChecks
                 "[Example] sound.Add called without anything in the 'name' key! (or wrong type?)",
                 "[Example] gamemodes/example/weapon.lua:1: Tried to use a NULL entity!",
                 "[ERROR] AddCSLuaFile: Couldn't find 'weapons/example/shared.lua'");
-            Kinds(rules, ConsoleKind.Debug, "[Ability:Debug] Applying power: add_armor to player: Alex");
+            Kinds(rules, ConsoleKind.Debug,
+                "[Ability:Debug] Applying power: add_armor to player: Alex",
+                "    Mounted!",
+                "Error in .VMT file: error parsing vector element \"x\" in \"example\"",
+                "KeyValues Error: RecursiveLoadFromBuffer:  got EOF instead of keyname in file materials/example.vmt",
+                "Error! Variable \"$alpha\" is multiply defined in material \"example\"!",
+                "qhull precision error: Only 4 facets remain.  Can not merge another",
+                "pair.  The convexity constraints may be too strong.  Reduce the",
+                "magnitude of 'Cn' or increase the magnitude of 'An'.  For example,",
+                "try 'C-0.001' instead of 'C-0.1' or 'A-0.999' instead of 'A-0.9'.");
+            Kinds(rules, ConsoleKind.Error,
+                "KeyValues Error: LoadFromBuffer: missing { in file cfg/example.txt",
+                "ERROR: Trying to derive entity example from non existant entity base_gmodentity!");
         }
 
         SourceChat();
@@ -1580,6 +1592,9 @@ static class HelperChecks
                 "18:00:00.123 !!! [CE][VehicleRespawner] (PRIVehicleBoat) :: Respawning: \"VehicleBoat\" - Failed to spawn the requested amount (0 < 2) within 10 attempts.",
                 "18:00:00.123 !!! [CE][DE][SPAWNS] :: [WARNING] :: Skipping entry for non-existing event 'VehicleBus'.",
                 " 8:36:48.843  PHYSICS   (E): LODShape: 'dz\\x.p3d' was instanced with interaction layer 'CHARACTER' but now there is an attempt to load it with 'ITEM_LARGE'.",
+                "18:00:00.123 [CE][SpawnRandomLoot] (StaticTrain) :: Type: Example :: !!! Sum of container LootMax is lower than event child LootMax (1 < 2)",
+                "18:00:00.123  ENTITY    (E): Type 'ExampleType' must be inherited from class 'Building'",
+                "18:00:00.123  ANIMATION (E): Can't load @example.anim.xml",
                 "18:00:00.123 [CE][Storage] ver:27 stamp:12, valid:NO, name:\"dynamic_001.002\"");
             // The same places when something did go wrong
             Kinds(rules, ConsoleKind.Error,

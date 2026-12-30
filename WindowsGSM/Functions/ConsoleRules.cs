@@ -184,6 +184,12 @@ namespace WindowsGSM.Functions
             Rule(ConsoleKind.Player, @"^Client "".*"" (connected|spawned)|^Dropped .+ from server|^Console: "),
             Rule(ConsoleKind.Player, @"^L \d\d/\d\d/\d{4} - [\d:]+ "".*<.*>"" (connected|entered the game|disconnected|say|say_team|joined team|changed name)"),
             Rule(ConsoleKind.Debug, @"^\[[^\]]*\bDebug\]"),
+            // Materials and models that somebody packed badly. Nobody running a server can fix those.
+            Rule(ConsoleKind.Debug, @"^(Error|Warning) in \.VMT file\b|^KeyValues Error: .* in file \S.*\.vmt\s*$|^Error! Variable "".*"" is multiply defined in material |^material .+ has a normal map and "),
+            Rule(ConsoleKind.Debug, @"^qhull precision error: |^pair\.  The convexity constraints |^magnitude of 'Cn' or |^try 'C-[\d.]+' instead of "),
+            Rule(ConsoleKind.Debug, @"^\s+Mounted!\s*$"),
+            // every Source server says so at the start when these two files aren't there
+            Rule(ConsoleKind.Other, @"^Error loading cfg/(trusted_keys_base|pure_server_minimal)\.txt\s*$"),
             Rule(ConsoleKind.Error, @"^\s*\[ERROR\]|\bLua Error\b|^ERROR[:!]|\bHost_Error\b|^Error[:!]"),
             Rule(ConsoleKind.Error, @"^\s+\d+\. .+ - .+:-?\d+\s*$"),
             Rule(ConsoleKind.Error, @"\battempt to (call|index|compare|concatenate|perform)\b|\bbad argument #\d+ to '|\bTried to use a NULL \w|\bsound\.Add called without\b"),
@@ -234,6 +240,8 @@ namespace WindowsGSM.Functions
             // still worth a look, but nothing broke
             Rule(ConsoleKind.Warning, Clock + @"!!! \[CE\].*(Failed to spawn the requested amount|will be ignored|\[WARNING\])"),
             Rule(ConsoleKind.Warning, Clock + @"(PHYSICS\s*\(E\): LODShape: |DEFAULT\s*\(E\): AnimPhysCommandHumanMelee|\[CE\]\[Storage\].*\bvalid:NO\b)"),
+            Rule(ConsoleKind.Warning, Clock + @"\[CE\]\[SpawnRandomLoot\].* :: !!! "),
+            Rule(ConsoleKind.Warning, Clock + @"(ENTITY\s*\(E\): .* must be inherited from |AUDIO\s*\(E\): .* missing sound shader |ANIMATION\s*\(E\): (Failed to open file|Can't load )|Placement \S+ failed on model )"),
             Rule(ConsoleKind.Error, Clock + @"(!!!|[A-Z]+\s*\([EF]\):|(Error|ERROR)\s*:)"),
             Rule(ConsoleKind.Warning, Clock + @"([A-Z]+\s*\(W\):|Warning Message:|(Warning|WARNING)\s*:)"),
             Rule(ConsoleKind.Player, Clock + @"(BattlEye Server: )?(Chat\(|\((Global|Direct|Side|Group|Vehicle|Command)\) )"),
