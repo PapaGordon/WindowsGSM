@@ -126,6 +126,7 @@ namespace WindowsGSM.Core
             var operation = new Operation(job, by);
             metadata.Operation = operation;
             metadata.Run.Operation = what;
+            metadata.Ending = false;
             bool done = false;
             try
             {
@@ -144,6 +145,7 @@ namespace WindowsGSM.Core
             {
                 metadata.Operation = null;
                 metadata.Run.Operation = null;
+                metadata.Run.ComesBack = false;
                 SaveRun(server);
                 Record(server, what, by, done ? "done" : operation.Killed ? "killed" : "failed", why, detail, operation.Running);
             }

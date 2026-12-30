@@ -18,7 +18,7 @@ namespace WindowsGSM.Core
 
         public bool Runs, StillThere, RestoreInterrupted;
         public bool Known; // There is a run.json, and the version before this one wrote it
-        public bool SameSession, Wanted, Closed; // From there
+        public bool SameSession, Wanted, ComesBack, Closed; // From there
         public bool AutoStart, AutoRestart; // The switches
 
         public (What, Why) Decide()
@@ -32,7 +32,8 @@ namespace WindowsGSM.Core
 
             // Without Auto start only what Restart after a crash would have done if WindowsGSM had been there.
             // Closing WindowsGSM stops the servers, then nobody misses them.
-            return Wanted && AutoRestart && !Closed ? (What.Start, Why.WasRunning) : (What.StayOff, Why.NoAutoStart);
+            // One that was only down for a restart is different, that restart is finished now.
+            return Wanted && (ComesBack || (AutoRestart && !Closed)) ? (What.Start, Why.WasRunning) : (What.StayOff, Why.NoAutoStart);
         }
     }
 }

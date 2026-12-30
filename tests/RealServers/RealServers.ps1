@@ -1594,6 +1594,29 @@ public static class SteamStandIn {
             Report ($gone -and (Off $side) -and (Since $script:From) -notmatch '\[#2\] Action: Start') 'Once it has saved it stays off'
             Remove-Item "$($side.Files)\slow"; Set-Setting 2 'autostart' '0'
         }
+        # Without any switch, so only the cut off restart can bring it back
+        foreach ($case in @{ What = 'a restart'; Status = 'Restarting' }, @{ What = 'its own closing'; Status = 'Stopping' }) {
+            Step "Ended in the middle of $($case.What)" {
+                Set-Setting 2 'autorestart' '0'; Restart-WgsmOnly
+                foreach ($ended in $false, $true) {
+                    if (-not (Server-Process 2)) { Start-Server $side }
+                    Set-Content "$($side.Files)\slow" ''
+                    Select-Server $side.Name; $process = Server-Process 2
+                    if ($case.Status -eq 'Restarting') { Click 'button_Restart' }
+                    else { [Windows]::PostMessage([IntPtr]$script:Window.Current.NativeWindowHandle, 0x10, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null; Answer $true }
+                    $busy = Wait-Until { (Row-Has $side.Name $case.Status) -and (Run-Of 2).comesBack } 20
+                    Start-Sleep 2; End-Wgsm
+                    if ($ended) { Wait-Until { -not (Get-Process -Id $process.ProcessId -ErrorAction SilentlyContinue) } 60 | Out-Null }
+                    Remove-Item "$($side.Files)\slow"
+                    Reopen
+                    if (-not $ended) { Report ($busy -and $script:Text -match '\[#2\] \[NOTICE\] The server was going down for a restart') 'It is taken over, and the log says what comes next' }
+                    $back = Wait-Until { (Server-Process 2) -and (Server-Process 2).ProcessId -ne $process.ProcessId -and (Row-Has $side.Name 'Started') } 90
+                    Write-Host (Since $script:From)
+                    Report ($busy -and $back -and -not (Run-Of 2).comesBack -and (Since $script:From) -notmatch 'Crashed') "It comes up again$(if ($ended) { ', also if it was down before WindowsGSM was back' })"
+                }
+                Set-Setting 2 'autorestart' '1'; Restart-WgsmOnly
+            }
+        }
         Step 'Ended in the middle of a backup' {
             Stop-Both
             $data = New-Object byte[] 104857600; (New-Object Random 1).NextBytes($data)

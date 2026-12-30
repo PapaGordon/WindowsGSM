@@ -13,6 +13,8 @@ namespace WindowsGSM.Core
             Crash       = new RestartReason(Sender.Crash, "Server: Started | Restart after a crash") { HasEnded = true, CountsAsCrash = true, Tells = m => m.AutoRestartAlert, Alert = Alert.CrashedAndRestarted },
             // After its own shutdown that's the reason. "Restart after a crash" would read like a crash that never happened.
             ClosedItself = new RestartReason(Sender.Crash, "Server: Started | Closed on its own") { Why = "closed on its own", HasEnded = true, CountsAsCrash = true, Tells = m => m.AutoRestartAlert, Alert = Alert.ClosedAndRestarted },
+            // WindowsGSM ended in the middle of a restart, and this is the rest of it
+            CutOff      = new RestartReason(Sender.AutoStart, "Server: Restarted") { Why = "the last restart was cut off", HasEnded = true },
             // Tells Discord right after the update
             AutoUpdate  = new RestartReason(Sender.AutoUpdate, "Server: Started | Auto update") { IsUpdate = true, WarnsPlayers = true };
 

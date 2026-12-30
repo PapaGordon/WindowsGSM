@@ -39,6 +39,7 @@ namespace WindowsGSM.Core
             run.By = by.Kind;
             run.Reason = reason;
             run.At = DateTime.UtcNow;
+            if (!wanted) { run.ComesBack = false; }
             SaveRun(server);
         }
 
@@ -123,6 +124,7 @@ namespace WindowsGSM.Core
                     Known = run != null,
                     SameSession = _session != null && run?.Session == _session,
                     Wanted = run?.Wanted == true,
+                    ComesBack = run?.ComesBack == true,
                     Closed = run?.Closed == true,
                     AutoStart = metadata.AutoStart,
                     AutoRestart = metadata.AutoRestart
@@ -153,7 +155,11 @@ namespace WindowsGSM.Core
                         Log(server.ID, $"[NOTICE] {restore}");
                         break;
                     case StartupDecision.Why.WasOff:
-                        Log(server.ID, "[NOTICE] Auto start leaves the server off, because it was off when WindowsGSM was last open.");
+                        Log(server.ID, $"[NOTICE] Auto start leaves the server off, because {WhyOff(run.Reason)}.");
+                        break;
+                    case StartupDecision.Why.NoAutoStart:
+                        // Otherwise the next time it would look like one that ended by itself
+                        if (metadata.Run.Wanted) { SetWanted(server, false, Sender.AutoStart, "no auto start"); }
                         break;
                 }
 
@@ -171,6 +177,20 @@ namespace WindowsGSM.Core
                 string id = i.ToString();
                 if (File.Exists(ServerPath.GetServersConfigs(id, "WindowsGSM.cfg"))) { continue; }
                 if (ServerBackup.GetInterruptedRestore(RestoreMarker(id)) is string restore) { Log(id, $"[ERROR] {restore}"); }
+            }
+        }
+
+        // reason: see SetWanted
+        private static string WhyOff(string reason)
+        {
+            switch (reason)
+            {
+                case "stop":
+                case "kill": return "somebody stopped it";
+                case "crash": return "it crashed and wasn't restarted";
+                case "closed itself": return "it closed on its own and wasn't restarted";
+                case "didn't start": return "its last start failed";
+                default: return "it was off when WindowsGSM was last open";
             }
         }
 
@@ -221,6 +241,12 @@ namespace WindowsGSM.Core
             if (!metadata.Run.Wanted)
             {
                 Log(server.ID, "[NOTICE] The server was being stopped when WindowsGSM ended, but it still runs. If it doesn't close in a moment, stop it again.");
+                WaitForEnd(server, p);
+            }
+            else if (metadata.Run.ComesBack)
+            {
+                Log(server.ID, "[NOTICE] The server was going down for a restart, or because WindowsGSM was closing, but it still runs. As soon as it has closed, WindowsGSM starts it again.");
+                WaitForEnd(server, p);
             }
 
             metadata.MainWindow = ServerCache.GetWindowsIntPtr(server.ID);
@@ -247,6 +273,27 @@ namespace WindowsGSM.Core
             StartAutoUpdateCheck(server);
             StartSchedule(server);
             StartQuery(server);
+        }
+
+        // Only for as long as a stop can take. If it still runs then, it never got the stop command, and its end is one like any other.
+        private async void WaitForEnd(ServerTable server, Process p)
+        {
+            ServerMetadata metadata = Metadata(server);
+            metadata.Ending = true;
+
+            int seconds = ServerStop.MaximumSeconds;
+            try
+            {
+                var config = new ServerConfig(server.ID);
+                seconds = ServerStop.GetSeconds(config.StopTimeout, GameServer.Data.Class.Get(server.Game, config, Plugins));
+            }
+            catch (Exception) { } // A broken plugin, then the longest time
+            await Task.Delay(seconds * 1000 + ServerStop.HangingStopMs);
+
+            if (Closed || !metadata.Ending || !ReferenceEquals(metadata.Process, p)) { return; }
+            metadata.Ending = false;
+            metadata.Run.ComesBack = false;
+            SaveRun(server);
         }
 
         public async void AutoStart()

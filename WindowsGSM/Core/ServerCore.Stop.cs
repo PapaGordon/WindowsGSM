@@ -182,6 +182,7 @@ namespace WindowsGSM.Core
 
                 // Closing WindowsGSM stops them all, but the next time they should run again
                 if (!Closing) { SetWanted(server, false, by, "stop"); }
+                else { Metadata(server).Run.ComesBack = Metadata(server).Run.Wanted; }
                 Log(server.ID, "Action: Stop");
                 SetState(server, ServerStatus.Stopping);
 

@@ -32,6 +32,7 @@ namespace WindowsGSM.Core
         public string Session; // When somebody signed in to Windows, see WindowsSession
         public bool Closed; // WindowsGSM was closed with its X, and not ended or swapped while servers ran
         public string Operation; // What is being done with the server right now
+        public bool ComesBack; // Only down for a restart, or because WindowsGSM is closing. Until the new process is there.
         public bool UpdateAgain; // WindowsGSM ended in the middle of an update, so the files may be a mix
 
         private static string FileOf(string serverId) => Path.Combine(ServerPath.GetServersCache(serverId), "run.json");

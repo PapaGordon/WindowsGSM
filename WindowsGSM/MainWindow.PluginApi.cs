@@ -25,6 +25,7 @@ namespace WindowsGSM
             public readonly UpdateRetry UpdateRetry = new UpdateRetry();
             public CancellationTokenSource NextTry; // The pause before a server that didn't come up is started again. Kill ends it.
             public bool PickedUp; // Was already running when WindowsGSM started, so its console is out of reach
+            public bool Ending; // Was already on its way down when WindowsGSM started, so its end is no crash
             public bool ExitCodeUnknown; // Picked up without a handle: Windows forgets how such a process ended
             public IntPtr MainWindow;
             public ServerConsole ServerConsole;

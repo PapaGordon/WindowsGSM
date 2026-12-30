@@ -32,6 +32,7 @@ namespace WindowsGSM.Core
                 Process p = metadata.Process;
                 if (p == null) { return false; }
                 metadata.Process = null;
+                metadata.Run.ComesBack = true;
                 SetWanted(server, true, by, "restart");
 
                 // For an update the log says why, two lines further up
@@ -141,6 +142,8 @@ namespace WindowsGSM.Core
             // Whoever is working on the server right now looks at that himself, see NoticeEarlyExit
             if (metadata.Operation == null && metadata.ServerStatus == ServerStatus.Started && ReferenceEquals(metadata.Process, exited))
             {
+                if (metadata.Ending) { await FinishCutOff(server); return; }
+
                 // A server that shut itself down has not crashed, but is started again like one
                 int? exitCode = metadata.ExitCodeUnknown ? null : ServerStop.GetExitCode(exited);
                 CrashGuard crashGuard = metadata.CrashGuard;
@@ -148,7 +151,7 @@ namespace WindowsGSM.Core
                 bool closedItself = CrashGuard.IsCleanExit(exitCode, ranFor) || (cleanLog && CrashGuard.RanLongEnough(ranFor));
                 if (closedItself) { crashGuard.ReportCleanExit(ranFor); } else { ReportCrash(metadata); }
                 bool gaveUp = metadata.AutoRestart && !crashGuard.MayRestart;
-                bool wanted = metadata.Run.Wanted; // Not if WindowsGSM ended while this server was being stopped, see TakeOver
+                bool wanted = metadata.Run.Wanted; // Not if WindowsGSM ended while it stopped this server and that never got through, see TakeOver
                 bool autoRestart = metadata.AutoRestart && !gaveUp && wanted;
                 if (closedItself)
                 {
@@ -192,6 +195,25 @@ namespace WindowsGSM.Core
                 RestartReason reason = closedItself ? RestartReason.ClosedItself : RestartReason.Crash;
                 await Restart(server, reason.By, reason, Tell);
             }
+        }
+
+        // WindowsGSM ended while it stopped this server. Now it's down, and what was meant to come next can go on.
+        private async Task FinishCutOff(ServerTable server)
+        {
+            ServerMetadata metadata = Metadata(server);
+            metadata.Ending = false;
+            Log(server.ID, "Server: Stopped");
+            if (metadata.Run.ComesBack && !Closing)
+            {
+                await Restart(server, RestartReason.CutOff.By, RestartReason.CutOff);
+                return;
+            }
+
+            metadata.Process = null;
+            metadata.Run.ComesBack = false;
+            SaveProcess(server, null);
+            SetState(server, ServerStatus.Stopped);
+            Record(server, "end", Sender.Server, "stopped");
         }
 
         private static void ReportCrash(ServerMetadata metadata)

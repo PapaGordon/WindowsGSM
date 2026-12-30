@@ -162,6 +162,7 @@ namespace WindowsGSM.Core
                 Log(server.ID, $"[NOTICE] The CPU cores could not be set. ({e.Message})");
             }
 
+            metadata.Run.ComesBack = false; // It's back
             SaveProcess(server, p);
             try
             {
