@@ -187,46 +187,53 @@ static class HelperChecks
 
     static void DayZLogOfThisRun()
     {
+        // Which file belongs to the run, from the creation times alone
+        DateTime start = new DateTime(2026, 12, 30, 0, 0, 45, DateTimeKind.Utc);
+        Func<string, double, KeyValuePair<string, DateTime>> at = (name, seconds) => new KeyValuePair<string, DateTime>(name, start.AddSeconds(seconds));
+        Func<KeyValuePair<string, DateTime>[], string> pick = files => DayZShutdown.PickRunLog(files, start);
+
+        if (pick(new[] { at("run", 2) }) != "run") throw new Exception("the log the server created right after its start is not taken");
+        if (pick(new[] { at("run", 0) }) != "run") throw new Exception("a log created in the moment of the start is not taken");
+        if (pick(new[] { at("before", -3), at("run", 2) }) != "run") throw new Exception("the log of the run before hides the log of this run");
+        if (pick(new[] { at("before", -3) }) != null) throw new Exception("a log created 3 seconds before the start is taken: a quick restart would be judged by the run before");
+        if (pick(new[] { at("before", -0.001) }) != null) throw new Exception("a log created just before the start is taken");
+        if (pick(new[] { at("other", 4 * 3600) }) != null) throw new Exception("a log created hours after the start is taken: it belongs to another server in the same folder");
+        if (pick(new[] { at("run", 2), at("other", 4 * 3600) }) != "run") throw new Exception("a log another server created later hides the log of this run");
+        if (pick(new[] { at("run", 2), at("other", 30) }) != null) throw new Exception("two logs from the first minute: one is taken although they can't be told apart");
+        if (pick(new[] { at("late", 61) }) != null) throw new Exception("a log created after the first minute is taken");
+        if (pick(new KeyValuePair<string, DateTime>[0]) != null) throw new Exception("no logs, but one is taken");
+
+        // And with files
         string root = Path.Combine(Path.GetTempPath(), "wgsm-dayz-run-" + Guid.NewGuid().ToString("N"));
         try
         {
-            DateTime now = DateTime.UtcNow;
-            DateTime started = now.AddHours(-8);
             string profiles = Path.Combine(root, "config");
+            DateTime before = DateTime.UtcNow.AddSeconds(-5);
+            string log = DayZLog(profiles, "DayZServer_x64_2026-12-30_00-00-46.RPT", DayZCrashEnd, DateTime.UtcNow);
+            DateTime after = File.GetCreationTimeUtc(log).AddSeconds(5);
 
-            // The run before ended cleanly, this run has written no log: nothing to go by
-            DayZLog(profiles, "DayZServer_x64_old.RPT", DayZCleanEnd, started.AddMinutes(-1));
-            if (DayZShutdown.NewestLog(profiles, started, now) != null) throw new Exception("the log of the run before is taken");
-            if (DayZShutdown.EndedCleanly(root, "-config=serverDZ.cfg -profiles=config", started)) throw new Exception("the shutdown of the run before counts for this run");
+            if (DayZShutdown.RunLog(profiles, before) != log) throw new Exception("the log of this run is not found");
+            if (DayZShutdown.RunLog(profiles, after) != null) throw new Exception("a log that was there before the start is taken");
+            if (DayZShutdown.EndedCleanly(root, "-config=serverDZ.cfg -profiles=config", before)) throw new Exception("a crash counts as a shutdown");
 
-            // This run crashed, the one before ended cleanly: the newest log decides
-            string crash = DayZLog(profiles, "DayZServer_x64_new.RPT", DayZCrashEnd, now);
-            if (DayZShutdown.NewestLog(profiles, started, now) != crash) throw new Exception("the newest log is not found");
-            if (DayZShutdown.EndedCleanly(root, "-config=serverDZ.cfg -profiles=config", started)) throw new Exception("a crash counts as a shutdown because an older log ends cleanly");
+            File.WriteAllText(log, DayZCleanEnd);
+            if (!DayZShutdown.EndedCleanly(root, "-config=serverDZ.cfg -profiles=config", before)) throw new Exception("the shutdown of this run is not seen");
+            if (DayZShutdown.EndedCleanly(root, "-config=serverDZ.cfg -profiles=config", after)) throw new Exception("the shutdown of the run before counts for a run that wrote no log");
+            if (DayZShutdown.EndedCleanly(root, "-config=serverDZ.cfg", before)) throw new Exception("a log outside the profile folder is taken");
+            if (DayZShutdown.EndedCleanly(root, "-profiles=config", null)) throw new Exception("without a known start a log is taken for this run");
 
-            // This run ended cleanly
-            File.WriteAllText(crash, DayZCleanEnd);
-            if (!DayZShutdown.EndedCleanly(root, "-config=serverDZ.cfg -profiles=config", started)) throw new Exception("the shutdown of this run is not seen");
-            if (DayZShutdown.EndedCleanly(root, "-config=serverDZ.cfg", started)) throw new Exception("a log outside the profile folder is taken");
+            // Other files in the folder are no server logs, and folders below it are not searched
+            DayZLog(profiles, "script_2026-12-30.log", DayZCrashEnd, DateTime.UtcNow);
+            DayZLog(profiles, "crash_2026-12-30.log", DayZCrashEnd, DateTime.UtcNow);
+            DayZLog(profiles, "ExpansionMod.RPT", DayZCrashEnd, DateTime.UtcNow);
+            DayZLog(Path.Combine(profiles, "logs"), "DayZServer_x64_below.RPT", DayZCrashEnd, DateTime.UtcNow);
+            if (!DayZShutdown.EndedCleanly(root, "-profiles=config", before)) throw new Exception("another file is taken for the server log");
 
-            // Other files in the folder are no server logs
-            DayZLog(profiles, "script_2026-12-30.log", DayZCrashEnd, now.AddSeconds(1));
-            DayZLog(profiles, "crash_2026-12-30.log", DayZCrashEnd, now.AddSeconds(1));
-            DayZLog(profiles, "ExpansionMod.RPT", DayZCrashEnd, now.AddSeconds(1));
-            if (!DayZShutdown.EndedCleanly(root, "-profiles=config", started)) throw new Exception("another file in the folder is taken for the server log");
+            // A second server log from the same minute: no telling which one is ours
+            DayZLog(profiles, "DayZServer_x64_2026-12-30_00-00-50.RPT", DayZCleanEnd, DateTime.UtcNow);
+            if (DayZShutdown.EndedCleanly(root, "-profiles=config", before)) throw new Exception("two server logs from the same minute, and one is taken");
 
-            // A log in a folder below the profile folder
-            string below = Path.Combine(root, "below");
-            DayZLog(Path.Combine(below, "logs"), "DayZServer_x64_sub.RPT", DayZCleanEnd, now);
-            if (!DayZShutdown.EndedCleanly(root, "-profiles=below", started)) throw new Exception("a log one folder below is not found");
-
-            // A server that WindowsGSM picked up without knowing its start: only a log written just now counts
-            if (!DayZShutdown.EndedCleanly(root, "-profiles=config", null)) throw new Exception("without a start time a log written just now is not taken");
-            File.SetLastWriteTimeUtc(crash, now.AddMinutes(-10));
-            foreach (string other in new[] { "script_2026-12-30.log", "crash_2026-12-30.log", "ExpansionMod.RPT" }) File.SetLastWriteTimeUtc(Path.Combine(profiles, other), now.AddMinutes(-10));
-            if (DayZShutdown.EndedCleanly(root, "-profiles=config", null)) throw new Exception("without a start time an old log is taken");
-
-            if (DayZShutdown.EndedCleanly(Path.Combine(root, "missing"), "-profiles=config", started)) throw new Exception("a missing folder counts as a shutdown");
+            if (DayZShutdown.EndedCleanly(Path.Combine(root, "missing"), "-profiles=config", before)) throw new Exception("a missing folder counts as a shutdown");
         }
         finally { try { Directory.Delete(root, true); } catch (IOException) { } }
     }

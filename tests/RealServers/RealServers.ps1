@@ -1066,7 +1066,10 @@ public static class StandIn {
         string folder = AppDomain.CurrentDomain.BaseDirectory;
         profiles = Path.Combine(folder, profiles ?? "profile");
         Directory.CreateDirectory(profiles);
-        string log = Path.Combine(profiles, "DayZServer_x64_" + DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss") + ".RPT");
+        // With this file in the folder the run writes no log at all, like a server that hangs before its first line
+        string silent = Path.Combine(folder, "no-log");
+        string log = File.Exists(silent) ? Path.Combine(folder, "unused.txt") : Path.Combine(profiles, "DayZServer_x64_" + DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss") + ".RPT");
+        if (File.Exists(silent)) { File.Delete(silent); }
         File.AppendAllText(log, " 0:00:01.000  ENGINE       : Stand-in for a DayZ server\r\n 0:00:02.000  SCRIPT       : Mission read.\r\n");
         while (true) {
             string clean = Path.Combine(folder, "end-clean"), crash = Path.Combine(folder, "end-crash");
@@ -1116,6 +1119,25 @@ public static class StandIn {
             $done = Wait-Log 1 'Server: Crashed \| Exit code -1' $from 30
             Start-Sleep 3; $text = Since $from; Write-Host $text
             Report ([bool]$done -and $text -notmatch 'Closed on its own') 'In the first minute a finished shutdown still counts as a failed start'
+        }
+        Step 'A run without a log of its own' {
+            # The run before ended with a finished shutdown, and its log is still the newest in the folder
+            Set-Content "$files\no-log" ''
+            Start-Server $s; Start-Sleep 65
+            $from = (Wgsm-Log).Length
+            End-Server 'clean'
+            $done = Wait-Log 1 'Server: Crashed \| Exit code -1' $from 30
+            Start-Sleep 3; $text = Since $from; Write-Host $text
+            Report ([bool]$done -and $text -notmatch 'Closed on its own') 'A run that wrote no log is not judged by the finished shutdown of the run before'
+        }
+        Step 'The log of another server in the same folder' {
+            Start-Server $s; Start-Sleep 65
+            [IO.File]::WriteAllText("$files\config\DayZServer_x64_other.RPT", " 0:00:18.495  --- Termination successfully completed ---`r`n")
+            $from = (Wgsm-Log).Length
+            End-Server 'crash'
+            $done = Wait-Log 1 'Server: Crashed \| Exit code -1' $from 30
+            Start-Sleep 3; $text = Since $from; Write-Host $text
+            Report ([bool]$done -and $text -notmatch 'Closed on its own') 'A newer log with a finished shutdown, written by something else, does not turn a crash into a shutdown'
         }
         Step 'Picked up by WindowsGSM' {
             Start-Server $s; Start-Sleep 5

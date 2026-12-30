@@ -2360,7 +2360,8 @@ namespace WindowsGSM
             _serverMetadata[int.Parse(server.ID)].Process = p;
             _serverMetadata[int.Parse(server.ID)].PickedUp = false;
             _serverMetadata[int.Parse(server.ID)].ExitCodeUnknown = false;
-            _serverMetadata[int.Parse(server.ID)].StartedAt = DateTime.UtcNow;
+            // The start of the process itself: a log the server creates in its first moments is then never older than its start
+            _serverMetadata[int.Parse(server.ID)].StartedAt = GetStartTime(p) ?? DateTime.UtcNow;
             p.Exited += (sender, e) => OnGameServerExited(server, p);
 
             var task = RegisterNativeWindow(p, server.ID, server.Name);
@@ -3018,7 +3019,7 @@ namespace WindowsGSM
         {
             if (System.Windows.Application.Current == null) { return; }
 
-            // DayZ returns exit code -1 after a clean shutdown too. Its log tells the two apart. The file is read here,
+            // DayZ can return exit code -1 after a clean shutdown too. Its log tells the two apart. The file is read here,
             // before the window is asked to do its part, so a slow disk doesn't hold up the window.
             bool cleanLog = false;
             try
@@ -3059,7 +3060,7 @@ namespace WindowsGSM
                     {
                         Log(server.ID, "Server: Closed on its own");
                         Log(server.ID, exitCode != 0
-                            ? $"[NOTICE] The server shut itself down{(exitCode.HasValue ? $" (exit code {exitCode})" : string.Empty)}: its log ends with \"{DayZShutdown.Marker}\". DayZ doesn't return exit code 0 after a shutdown, so WindowsGSM goes by the log. That happens after #shutdown, a mod that restarts the server or a restart schedule. WindowsGSM does not count it as a crash."
+                            ? $"[NOTICE] The server shut itself down{(exitCode.HasValue ? $" (exit code {exitCode})" : string.Empty)}: its log ends with \"{DayZShutdown.Marker}\". DayZ doesn't always return exit code 0 after a shutdown, so WindowsGSM goes by the log. That happens after #shutdown, a mod that restarts the server or a restart schedule. WindowsGSM does not count it as a crash."
                             : "[NOTICE] The server shut itself down (exit code 0). That happens after a shutdown command in the game, a mod that restarts the server or the game's own restart schedule. WindowsGSM does not count it as a crash.");
                     }
                     else
