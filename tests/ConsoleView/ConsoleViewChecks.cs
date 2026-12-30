@@ -118,6 +118,7 @@ static class ConsoleViewChecks
         Write(server, 2); view.Show(server, true); Wait();
         Check(box.Text == Text(server), "output after Clear is shown");
 
+        CheckAway(window, box, view);
         CheckKinds(box, view);
         CheckSelection(box, view);
         CheckFlood(box, view);
@@ -225,6 +226,46 @@ static class ConsoleViewChecks
     }
 
     // As much as DayZ writes while it starts: 20,000 lines in bursts of 200
+    // Lines that come while the window is minimized or hidden in the tray
+    static void CheckAway(Window window, TextEditor box, ConsoleView view)
+    {
+        foreach (string way in new[] { "minimized", "hidden" })
+        {
+            var server = new ConsoleLines();
+            Write(server, 200); view.Show(server, true); Wait();
+
+            string error = null;
+            try
+            {
+                if (way == "hidden") { window.Hide(); } else { window.WindowState = WindowState.Minimized; }
+                Pause(500);
+                for (int round = 0; round < 80; round++)
+                {
+                    Write(server, 9);
+                    if (round % 7 == 0) { server.Add("ERROR: something is wrong"); server.Add("\tat net.example.World.tick(World.java:12)"); }
+                    view.Show(server, true);
+                    Pause(20);
+                }
+            }
+            catch (Exception e) { error = e.ToString(); }
+            Check(error == null, $"new lines while the window is {way} do no harm {error}");
+
+            if (way == "hidden") { window.Show(); } else { window.WindowState = WindowState.Normal; }
+            Pause(500);
+            view.Show(server, true); Wait();
+            Check(AtBottom(box) && box.Text.EndsWith(server[server.Count - 1]), $"back from {way} the last line is shown");
+        }
+    }
+
+    // Time goes by, as between two updates in WindowsGSM
+    static void Pause(int milliseconds)
+    {
+        var frame = new DispatcherFrame();
+        var timer = new DispatcherTimer(TimeSpan.FromMilliseconds(milliseconds), DispatcherPriority.Background, (s, e) => frame.Continue = false, Dispatcher.CurrentDispatcher);
+        Dispatcher.PushFrame(frame);
+        timer.Stop();
+    }
+
     static void CheckFlood(TextEditor box, ConsoleView view)
     {
         var server = new ConsoleLines();
