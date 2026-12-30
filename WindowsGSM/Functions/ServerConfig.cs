@@ -54,6 +54,7 @@ namespace WindowsGSM.Functions
             public const string CPUAffinity = "cpuaffinity";
             public const string AutoScroll = "autoscroll";
             public const string ConsoleDebug = "consoledebug";
+            public const string Archived = "archived";
             public const string StopTimeout = "stoptimeout";
         }
 
@@ -97,6 +98,7 @@ namespace WindowsGSM.Functions
         public string CPUAffinity;
         public bool AutoScroll;
         public bool ConsoleDebug;
+        public string Archived; // the day it went into the archive, empty = in the server list
         public string StopTimeout; // Seconds, empty = default of the game
         public string RconPort;
         public string RconIp;
@@ -166,6 +168,7 @@ namespace WindowsGSM.Functions
                             case SettingName.CPUAffinity: CPUAffinity = keyvalue[1]; break;
                             case SettingName.AutoScroll: AutoScroll = keyvalue[1] == "1"; break;
                             case SettingName.ConsoleDebug: ConsoleDebug = keyvalue[1] == "1"; break;
+                            case SettingName.Archived: Archived = keyvalue[1]; break;
                             case SettingName.StopTimeout: StopTimeout = keyvalue[1]; break;
                             case SettingName.RconIp: RconIp = keyvalue[1]; break;
                             case SettingName.RconPort: RconPort = keyvalue[1]; break;

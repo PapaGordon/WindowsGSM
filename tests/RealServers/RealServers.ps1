@@ -1700,6 +1700,73 @@ public static class StandIn {
         Stop-Job $web
     }
 
+    # Into the archive and back. The servers have no game files, a start would fail. That's enough to see who is started and who isn't.
+    'Archive' {
+        New-Server 1 'Minecraft: Java Edition Server' 'Survival world' 25570 25570 'world'
+        New-Server 2 'Valheim Dedicated Server' 'Friday Valheim' 2456 2457 'Dedicated'
+        New-Server 3 "Garry's Mod Dedicated Server" 'Prop Hunt test' 27015 27015 'gm_construct'
+        New-Server 4 'Rust Dedicated Server' 'Summer event' 28015 28016 'Procedural Map'
+        Set-Setting 3 'autostart' '1'
+        $before = Get-Content "$Work\servers\3\configs\WindowsGSM.cfg"
+        function In-List([string]$Name) { return Row-Has $Name $Name }
+        function Archived { $t = Find 'textBlock_ArchiveCount'; if ($t -and -not $t.Current.IsOffscreen) { $t.Current.Name } else { '' } }
+        function Named([string]$Name) { return $script:Window.FindFirst($Scope::Descendants, (New-Object System.Windows.Automation.PropertyCondition $UIA::NameProperty, $Name)) }
+        function Open-Archive { (Find 'toggle_Archive').GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle(); Start-Sleep 1 }
+        function Bring-Back([string]$Name) {
+            $button = Wait-Until { Named "Bring back $Name" } 10
+            if (-not $button) { Shot 'no-bring-back'; throw "Nothing to bring back $Name with." }
+            $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+        }
+        Start-Wgsm
+        Step 'Into the archive' {
+            Report (-not (Archived)) 'Without archived servers there is no archive to see'
+            Report ((Wgsm-Log) -match '\[#3\] Action: Start \| Auto start') 'Before that, WindowsGSM starts the server with Auto start'
+            foreach ($name in 'Prop Hunt test', 'Summer event') { Select-Server $name; Start-Sleep 1; Click-Menu 'Servers' 'Archive server'; Start-Sleep 1 }
+            Report ((Archived) -eq '2 servers' -and -not (In-List 'Prop Hunt test') -and -not (In-List 'Summer event') -and (In-List 'Survival world')) "Two servers are in the archive and no longer in the list: '$(Archived)'"
+            Report (-not (Named 'Bring back Prop Hunt test')) 'The archive is closed'
+            Report ((Get-Setting 3 'archived') -eq (Get-Date -Format 'yyyy-MM-dd')) "The day is saved: $(Get-Setting 3 'archived')"
+            Shot 'archive-1-closed'
+            Open-Archive
+            Report ([bool](Named 'Bring back Prop Hunt test')) 'A click opens it'
+            Shot 'archive-2-open'
+        }
+        Step 'It rests' {
+            $from = (Wgsm-Log).Length
+            Restart-WgsmOnly; Start-Sleep 10
+            $text = (Wgsm-Log).Substring($from)
+            Report ($text -notmatch '\[#3\]' -and (Archived) -eq '2 servers') 'After WindowsGSM is opened again it is still in the archive, and Auto start leaves it alone'
+        }
+        Step 'Back again' {
+            Open-Archive
+            Bring-Back 'Prop Hunt test'
+            Report ([bool](Wait-Until { (In-List 'Prop Hunt test') -and (Archived) -eq '1 server' } 10)) "It is back in the list: '$(Archived)'"
+            Report (-not (Find 'PART_AffirmativeButton')) 'No question, its ports are free'
+            $after = Get-Content "$Work\servers\3\configs\WindowsGSM.cfg" | Where-Object { $_ -notmatch '^archived=' -and $_ }
+            Report (-not (Compare-Object ($before | Where-Object { $_ }) $after)) 'All its settings are as before'
+            $from = (Wgsm-Log).Length
+            Restart-WgsmOnly
+            Report ([bool](Wait-Log 3 'Action: Start \| Auto start' $from 30)) 'Auto start works again'
+        }
+        Step 'The port is taken by now' {
+            Set-Setting 1 'serverport' '28015'; Restart-WgsmOnly
+            Open-Archive; Bring-Back 'Summer event'
+            $told = Wait-Until { Find 'PART_AffirmativeButton' } 10
+            $text = Wait-Until { $script:Window.FindAll($Scope::Descendants, [System.Windows.Automation.Condition]::TrueCondition) | ForEach-Object { $_.Current.Name } | Where-Object { $_ -match 'both use port 28015' } | Select-Object -First 1 } 5
+            Report ($told -and $text) "WindowsGSM says who has the port: $text"
+            Shot 'archive-3-port'
+            Answer $true
+            Report ((In-List 'Summer event') -and -not (Archived)) 'It is back, and the empty archive is gone'
+        }
+        Step 'Everything in the archive, light theme' {
+            foreach ($name in 'Survival world', 'Friday Valheim', 'Prop Hunt test', 'Summer event') { Select-Server $name; Start-Sleep 1; Click-Menu 'Servers' 'Archive server'; Start-Sleep 1 }
+            Report ((Archived) -eq '4 servers' -and (Find 'label_select').Current.Name -match 'in the archive') "With an empty list WindowsGSM says where the servers are: $((Find 'label_select').Current.Name)"
+            Set-ItemProperty 'HKCU:\SOFTWARE\WindowsGSM' DarkTheme 'False'; Restart-WgsmOnly
+            Open-Archive; Bring-Back 'Survival world'; Start-Sleep 2
+            Shot 'archive-4-light'
+            Report (In-List 'Survival world') 'Back out of a list that was empty'
+        }
+    }
+
     # The template plugin as somebody would use it: folder into plugins, then install and run its game
     'Template' {
         New-Item -ItemType Directory -Force "$Work\plugins" | Out-Null
@@ -2163,6 +2230,12 @@ public static class Mouse {
         }
         Test-Common $s
         Step 'Warn players' { Test-Warning $s 'warning with console' 'Server\] Server restarts in 1 minute' }
+        Step 'A running server does not go into the archive' {
+            Start-Server $s
+            Click-Menu 'Servers' 'Archive server'; Answer $true
+            Report ((Row-Has $s.Name 'Started') -and -not (Get-Setting $Id 'archived')) 'It stays in the list'
+            Stop-Server $s 'stop after that'
+        }
         Step 'Update' {
             $phar = (Get-FileHash "$files\PocketMine-MP.phar").Hash
             Update-Server $s

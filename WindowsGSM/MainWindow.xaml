@@ -532,6 +532,11 @@
                   </MenuItem>
                   <MenuItem Header="Import server" Click="Import_Click"/>
                   <Separator/>
+                  <MenuItem Header="Archive server" Click="Archive_Click">
+                     <MenuItem.Icon>
+                        <ContentControl Style="{StaticResource Icon}" Content="{StaticResource Icon.Archive}"/>
+                     </MenuItem.Icon>
+                  </MenuItem>
                   <MenuItem Header="Delete server" Click="Delete_Click">
                      <MenuItem.Icon>
                         <ContentControl Style="{StaticResource Icon}" Content="{StaticResource Icon.Delete}"/>
@@ -705,6 +710,38 @@
                <RowDefinition x:Name="row_details" Height="50*" MinHeight="387"/>
             </Grid.RowDefinitions>
 
+            <DockPanel SizeChanged="List_SizeChanged">
+            <DockPanel x:Name="panel_Archive" DockPanel.Dock="Bottom" Visibility="Collapsed" Background="{DynamicResource Home.ButtonFill}">
+               <Border DockPanel.Dock="Top" Height="1" Background="{DynamicResource Home.Line}"/>
+               <ToggleButton x:Name="toggle_Archive" DockPanel.Dock="Top" Style="{StaticResource Home.FoldButton}" AutomationProperties.Name="Archive">
+                  <TextBlock x:Name="textBlock_ArchiveCount" Foreground="{DynamicResource Home.Muted}" FontWeight="Normal"/>
+               </ToggleButton>
+               <ScrollViewer x:Name="scrollViewer_Archive" VerticalScrollBarVisibility="Auto" Visibility="{Binding IsChecked, ElementName=toggle_Archive, Converter={StaticResource Home.Shown}}">
+                  <ItemsControl x:Name="list_Archive" Focusable="False">
+                     <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                           <Border BorderBrush="{DynamicResource Home.Line}" BorderThickness="0,1,0,0" Padding="32,5,12,5">
+                              <DockPanel>
+                                 <Button DockPanel.Dock="Right" Style="{StaticResource Home.SmallButton}" Content="Bring back" AutomationProperties.Name="{Binding BringBackName}" Click="BringBack_Click"/>
+                                 <Grid>
+                                    <Grid.ColumnDefinitions>
+                                       <ColumnDefinition Width="30"/>
+                                       <ColumnDefinition Width="*" MaxWidth="300"/>
+                                       <ColumnDefinition Width="*" MaxWidth="300"/>
+                                       <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Image Source="{Binding Icon}" Width="18" Height="18" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                                    <TextBlock Grid.Column="1" Text="{Binding Name}" ToolTip="{Binding Name}" Style="{StaticResource Home.CellText}"/>
+                                    <TextBlock Grid.Column="2" Text="{Binding Game}" Style="{StaticResource Home.CellText}" Foreground="{DynamicResource Home.Muted}"/>
+                                    <TextBlock Grid.Column="3" Text="{Binding Since}" Style="{StaticResource Home.CellText}" Foreground="{DynamicResource Home.Muted}"/>
+                                 </Grid>
+                              </DockPanel>
+                           </Border>
+                        </DataTemplate>
+                     </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+               </ScrollViewer>
+            </DockPanel>
             <DataGrid x:Name="ServerGrid"
                           SelectionMode="Single"
                           SelectionUnit="FullRow"
@@ -770,6 +807,7 @@
                   <DataGridTextColumn Header="PID" IsReadOnly="True" Binding="{Binding Path=PID}" ElementStyle="{StaticResource Home.CellText}" Width="62"/>
                </DataGrid.Columns>
             </DataGrid>
+            </DockPanel>
             <GridSplitter Grid.Row="1" DragCompleted="ListSplitter_DragCompleted" Height="5" HorizontalAlignment="Stretch" Background="{DynamicResource Home.Splitter}"/>
             <Grid Grid.Row="2">
                <Grid.ColumnDefinitions>

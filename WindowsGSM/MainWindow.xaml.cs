@@ -891,6 +891,7 @@ namespace WindowsGSM
         {
             var selectedrow = (ServerTable)ServerGrid.SelectedItem;
             ServerGrid.Items.Clear();
+            _archive.Clear();
 
             for (int i = 1; i <= MAX_SERVER; i++)
             {
@@ -904,6 +905,12 @@ namespace WindowsGSM
 
                 //If Game server not exist return
                 if (GameServer.Data.Class.Get(serverConfig.ServerGame, pluginList: PluginsList) == null) { continue; }
+
+                if (!string.IsNullOrEmpty(serverConfig.Archived))
+                {
+                    AddToArchive(i.ToString(), serverConfig);
+                    continue;
+                }
 
                 string status;
                 switch (GetServerMetadata(i).ServerStatus)
@@ -931,24 +938,6 @@ namespace WindowsGSM
 
                 try
                 {
-                    string icon = GameServer.Data.Icon.ResourceManager.GetString(GameServer.Data.BuiltInServers.GetName(serverConfig.ServerGame));
-                    if (icon == null)
-                    {
-                        PluginsList.ForEach(delegate (PluginMetadata plugin)
-                        {
-                            if (plugin.FullName == serverConfig.ServerGame && plugin.IsLoaded)
-                            {
-                                icon = plugin.GameImage == PluginManagement.DefaultPluginImage
-                                    ? plugin.GameImage.Replace("pack://application:,,,", "/WindowsGSM;component")
-                                    : plugin.GameImage;
-                            }
-                        });
-                    }
-                    if (icon == null)
-                    {
-                        icon = PluginManagement.DefaultPluginImage.Replace("pack://application:,,,", "/WindowsGSM;component");
-                    }
-
                     string serverId = i.ToString();
                     string pidString = string.Empty;
 
@@ -965,7 +954,7 @@ namespace WindowsGSM
                     }
 
                     server.PID = pidString;
-                    server.Icon = icon;
+                    server.Icon = GetGameIcon(serverConfig.ServerGame);
                     server.Status = status;
                     server.Name = serverConfig.ServerName;
                     server.IP = serverConfig.ServerIP;
@@ -995,7 +984,16 @@ namespace WindowsGSM
 
             grid_action.Visibility = (ServerGrid.Items.Count != 0) ? Visibility.Visible : Visibility.Hidden;
             label_select.Visibility = grid_action.Visibility == Visibility.Hidden ? Visibility.Visible : Visibility.Hidden;
+            RefreshArchive();
             RefreshSummary();
+        }
+
+        private string GetGameIcon(string game)
+        {
+            string icon = GameServer.Data.Icon.ResourceManager.GetString(GameServer.Data.BuiltInServers.GetName(game))
+                ?? PluginsList.LastOrDefault(p => p.IsLoaded && p.FullName == game)?.GameImage
+                ?? PluginManagement.DefaultPluginImage;
+            return icon == PluginManagement.DefaultPluginImage ? icon.Replace("pack://application:,,,", "/WindowsGSM;component") : icon;
         }
 
         private void SaveServerConfigToServerMetadata(object serverId, ServerConfig serverConfig)

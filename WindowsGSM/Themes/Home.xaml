@@ -224,6 +224,34 @@
    </Style>
 
    <!-- "1 server crashed: ..." next to the buttons -->
+   <BooleanToVisibilityConverter x:Key="Home.Shown"/>
+   <!-- Opens and closes what's below it. The name comes from AutomationProperties.Name. -->
+   <Style x:Key="Home.FoldButton" TargetType="ToggleButton">
+      <Setter Property="Foreground" Value="{DynamicResource MahApps.Brushes.ThemeForeground}"/>
+      <Setter Property="Height" Value="32"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Template">
+         <Setter.Value>
+            <ControlTemplate TargetType="ToggleButton">
+               <Border x:Name="back" Background="Transparent">
+                  <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
+                     <Path x:Name="arrow" Data="M3,1 L7,5 L3,9" Stroke="{TemplateBinding Foreground}" StrokeThickness="1.6" Width="10" Height="10" VerticalAlignment="Center"/>
+                     <TextBlock Text="{Binding (AutomationProperties.Name), RelativeSource={RelativeSource TemplatedParent}}" Margin="8,0,8,0" VerticalAlignment="Center"/>
+                     <ContentPresenter VerticalAlignment="Center"/>
+                  </StackPanel>
+               </Border>
+               <ControlTemplate.Triggers>
+                  <Trigger Property="IsChecked" Value="True">
+                     <Setter TargetName="arrow" Property="Data" Value="M1,3 L5,7 L9,3"/>
+                  </Trigger>
+                  <Trigger Property="IsMouseOver" Value="True">
+                     <Setter TargetName="back" Property="Background" Value="{DynamicResource Home.Line}"/>
+                  </Trigger>
+               </ControlTemplate.Triggers>
+            </ControlTemplate>
+         </Setter.Value>
+      </Setter>
+   </Style>
    <Style x:Key="Home.CrashAlert" TargetType="Button">
       <Setter Property="Foreground" Value="{DynamicResource Home.Danger}"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
