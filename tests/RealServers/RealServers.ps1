@@ -1788,15 +1788,20 @@ public static class StandIn {
         $files = "$Work\servers\$Id\serverfiles"
         $s = @{
             Id = $Id; Name = 'Necesse test'
-            Ready = { [bool](Newest "$files\saves" '*.zip') -and (Console-Text) -match 'Type help' }.GetNewClosure()
-            Tail = { Write-Host (Console-Text); Get-ChildItem $files | Select-Object Name, LastWriteTime | Out-String | Write-Host }.GetNewClosure()
-            Saved = { param($since) $f = Newest "$files\saves" '*.zip'; $f -and $f.LastWriteTime -ge $since }.GetNewClosure()
+            Ready = { [bool](Newest "$files\saves" '*.zip') -and (Console-Text) -match 'Type help' }
+            Tail = { Write-Host (Console-Text); Get-ChildItem $files | Select-Object Name, LastWriteTime | Out-String | Write-Host }
+            Saved = { param($since) $f = Newest "$files\saves" '*.zip'; $f -and $f.LastWriteTime -ge $since }
         }
-        Step 'Start' { Start-Server $s; Shot 'template-running'; & $s.Tail; Send-Command 'say hello'; Start-Sleep 2; Report ((Console-Text) -match 'hello') 'A command arrives'; Stop-Server $s 'stop' }
+        Step 'Start' { Start-Server $s; Shot 'template-running'; & $s.Tail
+            Report ((Console-Text) -notmatch [char]27) 'No color codes in the console'
+            Send-Command 'say hello'; Start-Sleep 2; Write-Host ((Console-Text) -split "`n" | Select-Object -Last 4 | Out-String); Report ((Console-Text) -match '\] .*hello') 'The server answers a command'; Stop-Server $s 'stop' }
         Step 'Restart' { Start-Server $s; Stop-Server $s 'restart' 'button_Restart'; Wait-Ready $s; Stop-Server $s 'stop after restart' }
         Step 'Picked up after a WindowsGSM restart' {
             $s.Ready = { Row-Has 'Necesse test' 'Started' }
-            Start-Server $s; Start-Sleep 20; Restart-WgsmOnly; Check-PickedUp $s $null; Stop-Server $s 'stop when picked up'
+            Start-Server $s; Start-Sleep 20; Restart-WgsmOnly; Check-PickedUp $s $null
+            Select-Server $s.Name; Shot 'template-picked-up'
+            Report (-not (Find 'textbox_servercommand').Current.IsEnabled) 'The command field is locked, the console is out of reach'
+            Stop-Server $s 'stop when picked up'
         }
         Step 'Update' { Update-Server $s }
         Shot 'template-plugins'
