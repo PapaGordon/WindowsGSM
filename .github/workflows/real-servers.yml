@@ -3,6 +3,11 @@ name: Real servers
 
 on:
   workflow_dispatch:
+    inputs:
+      game:
+        description: One group only, for example Showcase. Empty runs all.
+        required: false
+        type: string
   push:
     branches: [main]
     paths:
@@ -23,7 +28,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        game: [Minecraft, Zomboid, Valheim, GMod, FiveM, PocketMine, ATM10, Addons, Showcase, Window, AutoUpdate, DayZ]
+        game: ${{ fromJSON(inputs.game && format('["{0}"]', inputs.game) || '["Minecraft", "Zomboid", "Valheim", "GMod", "FiveM", "PocketMine", "ATM10", "Addons", "Showcase", "Window", "AutoUpdate", "DayZ"]') }}
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: actions/setup-dotnet@v6.0.0

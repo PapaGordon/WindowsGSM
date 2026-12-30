@@ -706,6 +706,119 @@ switch ($Game) {
                 Report ([bool]$gone -and $total -match '^\d+$' -and $behind -match '^\d+$' -and [int]$total -ge [int]$behind) "A look at that server takes its number away (left: '$(Row-Errors $neo.Name)'), above the console its errors are still counted ('$total')"
                 Select-Server $java.Name
             }
+            # The same console with a real mouse and a real keyboard. The lines come in over RCON, so nothing else is touched meanwhile.
+            Add-Type @'
+using System; using System.Runtime.InteropServices;
+public static class Hand {
+    [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
+    [DllImport("user32.dll")] static extern void mouse_event(uint flags, uint dx, uint dy, int data, UIntPtr extra);
+    public static void To(double x, double y) { SetCursorPos((int)x, (int)y); mouse_event(1, 0, 0, 0, UIntPtr.Zero); System.Threading.Thread.Sleep(200); }
+    public static void Left(bool down) { mouse_event(down ? 2u : 4u, 0, 0, 0, UIntPtr.Zero); System.Threading.Thread.Sleep(120); }
+    public static void Click() { Left(true); Left(false); System.Threading.Thread.Sleep(300); }
+    public static void RightClick() { mouse_event(8, 0, 0, 0, UIntPtr.Zero); mouse_event(16, 0, 0, 0, UIntPtr.Zero); System.Threading.Thread.Sleep(700); }
+    public static void Wheel(int turns) { for (int i = 0; i < Math.Abs(turns); i++) { mouse_event(0x800, 0, 0, turns > 0 ? 120 : -120, UIntPtr.Zero); System.Threading.Thread.Sleep(60); } System.Threading.Thread.Sleep(400); }
+}
+'@
+            Add-Type 'using System; using System.Runtime.InteropServices; public static class HandWindow { [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr window, int how); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr window); }'
+            function Send-Rcon([int]$Port, [string[]]$Commands) {
+                $client = New-Object Net.Sockets.TcpClient '127.0.0.1', $Port
+                try {
+                    $stream = $client.GetStream(); $stream.ReadTimeout = 15000
+                    $kind = 3
+                    foreach ($text in @($Password) + $Commands) {
+                        $body = [Text.Encoding]::UTF8.GetBytes($text)
+                        $packet = [BitConverter]::GetBytes([int]($body.Length + 10)) + [BitConverter]::GetBytes(7) + [BitConverter]::GetBytes([int]$kind) + $body + [byte[]](0, 0)
+                        $stream.Write([byte[]]$packet, 0, $packet.Length)
+                        $answer = New-Object byte[] 8192; $stream.Read($answer, 0, $answer.Length) | Out-Null
+                        $kind = 2
+                    }
+                } finally { $client.Close() }
+            }
+            function Say-Lines { Send-Rcon 25670 (1..6 | ForEach-Object { "say Line $_ while reading" }); Start-Sleep -Milliseconds 900 }
+            # Where the console stands, from its scroll bar
+            function Bar {
+                $type = New-Object System.Windows.Automation.PropertyCondition $UIA::ControlTypeProperty, ([System.Windows.Automation.ControlType]::ScrollBar)
+                return (Find 'console').FindAll($Scope::Descendants, $type) | Where-Object { $_.Current.BoundingRectangle.Height -gt $_.Current.BoundingRectangle.Width } | Select-Object -First 1
+            }
+            function Place { $v = (Bar).GetCurrentPattern([System.Windows.Automation.RangeValuePattern]::Pattern).Current; return [pscustomobject]@{ At = $v.Value; End = $v.Maximum; Bottom = ($v.Maximum - $v.Value) -lt 3 } }
+            function Stays([string]$What) { $before = Place; Say-Lines; $after = Place; Report (-not $before.Bottom -and [math]::Abs($after.At - $before.At) -lt 1 -and $after.End -gt $before.End) "$What stops the console where it is, also when new lines come in (at $([int]$before.At), then $([int]$after.At) of $([int]$after.End))" }
+            function Moves([string]$What) { $before = Place; Say-Lines; $after = Place; Report ($before.Bottom -and $after.Bottom -and $after.End -gt $before.End) "$What brings it back to the end, and it moves along again (at $([int]$after.At) of $([int]$after.End))" }
+            function Menu-Item([string]$Name) {
+                $both = [System.Windows.Automation.AndCondition]::new([System.Windows.Automation.Condition[]]@(
+                    (New-Object System.Windows.Automation.PropertyCondition $UIA::NameProperty, $Name),
+                    (New-Object System.Windows.Automation.PropertyCondition $UIA::ControlTypeProperty, ([System.Windows.Automation.ControlType]::MenuItem)),
+                    (New-Object System.Windows.Automation.PropertyCondition $UIA::ProcessIdProperty, $script:Wgsm.Id)))
+                return Wait-Until { $UIA::RootElement.FindFirst($Scope::Descendants, $both) } 5
+            }
+
+            Step 'The console by mouse and keyboard' {
+                Need $java
+                Select-Server $java.Name; Choose 'filter_ConsoleAll'
+                $r = (Find 'console').Current.BoundingRectangle; $x = $r.X + $r.Width / 2; $y = $r.Y + $r.Height / 2
+                [Hand]::To($x, $y); [Hand]::Click(); Say-Lines
+                [Hand]::Wheel(4); Stays 'The mouse wheel'
+                [Hand]::Wheel(-40); Moves 'Turning the wheel back down'
+                [System.Windows.Forms.SendKeys]::SendWait('{PGUP}'); [System.Windows.Forms.SendKeys]::SendWait('{PGUP}'); Start-Sleep -Milliseconds 500; Stays 'Page up'
+                [System.Windows.Forms.SendKeys]::SendWait('^{END}'); Start-Sleep -Milliseconds 500; Moves 'CTRL+End'
+                $b = (Bar).Current.BoundingRectangle; $end = $b.Y + $b.Height - 30
+                [Hand]::To($b.X + $b.Width / 2, $end); [Hand]::Left($true)
+                foreach ($i in 1..10) { [Hand]::To($b.X + $b.Width / 2, $end - 12 * $i) }
+                [Hand]::Left($false); Start-Sleep -Milliseconds 400; Stays 'The scroll bar'
+                [Hand]::To($b.X + $b.Width / 2, $end - 120); [Hand]::Left($true)
+                foreach ($i in 1..12) { [Hand]::To($b.X + $b.Width / 2, $end - 120 + 14 * $i) }
+                [Hand]::Left($false); Start-Sleep -Milliseconds 400; Moves 'The scroll bar'
+
+                [Hand]::To($x, $y); [Hand]::Click()
+                $lines = @(Shown).Count
+                [System.Windows.Forms.Clipboard]::SetText('empty')
+                [System.Windows.Forms.SendKeys]::SendWait('^a'); [System.Windows.Forms.SendKeys]::SendWait('^c'); Start-Sleep -Milliseconds 500
+                $copied = @([System.Windows.Forms.Clipboard]::GetText() -split "`r?`n" | Where-Object { $_.Trim() }).Count
+                Report ($lines -gt 20 -and $copied -eq $lines) "CTRL+A and CTRL+C put the console on the clipboard ($copied of $lines lines)"
+                [Hand]::Click(); [System.Windows.Forms.Clipboard]::SetText('empty')
+                foreach ($entry in 'Select all', 'Copy') {
+                    [Hand]::RightClick()
+                    $item = Menu-Item $entry
+                    if ($item) { $item.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); Start-Sleep -Milliseconds 700 } else { Shot "no-menu-$($entry -replace ' ', '-')" }
+                }
+                $copied = @([System.Windows.Forms.Clipboard]::GetText() -split "`r?`n" | Where-Object { $_.Trim() }).Count
+                Report ($copied -eq $lines) "A right click with Select all and Copy does the same ($copied of $lines lines)"
+                [Hand]::Click()
+
+                Search-Console 'rcon'
+                $box = (Find 'textbox_ConsoleSearch').Current.BoundingRectangle
+                [Hand]::To($box.X + $box.Width / 2, $box.Y + $box.Height / 2); [Hand]::Click()
+                $during = @(Shown).Count
+                [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep -Milliseconds 900
+                $text = (Find 'textbox_ConsoleSearch').GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value
+                Report ($text -eq '' -and @(Shown).Count -ge $lines -and $during -lt $lines) "Escape clears the search ($during lines, then $(@(Shown).Count))"
+            }
+            # "reload" makes the server read the broken function again, which is a new error
+            Step 'Errors while nobody looks' {
+                Need $java
+                Select-Server $java.Name
+                Wait-Until { -not (Row-Errors $java.Name) } 5 | Out-Null
+                $before = [int](Find 'textBlock_ConsoleErrors').Current.Name
+                Send-Rcon 25670 'reload'
+                $counted = Wait-Until { [int](Find 'textBlock_ConsoleErrors').Current.Name -gt $before } 15
+                Start-Sleep 2
+                Report ([bool]$counted -and -not (Row-Errors $java.Name)) "An error in the console that is on screen is counted above it ($before, then $((Find 'textBlock_ConsoleErrors').Current.Name)), but is no news in the list ('$(Row-Errors $java.Name)')"
+                $shape = $script:Window.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern)
+                $shape.SetWindowVisualState('Minimized'); Start-Sleep 2
+                Send-Rcon 25670 'reload'
+                $new = Wait-Until { Row-Errors $java.Name } 15
+                $shape.SetWindowVisualState('Normal')
+                $gone = Wait-Until { -not (Row-Errors $java.Name) } 5
+                Report ($new -match '^\d+$' -and [bool]$gone) "An error while the window is minimized is news ('$new'), and none any more once it is back"
+
+                # Hidden in the tray the window can still be asked, it is only not on screen
+                $handle = [IntPtr]$script:Window.Current.NativeWindowHandle
+                Click 'button_Hide'; Start-Sleep 2
+                Send-Rcon 25670 'reload'
+                $new = Wait-Until { try { Row-Errors $java.Name } catch { Write-Host "Hidden window: $_" } } 15
+                [HandWindow]::ShowWindow($handle, 5) | Out-Null; [HandWindow]::SetForegroundWindow($handle) | Out-Null
+                $gone = Wait-Until { -not (Row-Errors $java.Name) } 8
+                Report ($new -match '^\d+$' -and [bool]$gone) "The same while it is hidden in the tray ('$new')"
+            }
             Step 'WindowsGSM is opened again' {
                 Need $java; Need $neo
                 Restart-WgsmOnly
