@@ -1,4 +1,3 @@
-// Made by PapaGordon
 using System;
 using System.IO;
 using System.Net.Http;
@@ -30,14 +29,22 @@ namespace WindowsGSM.Functions
             }
         }
 
+        private static CancellationTokenSource Limited(CancellationToken cancel)
+        {
+            var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancel);
+            timeout.CancelAfter(Silence);
+            return timeout;
+        }
+
         // The file only gets its name once it's complete. An existing file stays until then.
         // check: looks at the finished download, returns what's wrong or null. Failed = thrown away.
-        public static async Task ToFile(string url, string path, Func<string, string> check = null)
+        // progress: gets the bytes so far
+        public static async Task ToFile(string url, string path, Func<string, string> check = null, Action<long> progress = null, CancellationToken cancel = default)
         {
             string part = path + ".part";
             try
             {
-                using (var timeout = new CancellationTokenSource(Silence))
+                using (var timeout = Limited(cancel))
                 using (var response = await Client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, timeout.Token))
                 {
                     response.EnsureSuccessStatusCode();
@@ -50,6 +57,7 @@ namespace WindowsGSM.Functions
                         {
                             await target.WriteAsync(buffer.AsMemory(0, read));
                             timeout.CancelAfter(Silence);
+                            progress?.Invoke(target.Position);
                         }
 
                         long? expected = response.Content.Headers.ContentLength;
@@ -65,7 +73,7 @@ namespace WindowsGSM.Functions
 
                 File.Move(part, path, true);
             }
-            catch (OperationCanceledException) { throw NoAnswer(url); }
+            catch (OperationCanceledException) when (!cancel.IsCancellationRequested) { throw NoAnswer(url); }
             finally
             {
                 try { File.Delete(part); } catch (IOException) { }

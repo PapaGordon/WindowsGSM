@@ -1533,6 +1533,173 @@ public static class StandIn {
         }
     }
 
+    # WindowsGSM updates itself while a real server runs. The workflow builds two versions for this, the second one is 99.0.0.0,
+    # and both look for releases on this machine.
+    'Update' {
+        $site = 'C:\wgsm-site'; New-Item -ItemType Directory -Force $site | Out-Null
+        $web = Start-Job -ArgumentList $site {
+            param($site)
+            $server = New-Object Net.HttpListener; $server.Prefixes.Add('http://localhost:8099/'); $server.Start()
+            while ($true) {
+                $request = $server.GetContext(); $answer = $request.Response
+                try {
+                    $file = Join-Path $site $request.Request.Url.AbsolutePath.Trim('/')
+                    if (-not (Test-Path $file)) { $answer.StatusCode = 404; $answer.Close(); continue }
+                    $stream = [IO.File]::OpenRead($file); $answer.ContentLength64 = $stream.Length
+                    $buffer = New-Object byte[] 4194304
+                    while (($read = $stream.Read($buffer, 0, $buffer.Length)) -gt 0) {
+                        $answer.OutputStream.Write($buffer, 0, $read)
+                        if (Test-Path "$site\slow") { Start-Sleep -Milliseconds 700 }
+                    }
+                } catch { } finally { if ($stream) { $stream.Dispose() }; try { $answer.Close() } catch { } }
+            }
+        }
+        $newer = Resolve-Path "$PSScriptRoot\..\..\publish-newer\WindowsGSM.exe"
+        $mine = (Get-FileHash "$Work\WindowsGSM.exe").Hash; $version = (Get-Item "$Work\WindowsGSM.exe").VersionInfo.FileVersion
+
+        function Publish([string]$File, [string]$Sum = '') {
+            Copy-Item $File "$site\WindowsGSM.exe" -Force
+            $hash = (Get-FileHash $File).Hash.ToLower()
+            Set-Content "$site\sums.txt" "$(if ($Sum) { $Sum } else { $hash })  WindowsGSM.exe"
+            $assets = @(
+                @{ name = 'WindowsGSM-v99.0.0.0-SHA256SUMS.txt'; size = 80; browser_download_url = 'http://localhost:8099/sums.txt' }
+                @{ name = 'WindowsGSM.exe'; size = (Get-Item $File).Length; browser_download_url = 'http://localhost:8099/WindowsGSM.exe' }
+            )
+            Set-Content "$site\latest" (@{ tag_name = 'v99.0.0.0'; html_url = 'https://example.org/'; assets = $assets } | ConvertTo-Json -Depth 4)
+        }
+        # A "new version" that goes wrong, with the right version number
+        function Broken([string]$Name, [string]$Code) {
+            Add-Type -OutputAssembly "$site\$Name.exe" -OutputType WindowsApplication "[assembly: System.Reflection.AssemblyFileVersion(""99.0.0.0"")] class Broken { static int Main() { $Code } }"
+            return "$site\$Name.exe"
+        }
+        function Bar { $t = Find 'textBlock_AppUpdate'; if ($t -and -not $t.Current.IsOffscreen) { $t.Current.Name } else { '' } }
+        function Wait-Bar([string]$Text, [int]$Seconds = 60) { return Wait-Until { $b = Bar; if ($b -match $Text) { $b } } $Seconds }
+        function Offer { Click-Menu 'Help' 'Check for updates'; if (-not (Wait-Bar '99\.0\.0\.0 is out')) { Shot 'no-offer'; throw "No offer, the bar says '$(Bar)'." } }
+        function Leftovers { return (Get-ChildItem $Work -File | Where-Object { $_.Name -match '\.(new|part)$' }).Name -join ', ' }
+        # The WindowsGSM that comes after this one. Returns the seconds without any.
+        function Next-Wgsm([scriptblock]$InBetween, [int]$Seconds = 120) {
+            $old = $script:Wgsm.Id
+            if (-not $script:Wgsm.WaitForExit($Seconds * 1000)) { Shot 'does-not-close'; throw "WindowsGSM did not close. $(Bar)" }
+            $watch = [Diagnostics.Stopwatch]::StartNew()
+            if ($InBetween) { & $InBetween }
+            $script:Window = $null
+            $script:Window = Wait-Until {
+                foreach ($p in Get-Process WindowsGSM -ErrorAction SilentlyContinue) {
+                    if ($p.Id -eq $old) { continue }
+                    foreach ($w in $UIA::RootElement.FindAll($Scope::Children, (New-Object System.Windows.Automation.PropertyCondition $UIA::ProcessIdProperty, $p.Id))) {
+                        if ($w.Current.Name -like 'WindowsGSM Evolved*') { $script:Wgsm = $p; return $w }
+                    }
+                }
+            } 240
+            if (-not $script:Window) { Shot 'no-new-window'; Get-Content "$Work\update.json" -ErrorAction SilentlyContinue | Out-Host; throw 'No WindowsGSM came back.' }
+            $gap = [int]$watch.Elapsed.TotalSeconds
+            Wait-Until { Find 'button_Start' } 30 | Out-Null
+            return $gap
+        }
+        function Same-Server([string]$When) {
+            $now = Server-Process $Id
+            Report ($now -and $now.ProcessId -eq $script:Running -and (Wait-Until { Row-Has 'PocketMine test' "$($script:Running)" } 20)) "${When}: the server ran on (process $($script:Running)) and is in the list"
+        }
+
+        Publish $newer
+        Start-Wgsm
+        Step 'Offer' {
+            Report ([bool](Wait-Bar "99\.0\.0\.0 is out, you have $([regex]::Escape($version))" 60)) "A newer version is offered on its own: $(Bar)"
+            Shot 'update-1-offer'
+            Click 'button_UpdateLater'
+            Report ([bool](Wait-Until { -not (Bar) } 10)) 'Later closes the bar'
+        }
+        Step 'Install a server' { $script:Id = Install-Game 'Minecraft: Pocket Edition Server (PocketMine-MP)' 'PocketMine test' -Embed }
+        if (-not $script:Id) { break }
+        $files = "$Work\servers\$Id\serverfiles"
+        $s = @{
+            Id = $Id; Name = 'PocketMine test'; Log = "$files\server.log"
+            Ready = { (Console-Text) -match 'Done \(' }
+            Tail = { Write-Host (Console-Text) }
+            Saved = { param($since) $f = Newest "$files\worlds"; $f -and $f.LastWriteTime -ge $since }
+        }
+        Step 'Start the server' { Start-Server $s; $script:Running = (Server-Process $Id).ProcessId }
+
+        Step 'Wrong checksum' {
+            Publish $newer ('a' * 64)
+            Offer; Click 'button_UpdateInstall'
+            Report ([bool](Wait-Bar 'could not be installed.*checksum')) "Nothing is installed: $(Bar)"
+            Shot 'update-2-checksum'
+            Report ((Get-FileHash "$Work\WindowsGSM.exe").Hash -eq $mine -and -not $script:Wgsm.HasExited -and -not (Leftovers)) "WindowsGSM is untouched, left over: '$(Leftovers)'"
+            Click 'button_UpdateLater'
+        }
+        Step 'Cancel the download' {
+            Publish $newer; Set-Content "$site\slow" ''
+            Offer; Click 'button_UpdateInstall'
+            Report ([bool](Wait-Bar 'Downloading.* [1-9]\d* %')) "The download shows how far it is: $(Bar)"
+            Shot 'update-3-download'
+            Click 'button_UpdateCancel'
+            Report ([bool](Wait-Until { -not (Bar) -and -not (Leftovers) } 20)) "Canceled, left over: '$(Leftovers)'"
+            Remove-Item "$site\slow"; Start-Sleep 3
+        }
+        Step 'A restart is planned in a few minutes' {
+            $time = (Get-Date).AddMinutes(8)
+            Set-Setting $Id 'restartcrontab' '1'; Set-Setting $Id 'crontabformat' "$($time.Minute) $($time.Hour) * * *"
+            Restart-WgsmOnly
+            Offer; Click 'button_UpdateInstall'
+            Report ([bool](Wait-Bar 'after the restart of PocketMine test' 120)) "It waits: $(Bar)"
+            Shot 'update-4-waits'
+            Start-Sleep 5
+            Report (-not $script:Wgsm.HasExited) 'It goes on waiting'
+            Click 'button_UpdateCancel'
+            Report ([bool](Wait-Until { -not (Bar) -and -not (Leftovers) } 20)) 'Canceled while it waits'
+            Set-Setting $Id 'restartcrontab' '0'
+            Restart-WgsmOnly
+        }
+        Step 'A new version that closes right away' {
+            Publish (Broken 'ends' 'return 3;')
+            Offer; Click 'button_UpdateInstall'
+            $gap = Next-Wgsm
+            Report ([bool](Wait-Bar "still have $([regex]::Escape($version)).*exit code 3")) "The old version is back after $gap s: $(Bar)"
+            Shot 'update-5-failed'
+            Report ((Get-FileHash "$Work\WindowsGSM.exe").Hash -eq $mine -and -not (Leftovers)) "It is the old EXE, left over: '$(Leftovers)'"
+            Same-Server 'After the failed update'
+        }
+        Step 'A new version that never opens a window' {
+            Publish (Broken 'hangs' 'System.Threading.Thread.Sleep(-1); return 0;')
+            Offer; Click 'button_UpdateInstall'
+            $gap = Next-Wgsm
+            Report ([bool](Wait-Bar "still have $([regex]::Escape($version)).*2 minutes")) "The old version is back after $gap s: $(Bar)"
+            Report ((Get-FileHash "$Work\WindowsGSM.exe").Hash -eq $mine -and @(Get-Process WindowsGSM*).Count -eq 1) "Only the old one runs: $((Get-Process WindowsGSM* | ForEach-Object { $_.ProcessName }) -join ', ')"
+            Same-Server 'After the second failed update'
+        }
+        Step 'The real update' {
+            Publish $newer
+            Offer; Click 'button_UpdateInstall'
+            $gap = Next-Wgsm
+            Report ($script:Window.Current.Name -match 'v99\.0\.0\.0') "The new version runs, $gap s without WindowsGSM: $($script:Window.Current.Name)"
+            Report ([bool](Wait-Bar 'now have version 99')) "The bar says so: $(Bar)"
+            Shot 'update-6-done'
+            Same-Server 'After the update'
+            Report ((Get-FileHash "$Work\WindowsGSM.exe.old").Hash -eq $mine) 'The old version is kept'
+            Report ([bool](Wait-Until { @(Get-Process WindowsGSM*).Count -eq 1 } 20)) 'The helper is gone'
+        }
+        Step 'Back to the old version' {
+            Click-Menu 'Help' "Go back to version $version"; Answer $true
+            $gap = Next-Wgsm
+            Report ($script:Window.Current.Name -match [regex]::Escape($version)) "The old version runs again after $gap s: $($script:Window.Current.Name)"
+            Same-Server 'After going back'
+        }
+        Step 'The server ends during the update' {
+            Set-Setting $Id 'autorestart' '1'; Restart-WgsmOnly
+            Offer; Click 'button_UpdateInstall'
+            $from = (Wgsm-Log).Length
+            $gap = Next-Wgsm { Stop-Process -Id $script:Running -Force }
+            Report ([bool](Wait-Log $Id 'Closed during the update' $from 60)) 'It is started again, the log says why'
+            $again = Wait-Until { $p = Server-Process $Id; if ($p -and $p.ProcessId -ne $script:Running) { $p } } 60
+            Report ([bool]$again) "A new process runs ($($again.ProcessId))"
+            Write-Host (Wgsm-Log).Substring($from)
+            Wait-Ready $s
+            Stop-Server $s 'stop after the update'
+        }
+        Stop-Job $web
+    }
+
     # The template plugin as somebody would use it: folder into plugins, then install and run its game
     'Template' {
         New-Item -ItemType Directory -Force "$Work\plugins" | Out-Null

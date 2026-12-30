@@ -58,6 +58,7 @@ static class HelperChecks
             Run("Settings: a locked file is read, not damaged and written after a moment", SettingsLocked);
             Run("Delete: completely or not at all", DeleteAll);
             Run("Download: complete, cut off, refused", Downloads);
+            Run("Update of WindowsGSM: find, load, check, cancel, swap and back", () => AppUpdateChecks.Run(Root));
             Run("Log: last lines, only from this start", LogLines);
             // Would replace the task of a real installation
             if (OperatingSystem.IsWindows() && Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true") Run("Start with Windows: task without a time limit", StartWithWindows);

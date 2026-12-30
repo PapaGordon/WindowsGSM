@@ -77,6 +77,7 @@
                   <mah:ToggleSwitch x:Name="MahAppSwitch_StartOnBoot" Style="{StaticResource Home.Switch}" AutomationProperties.Name="Start with Windows" OnContent="After you sign in, not before" OffContent="After you sign in, not before" Margin="0,0,0,12" Toggled="StartOnLogin_IsCheckedChanged"/>
                   <mah:ToggleSwitch x:Name="MahAppSwitch_MinimizeOnStart" Style="{StaticResource Home.Switch}" AutomationProperties.Name="Start in tray" OnContent="Opens hidden next to the clock" OffContent="Opens hidden next to the clock" Margin="0,0,0,12" Toggled="MinimizeOnStart_IsCheckedChanged"/>
                   <mah:ToggleSwitch x:Name="MahAppSwitch_RestartOnCrash" Style="{StaticResource Home.Switch}" AutomationProperties.Name="Reopen after a crash" OnContent="If WindowsGSM itself crashes" OffContent="If WindowsGSM itself crashes" Margin="0,0,0,12" Toggled="RestartOnCrash_IsCheckedChanged"/>
+                  <mah:ToggleSwitch x:Name="MahAppSwitch_AppUpdate" Style="{StaticResource Home.Switch}" AutomationProperties.Name="Look for updates" OnContent="Once a day, never installs on its own" OffContent="Once a day, never installs on its own" Margin="0,0,0,12" Toggled="AppUpdate_IsCheckedChanged"/>
                   <TextBlock x:Name="label_Theme" Text="Accent color" FontSize="13" FontWeight="SemiBold" Margin="0,4,0,5"/>
                   <ComboBox x:Name="comboBox_Themes" Height="26" SelectionChanged="ComboBox_Themes_SelectionChanged"/>
                </StackPanel>
@@ -656,6 +657,7 @@
                         <ContentControl Style="{StaticResource Icon}" Content="{StaticResource Icon.Download}"/>
                      </MenuItem.Icon>
                   </MenuItem>
+                  <MenuItem x:Name="menuItem_GoBack" Visibility="Collapsed" Click="Help_GoBack_Click"/>
                   <Separator/>
                   <MenuItem x:Name="menuItem_About" Header="About" Click="Help_AboutWindowsGSM_Click">
                      <MenuItem.Icon>
@@ -666,6 +668,18 @@
             </Menu>
          </Grid>
          <Border Height="1" Background="{DynamicResource Home.Line}" DockPanel.Dock="Top"/>
+         <DockPanel x:Name="panel_AppUpdate" DockPanel.Dock="Top" Visibility="Collapsed" Background="{DynamicResource Home.ButtonFill}">
+            <Border DockPanel.Dock="Bottom" Height="1" Background="{DynamicResource Home.Line}"/>
+            <Border DockPanel.Dock="Left" Width="4" Background="{DynamicResource Home.Info}"/>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="8,8,10,8">
+               <Button x:Name="button_UpdateInstall" Style="{StaticResource Home.Button}" Content="Install now" Click="AppUpdateInstall_Click"/>
+               <Button x:Name="button_UpdateAnyway" Style="{StaticResource Home.Button}" Content="Install anyway" Click="AppUpdateAnyway_Click"/>
+               <Button x:Name="button_UpdateNotes" Style="{StaticResource Home.Button}" Content="Release notes" Click="AppUpdateNotes_Click"/>
+               <Button x:Name="button_UpdateCancel" Style="{StaticResource Home.Button}" Content="Cancel" Click="AppUpdateCancel_Click"/>
+               <Button x:Name="button_UpdateLater" Style="{StaticResource Home.Button}" Content="Close" Click="AppUpdateLater_Click"/>
+            </StackPanel>
+            <TextBlock x:Name="textBlock_AppUpdate" Margin="12,8,0,8" VerticalAlignment="Center" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+         </DockPanel>
          <Grid Height="50" DockPanel.Dock="Top">
             <Label x:Name="label_select" Content="No servers yet. Install or import one in the Servers menu." HorizontalAlignment="Left" Margin="8,0,0,0" VerticalAlignment="Center"/>
             <DockPanel x:Name="grid_action" Margin="10,0,10,0" LastChildFill="True">

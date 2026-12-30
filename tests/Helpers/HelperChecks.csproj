@@ -6,6 +6,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="*.cs" />
+    <Compile Include="..\..\WindowsGSM\Functions\AppUpdate.cs" />
     <Compile Include="..\..\WindowsGSM\Functions\BackupConfig.cs" />
     <Compile Include="..\..\WindowsGSM\Functions\BedrockUpdate.cs" />
     <Compile Include="..\..\WindowsGSM\Functions\CPU\Affinity.cs" />

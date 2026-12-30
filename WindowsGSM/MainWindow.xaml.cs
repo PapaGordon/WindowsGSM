@@ -69,6 +69,7 @@ namespace WindowsGSM
             public const string Width = "Width";
             public const string DiscordBotAutoStart = "DiscordBotAutoStart";
             public const string ListShare = "ListShare";
+            public const string LookForUpdates = "LookForUpdates";
         }
 
         public class ServerMetadata
@@ -94,6 +95,7 @@ namespace WindowsGSM
             public bool AutoStart;
             public bool AutoUpdate;
             public bool UpdateOnStart;
+            public bool CountingDown; // Players are being warned before an update restarts the server
             public bool UpdateWaiting; // An update that the next planned restart installs
             public bool BackupOnStart;
             public bool AutoFirewall = true;
@@ -416,6 +418,7 @@ namespace WindowsGSM
             MahAppSwitch_StartOnBoot.Toggled += StartOnLogin_IsCheckedChanged;
             MahAppSwitch_MinimizeOnStart.IsOn = (key.GetValue(RegistryKeyName.MinimizedOnStart) ?? false).ToString() == "True";
             MahAppSwitch_RestartOnCrash.IsOn = (key.GetValue(RegistryKeyName.RestartOnCrash) ?? false).ToString() == "True";
+            MahAppSwitch_AppUpdate.IsOn = (key.GetValue(RegistryKeyName.LookForUpdates) ?? true).ToString() == "True";
             MahAppSwitch_DiscordBotAutoStart.IsOn = (key.GetValue(RegistryKeyName.DiscordBotAutoStart) ?? false).ToString() == "True";
             string color = (key.GetValue(RegistryKeyName.ThemeColor) ?? string.Empty).ToString();
             comboBox_Themes.SelectionChanged -= ComboBox_Themes_SelectionChanged;
@@ -601,6 +604,8 @@ namespace WindowsGSM
             StartDashBoardRefresh();
 
             StartAutpIpUpdate();
+
+            StartAppUpdateCheck();
         }
 
         // Some games write their console into a file. For those the output goes on after a restart of WindowsGSM,
@@ -3341,7 +3346,10 @@ namespace WindowsGSM
             };
 
             // The times stay as they were when the countdown began
-            RestartCountdown.Result result = await countdown.Run(metadata.WarnMinutes);
+            RestartCountdown.Result result;
+            metadata.CountingDown = true;
+            try { result = await countdown.Run(metadata.WarnMinutes); }
+            finally { metadata.CountingDown = false; }
             if (result != RestartCountdown.Result.WithPlannedRestart)
             {
                 metadata.UpdateWaiting = false;
@@ -4083,46 +4091,6 @@ namespace WindowsGSM
         private void Help_ReportIssue_Click(object sender, RoutedEventArgs e)
         {
             Process.Start(new ProcessStartInfo(AppInfo.Issues) { UseShellExecute = true });
-        }
-
-        private async void Help_SoftwareUpdates_Click(object sender, RoutedEventArgs e)
-        {
-            ProgressDialogController controller = await this.ShowProgressAsync("Checking for updates", "Please wait...");
-            controller.SetIndeterminate();
-            string latestVersion = await GetLatestVersion();
-            await controller.CloseAsync();
-
-            if (string.IsNullOrEmpty(latestVersion))
-            {
-                await this.ShowMessageAsync("Software updates", "Could not check for a new version. Try again later.");
-                return;
-            }
-
-            if (latestVersion == WGSM_VERSION)
-            {
-                await this.ShowMessageAsync("Software updates", $"{AppInfo.Name} is up to date.");
-                return;
-            }
-
-            await this.ShowMessageAsync("Software updates", $"Version {latestVersion} is available. Download it from {AppInfo.Releases} and replace WindowsGSM.exe.");
-        }
-
-        private async Task<string> GetLatestVersion()
-        {
-            try
-            {
-                var webRequest = WebRequest.Create("https://api.github.com/repos/PapaGordon/WindowsGSM-Evolved/releases/latest") as HttpWebRequest;
-                webRequest.Method = "GET";
-                webRequest.UserAgent = "Anything";
-                webRequest.ServicePoint.Expect100Continue = false;
-                var response = await webRequest.GetResponseAsync();
-                using (var responseReader = new StreamReader(response.GetResponseStream()))
-                    return JObject.Parse(responseReader.ReadToEnd())["tag_name"].ToString();
-            }
-            catch
-            {
-                return null;
-            }
         }
 
         private async void Help_AboutWindowsGSM_Click(object sender, RoutedEventArgs e)
