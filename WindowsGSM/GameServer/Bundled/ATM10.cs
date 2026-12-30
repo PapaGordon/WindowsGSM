@@ -371,7 +371,13 @@ namespace WindowsGSM.GameServer.Bundled
             return StartNeoForgeInstaller(root, javaPath);
         }
 
-        public async Task<Process> Update()
+        // Copies the whole server, world included. That takes minutes, so not on the thread of the window.
+        public Task<Process> Update()
+        {
+            return Task.Run(UpdateServerFiles);
+        }
+
+        private async Task<Process> UpdateServerFiles()
         {
             Error = null;
             Notice = null;
@@ -414,7 +420,7 @@ namespace WindowsGSM.GameServer.Bundled
                 using (AcquireUpdateLock(root))
                 {
                     Directory.CreateDirectory(extract);
-                    await FileManagement.ExtractZip(packZip, extract);
+                    UnpackServerPack(packZip, extract);
                     ValidateTree(extract);
                     string packRoot = FindExtractedPackRoot(extract);
                     if (string.IsNullOrWhiteSpace(packRoot))
@@ -900,7 +906,7 @@ namespace WindowsGSM.GameServer.Bundled
 
             try
             {
-                await FileManagement.ExtractZip(zipPath, temp);
+                await Task.Run(() => UnpackServerPack(zipPath, temp));
                 ValidateTree(temp);
                 string packRoot = FindExtractedPackRoot(temp);
                 if (string.IsNullOrWhiteSpace(packRoot))
@@ -914,6 +920,58 @@ namespace WindowsGSM.GameServer.Bundled
                 try { if (Directory.Exists(temp)) DeleteWritableDirectory(temp); }
                 catch { }
             }
+        }
+
+        // Every file of the pack or none. Half a pack looks like an update that drops mods, and then the world loses their blocks.
+        private static void UnpackServerPack(string zipPath, string folder)
+        {
+            string inside = Path.GetFullPath(folder).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+            string current = null;
+            try
+            {
+                using (var archive = ZipFile.OpenRead(zipPath))
+                {
+                    foreach (var entry in archive.Entries)
+                    {
+                        current = entry.FullName;
+                        string target = Path.GetFullPath(Path.Combine(inside, entry.FullName));
+                        if (!target.StartsWith(inside, StringComparison.OrdinalIgnoreCase)) throw new IOException("It leads out of the pack.");
+                        if (entry.Name.Length == 0) { Directory.CreateDirectory(target); continue; }
+
+                        Directory.CreateDirectory(Path.GetDirectoryName(target));
+                        using (var from = entry.Open())
+                        using (var to = new FileStream(target, FileMode.CreateNew, FileAccess.Write))
+                        {
+                            if (CopyWithCrc32(from, to) != entry.Crc32 || to.Length != entry.Length) throw new IOException("It is damaged in the ZIP.");
+                        }
+                        File.SetLastWriteTime(target, entry.LastWriteTime.LocalDateTime);
+                    }
+                }
+            }
+            catch (Exception e) when (e is IOException || e is InvalidDataException || e is UnauthorizedAccessException || e is NotSupportedException || e is ArgumentException)
+            {
+                throw new IOException("The server pack ZIP could not be unpacked completely" + (current == null ? "" : ", it stopped at " + current) + ". " + e.Message, e);
+            }
+        }
+
+        private static readonly uint[] Crc32Table = Enumerable.Range(0, 256).Select(i =>
+        {
+            uint value = (uint)i;
+            for (int bit = 0; bit < 8; bit++) value = (value & 1) != 0 ? 0xEDB88320 ^ (value >> 1) : value >> 1;
+            return value;
+        }).ToArray();
+
+        // .NET unpacks a ZIP without looking at the checksums
+        private static uint CopyWithCrc32(Stream from, Stream to)
+        {
+            uint crc = 0xFFFFFFFF;
+            var buffer = new byte[81920];
+            for (int count = from.Read(buffer, 0, buffer.Length); count > 0; count = from.Read(buffer, 0, buffer.Length))
+            {
+                for (int i = 0; i < count; i++) crc = Crc32Table[(crc ^ buffer[i]) & 0xFF] ^ (crc >> 8);
+                to.Write(buffer, 0, count);
+            }
+            return ~crc;
         }
 
         private string FindExtractedPackRoot(string temp)

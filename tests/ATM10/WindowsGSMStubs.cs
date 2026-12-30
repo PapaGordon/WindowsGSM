@@ -36,11 +36,6 @@ namespace WindowsGSM.Functions
         public static Task<bool> CreateYesNoPromptV1(string title, string text, string yes, string no)
         { return Task.FromResult(true); }
     }
-    public static class FileManagement
-    {
-        public static Task ExtractZip(string zip, string destination)
-        { ZipFile.ExtractToDirectory(zip, destination); return Task.FromResult(0); }
-    }
     public static class JavaHelper
     {
         public static string FindJavaExecutableAbsolutePath() { return null; }
