@@ -276,9 +276,9 @@ namespace WindowsGSM.Functions
                 case CrontabType.Restart:
                     runLoop = false; //the restarted server gets its own crontab instance
                     Answer answer = await Core.Restart(Server, Sender.Schedule, RestartReason.Schedule);
+                    runLoop = true; // Or the old server is still there, then the next one has to come
                     if (answer.Refused != null)
                     {
-                        runLoop = true;
                         Core.Log(Server.ID, $"[NOTICE] The scheduled restart was skipped. {answer.Refused}");
                     }
                     Core.ShowSchedule(Server.ID, entry.Expression?.GetNextOccurrence(DateTime.Now));

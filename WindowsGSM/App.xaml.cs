@@ -115,14 +115,7 @@ namespace WindowsGSM
                 if (++errors > 10) { return; }
 
                 args.Handled = true;
-                string details = "";
-                try
-                {
-                    string file = $"ERROR_{DateTime.Now:yyyyMMdd}.log";
-                    File.AppendAllText(Functions.ServerPath.GetLogs(file), $"[{DateTime.Now:MM/dd/yyyy-HH:mm:ss}] {args.Exception}{Environment.NewLine}{Environment.NewLine}");
-                    details = $" Details are in logs\\{file}.";
-                }
-                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { }
+                string details = Functions.ErrorLog.Save(args.Exception);
 
                 try { shown.Log("System", $"[ERROR] {args.Exception.Message}{details}"); }
                 catch { } // The log itself can be what failed

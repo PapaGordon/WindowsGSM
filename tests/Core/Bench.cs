@@ -82,7 +82,16 @@ public class StandInGame
     private void Note(string text) => Calls.Enqueue($"{_config.ServerID} {text}");
 
     public string GetLocalBuild() => File.Exists(In("version")) ? File.ReadAllText(In("version")) : "1";
-    public Task<string> GetRemoteBuild() => Task.FromResult(File.Exists(In("newest")) ? File.ReadAllText(In("newest")) : "1");
+    public async Task<string> GetRemoteBuild()
+    {
+        // Only the first one who asks has to wait
+        if (File.Exists(In("slow-answer")) && !File.Exists(In("asked")))
+        {
+            File.WriteAllText(In("asked"), "");
+            await Task.Delay(6000);
+        }
+        return File.Exists(In("newest")) ? File.ReadAllText(In("newest")) : "1";
+    }
 
     public async Task<Process> Update(bool validate = false, string custom = null)
     {

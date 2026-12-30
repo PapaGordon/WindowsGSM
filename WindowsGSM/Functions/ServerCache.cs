@@ -1,5 +1,6 @@
 ﻿using System;
 using System.IO;
+using System.Threading;
 
 namespace WindowsGSM.Functions
 {
@@ -37,8 +38,11 @@ namespace WindowsGSM.Functions
         // These files only help the next start of WindowsGSM. A full drive must not end the one that runs.
         private static void Save(Func<string> path, string text)
         {
-            try { SafeFile.Write(path(), text); }
-            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }
+            for (int attempt = 1; attempt <= 3; attempt++)
+            {
+                try { SafeFile.Write(path(), text); return; }
+                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { Thread.Sleep(20); } // A virus scanner can have it open for a moment
+            }
         }
 
         private static string GetStatePath(string serverId) => Path.Combine(ServerPath.GetServersCache(serverId), "state");

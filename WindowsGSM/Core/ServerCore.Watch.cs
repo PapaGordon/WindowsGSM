@@ -18,6 +18,7 @@ namespace WindowsGSM.Core
     {
         const int UPDATE_INTERVAL_MINUTE = 30;
         const int IP_UPDATE_INTERVAL_MINUTE = 2;
+        public int UpdateIntervalMs = 60000 * UPDATE_INTERVAL_MINUTE; // The checks can't wait that long
 
         public async void StartIpCheck()
         {
@@ -89,7 +90,7 @@ namespace WindowsGSM.Core
 
             while (!ServerStop.HasExited(p))
             {
-                await Task.Delay(60000 * UPDATE_INTERVAL_MINUTE);
+                await Task.Delay(UpdateIntervalMs);
 
                 if (!metadata.AutoUpdate || metadata.ServerStatus == ServerStatus.Updating)
                 {
@@ -110,6 +111,9 @@ namespace WindowsGSM.Core
                     Log(server.ID, $"[NOTICE] {e.Message}");
                 }
 
+                // Restarted while Steam took its time. The new start looks for itself.
+                if (ServerStop.HasExited(p)) { break; }
+
                 if (!string.IsNullOrWhiteSpace(localVersion) && !string.IsNullOrWhiteSpace(remoteVersion))
                 {
                     if (metadata.ServerStatus != ServerStatus.Started)
@@ -124,10 +128,10 @@ namespace WindowsGSM.Core
                         UpdateRetry retry = metadata.UpdateRetry;
                         if (!retry.MayTry(remoteVersion, DateTime.UtcNow)) { continue; }
 
-                        Answer answer = await Restart(server, Sender.AutoUpdate, RestartReason.AutoUpdate, install: () => InstallAutoUpdate(server, gameServer, remoteVersion));
-                        if (answer.Refused != null) { continue; } // Not now or somebody was faster, look again next time
+                        await Restart(server, Sender.AutoUpdate, RestartReason.AutoUpdate, install: () => InstallAutoUpdate(server, gameServer, remoteVersion));
+                        if (ServerStop.HasExited(p)) { break; }
 
-                        break;
+                        // Not now or it went wrong, look again next time
                     }
                 }
                 else if (string.IsNullOrWhiteSpace(localVersion))

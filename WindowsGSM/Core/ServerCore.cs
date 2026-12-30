@@ -102,8 +102,9 @@ namespace WindowsGSM.Core
 
             if (server.Status != "Started" && server.Maxplayers != null && server.Maxplayers.Contains('/'))
             {
-                var serverConfig = new ServerConfig(server.ID);
-                server.Maxplayers = serverConfig.ServerMaxPlayer;
+                // This is also called right when a server crashes. A locked WindowsGSM.cfg must not get in the way then.
+                try { server.Maxplayers = new ServerConfig(server.ID).ServerMaxPlayer; }
+                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { server.Maxplayers = server.Maxplayers.Split('/').Last(); }
             }
 
             StateChanged?.Invoke(server);
@@ -123,6 +124,8 @@ namespace WindowsGSM.Core
                 return Answer.No(whyNot);
             }
 
+            Process before = metadata.Process;
+            bool wanted = metadata.Run.Wanted;
             var operation = new Operation(job, by);
             metadata.Operation = operation;
             metadata.Run.Operation = what;
@@ -132,16 +135,27 @@ namespace WindowsGSM.Core
             {
                 done = await work(operation);
             }
-            catch (Exception)
+            catch (Exception e)
             {
-                // Something nobody thought of. The buttons have to work again.
+                // Something nobody thought of. The buttons have to work again, and a server that still runs has to look like it.
+                Process p = metadata.Process ?? before;
+                bool off = ServerStop.HasExited(p), stopping = metadata.StoppingProcess != null;
+                metadata.StoppingProcess = null;
+                if (!off)
+                {
+                    if (metadata.Process == null)
+                    {
+                        metadata.Process = p;
+                        SaveProcess(server, p);
+                    }
+                    if (job == Job.Stop && !stopping) { SetWanted(server, wanted, by, "error"); } // It never got the stop command
+                }
                 if (metadata.ServerStatus != ServerStatus.Started && metadata.ServerStatus != ServerStatus.Stopped)
                 {
-                    bool off = ServerStop.HasExited(metadata.Process);
                     if (off && !Closing) { SetWanted(server, false, by, "error"); }
                     SetState(server, off ? ServerStatus.Stopped : ServerStatus.Started);
                 }
-                throw;
+                Report(server, e);
             }
             finally
             {
@@ -155,6 +169,8 @@ namespace WindowsGSM.Core
             NoticeEarlyExit(server);
             return done ? Answer.Yes : Answer.Failed;
         }
+
+        private void Report(ServerTable server, Exception e) => Log(server.ID, $"[ERROR] {e.Message}{ErrorLog.Save(e)}");
 
         private static string StatusText(ServerMetadata metadata)
         {

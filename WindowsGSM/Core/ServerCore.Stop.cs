@@ -48,16 +48,17 @@ namespace WindowsGSM.Core
         // afterHang: the server hangs. Counts like a crash, the row of crashes goes on.
         private async Task<bool> BeginStop(ServerTable server, Process p, bool afterHang = false)
         {
+            // The game classes need the server's config to find their log and RCON settings.
+            // First of all, because this is what can go wrong. Then the server is still as it was, see Do.
+            var serverConfig = new ServerConfig(server.ID);
+            object gameServer = GameServer.Data.Class.Get(server.Game, serverConfig, Plugins);
+            int seconds = ServerStop.GetSeconds(serverConfig.StopTimeout, gameServer);
+
             ServerMetadata metadata = Metadata(server);
             if (!afterHang) { metadata.CrashGuard.Reset(); }
             metadata.Process = null;
             metadata.StoppingProcess = p;
             MakeWindowFindable(p, metadata.MainWindow);
-
-            // the game classes need the server's config to find their log and RCON settings
-            var serverConfig = new ServerConfig(server.ID);
-            object gameServer = GameServer.Data.Class.Get(server.Game, serverConfig, Plugins);
-            int seconds = ServerStop.GetSeconds(serverConfig.StopTimeout, gameServer);
             bool timedOut = false, leftOpen = false;
             var watch = Stopwatch.StartNew();
             DateTime stopRequested = DateTime.UtcNow;

@@ -203,7 +203,7 @@ namespace WindowsGSM.Core
                     if (!Closing) { SetWanted(server, false, operation.By, "didn't start"); }
                     SetState(server, ServerStatus.Stopped, crashed: true);
                     if (!metadata.CrashGuard.MayRestart) { Log(server.ID, $"[NOTICE] The server failed to start {metadata.CrashGuard.Crashes} times in a row. WindowsGSM won't try again. Check the game's own log, then start it by hand."); }
-                    if (metadata.DiscordAlert && metadata.CrashAlert) { await ServerAlerts.Send(server, Alert.NotStarted); }
+                    if (metadata.DiscordAlert && metadata.CrashAlert) { SendLater(server, Alert.NotStarted); }
                     return null;
                 }
 
@@ -228,6 +228,13 @@ namespace WindowsGSM.Core
             }
 
             return null;
+        }
+
+        // Discord can take 10 seconds, and until then nobody could start the server again
+        private async void SendLater(ServerTable server, Alert alert)
+        {
+            try { await ServerAlerts.Send(server, alert); }
+            catch (Exception e) { Report(server, e); }
         }
 
         // An error on the way, a locked WindowsGSM.cfg for example, must not leave the server on "Starting" with its buttons locked

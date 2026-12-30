@@ -109,11 +109,11 @@ namespace WindowsGSM.Core
             {
                 ServerMetadata metadata = Metadata(server);
                 ServerCache.State lastState = ServerCache.GetState(server.ID);
-                int pid = ServerCache.GetPID(server.ID);
                 RunState run = RunState.Read(server.ID);
                 // A version up to 1.26 was here in between and only wrote its own files
-                if (run != null && ((run.Pid ?? -1) != pid || RunState.IsOutdated(server.ID))) { run = null; }
+                if (run != null && RunState.IsOutdated(server.ID, run)) { run = null; }
 
+                int pid = run == null ? ServerCache.GetPID(server.ID) : run.Pid ?? -1;
                 Process p = FindProcess(server.ID, pid, run);
                 string restore = ServerBackup.GetInterruptedRestore(RestoreMarker(server.ID));
                 var (what, why) = new StartupDecision
@@ -203,7 +203,7 @@ namespace WindowsGSM.Core
             try { p = Process.GetProcessById(pid); }
             catch (ArgumentException) { return null; } // No such process
 
-            string name = ServerCache.GetProcessName(serverId);
+            string name = run?.Process ?? ServerCache.GetProcessName(serverId);
             if (string.IsNullOrWhiteSpace(name) || p.ProcessName != name) { return null; }
 
             // Windows gives a PID to somebody else later, and two servers can both be "java"
@@ -223,7 +223,7 @@ namespace WindowsGSM.Core
             {
                 using (p)
                 {
-                    try { if (folders.Any(folder => p.MainModule.FileName.StartsWith(Path.TrimEndingDirectorySeparator(folder) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))) { return true; } }
+                    try { if (folders.Any(folder => p.MainModule?.FileName.StartsWith(Path.TrimEndingDirectorySeparator(folder) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) == true)) { return true; } }
                     catch (Exception e) when (e is InvalidOperationException || e is System.ComponentModel.Win32Exception) { }
                 }
             }
@@ -302,15 +302,23 @@ namespace WindowsGSM.Core
             {
                 ServerMetadata metadata = Metadata(server);
                 bool auto = notes == START_NOTES;
-                if (auto && !metadata.AutoStart) { continue; } // Switched off while the others started
-
-                Answer answer = await Start(server, Sender.AutoStart, notes);
-
-                if (answer.Done && auto && metadata.DiscordAlert && metadata.AutoStartAlert)
+                if (auto && !metadata.AutoStart) // Switched off while the others started
                 {
-                    await ServerAlerts.Send(server, Alert.AutoStarted);
-                    metadata.LatestAlert = metadata.ServerStatus;
+                    if (metadata.Operation == null && metadata.ServerStatus == ServerStatus.Stopped) { SetWanted(server, false, Sender.AutoStart, "no auto start"); }
+                    continue;
                 }
+
+                try
+                {
+                    Answer answer = await Start(server, Sender.AutoStart, notes);
+
+                    if (answer.Done && auto && metadata.DiscordAlert && metadata.AutoStartAlert)
+                    {
+                        await ServerAlerts.Send(server, Alert.AutoStarted);
+                        metadata.LatestAlert = metadata.ServerStatus;
+                    }
+                }
+                catch (Exception e) { Report(server, e); } // The ones after it still have to start
             }
             _toStart.Clear();
         }

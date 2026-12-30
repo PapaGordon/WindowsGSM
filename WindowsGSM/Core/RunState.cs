@@ -49,10 +49,13 @@ namespace WindowsGSM.Core
         }
 
         // The other files are always written right before this one. Newer ones mean that a version up to 1.26 was here since then.
-        public static bool IsOutdated(string serverId)
+        // An older one with another PID couldn't be written, then this one is right.
+        public static bool IsOutdated(string serverId, RunState run)
         {
+            DateTime Written(string name) => File.GetLastWriteTimeUtc(Path.Combine(ServerPath.GetServersCache(serverId), name));
             DateTime written = File.GetLastWriteTimeUtc(FileOf(serverId));
-            return new[] { "state", "pid" }.Any(name => File.GetLastWriteTimeUtc(Path.Combine(ServerPath.GetServersCache(serverId), name)) > written.AddSeconds(5));
+            if (ServerCache.GetPID(serverId) != (run.Pid ?? -1) && Written("pid") > written) { return true; }
+            return new[] { "state", "pid" }.Any(name => Written(name) > written.AddSeconds(5));
         }
 
         // Returns what went wrong, null if it was written

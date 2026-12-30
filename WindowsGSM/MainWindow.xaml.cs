@@ -177,8 +177,15 @@ namespace WindowsGSM
                 DefaultButtonFocus = careful ? MessageDialogResult.Negative : MessageDialogResult.Affirmative,
                 CustomResourceDictionary = Functions.DialogLook.WideButtons(this)
             };
-            return await this.ShowMessageAsync(title, text, MessageDialogStyle.AffirmativeAndNegative, settings) == MessageDialogResult.Affirmative;
+            // MahApps loses the answer to a question if the next one comes up while the first still fades out
+            if (_lastQuestion?.IsCompleted == false && await this.GetCurrentDialogAsync<BaseMetroDialog>() == null) { await Task.WhenAny(_lastQuestion, Task.Delay(2000)); }
+
+            Task<MessageDialogResult> question = this.ShowMessageAsync(title, text, MessageDialogStyle.AffirmativeAndNegative, settings);
+            _lastQuestion = question;
+            return await question == MessageDialogResult.Affirmative;
         }
+
+        private Task _lastQuestion;
 
         // The server that is being installed or imported. It isn't in the list yet. Null if there is none.
         private string AddingServer =>

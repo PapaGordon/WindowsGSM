@@ -128,8 +128,17 @@ namespace WindowsGSM.Core
             }
             catch (Exception) { /* Without the log the exit code decides, as for every other game */ }
 
-            Task handled = Run(() => HandleExit(server, exited, cleanLog));
-            if (handled != null) { await handled; }
+            // Nobody waits for this one. An error that gets out of here would end WindowsGSM.
+            try
+            {
+                Task handled = Run(() => HandleExit(server, exited, cleanLog));
+                if (handled != null) { await handled; }
+            }
+            catch (Exception e)
+            {
+                try { Run(() => Report(server, e)); }
+                catch (Exception) { } // WindowsGSM is closing, or the log is what failed
+            }
         }
 
         private async Task HandleExit(ServerTable server, Process exited, bool cleanLog)

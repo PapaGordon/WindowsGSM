@@ -33,17 +33,22 @@ static class CoreChecks
                 ["Life"] = Life, ["Busy"] = Busy, ["Many"] = Many, ["KillEarly"] = KillEarly, ["KillBetween"] = KillBetween,
                 ["EndsAlone"] = EndsAlone, ["CrashInBetween"] = CrashInBetween, ["GivesUp"] = GivesUp, ["Trouble"] = Trouble, ["Reasons"] = Reasons, ["Waiting"] = Waiting, ["Remembered"] = Remembered, ["CrashRightAfter"] = CrashRightAfter, ["CrashBeforeItIsOver"] = CrashBeforeItIsOver
             };
+            // Reading the list again trips over a locked WindowsGSM.cfg, so these don't run next to the ones above
+            var locked = new Dictionary<string, Func<Task>> { ["LockedStop"] = LockedStop, ["LockedRestart"] = LockedRestart, ["LockedCrash"] = LockedCrash };
             Console.WriteLine($"Signed in to Windows: {WindowsSession.GetLogonTime() ?? "unknown"}");
             foreach (Action look in Names) { look(); }
             Rules();
-            await Task.WhenAll(checks.Select(async check =>
+            foreach (var together in new[] { checks, locked })
             {
-                try { await check.Value(); }
-                catch (Exception e) { Check(false, check.Key, e.ToString()); }
-            }));
+                await Task.WhenAll(together.Select(async check =>
+                {
+                    try { await check.Value(); }
+                    catch (Exception e) { Check(false, check.Key, e.ToString()); }
+                }));
+            }
 
             // They open WindowsGSM again, so nothing else can run next to them
-            foreach (var (name, check) in new (string, Func<Task>)[] { ("Reopened", Reopened), ("SignedInAgain", SignedInAgain), ("CutOff", CutOff), ("LookingWhileItEnds", LookingWhileItEnds) })
+            foreach (var (name, check) in new (string, Func<Task>)[] { ("Reopened", Reopened), ("SignedInAgain", SignedInAgain), ("CutOff", CutOff), ("LookingWhileItEnds", LookingWhileItEnds), ("NoPidFile", NoPidFile), ("SwitchedOffInLine", SwitchedOffInLine), ("UpdatedWhileAsking", UpdatedWhileAsking) })
             {
                 try { await check(); }
                 catch (Exception e) { Check(false, name, e.ToString()); }
@@ -663,6 +668,123 @@ static class CoreChecks
             await Until(() => Status(id) == "Crashed", "the crash");
         }
         Check(true, "The core can look at a server in the moment it ends");
+    }
+
+    // Like an editor or a virus scanner that doesn't let go
+    private static FileStream Lock(string id) => new FileStream(ServerPath.GetServersConfigs(id, "WindowsGSM.cfg"), FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+
+    private static string Where(string id) => $"{Status(id)}, {Processes(id)} processes, wanted: {Wanted(id)}";
+
+    // The number of players in the list makes SetState read WindowsGSM.cfg too
+    private static void ShowPlayers(string id) => Core.Run(() => Core.Find(id).Maxplayers = "3/10");
+
+    private static async Task LockedStop()
+    {
+        string id = Add(60, "autorestart=1");
+        await Start(id);
+        ShowPlayers(id);
+        Answer answer;
+        using (Lock(id)) { answer = await Stop(id); }
+        Check(!answer.Done && Status(id) == "Started" && Processes(id) == 1 && Wanted(id) && Idle(id) && ServerCore.Metadata(id).StoppingProcess == null, "A stop that can't begin leaves the server as it was", Where(id));
+        Check(Count(Log, id, "WindowsGSM.cfg") == 1, "And the log says why");
+        Put(id, "crash");
+        await Until(() => Count(Log, id, "Restart after a crash") == 1 && Idle(id), "the restart after the crash");
+        Check(Processes(id) == 1, "It's still restarted after a crash", Where(id));
+        Check((await Stop(id)).Done && Status(id) == "Stopped" && Processes(id) == 0 && !Wanted(id), "The next stop works", Where(id));
+
+        await Start(id);
+        using (Lock(id)) { await Restart(id); }
+        Check(Status(id) == "Started" && Processes(id) == 1 && Wanted(id), "Neither does a restart that can't begin", Where(id));
+        Check((await Kill(id)).Done, "Kill works after that");
+        await Until(() => Processes(id) == 0, "the end after Kill");
+        Check(Status(id) == "Stopped", "And ends the right one", Where(id));
+    }
+
+    // The restart schedule must not end with one that went wrong
+    private static async Task LockedRestart()
+    {
+        string id = Add(61, "autorestart=1", "restartcrontab=1", "crontabformat=* * * * *");
+        Directory.CreateDirectory(ServerPath.GetServersConfigs(id, "Crontab"));
+        await Start(id);
+        using (Lock(id)) { await Until(() => Count(Log, id, "WindowsGSM.cfg") > 0, "a planned restart that can't begin", 70); }
+        await Until(() => Idle(id), "its end");
+        Check(Status(id) == "Started" && Processes(id) == 1 && Wanted(id), "A planned restart that can't begin leaves the server as it was", Where(id));
+        await Until(() => Count(Log, id, "Server: Restarted") > 0, "the next planned restart", 70);
+        Check(true, "The next planned restart still comes");
+        await Until(() => Idle(id), "its end");
+        await Stop(id);
+    }
+
+    // Used to end WindowsGSM
+    private static async Task LockedCrash()
+    {
+        string id = Add(62, "autorestart=1");
+        await Start(id);
+        ShowPlayers(id);
+        using (Lock(id))
+        {
+            Put(id, "crash");
+            await Until(() => Count(Log, id, "Server: Crashed") == 1, "the crash");
+            await Task.Delay(2500);
+        }
+        await Until(() => Status(id) == "Started" && Idle(id), "the start after the crash");
+        Check(Processes(id) == 1 && Core.Run(() => Core.Find(id).Maxplayers) == "10", "A crash while WindowsGSM.cfg is locked is one like any other", Where(id));
+        await Stop(id);
+    }
+
+    // run.json could be written, the old file with the PID couldn't
+    private static async Task NoPidFile()
+    {
+        string auto = Add(63, "autostart=1"), other = Add(64, "autorestart=1"), stopped = Add(65, "autostart=1");
+        string[] all = { auto, other, stopped };
+        await Start(stopped);
+        string Blocked(string id) => ServerPath.GetServersCache(id, "pid.new");
+        foreach (string id in all) { Directory.CreateDirectory(Blocked(id)); }
+        await Start(auto);
+        await Start(other);
+        await Stop(stopped);
+        foreach (string id in all) { Directory.Delete(Blocked(id)); }
+        int pid = ServerCore.Metadata(auto).Process.Id;
+        Reopen(Monday);
+        await Task.Delay(2000);
+        Check(Status(auto) == "Started" && ServerCore.Metadata(auto).Process?.Id == pid && Processes(auto) == 1, "Without the file with the PID a server is still picked up", Where(auto));
+        Check(Status(other) == "Started" && Processes(other) == 1, "Also without Auto start", Where(other));
+        Check(Status(stopped) == "Stopped" && Processes(stopped) == 0, "And one that was stopped stays off", Where(stopped));
+        await Task.WhenAll(Stop(auto), Stop(other));
+    }
+
+    private static async Task SwitchedOffInLine()
+    {
+        string first = Add(66, "autostart=1"), second = Add(67, "autostart=1");
+        await Task.WhenAll(Start(first), Start(second));
+        Reopen(Monday, between: () =>
+        {
+            foreach (string id in new[] { first, second }) { EndProcess(id); }
+            Put(first, "slow-start");
+        });
+        Check(Wanted(second), "A server that waits for its turn should run");
+        Core.Run(() => ServerCore.Metadata(second).AutoStart = false);
+        await Until(() => Status(first) == "Started" && Idle(first), "the first one");
+        await Until(() => !Wanted(second), "the second one");
+        Check(Status(second) == "Stopped" && Processes(second) == 0, "Auto start switched off in the meantime counts", Where(second));
+        await Stop(first);
+    }
+
+    // It restarts with the update while the look for it still waits for Steam
+    private static async Task UpdatedWhileAsking()
+    {
+        string id = Add(68, "autoupdate=1", "updateonstart=1");
+        Core.UpdateIntervalMs = 1500;
+        await Start(id);
+        Put(id, "newest", "2");
+        Put(id, "slow-answer");
+        await Until(() => Has(id, "asked"), "the look for an update");
+        await Restart(id);
+        int starts = StandInGame.Calls.Count(call => call == id + " start");
+        await Task.Delay(8000);
+        int after = StandInGame.Calls.Count(call => call == id + " start");
+        Check(File.ReadAllText(ServerPath.GetServersServerFiles(id, "version")) == "2" && after == starts, "An update that is already in doesn't restart the server again", $"{after - starts} more starts");
+        await Stop(id);
     }
 
     private static async Task Trouble()
