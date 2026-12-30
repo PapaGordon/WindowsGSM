@@ -28,26 +28,32 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        game: ${{ fromJSON(inputs.game && format('["{0}"]', inputs.game) || '["Minecraft", "Zomboid", "Valheim", "GMod", "FiveM", "PocketMine", "ATM10", "Addons", "Showcase", "Tray", "Window", "AutoUpdate", "DayZ", "Template", "Update", "Archive", "Trouble"]') }}
+        game: ${{ fromJSON(inputs.game && format('["{0}"]', inputs.game) || '["Minecraft", "Zomboid", "Valheim", "GMod", "FiveM", "PocketMine", "ATM10", "Addons", "Showcase", "Tray", "Window", "AutoUpdate", "DayZ", "Template", "Update", "Archive", "Trouble", "Reopen", "UpdateOld"]') }}
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: actions/setup-dotnet@v6.0.0
         with:
           dotnet-version: '10.0.x'
       - uses: microsoft/setup-msbuild@v3
+      - uses: actions/checkout@v7.0.1
+        if: matrix.game == 'UpdateOld'
+        with:
+          ref: v1.26.0.1
+          path: old
       - name: Look for updates on this machine
-        if: matrix.game == 'Update'
+        if: startsWith(matrix.game, 'Update')
         shell: powershell
         run: |
-          $file = 'WindowsGSM/Functions/AppUpdate.cs'
-          $text = [IO.File]::ReadAllText($file)
-          $local = $text -replace 'https://api\.github\.com/repos/[^"]+/latest', 'http://localhost:8099/latest'
-          if ($local -eq $text) { throw 'The address of the releases has moved.' }
-          [IO.File]::WriteAllText($file, $local)
+          foreach ($file in @(Get-Item WindowsGSM/Functions/AppUpdate.cs, old/WindowsGSM/Functions/AppUpdate.cs -ErrorAction SilentlyContinue)) {
+            $text = [IO.File]::ReadAllText($file.FullName)
+            $local = $text -replace 'https://api\.github\.com/repos/[^"]+/latest', 'http://localhost:8099/latest'
+            if ($local -eq $text) { throw 'The address of the releases has moved.' }
+            [IO.File]::WriteAllText($file.FullName, $local)
+          }
       - name: Build
-        run: msbuild WindowsGSM/WindowsGSM.csproj /restore /t:Publish /p:Configuration=Release /p:RuntimeIdentifier=win-x64 /p:SelfContained=true /p:PublishSingleFile=true /p:PublishReadyToRun=false /p:PublishDir=${{ github.workspace }}\publish\ /m /nologo /v:minimal
+        run: msbuild ${{ matrix.game == 'UpdateOld' && 'old/' || '' }}WindowsGSM/WindowsGSM.csproj /restore /t:Publish /p:Configuration=Release /p:RuntimeIdentifier=win-x64 /p:SelfContained=true /p:PublishSingleFile=true /p:PublishReadyToRun=false /p:PublishDir=${{ github.workspace }}\publish\ /m /nologo /v:minimal
       - name: Build a newer version
-        if: matrix.game == 'Update'
+        if: startsWith(matrix.game, 'Update')
         shell: powershell
         run: |
           foreach ($file in 'WindowsGSM/Properties/AssemblyInfo.cs', 'WindowsGSM/WindowsGSM.csproj') {

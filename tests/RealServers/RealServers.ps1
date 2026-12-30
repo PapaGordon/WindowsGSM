@@ -24,10 +24,10 @@ function Report([bool]$Ok, [string]$Text) {
     Add-Content "$Out\result.txt" $line
 }
 
-# Swaps the EXE for the one of the last release
-function Use-Released {
-    Invoke-WebRequest 'https://github.com/PapaGordon/WindowsGSM-Evolved/releases/download/v1.25.9.0/WindowsGSM.exe' -OutFile "$Work\older.exe" -UseBasicParsing
-    if ((Get-FileHash "$Work\older.exe").Hash -ne 'e95992df37daa7ee6b861b0ee5ecaaa5ec930e4783ef69415b1c86f39954dc69') { throw 'That is not the released EXE.' }
+# Swaps the EXE for a released one
+function Use-Released([string]$Version = '1.25.9.0', [string]$Hash = 'e95992df37daa7ee6b861b0ee5ecaaa5ec930e4783ef69415b1c86f39954dc69') {
+    Invoke-WebRequest "https://github.com/PapaGordon/WindowsGSM-Evolved/releases/download/v$Version/WindowsGSM.exe" -OutFile "$Work\older.exe" -UseBasicParsing
+    if ((Get-FileHash "$Work\older.exe").Hash -ne $Hash) { throw 'That is not the released EXE.' }
     Stop-Process -Id $script:Wgsm.Id -Force; $script:Wgsm.WaitForExit(10000) | Out-Null
     Move-Item "$Work\older.exe" "$Work\WindowsGSM.exe" -Force
     Start-Wgsm
@@ -1470,6 +1470,231 @@ public static class SteamStandIn {
         }
     }
 
+    # WindowsGSM is ended in the middle of something and opened again. What it does then depends on servers\<ID>\cache\run.json.
+    # The server is a small program under the name of Valheim's: it says that it's ready and saves on CTRL+C, slowly if wanted.
+    'Reopen' {
+        New-Server 1 'Valheim Dedicated Server' 'Night shift' 2456 2457 'wgsmtest' "-password $($Password.Substring(0, 12)) -savedir .\save-data -public 0"
+        New-Server 2 'Valheim Dedicated Server' 'Side server' 2466 2467 'wgsmtest' "-password $($Password.Substring(0, 12)) -savedir .\save-data -public 0"
+        Set-Setting 1 'autostart' '1'; Set-Setting 2 'autorestart' '1'
+        Add-Type -OutputType ConsoleApplication -OutputAssembly "$Work\stand-in.exe" -TypeDefinition @'
+using System; using System.IO; using System.Threading;
+public static class StandIn {
+    static readonly string Folder = AppDomain.CurrentDomain.BaseDirectory;
+    static readonly ManualResetEvent Stop = new ManualResetEvent(false);
+    public static int Main() {
+        Console.CancelKeyPress += delegate(object sender, ConsoleCancelEventArgs e) { e.Cancel = true; Stop.Set(); };
+        File.WriteAllText(Path.Combine(Folder, "server.log"), "Game server connected\r\n");
+        Console.WriteLine("Game server connected");
+        Stop.WaitOne();
+        if (File.Exists(Path.Combine(Folder, "slow"))) { Thread.Sleep(45000); }
+        File.WriteAllText(Path.Combine(Folder, "saved.txt"), "World saved");
+        return 0;
+    }
+}
+'@
+        function New-StandIn([int]$Id, [string]$Name) {
+            $files = "$Work\servers\$Id\serverfiles"
+            Copy-Item "$Work\stand-in.exe" "$files\valheim_server.exe"
+            return @{
+                Id = $Id; Name = $Name; Files = $files; Log = "$files\server.log"
+                Ready = { (Read-Shared "$files\server.log") -match 'connected' }.GetNewClosure()
+                Tail = { }
+                Saved = { param($since) (Get-Item "$files\saved.txt" -ErrorAction SilentlyContinue).LastWriteTime -ge $since }.GetNewClosure()
+            }
+        }
+        $night = New-StandIn 1 'Night shift'; $side = New-StandIn 2 'Side server'
+
+        # Takes the place of SteamCMD: has nothing to do, or hangs
+        $steam = "$Work\bin\steamcmd"; New-Item -ItemType Directory -Force $steam | Out-Null
+        Add-Type -OutputType ConsoleApplication -OutputAssembly "$steam\steamcmd.exe" -TypeDefinition @'
+public static class SteamStandIn {
+    public static int Main() {
+        System.Console.WriteLine("Connecting anonymously to Steam Public...OK");
+        if (System.IO.File.Exists(System.IO.Path.Combine(System.AppDomain.CurrentDomain.BaseDirectory, "hang"))) { System.Threading.Thread.Sleep(-1); }
+        System.Console.WriteLine("Success! App '896660' fully installed.");
+        return 0;
+    }
+}
+'@
+        function Since([int]$From) { return (Wgsm-Log).Substring($From) }
+        function Run-Of([int]$Id) { return Read-Shared "$Work\servers\$Id\cache\run.json" | ConvertFrom-Json }
+        function End-Wgsm { Stop-Process -Id $script:Wgsm.Id -Force; $script:Wgsm.WaitForExit(10000) | Out-Null }
+        function End-Server([int]$Id) { $p = Server-Process $Id; Stop-Process -Id $p.ProcessId -Force; Wait-Until { -not (Get-Process -Id $p.ProcessId -ErrorAction SilentlyContinue) } 15 | Out-Null }
+        function End-Steam { Remove-Item "$steam\hang" -ErrorAction SilentlyContinue; Get-CimInstance Win32_Process -Filter "Name='steamcmd.exe'" | Where-Object { $_.ExecutablePath -like "$steam\*" } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force } }
+        # Opens it again and gives it the time it takes to start what it wants to
+        function Reopen { $script:From = (Wgsm-Log).Length; Start-Wgsm; Start-Sleep 12; $script:Text = Since $script:From; Write-Host $script:Text }
+        function Off([hashtable]$S) { return -not (Server-Process $S.Id) -and (Row-Has $S.Name 'Stopped') }
+        function On([hashtable]$S) { return (Server-Process $S.Id) -and (Row-Has $S.Name 'Started') }
+        function Stop-Both { foreach ($s in $night, $side) { if (Server-Process $s.Id) { Stop-Server $s 'stop' } } }
+
+        Start-Wgsm
+        Step 'The servers end while WindowsGSM is away' {
+            if (-not (Server-Process 1)) { Start-Server $night }
+            Start-Server $side
+            $run = Run-Of 2
+            Report ($run.wanted -and $run.pid -eq (Server-Process 2).ProcessId -and $run.state -eq 'started') "run.json says that it should run: $($run | ConvertTo-Json -Compress)"
+            Report ([bool]$run.session) "WindowsGSM knows when somebody signed in to Windows: $($run.session)"
+            End-Wgsm; End-Server 1; End-Server 2
+            Reopen
+            Report ($script:Text -match '\[#1\] Action: Start \| Auto start' -and (On $night)) 'The one with Auto start is started again'
+            Report ($script:Text -match '\[#2\] Action: Start \| Ended while WindowsGSM was closed' -and (On $side)) 'The one with "Restart after a crash" as well'
+            Report ((Run-Of 2).session -eq $run.session) 'It is still the same sign-in'
+        }
+        Step 'Stopped servers stay off' {
+            Stop-Both
+            End-Wgsm; Reopen
+            Report ($script:Text -notmatch 'Action: Start' -and (Off $night) -and (Off $side)) 'Both stay off'
+            Report ($script:Text -match '\[#1\] \[NOTICE\] Auto start leaves the server off') 'The log says why'
+            Shot 'reopen-stays-off'
+        }
+        Step 'Somebody signed in to Windows again' {
+            End-Wgsm
+            foreach ($id in 1, 2) { $file = "$Work\servers\$id\cache\run.json"; [IO.File]::WriteAllText($file, ([IO.File]::ReadAllText($file) -replace '("session": )("[^"]*"|null)', '$1"2026-01-01T00:00:00Z"')) }
+            Reopen
+            Report ((On $night) -and (Off $side)) 'Then Auto start starts its server as always'
+        }
+        Step 'WindowsGSM is closed with its X' {
+            Start-Server $side
+            [Windows]::PostMessage([IntPtr]$script:Window.Current.NativeWindowHandle, 0x10, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null
+            Answer $true
+            $closed = $script:Wgsm.WaitForExit(200000)
+            Report ($closed -and -not (Server-Process 1) -and -not (Server-Process 2)) 'It stops both servers first'
+            Reopen
+            Report ((On $night) -and (Off $side)) 'The one with Auto start comes back, the other one stays off'
+        }
+        Step 'Ended in the middle of a start' {
+            Stop-Both; Set-Setting 1 'updateonstart' '1'; Set-Content "$steam\hang" ''
+            Select-Server $night.Name; Click 'button_Start'
+            $busy = Wait-Until { (Row-Has $night.Name 'Updating') -and (Run-Of 1).operation -eq 'update' } 60
+            End-Wgsm; End-Steam; Reopen
+            Report ($busy -and $script:Text -match '\[#1\] Action: Start \| Auto start' -and $script:Text -match '\[#1\] Server: Updated' -and (On $night)) 'The start begins again, with its update'
+            Set-Setting 1 'updateonstart' '0'
+        }
+        Step 'Ended in the middle of an update' {
+            Stop-Both; Set-Content "$steam\hang" ''
+            Select-Server $side.Name; Click-Menu 'Actions' 'Update' 'Update'; Answer $true
+            $busy = Wait-Until { (Run-Of 2).operation -eq 'update' } 60
+            End-Wgsm; End-Steam; Reopen
+            Report ($busy -and (Off $side) -and (Run-Of 2).updateAgain) 'The server was off and stays off, the update is remembered'
+            $from = (Wgsm-Log).Length
+            Start-Server $side
+            Write-Host (Since $from)
+            Report ((Since $from) -match '\[#2\] Action: Update \| The last one was interrupted' -and -not (Run-Of 2).updateAgain) 'The next start does the update first'
+        }
+        Step 'Ended in the middle of a stop' {
+            # Both switches would bring the server back
+            Set-Setting 2 'autostart' '1'; Restart-WgsmOnly
+            Set-Content "$($side.Files)\slow" ''
+            Select-Server $side.Name; $process = Server-Process 2; Click 'button_Stop'
+            $busy = Wait-Until { Row-Has $side.Name 'Stopping' } 20
+            Start-Sleep 2; End-Wgsm; Reopen
+            Report ($busy -and $script:Text -match '\[#2\] \[NOTICE\] The server was being stopped when WindowsGSM ended') 'It is taken over, and the log says that it was being stopped'
+            $gone = Wait-Until { -not (Get-Process -Id $process.ProcessId -ErrorAction SilentlyContinue) } 60
+            Start-Sleep 15; Write-Host (Since $script:From)
+            Report ($gone -and (Off $side) -and (Since $script:From) -notmatch '\[#2\] Action: Start') 'Once it has saved it stays off'
+            Remove-Item "$($side.Files)\slow"; Set-Setting 2 'autostart' '0'
+        }
+        Step 'Ended in the middle of a backup' {
+            Stop-Both
+            $data = New-Object byte[] 104857600; (New-Object Random 1).NextBytes($data)
+            foreach ($i in 1..5) { [IO.File]::WriteAllBytes("$($night.Files)\big$i.bin", $data) }
+            Set-Content "$($night.Files)\marker.txt" 'before'
+            Select-Server $night.Name; Click 'button_Backup'; Answer $true
+            $busy = Wait-Until { Get-ChildItem "$Work\backups\1" -Filter '*.part' -ErrorAction SilentlyContinue } 30
+            End-Wgsm; Reopen
+            Report ($busy -and -not (Get-ChildItem "$Work\backups\1" -Filter '*.zip') -and (Off $night)) 'Half a backup does not count as one'
+            $from = (Wgsm-Log).Length
+            Select-Server $night.Name; Click 'button_Backup'; Answer $true
+            $done = Wait-Log 1 'Server: Backed up' $from 300
+            Report ($done -and @(Get-ChildItem "$Work\backups\1" -Filter '*.zip').Count -eq 1 -and -not (Get-ChildItem "$Work\backups\1" -Filter '*.part')) 'The next one works and clears the half one away'
+        }
+        Step 'Ended in the middle of a restore' {
+            Set-Content "$($night.Files)\marker.txt" 'after'
+            $note = "$Work\configs\restore-1.txt"
+            Select-Server $night.Name; Click-Menu 'Actions' 'Restore backup'; Start-Sleep 2; Click 'button_RestoreBackup'; Answer $true
+            $busy = Wait-Until { Test-Path $note } 30
+            Start-Sleep -Milliseconds 700; End-Wgsm
+            Write-Host "Left: $(Get-Content $note -ErrorAction SilentlyContinue) | $((Get-ChildItem "$Work\servers\1" | ForEach-Object Name) -join ', ')"
+            # As if it had been running before, so only the restore speaks against it
+            $file = "$Work\servers\1\cache\run.json"
+            if (Test-Path $file) { [IO.File]::WriteAllText($file, ([IO.File]::ReadAllText($file) -replace '"wanted": false', '"wanted": true')) }
+            Reopen
+            Report ($busy -and (Test-Path $note) -and $script:Text -match '\[#1\] \[(NOTICE|ERROR)\] The restore of .* was interrupted' -and -not (Server-Process 1)) 'Auto start leaves it off, and the log says why'
+            $from = (Wgsm-Log).Length
+            Select-Server $night.Name; Click-Menu 'Actions' 'Restore backup'; Start-Sleep 2; Click 'button_RestoreBackup'; Answer $true
+            $done = Wait-Log 1 'Server: (Restored|Fail)' $from 300
+            Write-Host (Since $from); Write-Host "After it: $((Get-ChildItem "$Work\servers\1" | ForEach-Object Name) -join ', ')"
+            Report ($done -and (Get-Content "$($night.Files)\marker.txt") -eq 'before' -and -not (Test-Path $note)) 'Another restore puts everything right'
+            Remove-Item "$($night.Files)\big*.bin"
+            Start-Server $night
+        }
+        Step 'run.json is broken' {
+            End-Wgsm; End-Server 1
+            foreach ($id in 1, 2) { Set-Content "$Work\servers\$id\cache\run.json" '{ "version": 1, "wan' }
+            Reopen
+            Report ((On $night) -and (Off $side) -and (Run-Of 1).wanted) 'Then it goes by Auto start like before, and writes a new one'
+        }
+        Step 'The drive is full' {
+            # A small drive of its own. FAT has no room for a file inside its list, NTFS would have.
+            $disk = "$Work\small.vhd"
+            Set-Content "$Work\disk.txt" "create vdisk file=`"$disk`" maximum=20 type=fixed", "select vdisk file=`"$disk`"", 'attach vdisk', 'create partition primary', 'format fs=fat quick', 'assign letter=V'
+            diskpart /s "$Work\disk.txt" | Select-Object -Last 3 | Write-Host
+            Start-Sleep 3; New-Item -ItemType Directory 'V:\cache' | Out-Null
+            End-Wgsm
+            Copy-Item "$Work\servers\2\cache\*" 'V:\cache' -Recurse; Rename-Item "$Work\servers\2\cache" 'cache-before'
+            cmd /c mklink /J "$Work\servers\2\cache" 'V:\cache' | Out-Null
+            Reopen
+            $fill = [IO.File]::Create('V:\fill.bin'); $block = New-Object byte[] 4096
+            try { while ($true) { $fill.Write($block, 0, $block.Length); $fill.Flush() } } catch { } finally { try { $fill.Dispose() } catch { } }
+            Write-Host "Free: $((Get-PSDrive V).Free)"
+            $from = (Wgsm-Log).Length
+            Start-Server $side
+            Start-Sleep 5; Write-Host (Since $from)
+            Report ((On $side) -and ([regex]::Matches((Since $from), 'couldn''t write down what this server is doing')).Count -eq 1) 'The server starts anyway, and the log says it once'
+            Remove-Item 'V:\fill.bin' -Force
+            Stop-Server $side 'stop with room again'
+            Report (-not (Run-Of 2).wanted -and (Run-Of 2).state -eq 'stopped') 'With room again run.json is right again'
+            End-Wgsm
+            cmd /c rmdir "$Work\servers\2\cache"; Rename-Item "$Work\servers\2\cache-before" 'cache'
+            Set-Content "$Work\disk.txt" "select vdisk file=`"$disk`"", 'detach vdisk'; diskpart /s "$Work\disk.txt" | Out-Null
+            Start-Wgsm
+        }
+        Step 'Version 1.26.0.1 and back' {
+            foreach ($s in $night, $side) { if (-not (Server-Process $s.Id)) { Start-Server $s } }
+            $one = (Server-Process 1).ProcessId; $two = (Server-Process 2).ProcessId
+            Copy-Item "$Work\WindowsGSM.exe" "$Work\mine.exe"
+            Use-Released '1.26.0.1' 'b051bd1044ac3cf77e9d9c1a5ce57d4edadea03bd68fe8b7804ee662e49efa01'
+            Report ($script:Window.Current.Name -match '1\.26\.0\.1' -and (Row-Has $night.Name "$one") -and (Row-Has $side.Name "$two")) "1.26.0.1 takes over both servers: $($script:Window.Current.Name)"
+            Stop-Server $night 'stop with 1.26.0.1'; Start-Server $night; Stop-Server $night 'stop with 1.26.0.1 again'
+            End-Wgsm; Move-Item "$Work\mine.exe" "$Work\WindowsGSM.exe" -Force
+            Reopen
+            Report ((Server-Process 2).ProcessId -eq $two -and (Row-Has $side.Name "$two") -and $script:Text -notmatch '\[#2\]') 'Back again: the server that ran through all of it is still the same'
+            Report ($script:Text -match '\[#1\] Action: Start \| Auto start' -and (On $night)) 'What 1.26.0.1 did in between is not in run.json, so Auto start decides like before'
+            Stop-Both
+            End-Wgsm; Reopen
+            Report ($script:Text -notmatch 'Action: Start') 'After that stopped servers stay off again'
+        }
+        Step 'The history' {
+            $file = "$Work\logs\history\$(Get-Date -Format 'yyyy-MM-dd').jsonl"
+            $lines = @((Read-Shared $file) -split "`n" | Where-Object { $_ } | ForEach-Object { $_ | ConvertFrom-Json })
+            Write-Host "$($lines.Count) lines"; $lines | Select-Object -Last 6 | ForEach-Object { Write-Host "  $($_ | ConvertTo-Json -Compress)" }
+            foreach ($what in 'start', 'stop', 'update', 'backup', 'restore') { Report (@($lines | Where-Object { $_.what -eq $what -and $_.by -eq 'window' -and $_.result -eq 'done' }).Count -gt 0) "It has a line for: $what" }
+            Report (@($lines | Where-Object { $_.what -eq 'start' -and $_.by -eq 'auto start' }).Count -gt 0) 'And for what Auto start did'
+            # A user without any rights here
+            $word = "Wg1!$([guid]::NewGuid().ToString('N').Substring(0, 20))"
+            New-LocalUser 'wgsm-guest' -Password (ConvertTo-SecureString $word -AsPlainText -Force) | Out-Null
+            Add-LocalGroupMember -Group 'Users' -Member 'wgsm-guest'
+            $who = New-Object Management.Automation.PSCredential '.\wgsm-guest', (ConvertTo-SecureString $word -AsPlainText -Force)
+            function Can-Read([string]$Path) {
+                $p = Start-Process 'cmd.exe' "/c type ""$Path"" >nul 2>nul" -Credential $who -WorkingDirectory 'C:\Windows' -PassThru -Wait -WindowStyle Hidden
+                return $p.ExitCode -eq 0
+            }
+            Report (Can-Read 'C:\Windows\win.ini') 'Another Windows user can open a normal file'
+            Report (-not (Can-Read $file)) 'But not the history'
+            Remove-LocalUser 'wgsm-guest'
+        }
+    }
+
     # DayZ itself needs a Steam account, which these machines don't have. A stand-in takes its place: it writes a log
     # the way DayZ does and ends with exit code -1, with or without the last line of a finished shutdown.
     'DayZ' {
@@ -1714,8 +1939,8 @@ public static class StandIn {
     }
 
     # WindowsGSM updates itself while a real server runs. The workflow builds two versions for this, the second one is 99.0.0.0,
-    # and both look for releases on this machine.
-    'Update' {
+    # and both look for releases on this machine. In UpdateOld the first one is 1.26.0.1, from before run.json.
+    { $_ -in 'Update', 'UpdateOld' } {
         $site = 'C:\wgsm-site'; New-Item -ItemType Directory -Force $site | Out-Null
         $web = Start-Job -ArgumentList $site {
             param($site)
@@ -1834,6 +2059,37 @@ public static class StandIn {
         }
         Step 'Start the server' { Start-Server $s; $script:Running = (Server-Process $Id).ProcessId }
 
+        if ($Game -eq 'UpdateOld') {
+            Step 'From 1.26.0.1 per click' {
+                Offer; Click 'button_UpdateInstall'
+                $gap = Next-Wgsm
+                Report ($script:Window.Current.Name -match 'v99\.0\.0\.0') "The new version runs, $gap s without WindowsGSM: $($script:Window.Current.Name)"
+                Same-Server 'After the update'
+                $run = Read-Shared "$Work\servers\$Id\cache\run.json" | ConvertFrom-Json
+                Report ($run.wanted -and $run.pid -eq $script:Running) 'It has written down that the server should run'
+                Stop-Server $s 'stop with the new version'; Start-Server $s; $script:Running = (Server-Process $Id).ProcessId
+            }
+            Step 'Back to 1.26.0.1 per click' {
+                Click-Menu 'Help' "Go back to version $version"; Answer $true
+                $gap = Next-Wgsm
+                Report ($script:Window.Current.Name -match [regex]::Escape($version)) "1.26.0.1 runs again after $gap s: $($script:Window.Current.Name)"
+                Same-Server 'After going back'
+                Stop-Server $s 'stop with 1.26.0.1'; Start-Server $s; $script:Running = (Server-Process $Id).ProcessId
+            }
+            Step 'Once more, and the server ends in between' {
+                Set-Setting $Id 'autorestart' '1'; Restart-WgsmOnly
+                Offer; Click 'button_UpdateInstall'
+                $from = (Wgsm-Log).Length
+                $gap = Next-Wgsm { Stop-Process -Id $script:Running -Force }
+                Report ([bool](Wait-Log $Id 'Action: Start \| (Closed during the update|Ended while WindowsGSM was closed)' $from 60)) 'It is started again'
+                Start-Sleep 15; $text = (Wgsm-Log).Substring($from); Write-Host $text
+                Report (([regex]::Matches($text, 'Action: Start')).Count -eq 1) 'And only once'
+                Wait-Ready $s; Stop-Server $s 'stop after all of that'
+            }
+            Stop-Job $web
+            break
+        }
+
         Step 'Wrong checksum' {
             Publish $newer ('a' * 64)
             Offer; Click 'button_UpdateInstall'
@@ -1943,7 +2199,7 @@ return 4;
             Offer; Click 'button_UpdateInstall'
             $from = (Wgsm-Log).Length
             $gap = Next-Wgsm { Stop-Process -Id $script:Running -Force }
-            Report ([bool](Wait-Log $Id 'Action: Start \| Closed during the update' $from 60)) 'It is started again, the log says why'
+            Report ([bool](Wait-Log $Id 'Action: Start \| Ended while WindowsGSM was closed' $from 60)) 'It is started again, the log says why'
             $again = Wait-Until { $p = Server-Process $Id; if ($p -and $p.ProcessId -ne $script:Running) { $p } } 60
             Report ([bool]$again) "A new process runs ($($again.ProcessId))"
             Write-Host (Wgsm-Log).Substring($from)
@@ -2024,9 +2280,14 @@ return 4;
             Report (-not (Find 'PART_AffirmativeButton')) 'No question, its ports are free'
             $after = Get-Content "$Work\servers\3\configs\WindowsGSM.cfg" | Where-Object { $_ -notmatch '^archived=' -and $_ }
             Report (-not (Compare-Object ($before | Where-Object { $_ }) $after)) 'All its settings are as before'
+            Report ((Get-Setting 3 'autostart') -eq '1') 'Auto start is still on'
+            # It was off, so it only starts by itself after the next sign-in to Windows
             $from = (Wgsm-Log).Length
-            Restart-WgsmOnly
-            Report ([bool](Wait-Log 3 'Action: Start \| Auto start' $from 30)) 'Auto start works again'
+            Stop-Process -Id $script:Wgsm.Id -Force; $script:Wgsm.WaitForExit(10000) | Out-Null
+            $run = "$Work\servers\3\cache\run.json"
+            [IO.File]::WriteAllText($run, ([IO.File]::ReadAllText($run) -replace '("session": )("[^"]*"|null)', '$1"2026-01-01T00:00:00Z"'))
+            Start-Wgsm
+            Report ([bool](Wait-Log 3 'Action: Start \| Auto start' $from 30)) 'After the next sign-in to Windows Auto start starts it again'
         }
         Step 'Into the archive while others start' {
             # A big backup of the first server holds up the rest of "Start all"
