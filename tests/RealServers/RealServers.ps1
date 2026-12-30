@@ -1347,6 +1347,91 @@ public static class TrayIcon {
         Test-Common $s
     }
 
+    # Updates and starts that go wrong while nobody looks. The server has to run again afterwards, or the log has to say why not.
+    'Trouble' {
+        New-Server 1 'Valheim Dedicated Server' 'Trouble test' 2456 2457 'wgsmtest' "-password $($Password.Substring(0, 12)) -savedir .\save-data -public 0"
+        Install-Steam 1 896660
+        $files = "$Work\servers\1\serverfiles"
+        $s = @{
+            Id = 1; Name = 'Trouble test'
+            Ready = { (Console-Text) -match 'Game server connected|Opened Steam server' }
+            Tail = { Write-Host ((Console-Text) -split "`n" | Select-Object -Last 15 | Out-String) }
+            Saved = { $true }
+        }
+        Set-Setting 1 'serverip' '0.0.0.0'; Set-Setting 1 'updateonstart' '1'; Set-Setting 1 'autorestart' '1'
+        $steam = "$Work\bin\steamcmd"; New-Item -ItemType Directory -Force $steam | Out-Null
+        # Takes the place of SteamCMD: fails, or does nothing at all
+        Add-Type -OutputType ConsoleApplication -OutputAssembly "$steam\steamcmd.exe" -TypeDefinition @'
+public static class SteamStandIn {
+    public static int Main() {
+        System.Console.WriteLine("Connecting anonymously to Steam Public...OK");
+        if (System.IO.File.Exists(System.IO.Path.Combine(System.AppDomain.CurrentDomain.BaseDirectory, "hang"))) { System.Threading.Thread.Sleep(-1); }
+        System.Console.WriteLine("Error! App '896660' state is 0x602 after update job.");
+        return 8;
+    }
+}
+'@
+        Start-Wgsm
+        function Since([int]$From) { return (Wgsm-Log).Substring($From) }
+
+        Step 'The update on start fails' {
+            $from = (Wgsm-Log).Length
+            Start-Server $s
+            Write-Host (Since $from)
+            Report ((Since $from) -match '\[#1\].*state is 0x602' -and (Row-Has $s.Name 'Started')) 'The server starts with the old files, and the log says why'
+            Report ([bool](Wait-Until { Players } 120)) "It has players: $(Players)"
+        }
+        Step 'SteamCMD hangs' {
+            # The real one, logged in and with nothing to do. It must not look like a download.
+            $idle = Start-Process "$Work\steam\steamcmd.exe" '+login anonymous' -PassThru -WindowStyle Minimized
+            function Bytes { ($all = Get-CimInstance Win32_Process -Filter "Name='steamcmd.exe'" | Where-Object { $_.ExecutablePath -like "$Work\steam\*" }) | Out-Null; return ($all | ForEach-Object { $_.ReadTransferCount + $_.WriteTransferCount + $_.OtherTransferCount } | Measure-Object -Sum).Sum }
+            Set-Content "$steam\hang" ''
+            $from = (Wgsm-Log).Length; $since = Get-Date
+            Select-Server $s.Name
+            Click 'button_Restart'
+            Report ([bool](Wait-Until { Row-Has $s.Name 'Updating' } 120)) 'The restart waits for SteamCMD'
+            Start-Sleep 60
+            $before = Bytes; $watch = [Diagnostics.Stopwatch]::StartNew()
+            $done = Wait-Log 1 'Server: Restarted' $from 900
+            $used = (Bytes) - $before
+            Report ($before -gt 0 -and $used -lt 256KB) "The real SteamCMD moved $([math]::Round($used / 1KB)) KB in $([int]$watch.Elapsed.TotalSeconds) s without anything to do"
+            Stop-Process -Id $idle.Id -Force
+            Write-Host (Since $from)
+            Report ($done -and (Since $from) -match '\[#1\].*did nothing for 10 minutes') "SteamCMD is ended and the server runs again after $([int]((Get-Date) - $since).TotalSeconds) s"
+            Report (-not (Get-CimInstance Win32_Process -Filter "Name='steamcmd.exe'" | Where-Object { $_.ExecutablePath -like "$steam\*" })) 'No SteamCMD is left'
+            Wait-Ready $s
+            Remove-Item "$steam\*" -Recurse -Force
+        }
+        Step 'A crash with "Update on start"' {
+            # With the real SteamCMD, WindowsGSM loads it anew
+            $from = (Wgsm-Log).Length; $old = Server-Process 1
+            Stop-Process -Id $old.ProcessId -Force
+            $done = Wait-Log 1 'Server: Started \| Restart after a crash' $from 600
+            Write-Host (Since $from)
+            Report ($done -and (Since $from) -match 'Server: Updated') 'The server is updated and started again'
+            Report ([bool](Wait-Until { Players } 240)) "The players are back too: $(Players)"
+            Set-Setting 1 'updateonstart' '0'
+            Restart-WgsmOnly
+        }
+        Step 'The server does not start again' {
+            # A running EXE can be renamed. The restart finds one that ends right away.
+            Rename-Item "$files\valheim_server.exe" 'valheim_server.real'
+            Add-Type -OutputType ConsoleApplication -OutputAssembly "$files\valheim_server.exe" -TypeDefinition 'public static class Ends { public static int Main() { return 5; } }'
+            $from = (Wgsm-Log).Length
+            Select-Server $s.Name
+            Click 'button_Restart'
+            $done = Wait-Log 1 '\[NOTICE\] The server did not start 3 times in a row' $from 180
+            Start-Sleep 20
+            Write-Host (Since $from)
+            Report ($done -and ([regex]::Matches((Since $from), 'Trying again in')).Count -eq 2) 'WindowsGSM tries 3 times and then says that it stops'
+            Report ((Row-Has $s.Name 'Crashed') -and -not $script:Wgsm.HasExited) 'The list says so'
+            Shot 'trouble-not-started'
+            Remove-Item "$files\valheim_server.exe"; Rename-Item "$files\valheim_server.real" 'valheim_server.exe'
+            Start-Server $s
+            Stop-Server $s 'stop after all of that'
+        }
+    }
+
     # DayZ itself needs a Steam account, which these machines don't have. A stand-in takes its place: it writes a log
     # the way DayZ does and ends with exit code -1, with or without the last line of a finished shutdown.
     'DayZ' {
@@ -1584,7 +1669,7 @@ public static class StandIn {
             if ($InBetween) { & $InBetween }
             $script:Window = $null
             $script:Window = Wait-Until {
-                foreach ($p in Get-Process WindowsGSM -ErrorAction SilentlyContinue) {
+                foreach ($p in Get-Process WindowsGSM* -ErrorAction SilentlyContinue) {
                     if ($p.Id -eq $old) { continue }
                     foreach ($w in $UIA::RootElement.FindAll($Scope::Children, (New-Object System.Windows.Automation.PropertyCondition $UIA::ProcessIdProperty, $p.Id))) {
                         if ($w.Current.Name -like 'WindowsGSM Evolved*') { $script:Wgsm = $p; return $w }
@@ -1667,6 +1752,25 @@ public static class StandIn {
             Report ([bool](Wait-Bar "still have $([regex]::Escape($version)).*2 minutes")) "The old version is back after $gap s: $(Bar)"
             Report ((Get-FileHash "$Work\WindowsGSM.exe").Hash -eq $mine -and @(Get-Process WindowsGSM*).Count -eq 1) "Only the old one runs: $((Get-Process WindowsGSM* | ForEach-Object { $_.ProcessName }) -join ', ')"
             Same-Server 'After the second failed update'
+        }
+        Step 'The new version stays locked' {
+            # Starts itself once more, and that one holds the EXE like a virus scanner does
+            Publish (Broken 'locked' @'
+var mine = System.Diagnostics.Process.GetCurrentProcess().MainModule.FileName;
+if (System.Environment.CommandLine.Contains("hold-it")) { using (System.IO.File.Open(mine, System.IO.FileMode.Open, System.IO.FileAccess.Read, System.IO.FileShare.Read)) { System.Threading.Thread.Sleep(-1); } }
+System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(mine, "hold-it") { UseShellExecute = false });
+System.Threading.Thread.Sleep(2000);
+return 4;
+'@)
+            Offer; Click 'button_UpdateInstall'
+            $gap = Next-Wgsm
+            $path = (Get-CimInstance Win32_Process -Filter "ProcessId=$($script:Wgsm.Id)").ExecutablePath
+            Report ($path -like '*\WindowsGSM.exe.old' -and $script:Window.Current.Name -match [regex]::Escape($version)) "The old version runs from its copy after $gap s: $(Split-Path $path -Leaf)"
+            Same-Server 'With the new version still locked'
+            Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*hold-it*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
+            Report ([bool](Wait-Until { (Get-FileHash "$Work\WindowsGSM.exe").Hash -eq $mine } 60)) 'Once the file is free, WindowsGSM.exe is the old version again'
+            Restart-WgsmOnly
+            Same-Server 'After the next start'
         }
         Step 'The real update' {
             Publish $newer
