@@ -2,13 +2,13 @@
 
 ## 1.25.9.0 - unreleased
 
-- **The console has colors.** Errors are red, warnings yellow, lines about the network blue, players and chat green, everything else stays gray. Every colored line also has a small sign in front of it, a cross for an error, a triangle for a warning, a diamond for the network and a dot for players, so nobody has to tell the lines apart by color alone.
-- Above the console you choose what to read: **All**, **Errors**, **Warnings**, **Network** or **Players**. Next to it is a search field that keeps only the lines with your text and marks the text in them. Search and choice work together, "timed out" under **Network** for example. Escape or the cross next to the field clears the search.
-- **Errors** and **Warnings** show how many there were since the server started or the console was cleared. An error with a stack trace counts once, however many lines it has, and has one cross at its first line. A warning with a stack trace counts as one warning, and the trace below it does not count as an error.
-- The list shows a red cross with a number next to the server name when its console has new errors: the ones that came since you last looked at that server. Select the server and the number goes away, the next error brings it back. **Errors** above the console still counts all of them. You see which server has something new to say without clicking through all of them.
-- The console keeps the last 500 lines, as before. The last 500 errors, warnings, network lines and player lines are kept on top of that, so an error from an hour ago can still be read under **Errors** after the console has long moved on.
-- Every game writes its console in its own way. Minecraft (Java, NeoForge, ATM10 and Bedrock), Garry's Mod and the other Source and GoldSource games, Project Zomboid and DayZ have rules of their own, and Arma 3 goes by the ones of DayZ. All other games and the plugins are sorted by words like "error", "warning" or "connected". That is less exact: a line can stay gray that you would call a warning, and an ordinary line with a word like "failed" or "error" in it can turn red and be counted. In Minecraft, DayZ and Project Zomboid, what players write or what they are called does not count as an error. Garry's Mod has no mark for chat in its console, it is just "Name: text", so a player who types "error" can turn a line red.
-- Marking and copying work as before, with the mouse, CTRL+C and a right click for **Copy** and **Select all**.
+- The console has colors now. Errors are red, warnings yellow, network blue, players and chat green. The rest is gray.
+- Every colored line also has a small sign in front.
+- New filters above the console: **All**, **Errors**, **Warnings**, **Network**, **Players**. There is a search box too.
+- The server list shows a red cross with a number when a server has new errors. Click the server and it's gone.
+- The last 500 errors stay, even when the console has moved on.
+- Minecraft, Garry's Mod and the other Source games, Project Zomboid, DayZ and Arma 3 have their own rules. All other games go by words like "error". That is wrong sometimes.
+- In Garry's Mod a chat message with "error" in it can turn red. Chat isn't marked there.
 
 ## 1.25.8.0 - 2026-12-30
 
