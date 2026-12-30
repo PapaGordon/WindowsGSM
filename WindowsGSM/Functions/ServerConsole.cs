@@ -64,6 +64,17 @@ namespace WindowsGSM.Functions
             });
         }
 
+        // players who joined before WindowsGSM was opened
+        public void KnowPlayers(IEnumerable<string> names)
+        {
+            System.Windows.Application.Current?.Dispatcher.Invoke(() =>
+            {
+                MainWindow.ServerMetadata known;
+                if (!int.TryParse(_serverId, out int id) || !MainWindow._serverMetadata.TryGetValue(id, out known)) { return; }
+                foreach (string name in names) { known.ServerConsole.Lines.KnowPlayer(name); }
+            });
+        }
+
         public async void Input(Process process, string text, IntPtr mainWindow)
         {
             if (!process.HasExited)

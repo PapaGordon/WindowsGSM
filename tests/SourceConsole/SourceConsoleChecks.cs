@@ -124,6 +124,17 @@ internal static class SourceConsoleChecks
         }
     }
 
+    // Chat is only known as chat with the names of the players, also of those who joined long before
+    private static void PlayerChecks(string directory)
+    {
+        Directory.CreateDirectory(directory);
+        string path = Path.Combine(directory, "console.log");
+        File.WriteAllText(path, "Client \"Ünal: the 2nd\" connected (127.0.0.1:27005).\r\n" + string.Concat(Enumerable.Repeat("a line of the server\r\n", 4000)) + "Client \"Alex\" connected (127.0.0.1:27006).\r\n");
+        object log = LogType.GetMethod("Resume", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, new object[] { directory, DateTime.UtcNow.AddMinutes(-1) });
+        var names = (System.Collections.Generic.List<string>)LogType.GetMethod("EarlierPlayers", Hidden).Invoke(log, null);
+        Check(names.Contains("Ünal: the 2nd"), "Players from the part of the log that isn't shown anymore are known");
+    }
+
     private static void StartChecks(string id)
     {
         string root = ServerPath.GetServersServerFiles(id);
@@ -252,6 +263,7 @@ internal static class SourceConsoleChecks
             StartChecks(id);
             WindowChecks(windowId);
             LogChecks(Path.Combine(root, "log-check"));
+            PlayerChecks(Path.Combine(root, "player-check"));
             RotateChecks(Path.Combine(root, "rotate-check"));
             report.AppendLine(passed + " Source console checks passed. No game server was started.");
         }

@@ -190,6 +190,22 @@ static class ConsoleViewChecks
         view.Filter = ConsoleKind.Error; view.Show(server, true); Wait();
         Check(box.Document.LineCount == 4 && box.Text.StartsWith("ERROR: could not load the map"), "after 2,000 other lines the errors are still there");
         view.Filter = ConsoleKind.Other; view.Show(server, true); Wait();
+
+        // Debug lines: hidden at first, and they don't push the others out
+        var chatty = new ConsoleLines { Rules = ConsoleRules.For("DayZ Dedicated Server") };
+        view.Debug = false;
+        for (int i = 0; i < 5; i++) chatty.Add(" 0:00:01.000  NETWORK      : Simulate networked players");
+        view.Show(chatty, true); Wait();
+        Check(view.IsEmpty && view.HidesDebugOnly, "with nothing but debug lines the view is empty and says why");
+        chatty.Add(" 0:00:01.000 Mission read.");
+        for (int i = 0; i < 2000; i++) chatty.Add(" 0:00:01.000  NETWORK      : Simulate networked players");
+        view.Show(chatty, true); Wait();
+        Check(box.Text == " 0:00:01.000 Mission read." && !view.HidesDebugOnly, "2,000 debug lines are hidden and leave the other line alone");
+        view.Debug = true; view.Show(chatty, true); Wait();
+        Check(box.Document.LineCount == ConsoleLines.MaxLines && AtBottom(box), "with debug on they are shown, up to the last one");
+        view.Debug = false; view.Filter = ConsoleKind.Debug; view.Show(chatty, true); Wait();
+        Check(box.Document.LineCount == ConsoleLines.MaxLines && !box.Text.Contains("Mission"), "the filter Debug shows only them");
+        view.Filter = ConsoleKind.Other; view.Show(server, true); Wait();
     }
 
     // What is marked stays marked while lines come in, and Copy gives the marked text

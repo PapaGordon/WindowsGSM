@@ -1,5 +1,6 @@
 // Made by PapaGordon
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -53,6 +54,12 @@ namespace WindowsGSM.GameServer.Engine
             var files = paths.Select(path => new LogFile(path)).ToArray();
             foreach (var file in files) file.Snapshot(true);
             return new SourceConsoleLog(files);
+        }
+
+        // who joined in the part of the log that doesn't get shown anymore
+        internal List<string> EarlierPlayers()
+        {
+            return files.SelectMany(file => file.EarlierPlayers()).ToList();
         }
 
         internal async Task Follow(Process process, Action<string> output)
@@ -111,6 +118,31 @@ namespace WindowsGSM.GameServer.Engine
                 }
                 catch (IOException) { }
                 catch (UnauthorizedAccessException) { }
+            }
+
+            internal List<string> EarlierPlayers()
+            {
+                const long most = 32 * 1024 * 1024;
+                var names = new List<string>();
+                try
+                {
+                    using (var stream = Open())
+                    using (var reader = new StreamReader(stream, Encoding.UTF8))
+                    {
+                        long left = Math.Min(most, offset);
+                        stream.Position = offset - left;
+                        string line;
+                        while (left > 0 && (line = reader.ReadLine()) != null)
+                        {
+                            left -= Encoding.UTF8.GetByteCount(line) + 1;
+                            string name = ConsoleRules.PlayerIn(line);
+                            if (name != null) names.Add(name);
+                        }
+                    }
+                }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+                return names;
             }
 
             private FileStream Open() => new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);

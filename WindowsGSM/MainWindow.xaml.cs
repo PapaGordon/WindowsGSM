@@ -124,6 +124,7 @@ namespace WindowsGSM
             public bool EmbedConsole;
             public bool ShowConsole;
             public bool AutoScroll;
+            public bool ConsoleDebug;
 
             // runtime only, to notice a changed public IP
             public string CurrentPublicIp;
@@ -1033,6 +1034,7 @@ namespace WindowsGSM
             _serverMetadata[i].EmbedConsole = serverConfig.EmbedConsole;
             _serverMetadata[i].ShowConsole = serverConfig.ShowConsole;
             _serverMetadata[i].AutoScroll = serverConfig.AutoScroll;
+            _serverMetadata[i].ConsoleDebug = serverConfig.ConsoleDebug;
         }
 
         private async void AutoStartServer()
@@ -1112,6 +1114,7 @@ namespace WindowsGSM
                 if (row != null)
                 {
                     var metadata = GetServerMetadata(int.Parse(row.ID));
+                    _consoleView.Debug = metadata.ConsoleDebug;
                     _consoleView.Show(metadata.ServerConsole.Lines, metadata.AutoScroll);
                 }
                 RefreshConsoleHint();
@@ -1130,10 +1133,46 @@ namespace WindowsGSM
                     server.Errors = lines.NewErrors;
                 }
 
-                ConsoleLines shown = row == null ? null : GetServerMetadata(row.ID).ServerConsole.Lines;
-                textBlock_ConsoleErrors.Text = ServerTable.ErrorCount(shown?.Errors ?? 0);
-                textBlock_ConsoleWarnings.Text = ServerTable.ErrorCount(shown?.Warnings ?? 0);
+                RefreshConsoleCounts();
             }
+        }
+
+        // the numbers behind Errors and Warnings, each with a cross while there's something to reset
+        private void RefreshConsoleCounts()
+        {
+            var row = (ServerTable)ServerGrid.SelectedItem;
+            ConsoleLines lines = row == null ? null : GetServerMetadata(row.ID).ServerConsole.Lines;
+            int errors = lines?.Errors ?? 0;
+            int warnings = lines?.Warnings ?? 0;
+            textBlock_ConsoleErrors.Text = ServerTable.ErrorCount(errors);
+            textBlock_ConsoleWarnings.Text = ServerTable.ErrorCount(warnings);
+            button_ResetErrors.Visibility = errors > 0 ? Visibility.Visible : Visibility.Collapsed;
+            button_ResetWarnings.Visibility = warnings > 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        private void Button_ResetConsoleCount_Click(object sender, RoutedEventArgs e)
+        {
+            var row = (ServerTable)ServerGrid.SelectedItem;
+            if (row == null) { return; }
+
+            bool errors = ReferenceEquals(sender, button_ResetErrors);
+            ConsoleLines lines = GetServerMetadata(row.ID).ServerConsole.Lines;
+            if (errors) { lines.ResetErrors(); } else { lines.ResetWarnings(); }
+
+            // The cross is gone in a moment, so the keyboard goes on from the button next to it
+            if (((UIElement)sender).IsKeyboardFocused) { (errors ? filter_ConsoleErrors : filter_ConsoleWarnings).Focus(); }
+            RefreshConsoleCounts();
+        }
+
+        private void Button_ConsoleDebug_Click(object sender, RoutedEventArgs e)
+        {
+            var row = (ServerTable)ServerGrid.SelectedItem;
+            if (row == null) { return; }
+
+            ServerMetadata metadata = GetServerMetadata(row.ID);
+            metadata.ConsoleDebug = !metadata.ConsoleDebug;
+            button_ConsoleDebug.Content = metadata.ConsoleDebug ? "Debug: on" : "Debug: off";
+            ServerConfig.SetSetting(row.ID, ServerConfig.SettingName.ConsoleDebug, metadata.ConsoleDebug ? "1" : "0");
         }
 
         private void ConsoleFilter_Checked(object sender, RoutedEventArgs e)
@@ -1145,6 +1184,7 @@ namespace WindowsGSM
                 : ReferenceEquals(sender, filter_ConsoleWarnings) ? ConsoleKind.Warning
                 : ReferenceEquals(sender, filter_ConsoleNetwork) ? ConsoleKind.Network
                 : ReferenceEquals(sender, filter_ConsolePlayers) ? ConsoleKind.Player
+                : ReferenceEquals(sender, filter_ConsoleDebug) ? ConsoleKind.Debug
                 : ConsoleKind.Other;
         }
 
@@ -1469,10 +1509,14 @@ namespace WindowsGSM
                     textbox_servercommand.IsEnabled = false;
                     button_servercommand.IsEnabled = false;
                 }
+                TextBoxHelper.SetWatermark(textbox_servercommand, !_selectedTakesCommands ? "This game takes no commands"
+                    : textbox_servercommand.IsEnabled ? "Type a command" : "Commands work once the server is running");
                 bool allowsEmbedConsole = gameServer != null && gameServer.AllowsEmbedConsole; // null while its plugin is missing
                 switch_embedconsole.IsEnabled = allowsEmbedConsole;
                 switch_embedconsole.IsOn = allowsEmbedConsole && GetServerMetadata(row.ID).EmbedConsole;
                 Button_AutoScroll.Content = GetServerMetadata(row.ID).AutoScroll ? "Auto scroll: on" : "Auto scroll: off";
+                button_ConsoleDebug.Content = GetServerMetadata(row.ID).ConsoleDebug ? "Debug: on" : "Debug: off";
+                RefreshConsoleCounts();
 
                 switch_autorestart.IsOn = GetServerMetadata(row.ID).AutoRestart;
                 switch_restartcrontab.IsOn = GetServerMetadata(row.ID).RestartCrontab;
@@ -3651,13 +3695,21 @@ namespace WindowsGSM
             var row = (ServerTable)ServerGrid.SelectedItem;
             bool empty = row != null && GetServerMetadata(row.ID).ServerConsole.Lines.Count == 0;
             bool nothingFound = row != null && !empty && _consoleView != null && _consoleView.IsFiltered && _consoleView.IsEmpty;
-            panel_ConsoleHint.Visibility = empty || nothingFound ? Visibility.Visible : Visibility.Collapsed;
+            bool onlyDebug = row != null && !empty && _consoleView != null && _consoleView.HidesDebugOnly;
+            panel_ConsoleHint.Visibility = empty || nothingFound || onlyDebug ? Visibility.Visible : Visibility.Collapsed;
+            if (onlyDebug)
+            {
+                textBlock_ConsoleHintTitle.Text = "Only debug lines so far.";
+                textBlock_ConsoleHintText.Text = "Turn on Debug in the header or pick the Debug filter to see them.";
+                return;
+            }
             if (nothingFound)
             {
                 string kind = _consoleView.Filter == ConsoleKind.Error ? "errors"
                     : _consoleView.Filter == ConsoleKind.Warning ? "warnings"
                     : _consoleView.Filter == ConsoleKind.Network ? "network lines"
                     : _consoleView.Filter == ConsoleKind.Player ? "player lines"
+                    : _consoleView.Filter == ConsoleKind.Debug ? "debug lines"
                     : "lines";
                 bool searching = _consoleView.Search.Length > 0;
                 textBlock_ConsoleHintTitle.Text = searching ? $"No {kind} with \"{_consoleView.Search}\"." : $"No {kind} so far.";

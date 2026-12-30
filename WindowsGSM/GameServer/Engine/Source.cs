@@ -94,7 +94,11 @@ namespace WindowsGSM.GameServer.Engine
             if (log == null) { return false; }
 
             var serverConsole = new Functions.ServerConsole(serverData.ServerID);
-            _ = Task.Run(() => log.Follow(p, serverConsole.AddOutputLine));
+            _ = Task.Run(() =>
+            {
+                serverConsole.KnowPlayers(log.EarlierPlayers());
+                return log.Follow(p, serverConsole.AddOutputLine);
+            });
             return true;
         }
 

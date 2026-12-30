@@ -59,7 +59,7 @@ function New-Server([int]$Id, [string]$GameName, [string]$Name, [int]$Port, [int
         servermap = $Map; servermaxplayer = 10; servergslt = ''; serverparam = $Param
         autorestart = 0; autostart = 0; autoupdate = 0; updateonstart = 0; backuponstart = 0; autofirewall = 0
         discordalert = 0; discordmessage = ''; discordwebhook = ''; restartcrontab = 0; crontabformat = '0 6 * * *'
-        embedconsole = 1; showconsole = 0; cpupriority = 2; cpuaffinity = ''; autoscroll = 1; stoptimeout = ''; warnplayers = 0; warncommand = ''; warnminutes = ''; warntext = ''
+        embedconsole = 1; showconsole = 0; cpupriority = 2; cpuaffinity = ''; autoscroll = 1; consoledebug = 0; stoptimeout = ''; warnplayers = 0; warncommand = ''; warnminutes = ''; warntext = ''
     }
     [IO.File]::WriteAllLines("$Work\servers\$Id\configs\WindowsGSM.cfg", ($settings.GetEnumerator() | ForEach-Object { '{0}="{1}"' -f $_.Key, $_.Value }))
 }
@@ -1369,7 +1369,8 @@ public static class StandIn {
         if (File.Exists(silent)) { File.Delete(silent); }
         File.AppendAllText(log, " 0:00:01.000  ENGINE       : Stand-in for a DayZ server\r\n 0:00:02.000  SCRIPT       : Mission read.\r\n");
         while (true) {
-            string clean = Path.Combine(folder, "end-clean"), crash = Path.Combine(folder, "end-crash");
+            string clean = Path.Combine(folder, "end-clean"), crash = Path.Combine(folder, "end-crash"), say = Path.Combine(folder, "say");
+            if (File.Exists(say)) { File.AppendAllText(log, File.ReadAllText(say)); File.Delete(say); }
             if (File.Exists(clean)) {
                 File.Delete(clean);
                 File.AppendAllText(log, " 0:00:09.550  SCRIPT       : ~DayZGame()\r\n 0:00:16.417  ENGINE       : Game destroyed.\r\n 0:00:18.495  --- Termination successfully completed ---\r\n");
@@ -1389,7 +1390,74 @@ public static class StandIn {
         function End-Server([string]$How) { Set-Content "$files\end-$How" '' }
         function Since([int]$From) { return (Wgsm-Log).Substring($From) }
 
+        function Say-Lines([string[]]$Lines) {
+            [IO.File]::WriteAllText("$files\say.new", ($Lines -join "`r`n") + "`r`n")
+            Move-Item "$files\say.new" "$files\say"
+            Wait-Until { -not (Test-Path "$files\say") } 10 | Out-Null
+            Start-Sleep 2
+        }
+        function Choose([string]$Id) { (Find $Id).GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select(); Start-Sleep -Milliseconds 900 }
+        function Chosen([string]$Id) { return (Find $Id).GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Current.IsSelected }
+        function Shown { return @((Console-Text) -split "`r?`n" | Where-Object { $_.Trim() }) }
+        function Count-Of([string]$Id) { return (Find $Id).Current.Name }
+
         Start-Wgsm
+        # The lines have the shape of a real log, the names are made up
+        Step 'Debug lines and the numbers' {
+            Start-Server $s; Select-Server $s.Name
+            Say-Lines (1..40 | ForEach-Object { " 0:00:03.1$($_ % 10)  PHYSICS      : Initializing ragdoll NONE" })
+            $talk = @(
+                ' 0:00:04.001  NETWORK      : Server: Player dpid=1 id=2 name=Alex added at playerIndex=0',
+                ' 0:00:04.002 Player "Alex" (steamID=1) is connected',
+                " 0:00:04.003 Warning Message: No entry 'bin\config.bin/CfgVehicles/Example.EnfAnimSys'.",
+                ' 0:00:04.003 Warning Message: Trying to access error value.',
+                ' 0:00:04.004 Warning: No components in dz\example\door.p3d:geometry',
+                ' 0:00:04.005 !!! Wrong inventory shape="example.p3d", proxyType="Example", curr_slot=1, props_size=1',
+                ' 0:00:04.006 [CE] :: WARNING :: Preset (cargo) with name ''example'' was not found.',
+                ' 0:00:04.007  SCRIPT    (E): NULL pointer to instance in the example mod',
+                ' 0:00:04.008 [CE][Hive] :: Init sequence finished.')
+            foreach ($i in 1..6) { $talk += ' 0:00:05.001  NETWORK      : Simulate networked players', ' 0:00:05.002  PLAYER       : Player Simulation entity SurvivorM_Example:1', ' 0:00:05.003 [CE][Links] found 10 total links between groups, of 56' }
+            $talk += ' 0:00:06.001 Cannot open object dz\example\missing.p3d', ' 0:00:06.002 Saved 1 players ...'
+            Say-Lines $talk
+            $quiet = @(Shown); Shot 'show-21-debug-hidden'
+            $noise = 'Stand-in|ragdoll|Simulat|Links|No entry|error value|No components|inventory shape'
+            Report ($quiet.Count -ge 7 -and @($quiet -match $noise).Count -eq 0) "Picture 21: debug lines are hidden from the start ($($quiet.Count) lines left)"
+            $errors = Count-Of 'textBlock_ConsoleErrors'; $warnings = Count-Of 'textBlock_ConsoleWarnings'
+            Report ($errors -eq '2' -and $warnings -eq '1') "Only the real ones are counted: $errors errors, $warnings warning"
+
+            Click 'button_ConsoleDebug'; Start-Sleep 1
+            $all = @(Shown); Shot 'show-22-debug-shown'
+            Report (@($all -match $noise).Count -ge 60 -and @($all -match 'Alex').Count -eq 2 -and (Get-Setting 1 'consoledebug') -eq '1') "Picture 22: one click shows them among the others ($($all.Count) lines)"
+            Click 'button_ConsoleDebug'; Start-Sleep 1
+            Report (@(Shown).Count -eq $quiet.Count -and (Get-Setting 1 'consoledebug') -eq '0') 'Another click hides them again'
+            Choose 'filter_ConsoleDebug'; $shown = @(Shown); Shot 'show-23-debug-only'
+            Report ($shown.Count -ge 60 -and @($shown -notmatch $noise).Count -eq 0) "Picture 23: the filter Debug shows only them ($($shown.Count) lines)"
+
+            Choose 'filter_ConsoleAll'
+            Click 'button_ResetErrors'; Start-Sleep -Milliseconds 500
+            Report ((Count-Of 'textBlock_ConsoleErrors') -eq '' -and (Count-Of 'textBlock_ConsoleWarnings') -eq '1' -and -not (Find 'button_ResetErrors') -and (Chosen 'filter_ConsoleAll') -and @(Shown).Count -eq $quiet.Count) 'The cross sets the number of errors back, the lines, the warnings and the filter stay as they are'
+            Shot 'show-24-count-reset'
+            (Find 'button_ResetWarnings').SetFocus(); [System.Windows.Forms.SendKeys]::SendWait(' '); Start-Sleep -Milliseconds 700
+            $focus = [System.Windows.Automation.AutomationElement]::FocusedElement.Current.AutomationId
+            Report ((Count-Of 'textBlock_ConsoleWarnings') -eq '' -and $focus -eq 'filter_ConsoleWarnings' -and (Chosen 'filter_ConsoleAll')) "The same from the keyboard, which goes on at the filter (now at '$focus')"
+            Choose 'filter_ConsoleErrors'
+            Report (@(Shown).Count -eq 2) 'The errors themselves are still there'
+            Choose 'filter_ConsoleAll'
+            Say-Lines ' 0:00:07.001  SCRIPT    (E): one more in the example mod'
+            Report ((Count-Of 'textBlock_ConsoleErrors') -eq '1') 'The next error counts from 1'
+
+            # The setting and the kinds after WindowsGSM is opened again, in the light theme
+            Click 'button_ConsoleDebug'; Start-Sleep 1
+            Set-ItemProperty 'HKCU:\SOFTWARE\WindowsGSM' DarkTheme 'False'
+            Restart-WgsmOnly; Select-Server $s.Name
+            $back = Wait-Until { (Console-Text) -match 'Simulate networked' } 20
+            Start-Sleep 2; Shot 'show-25-debug-light'
+            Report ([bool]$back -and (Find 'button_ConsoleDebug').Current.Name -eq 'Debug: on') 'Picture 25: after WindowsGSM is opened again debug is still on, light theme'
+            Click 'button_ConsoleDebug'
+            Set-ItemProperty 'HKCU:\SOFTWARE\WindowsGSM' DarkTheme 'True'
+            End-Server 'crash'; Wait-Until { Row-Has $s.Name 'Crashed' } 30 | Out-Null
+            Restart-WgsmOnly
+        }
         Step 'A finished shutdown is no crash' {
             Start-Server $s; Start-Sleep 65
             $from = (Wgsm-Log).Length

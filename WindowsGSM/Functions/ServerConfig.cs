@@ -53,6 +53,7 @@ namespace WindowsGSM.Functions
             public const string CPUPriority = "cpupriority";
             public const string CPUAffinity = "cpuaffinity";
             public const string AutoScroll = "autoscroll";
+            public const string ConsoleDebug = "consoledebug";
             public const string StopTimeout = "stoptimeout";
         }
 
@@ -95,6 +96,7 @@ namespace WindowsGSM.Functions
         public string CPUPriority;
         public string CPUAffinity;
         public bool AutoScroll;
+        public bool ConsoleDebug;
         public string StopTimeout; // Seconds, empty = default of the game
         public string RconPort;
         public string RconIp;
@@ -163,6 +165,7 @@ namespace WindowsGSM.Functions
                             case SettingName.CPUPriority: CPUPriority = keyvalue[1]; break;
                             case SettingName.CPUAffinity: CPUAffinity = keyvalue[1]; break;
                             case SettingName.AutoScroll: AutoScroll = keyvalue[1] == "1"; break;
+                            case SettingName.ConsoleDebug: ConsoleDebug = keyvalue[1] == "1"; break;
                             case SettingName.StopTimeout: StopTimeout = keyvalue[1]; break;
                             case SettingName.RconIp: RconIp = keyvalue[1]; break;
                             case SettingName.RconPort: RconPort = keyvalue[1]; break;
@@ -220,6 +223,7 @@ namespace WindowsGSM.Functions
             CPUPriority = "2";
             CPUAffinity = string.Concat(System.Linq.Enumerable.Repeat("1", Environment.ProcessorCount));
             AutoScroll = true;
+            ConsoleDebug = false;
             RconIp = GetIPAddress();
             RconPort = "0";
             RconPassword = "";
@@ -272,6 +276,7 @@ namespace WindowsGSM.Functions
                     textwriter.WriteLine($"{SettingName.EmbedConsole}=\"{(EmbedConsole ? "1" : "0")}\"");
                     textwriter.WriteLine($"{SettingName.ShowConsole}=\"{(ShowConsole ? "1" : "0")}\"");
                     textwriter.WriteLine($"{SettingName.AutoScroll}=\"{(AutoScroll ? "1" : "0")}\"");
+                    textwriter.WriteLine($"{SettingName.ConsoleDebug}=\"{(ConsoleDebug ? "1" : "0")}\"");
                     textwriter.WriteLine(string.Empty);
                     textwriter.WriteLine($"{SettingName.AutoStartAlert}=\"1\"");
                     textwriter.WriteLine($"{SettingName.AutoRestartAlert}=\"1\"");

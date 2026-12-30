@@ -1298,6 +1298,7 @@ static class HelperChecks
                 "[18:32:00] [Server thread/INFO]: Saved the game",
                 "[18:32:00] [Worker-Main-1/INFO]: Loaded 7 recipes, 0 errors",
                 "");
+            Kinds(rules, ConsoleKind.Debug, "[29Dec2026 18:38:00.829] [main/DEBUG] [mixin/]: 3 errors in the config", "[18:32:00] [main/TRACE]: tick");
         }
 
         // Bedrock writes the level at the end of the bracket
@@ -1368,7 +1369,83 @@ static class HelperChecks
             Kinds(rules, ConsoleKind.Network,
                 "Attempting to connect to 127.0.0.1 database: example",
                 "VCMod: Handshake successful.");
+            Kinds(rules, ConsoleKind.Player,
+                "Dropped Alex (76561190000000000) from server (Alex timed out)",
+                "Dropped Error (76561190000000000) from server (Client left game (Steam auth ticket has been canceled))");
+            Kinds(rules, ConsoleKind.Error,
+                "[Alex|1|STEAM_0:1:1] Lua Error:",
+                "[Example] sound.Add called without anything in the 'name' key! (or wrong type?)",
+                "[Example] gamemodes/example/weapon.lua:1: Tried to use a NULL entity!",
+                "[ERROR] AddCSLuaFile: Couldn't find 'weapons/example/shared.lua'");
+            Kinds(rules, ConsoleKind.Debug, "[Ability:Debug] Applying power: add_armor to player: Alex");
         }
+
+        SourceChat();
+    }
+
+    // Chat has nothing but the name in front, so the console has to remember who is on the server
+    static void SourceChat()
+    {
+        var lines = new ConsoleLines { Rules = ConsoleRules.For("Garry's Mod Dedicated Server") };
+        void Is(ConsoleKind kind, string line)
+        {
+            lines.Add(line);
+            if (lines.KindAt(lines.Count - 1) != kind) throw new Exception("expected " + kind + ", got " + lines.KindAt(lines.Count - 1) + " for: " + line);
+        }
+
+        Is(ConsoleKind.Error, "Alex: got an error, crash incoming");
+        lines.Clear();
+        Is(ConsoleKind.Player, "Client \"Alex\" connected (127.0.0.1:27005).");
+        Is(ConsoleKind.Player, "Client \"[MF] Sam: the 2nd\" connected (127.0.0.1:27005).");
+        Is(ConsoleKind.Player, "Client \"Error\" connected (127.0.0.1:27005).");
+        lines.Clear();
+        Is(ConsoleKind.Player, "Alex: got an error, crash incoming");
+        Is(ConsoleKind.Player, "*DEAD* Alex: fatal error lol");
+        Is(ConsoleKind.Player, "*DEAD* (TEAM) Alex: warning, he's behind you");
+        Is(ConsoleKind.Player, "(TEAM) Alex: that failed");
+        Is(ConsoleKind.Player, "[MF] Sam: the 2nd: error: 404");
+        Is(ConsoleKind.Player, "Alex found and killed Error");
+        Is(ConsoleKind.Player, "Alex suicided!");
+        if (lines.Errors != 0 || lines.Warnings != 0) throw new Exception("Chat was counted as an error or warning");
+
+        // real errors stay red, also when they name a player
+        Is(ConsoleKind.Error, "Addon: error while loading the data of Alex");
+        Is(ConsoleKind.Error, "Error: no data for Alex: failed");
+        Is(ConsoleKind.Error, "Alexander: error in line 3");
+        Is(ConsoleKind.Error, "ERROR! Alex: no such file");
+
+        // the error of a player comes in two lines and counts once
+        lines.Clear();
+        lines.Add("[Alex|1|STEAM_0:1:1] Lua Error:");
+        lines.Add("[Example] sound.Add called without anything in the 'name' key! (or wrong type?)");
+        lines.Add("  1. Add - lua/includes/modules/sound.lua:1");
+        lines.Add("   2. unknown - gamemodes/example/init.lua:1");
+        if (lines.Errors != 1) throw new Exception("The Lua error of a player counted " + lines.Errors + " times");
+        lines.Add("[Alex|1|STEAM_0:1:1] Lua Error:");
+        lines.Add("[Alex|1|STEAM_0:1:1] Lua Error:");
+        lines.Add("Alex: hi");
+        if (lines.Errors != 3) throw new Exception("Every Lua error counts, not " + lines.Errors);
+
+        // the crosses behind the numbers
+        lines.Add("[WARNING] example");
+        int kept = lines.Count;
+        lines.ResetErrors();
+        if (lines.Errors != 0 || lines.NewErrors != 0 || lines.Warnings != 1 || lines.Count != kept) throw new Exception("Resetting the errors touches more than their number");
+        lines.ResetWarnings();
+        lines.Add("ERROR: example");
+        if (lines.Errors != 1 || lines.NewErrors != 1 || lines.Warnings != 0) throw new Exception("Counting goes on from 0 after a reset");
+
+        // players who joined before WindowsGSM was opened
+        var later = new ConsoleLines { Rules = ConsoleRules.For("Garry's Mod Dedicated Server") };
+        later.KnowPlayer("Robin");
+        later.Add("Robin: error");
+        if (later.Errors != 0) throw new Exception("A player from earlier isn't known");
+
+        // other games don't write chat like this
+        var other = new ConsoleLines { Rules = ConsoleRules.General };
+        other.KnowPlayer("Robin");
+        other.Add("Robin: error");
+        if (other.Errors != 1) throw new Exception("Only Source games have this kind of chat");
     }
 
     static void ConsoleZomboid()
@@ -1414,8 +1491,9 @@ static class HelperChecks
                 " 0:00:12.345 !!! [CE][Storage] the file failed to load");
             // A warning stays one when its text has "error" or "cannot" in small letters
             Kinds(rules, ConsoleKind.Warning,
-                "18:00:00 Warning Message: No entry 'bin\\config.bin/CfgVehicles/x.scope'.",
                 "18:00:00 SCRIPT    (W): unused variable",
+                "18:00:00.123 Warning: CfgWeapons missing in PreloadConfig - may slow down vehicle creation",
+                "18:00:00.123 [CE] :: WARNING :: Preset (cargo) with name 'X' was not found.",
                 "Warning Message: Cannot open object dz\\x\\y.p3d",
                 " 0:00:12.345 Warning Message: Sound: error, cannot load the sample",
                 " 0:00:12.345 Warning Message: The picture was not found",
@@ -1452,20 +1530,65 @@ static class HelperChecks
                 "18:00:00.123  NETWORK      : Login: Player Error (1234567) preloading at: 1.0 2.0 3.0, yaw: 0.0, new: 0");
             // The list of everybody online, groups, files
             Kinds(rules, ConsoleKind.Other,
-                "18:00:00.123  SCRIPT       :  [EXPANSION DEBUG]: ExpansionPartyData<0x1>::OnJoin party The Crash (ID 1) player Error (ID abc)",
-                "18:00:00.123  SCRIPT       :  [EXPANSION DEBUG]: X<0x1> ::LoadPlayerData - Loaded player hardline data for player Error[abc]",
                 "18:00:00.123  SCRIPT       :  [EXPANSION LOG]: | Player: Error id=abc pos=<1.0, 2.0, 3.0>",
                 "18:00:00.123 [StateMachine]: Kick player Crash (dpnid 1 uid ) State WaitAuth",
                 "18:00:00.123 [Inputs] Loading inputs cfg \"F:\\x\\Users\\Error\\Server.core.xml\"",
                 "18:00:00.123 Respawn: Add player Error (1) to respawn machine",
-                "18:00:00.123  SCRIPT       : [Permissions Manager] Admin (Error) (1) Successfully Logged in!",
-                "18:00:00.123     player Error (dpnid = 1234567)", " 8:00:00.123     player Crash (2) (dpnid = 1234567)");
+                "18:00:00.123  SCRIPT       : [Permissions Manager] Admin (Error) (1) Successfully Logged in!");
             // The same places can still report a real error
             Kinds(rules, ConsoleKind.Error, "18:00:00.123 [Login]: ERROR: no answer from the database", "18:00:00.123 SCRIPT    (E): Player \"Alex\" (steamid=1) has no body",
                 "18:00:00.123 [StateMachine]: Player Alex (dpnid 1 uid ) State Error (WaitAuth)", "18:00:00.123 Message not sent - error 0, message ID = ffffffff, to 1 (Warning)",
                 "18:00:00.123  SCRIPT       : [Mod] ERROR: no data for player Alex (steamid=1)", "18:00:00.123  SCRIPT       : Cannot open \"abc.json\"",
                 "18:00:00.123  NETWORK   (E): Server: no name=x");
-            Kinds(rules, ConsoleKind.Other, "18:00:00 Mission read.", "18:00:00 Game started.", " 0:00:12.345  SCRIPT       : the module is loaded for every player");
+            Kinds(rules, ConsoleKind.Other, "18:00:00 Mission read.", "18:00:00 Game started.", " 0:00:12.345  SCRIPT       : the module is loaded for every player",
+                " 8:32:20.744 Saved 2 players ...",
+                "18:00:00.123 [CE][Hive] :: Init sequence finished.",
+                "18:00:00.123 [CE][offlineDB] :: Loaded 60 dynamic events 5000 total types.",
+                "18:00:00.123 [CE][LootRespawner] (PRIDummy) :: Initially (re)spawned:100, Nominal:21633, Total in Map: 21633 at 12 (sec)");
+            // What the game and its mods tell all day long
+            Kinds(rules, ConsoleKind.Debug,
+                "18:00:00.123  SCRIPT       :  [EXPANSION DEBUG]: ExpansionPartyData<0x1>::OnJoin party The Crash (ID 1) player Error (ID abc)",
+                "18:00:00.123  SCRIPT       :  [EXPANSION DEBUG]: X<0x1> ::LoadPlayerData - Loaded player hardline data for player Error[abc]",
+                "18:00:00.123     player Error (dpnid = 1234567)", " 8:00:00.123     player Crash (2) (dpnid = 1234567)",
+                " 8:29:52.552 NETWORK      : Simulate networked players",
+                " 8:29:52.552  NETWORK      : Simulate networked player entity SurvivorM_X:21411",
+                " 8:29:52.552   PLAYER       : Player Simulation entity SurvivorM_X:21411",
+                " 8:29:52.552    ANIMATION    : Start Weapon command 6, 9",
+                " 8:36:47.197 PHYSICS      : Initializing ragdoll NONE",
+                " 8:36:48.843 ENTITY       : CreatePhysics entity FAMAS:0",
+                " 8:36:48.795 [CE][Links] found 10 total links between groups, of 56",
+                " 8:36:48.795 [CE][SpawnRandomLoot] (StaticHeliCrash) :: Type: Wreck_UH1Y, lootmin: 10, lootmax: 15, wanted: 10, deloot: 2, containermaxsum: 15",
+                "18:00:00.123 [CE][LoadMap] \"Group\" :: loaded 10 groups, groups failed: 0, largest group range: 1.0",
+                " 8:39:47.789 Convex \"component39\" selection faces are less then 4 in x\\airdrop.p3d:geometry",
+                " 8:39:47.789 ExpansionAirdropPlane: display_on - unknown animation source enablemonitor",
+                " 8:39:47.785 SCRIPT       :  [EXPANSION DEBUG]: ExpansionAirdropPlane::Expansion_GetSpawnPoint - selected spawn point <1.0, 2.0, 3.0>",
+                " 8:32:20.737 CHAR_DEBUG - SAVE",
+                " 8:32:20.737     player Alex (dpnid = 1234567)",
+                " 8:32:20.74      player Error (2) (dpnid = -1234567)",
+                " 8:32:20.737     Identity: playerID = 54 , charID = 54",
+                " 8:32:20.737     Person  : playerID = 54 , charID = 54",
+                "    dpnid 1234567",
+                // flaws in mods, only their author can do something about them
+                "18:00:00 Warning Message: No entry 'bin\\config.bin/CfgVehicles/x.scope'.",
+                " 8:36:48.851 Warning Message: Trying to access error value.",
+                " 8:32:21.540 Warning: No components in dz\\x\\pants.p3d:geometry",
+                "18:00:00.123  ENTITY    (W): Unknown object class 'pond' (x.p3d)",
+                " 8:32:22.438 !!! [CE][Point] Removing 6500.132324, 3577.571777 from Land_BusStation_wall_bench",
+                "18:00:00.123 !!! [Inputs] Attempt to insert input twice \"UAStand\"",
+                "18:00:00.123 !!! Wrong inventory shape=\"x.p3d\", proxyType=\"Proxycase\", curr_slot=1, props_size=1");
+            Kinds(rules, ConsoleKind.Warning,
+                "18:00:00.123 !!! [CE][VehicleRespawner] (PRIVehicleBoat) :: Respawning: \"VehicleBoat\" - Failed to spawn the requested amount (0 < 2) within 10 attempts.",
+                "18:00:00.123 !!! [CE][DE][SPAWNS] :: [WARNING] :: Skipping entry for non-existing event 'VehicleBus'.",
+                " 8:36:48.843  PHYSICS   (E): LODShape: 'dz\\x.p3d' was instanced with interaction layer 'CHARACTER' but now there is an attempt to load it with 'ITEM_LARGE'.",
+                "18:00:00.123 [CE][Storage] ver:27 stamp:12, valid:NO, name:\"dynamic_001.002\"");
+            // The same places when something did go wrong
+            Kinds(rules, ConsoleKind.Error,
+                " 8:00:15.123 ENGINE    (F): Crashed",
+                "18:00:00.123 !!! [CE][Storage] Failed to read [Storage] data file \"x\\dynamic_002.002\".",
+                "18:00:00.123 ENGINE       : failed to start the job system",
+                "18:00:00.123  WORLD        : Error, the map is gone",
+                "18:00:00.123 [CE][LoadMap] \"Group\" :: loaded 10 groups, groups failed: 3, largest group range: 1.0",
+                "18:00:00.123  PHYSICS   (E): Action selection 'seat_coDriver' was not found in view or fire geometry level of model");
         }
     }
 

@@ -842,6 +842,7 @@
                      <DockPanel Margin="12,0,6,0">
                         <Button x:Name="button_clearServerConsole" DockPanel.Dock="Right" Style="{StaticResource Home.ConsoleButton}" Content="Clear" Click="Button_ClearServerConsole_Click"/>
                         <Button x:Name="Button_AutoScroll" DockPanel.Dock="Right" Style="{StaticResource Home.ConsoleButton}" Content="Auto scroll: on" Click="Button_AutoScroll_Click"/>
+                        <Button x:Name="button_ConsoleDebug" DockPanel.Dock="Right" Style="{StaticResource Home.ConsoleButton}" Content="Debug: off" Click="Button_ConsoleDebug_Click" ToolTip="Shows debug lines under All too. Saved per server."/>
                         <TextBlock Text="Console" Foreground="White" FontWeight="SemiBold" VerticalAlignment="Center"/>
                         <TextBlock x:Name="textBlock_ConsoleServer" Foreground="#A0A0A6" Margin="14,0,8,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                      </DockPanel>
@@ -850,20 +851,26 @@
                   <Border DockPanel.Dock="Top" BorderBrush="#2A2A2D" BorderThickness="0,0,0,1" Padding="5,0,6,0">
                      <WrapPanel>
                         <RadioButton x:Name="filter_ConsoleAll" Style="{StaticResource Home.ConsoleFilter}" Content="All" IsChecked="True" Checked="ConsoleFilter_Checked"/>
-                        <RadioButton x:Name="filter_ConsoleErrors" Style="{StaticResource Home.ConsoleFilter}" AutomationProperties.Name="Errors" Checked="ConsoleFilter_Checked" ToolTip="Only errors. The number counts them since the server started or the console was cleared.">
-                           <StackPanel Orientation="Horizontal">
-                              <Path Data="M1,1 L8,8 M1,8 L8,1" Stroke="#FF8F8F" StrokeThickness="1.8" Width="9" Height="9" Margin="0,1,6,0" VerticalAlignment="Center"/>
-                              <TextBlock Text="Errors"/>
-                              <TextBlock x:Name="textBlock_ConsoleErrors" Foreground="#FF8F8F" FontWeight="SemiBold" Margin="5,0,0,0"/>
-                           </StackPanel>
-                        </RadioButton>
-                        <RadioButton x:Name="filter_ConsoleWarnings" Style="{StaticResource Home.ConsoleFilter}" AutomationProperties.Name="Warnings" Checked="ConsoleFilter_Checked" ToolTip="Only warnings. The number counts them since the server started or the console was cleared.">
-                           <StackPanel Orientation="Horizontal">
-                              <Path Data="M4.5,1 L8,8 L1,8 Z" Fill="#F0C04A" Width="9" Height="9" Margin="0,0,6,0" VerticalAlignment="Center"/>
-                              <TextBlock Text="Warnings"/>
-                              <TextBlock x:Name="textBlock_ConsoleWarnings" Foreground="#F0C04A" FontWeight="SemiBold" Margin="5,0,0,0"/>
-                           </StackPanel>
-                        </RadioButton>
+                        <StackPanel Orientation="Horizontal">
+                           <RadioButton x:Name="filter_ConsoleErrors" Style="{StaticResource Home.ConsoleFilter}" AutomationProperties.Name="Errors" Checked="ConsoleFilter_Checked" ToolTip="Only errors. The number counts them since the server started, the console was cleared or you set it back with the cross.">
+                              <StackPanel Orientation="Horizontal">
+                                 <Path Data="M1,1 L8,8 M1,8 L8,1" Stroke="#FF8F8F" StrokeThickness="1.8" Width="9" Height="9" Margin="0,1,6,0" VerticalAlignment="Center"/>
+                                 <TextBlock Text="Errors"/>
+                                 <TextBlock x:Name="textBlock_ConsoleErrors" Foreground="#FF8F8F" FontWeight="SemiBold" Margin="5,0,0,0"/>
+                              </StackPanel>
+                           </RadioButton>
+                           <Button x:Name="button_ResetErrors" Style="{StaticResource Home.ConsoleReset}" Visibility="Collapsed" Click="Button_ResetConsoleCount_Click" ToolTip="Set the number back to 0. The errors stay in the console." AutomationProperties.Name="Reset error count"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                           <RadioButton x:Name="filter_ConsoleWarnings" Style="{StaticResource Home.ConsoleFilter}" AutomationProperties.Name="Warnings" Checked="ConsoleFilter_Checked" ToolTip="Only warnings. The number counts them since the server started, the console was cleared or you set it back with the cross.">
+                              <StackPanel Orientation="Horizontal">
+                                 <Path Data="M4.5,1 L8,8 L1,8 Z" Fill="#F0C04A" Width="9" Height="9" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                 <TextBlock Text="Warnings"/>
+                                 <TextBlock x:Name="textBlock_ConsoleWarnings" Foreground="#F0C04A" FontWeight="SemiBold" Margin="5,0,0,0"/>
+                              </StackPanel>
+                           </RadioButton>
+                           <Button x:Name="button_ResetWarnings" Style="{StaticResource Home.ConsoleReset}" Visibility="Collapsed" Click="Button_ResetConsoleCount_Click" ToolTip="Set the number back to 0. The warnings stay in the console." AutomationProperties.Name="Reset warning count"/>
+                        </StackPanel>
                         <RadioButton x:Name="filter_ConsoleNetwork" Style="{StaticResource Home.ConsoleFilter}" AutomationProperties.Name="Network" Checked="ConsoleFilter_Checked" ToolTip="Only lines about connections, ports and Steam.">
                            <StackPanel Orientation="Horizontal">
                               <Path Data="M4.5,1 L8,4.5 L4.5,8 L1,4.5 Z" Stroke="#6FB9F0" StrokeThickness="1.4" Width="9" Height="9" Margin="0,1,6,0" VerticalAlignment="Center"/>
@@ -876,6 +883,7 @@
                               <TextBlock Text="Players"/>
                            </StackPanel>
                         </RadioButton>
+                        <RadioButton x:Name="filter_ConsoleDebug" Style="{StaticResource Home.ConsoleFilter}" Content="Debug" Checked="ConsoleFilter_Checked" ToolTip="Only debug lines: what a server or mod writes all day and nobody needs."/>
                         <TextBox x:Name="textbox_ConsoleSearch" Style="{StaticResource Home.ConsoleSearch}" Margin="8,2,0,2" TextChanged="Textbox_ConsoleSearch_TextChanged" PreviewKeyDown="Textbox_ConsoleSearch_PreviewKeyDown" ToolTip="Shows only the lines with this text"/>
                         <!-- Our own cross in the console colors, only there while something is searched.
                         The home page buttons write their content as text, so this one draws it itself. -->

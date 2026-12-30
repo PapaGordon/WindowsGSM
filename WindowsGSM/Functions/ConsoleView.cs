@@ -61,6 +61,9 @@ namespace WindowsGSM.Functions
         // Other = show all
         public ConsoleKind Filter { get; set; } = ConsoleKind.Other;
 
+        // debug lines too, only counts while all kinds are shown
+        public bool Debug { get; set; }
+
         // case doesn't matter, empty = show all
         public string Search
         {
@@ -72,6 +75,9 @@ namespace WindowsGSM.Functions
 
         // view follows new output
         public bool Follows => _follow;
+
+        // everything the server wrote so far is debug, and that's hidden
+        public bool HidesDebugOnly => !Debug && Filter == ConsoleKind.Other && _search.Length == 0 && IsEmpty;
 
         // a kind or a search hides lines
         public bool IsFiltered => Filter != ConsoleKind.Other || _search.Length > 0;
@@ -94,16 +100,18 @@ namespace WindowsGSM.Functions
                 case ConsoleKind.Warning: return WarningBrush;
                 case ConsoleKind.Network: return NetworkBrush;
                 case ConsoleKind.Player: return PlayerBrush;
+                case ConsoleKind.Debug: return DebugBrush;
                 default: return OtherBrush;
             }
         }
 
-        // all five have more than 7:1 contrast on the dark console
+        // All have more than 7:1 contrast on the dark console. Debug is darker on purpose, still more than 4.5:1.
         private static readonly Brush ErrorBrush = Frozen(Color.FromRgb(0xFF, 0x8F, 0x8F));
         private static readonly Brush WarningBrush = Frozen(Color.FromRgb(0xF0, 0xC0, 0x4A));
         private static readonly Brush NetworkBrush = Frozen(Color.FromRgb(0x6F, 0xB9, 0xF0));
         private static readonly Brush PlayerBrush = Frozen(Color.FromRgb(0x6F, 0xD6, 0x94));
         private static readonly Brush OtherBrush = Frozen(Color.FromRgb(0xC8, 0xC8, 0xCC));
+        private static readonly Brush DebugBrush = Frozen(Color.FromRgb(0x86, 0x86, 0x8D));
         private static readonly Brush FoundBrush = Frozen(Color.FromArgb(0x59, 0xFF, 0xFF, 0xFF));
 
         private static Brush Frozen(Color color)
@@ -119,7 +127,7 @@ namespace WindowsGSM.Functions
             if (autoScroll && !_autoScroll) { _follow = true; }
             _autoScroll = autoScroll;
 
-            ConsoleLines lines = source.Only(Filter);
+            ConsoleLines lines = source.Only(Filter, Debug);
             if (!ReferenceEquals(lines, _source) || lines.Clears != _clears || _search != _shownSearch)
             {
                 _source = lines;
@@ -361,7 +369,7 @@ namespace WindowsGSM.Functions
                 foreach (VisualLine line in view.VisualLines)
                 {
                     ConsoleKind kind = _view.KindOf(line.FirstDocumentLine.LineNumber);
-                    if (kind == ConsoleKind.Other || _view.IsPart(line.FirstDocumentLine.LineNumber)) { continue; }
+                    if (kind == ConsoleKind.Other || kind == ConsoleKind.Debug || _view.IsPart(line.FirstDocumentLine.LineNumber)) { continue; }
 
                     double middle = line.VisualTop - view.VerticalOffset + view.DefaultLineHeight / 2;
                     Draw(drawing, kind, new Point(Size / 2 + 2, Math.Round(middle)));

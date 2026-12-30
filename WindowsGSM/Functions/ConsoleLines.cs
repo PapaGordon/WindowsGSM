@@ -5,18 +5,21 @@ using System.Collections.Generic;
 namespace WindowsGSM.Functions
 {
     // The newest lines of a console. Lines are numbered, so a reader only asks for what's new since last time.
-    // Every line has a kind (error, warning, network, player) and sits a second time in a list of that kind.
+    // Every line has a kind (error, warning, network, player, debug) and sits a second time in a list of that kind.
     // So the last errors are still there when the console has long moved on.
     public class ConsoleLines
     {
         public const int MaxLines = 500;
 
-        private static readonly ConsoleKind[] KeptKinds = { ConsoleKind.Error, ConsoleKind.Warning, ConsoleKind.Network, ConsoleKind.Player };
+        private static readonly ConsoleKind[] KeptKinds = { ConsoleKind.Error, ConsoleKind.Warning, ConsoleKind.Network, ConsoleKind.Player, ConsoleKind.Debug };
 
         private readonly List<string> _lines = new List<string>();
         private readonly List<ConsoleKind> _kinds = new List<ConsoleKind>();
         private readonly List<bool> _parts = new List<bool>();
         private readonly Dictionary<ConsoleKind, ConsoleLines> _only;
+
+        // Everything but debug. A list of its own, or a flood of debug lines pushes the rest out.
+        private readonly ConsoleLines _quiet;
         private ConsoleKind _lastKind = ConsoleKind.Other;
         private long _firstNumber;
 
@@ -28,6 +31,7 @@ namespace WindowsGSM.Functions
 
             _only = new Dictionary<ConsoleKind, ConsoleLines>();
             foreach (ConsoleKind kind in KeptKinds) { _only[kind] = new ConsoleLines(false); }
+            _quiet = new ConsoleLines(false);
         }
 
         // set it once the game is known
@@ -59,17 +63,40 @@ namespace WindowsGSM.Functions
         // console is on screen, its errors are no news anymore
         public void Seen() { _seenErrors = Errors; }
 
-        // only the lines of one kind, numbered on their own. Other = all lines.
-        public ConsoleLines Only(ConsoleKind kind)
+        private const int MostPlayers = 1000;
+        private readonly HashSet<string> _players = new HashSet<string>();
+        private readonly Queue<string> _playersByAge = new Queue<string>();
+
+        // Somebody who has been on the server, so his chat is known as chat. Clear doesn't forget him, he's still there.
+        public void KnowPlayer(string name)
+        {
+            if (string.IsNullOrWhiteSpace(name) || !_players.Add(name)) { return; }
+            _playersByAge.Enqueue(name);
+            if (_playersByAge.Count > MostPlayers) { _players.Remove(_playersByAge.Dequeue()); }
+        }
+
+        // back to 0, the lines stay
+        public void ResetErrors()
+        {
+            Errors = 0;
+            _seenErrors = 0;
+        }
+
+        public void ResetWarnings() { Warnings = 0; }
+
+        // Only the lines of one kind, numbered on their own. Other = all lines, with or without debug.
+        public ConsoleLines Only(ConsoleKind kind, bool debug = true)
         {
             ConsoleLines lines;
-            return _only != null && _only.TryGetValue(kind, out lines) ? lines : this;
+            if (_only != null && _only.TryGetValue(kind, out lines)) { return lines; }
+            return debug || _quiet == null ? this : _quiet;
         }
 
         public void Add(string line)
         {
             ConsoleRules rules = Rules ?? ConsoleRules.General;
-            ConsoleKind kind = rules.Classify(line);
+            if (rules.NamedChat) { KnowPlayer(ConsoleRules.PlayerIn(line)); }
+            ConsoleKind kind = rules.Classify(line, _players);
 
             // The stack trace belongs to the error or warning above. Same kind, not counted again.
             bool part = (_lastKind == ConsoleKind.Error || _lastKind == ConsoleKind.Warning) && IsPart(rules, line, kind);
@@ -77,18 +104,26 @@ namespace WindowsGSM.Functions
             if (kind == ConsoleKind.Error && !part) { Errors++; }
             if (kind == ConsoleKind.Warning && !part) { Warnings++; }
 
+            _luaError = ConsoleRules.IsLuaErrorHead(line);
             _lastKind = kind;
             _takesTrace = !part && !ConsoleRules.IsTraceHead(line);
             Add(line, kind, part);
-            if (kind != ConsoleKind.Other && _only != null) { _only[kind].Add(line, kind, part); }
+
+            ConsoleLines only;
+            if (_only != null && _only.TryGetValue(kind, out only)) { only.Add(line, kind, part); }
+            if (kind != ConsoleKind.Debug) { _quiet?.Add(line, kind, part); }
         }
 
         // true after the line that begins an error or warning, an exception name may still follow
         private bool _takesTrace;
 
+        // true after "[Alex|1|STEAM_0:1:1] Lua Error:"
+        private bool _luaError;
+
         private bool IsPart(ConsoleRules rules, string line, ConsoleKind kind)
         {
             if (ConsoleRules.IsTraceFrame(line)) { return true; }
+            if (_luaError && kind == ConsoleKind.Error && !ConsoleRules.IsLuaErrorHead(line)) { return true; }
 
             // An exception name right below an error is what went wrong there. Another one after that is a new error,
             // some games write one exception after the other with nothing in between.
@@ -120,11 +155,13 @@ namespace WindowsGSM.Functions
             _parts.Clear();
             _lastKind = ConsoleKind.Other;
             _takesTrace = false;
+            _luaError = false;
             Errors = 0;
             Warnings = 0;
             _seenErrors = 0;
             Clears++;
             if (_only != null) { foreach (ConsoleLines lines in _only.Values) { lines.Clear(); } }
+            _quiet?.Clear();
         }
 
         // lines from this number on, moves the number behind the last one

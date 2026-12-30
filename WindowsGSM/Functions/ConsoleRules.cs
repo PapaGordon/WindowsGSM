@@ -12,7 +12,8 @@ namespace WindowsGSM.Functions
         Error,
         Warning,
         Network,
-        Player
+        Player,
+        Debug
     }
 
     // Sorts console lines into kinds. Every game writes its console differently, so the games
@@ -45,11 +46,16 @@ namespace WindowsGSM.Functions
             return new KeyValuePair<ConsoleKind, Regex>(kind, new Regex(pattern, options));
         }
 
-        public ConsoleKind Classify(string line)
+        // Source games write chat as "Alex: hello". Without knowing Alex that looks like any other line.
+        public bool NamedChat { get; private set; }
+
+        // players = who has been on the server so far, only needed for NamedChat
+        public ConsoleKind Classify(string line, ICollection<string> players = null)
         {
             if (string.IsNullOrWhiteSpace(line)) { return ConsoleKind.Other; }
 
             string look = line.Length > LongestLook ? line.Substring(0, LongestLook) : line;
+            if (NamedChat && players != null && players.Count > 0 && IsFromPlayer(look, players)) { return ConsoleKind.Player; }
             if (_names != null) { look = _names.Replace(look, "-"); }
             foreach (var rule in _rules)
             {
@@ -57,6 +63,44 @@ namespace WindowsGSM.Functions
             }
 
             return ConsoleKind.Other;
+        }
+
+        private static readonly Regex Joined = new Regex(
+            @"^Client ""(?<name>.+)"" connected \(|^Dropped (?<name>.+) \((\d{17}|STEAM_[\d:]+)\) from server|<[^<>]*><[^<>]*>"" changed name to ""(?<name>.+)""\s*$", Options);
+
+        // the player a line of a Source game tells about, null if it's about something else
+        public static string PlayerIn(string line)
+        {
+            if (string.IsNullOrEmpty(line)) { return null; }
+            Match match = Joined.Match(line);
+            return match.Success ? match.Groups["name"].Value : null;
+        }
+
+        // "*DEAD* (TEAM) Alex: hello"
+        private static readonly Regex ChatPrefix = new Regex(@"^(\*[A-Z]{1,12}\* ?)?(\([A-Za-z ]{1,20}\) )?", Options);
+        private static readonly Regex Deed = new Regex(@" (found and killed |killed |was killed by |suicided\b|felt guilty )", Options);
+
+        // Somebody will call himself "Error" one day. His chat stays red, a real error must never look like chat.
+        private static readonly Regex NoName = new Regex(@"^\W*(lua )?(error|warning)s?\W*$", AnyCase);
+
+        private static bool IsFromPlayer(string line, ICollection<string> players)
+        {
+            int start = ChatPrefix.Match(line).Length;
+            // a name can have a colon itself
+            for (int end = line.IndexOf(": ", start, StringComparison.Ordinal); end > start; end = line.IndexOf(": ", end + 1, StringComparison.Ordinal))
+            {
+                string name = line.Substring(start, end - start);
+                if (players.Contains(name)) { return !NoName.IsMatch(name); }
+            }
+
+            Match deed = Deed.Match(line);
+            return deed.Success && players.Contains(line.Substring(0, deed.Index)) && !NoName.IsMatch(line.Substring(0, deed.Index));
+        }
+
+        // Garry's Mod: "[Alex|1|STEAM_0:1:1] Lua Error:" and what went wrong one line later
+        public static bool IsLuaErrorHead(string line)
+        {
+            return line != null && line.EndsWith("] Lua Error:", StringComparison.Ordinal);
         }
 
         // only continues the line above, like a stack trace frame
@@ -92,6 +136,8 @@ namespace WindowsGSM.Functions
             Rule(ConsoleKind.Error, @"\w(Exception|Error)\b"),
             Rule(ConsoleKind.Error, @"\b(failed|failure)\b", AnyCase),
             Rule(ConsoleKind.Warning, @"\b(warn|warning|warnings|deprecated)\b", AnyCase),
+            // level at the start of the line: "DEBUG: ...", "[Debug  : Unity Log] ..."
+            Rule(ConsoleKind.Debug, @"^[^A-Za-z]*(debug|trace|verbose)\s*[\]:|]", AnyCase),
             Rule(ConsoleKind.Player, @"\b(joined|left) the (game|server)\b", AnyCase),
             Rule(ConsoleKind.Player, @"\bplayer\b.*\b(connected|disconnected|joined|left|kicked|banned)\b", AnyCase),
             Rule(ConsoleKind.Network, @"\b(connect\w*|disconnect\w*|reconnect\w*|timed out|timeout|listening on|socket|handshake|rcon|steam\w*|upnp)\b", AnyCase),
@@ -112,8 +158,9 @@ namespace WindowsGSM.Functions
             Rule(ConsoleKind.Player, @" logged in with entity id |\]: UUID of player "),
             Rule(ConsoleKind.Network, @" lost connection: |\bDisconnect(ed|ing)?\b|\b(RCON|Rcon|Query) (running|Listener|Client)|Thread (RCON|Query)"),
             Rule(ConsoleKind.Network, @"Starting Minecraft server on |\bConnection (reset|refused|timed out)\b|\b[Tt]imed out\b|authlib|\bNetty\b"),
-            // the rest is INFO or DEBUG, no news
-            Rule(ConsoleKind.Other, Level + @"(INFO|DEBUG|TRACE)\]"),
+            Rule(ConsoleKind.Debug, Level + @"(DEBUG|TRACE)\]"),
+            // the rest is INFO, no news
+            Rule(ConsoleKind.Other, Level + @"INFO\]"),
         };
 
         // Bedrock is no Java server: "[2026-12-29 18:15:18:450 INFO] Server started."
@@ -123,7 +170,8 @@ namespace WindowsGSM.Functions
             Rule(ConsoleKind.Warning, @"^\[[\d: -]+WARN(ING)?\]"),
             Rule(ConsoleKind.Player, @"^\[[\d: -]+INFO\] Player (connected|disconnected|Spawned)\b", AnyCase),
             Rule(ConsoleKind.Network, @"^\[[\d: -]+INFO\] (IPv[46] supported|Listening on|Accepting clients on|Signed in to signaling)"),
-            Rule(ConsoleKind.Other, @"^\[[\d: -]+(INFO|DEBUG|TRACE|VERBOSE)\]"),
+            Rule(ConsoleKind.Debug, @"^\[[\d: -]+(DEBUG|TRACE|VERBOSE)\]"),
+            Rule(ConsoleKind.Other, @"^\[[\d: -]+INFO\]"),
         };
 
         // Source and GoldSource. Lua errors of Garry's Mod come as "[ERROR] file:line: text" with numbered frames below.
@@ -135,9 +183,11 @@ namespace WindowsGSM.Functions
             // players first: somebody called "Lua Error" only joins
             Rule(ConsoleKind.Player, @"^Client "".*"" (connected|spawned)|^Dropped .+ from server|^Console: "),
             Rule(ConsoleKind.Player, @"^L \d\d/\d\d/\d{4} - [\d:]+ "".*<.*>"" (connected|entered the game|disconnected|say|say_team|joined team|changed name)"),
+            Rule(ConsoleKind.Debug, @"^\[[^\]]*\bDebug\]"),
             Rule(ConsoleKind.Error, @"^\s*\[ERROR\]|\bLua Error\b|^ERROR[:!]|\bHost_Error\b|^Error[:!]"),
             Rule(ConsoleKind.Error, @"^\s+\d+\. .+ - .+:-?\d+\s*$"),
-            Rule(ConsoleKind.Error, @"\battempt to (call|index|compare|concatenate|perform)\b"),
+            Rule(ConsoleKind.Error, @"\battempt to (call|index|compare|concatenate|perform)\b|\bbad argument #\d+ to '|\bTried to use a NULL \w|\bsound\.Add called without\b"),
+            Rule(ConsoleKind.Error, @"^\[.+\] (AddCSLuaFile: Couldn't find|Couldn't include file|RunConsoleCommand: Command is blocked)"),
             Rule(ConsoleKind.Warning, @"^\s*\[WARNING\]|^(WARNING|Warning)[:!]|\bWarning!"),
             // said at every start and the server runs fine anyway: map without .nav file, a map file it won't load
             Rule(ConsoleKind.Warning, @"^Failed to load \.nav file|\bfailed whitelist check\b|^Can't use cheat cvar "),
@@ -153,7 +203,8 @@ namespace WindowsGSM.Functions
             Rule(ConsoleKind.Warning, @"^WARN\s*:"),
             Rule(ConsoleKind.Player, @"fully[- ]connected|is trying to connect|Disconnected player|\bChatMessage\{|\b(connected|disconnected) player\b", AnyCase),
             Rule(ConsoleKind.Network, @"^LOG\s*: Network\b|\bRCON\b|\bSteam\w*\b|\bUPnP\b|\bRakNet\b|\bZNet\b"),
-            Rule(ConsoleKind.Other, @"^(LOG|DEBUG)\s*:"),
+            Rule(ConsoleKind.Debug, @"^(DEBUG|TRACE)\s*:"),
+            Rule(ConsoleKind.Other, @"^LOG\s*:"),
         };
 
         // DayZ and Arma 3. BattlEye lines are network, also when they name a player.
@@ -170,9 +221,20 @@ namespace WindowsGSM.Functions
             + @"|(?<=, to \d+ \().*(?=\)$)"
             + @"|""[^""]*""", Options);
 
+        // a line that says something went wrong is never debug, no matter where it comes from
+        private const string Fine = @"(?!.*\b([Ff]ail(ed|ure|s)?|[Ee]rror|[Ff]atal|[Ee]xception|[Cc]rash(ed)?|unable|invalid)\b)";
+
         private static readonly KeyValuePair<ConsoleKind, Regex>[] DayZRules =
         {
-            Rule(ConsoleKind.Error, Clock + @"(!!!|[A-Z]+\s*\(E\):|(Error|ERROR)\s*:)"),
+            // Flaws in the models and configs of mods. DayZ calls them warnings and even errors, but only the
+            // author of the mod can fix them. More than half of all lines on my server.
+            Rule(ConsoleKind.Debug, Clock + @"(Warning Message: (No entry '|Trying to access error value|Size: '/' not an array)|Warning: No components in |DamageSystem Warning: |PerfWarning: )"),
+            Rule(ConsoleKind.Debug, Clock + @"(ENTITY\s*\(W\): (Unknown object class|Door )|PHYSICS\s*\(W\): While attempting to remove proxy physics)"),
+            Rule(ConsoleKind.Debug, Clock + @"!!! (Wrong inventory shape=|\[Inputs\] Attempt to insert input twice|Shape \S+ does not have defined min&max|\[CE\]\[Point\] Removing |\[CE\]\[LoadPrototype\] \d+ groups have no points|\[CE\]\[offlineDB\] :: No Shutdown message)"),
+            // still worth a look, but nothing broke
+            Rule(ConsoleKind.Warning, Clock + @"!!! \[CE\].*(Failed to spawn the requested amount|will be ignored|\[WARNING\])"),
+            Rule(ConsoleKind.Warning, Clock + @"(PHYSICS\s*\(E\): LODShape: |DEFAULT\s*\(E\): AnimPhysCommandHumanMelee|\[CE\]\[Storage\].*\bvalid:NO\b)"),
+            Rule(ConsoleKind.Error, Clock + @"(!!!|[A-Z]+\s*\([EF]\):|(Error|ERROR)\s*:)"),
             Rule(ConsoleKind.Warning, Clock + @"([A-Z]+\s*\(W\):|Warning Message:|(Warning|WARNING)\s*:)"),
             Rule(ConsoleKind.Player, Clock + @"(BattlEye Server: )?(Chat\(|\((Global|Direct|Side|Group|Vehicle|Command)\) )"),
             Rule(ConsoleKind.Network, Clock + @"BattlEye (Server|Client)\b"),
@@ -182,6 +244,16 @@ namespace WindowsGSM.Functions
             Rule(ConsoleKind.Warning, @"\bSCRIPT\s*\(W\)|\(W\):|\b(Warning|WARNING)\b"),
             Rule(ConsoleKind.Network, @"\bBattlEye\b|\bBE (Master|Server)\b"),
             // The log names its part in capitals: "0:00:12.345  NETWORK      : ..."
+            // Most of them only say what the server is doing right now, dozens of lines a second.
+            Rule(ConsoleKind.Debug, Clock + Fine + @"(ANIMATION|AI|AUDIO|DEFAULT|ENGINE|ENTITY|INVENTORY|LOGINQUEUE|PHYSICS|PLAYER|PROFILING|RESOURCES|WORLD)\s*:"),
+            Rule(ConsoleKind.Debug, Clock + @"NETWORK\s*: (Simulate networked player|Network (post )?simulation)"),
+            Rule(ConsoleKind.Debug, Clock + Fine + @"(SCRIPT\s*:\s+\[EXPANSION DEBUG\]|Convex |CHAR_DEBUG\b|Updating base class |Localization not present: )"),
+            Rule(ConsoleKind.Debug, @" - unknown animation source \S+\s*$"),
+            // what follows below CHAR_DEBUG, and below a loaded character
+            Rule(ConsoleKind.Debug, @"^\s*[\d:.]+ {5,}(player .*\(dpnid = |Identity: playerID|Person\s*: playerID)|^ {4}(uid|dpnid|playerID|charID) "),
+            // Loot and spawns. The storage, the database and how much loot is out there stay.
+            Rule(ConsoleKind.Debug, Clock + @"\[CE\]\[LoadMap\].*\bfailed: 0\b"),
+            Rule(ConsoleKind.Debug, Clock + Fine + @"\[CE\]\[(?!Hive|offlineDB)(?!LootRespawner.*Nominal)"),
             Rule(ConsoleKind.Network, @"^\s*[\d:.]+\s+NETWORK\s*:"),
             Rule(ConsoleKind.Player, @"\bPlayer .+ (connected|disconnected|connecting|kicked|initiated disconnect|aborted logout)\b|\[(Login|LoginMachine|Logout|Disconnect)\]|\[StateMachine\]: Player "),
             Rule(ConsoleKind.Player, @"\bChat\(|\((Global|Direct|Side|Group|Vehicle)\) "),
@@ -191,7 +263,7 @@ namespace WindowsGSM.Functions
         public static readonly ConsoleRules General = new ConsoleRules(Words);
         private static readonly ConsoleRules Minecraft = new ConsoleRules(MinecraftRules, Words) { Java = true };
         private static readonly ConsoleRules Bedrock = new ConsoleRules(BedrockRules, Words);
-        private static readonly ConsoleRules Source = new ConsoleRules(SourceRules, Words);
+        private static readonly ConsoleRules Source = new ConsoleRules(SourceRules, Words) { NamedChat = true };
         private static readonly ConsoleRules Zomboid = new ConsoleRules(ZomboidRules, Words) { Java = true };
         private static readonly ConsoleRules DayZ = new ConsoleRules(DayZRules, Words) { _names = DayZNames };
 

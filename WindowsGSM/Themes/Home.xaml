@@ -151,10 +151,9 @@
       <Setter Property="Padding" Value="8,0"/>
       <Setter Property="VerticalContentAlignment" Value="Center"/>
       <Setter Property="mah:ControlsHelper.DisabledVisualElementVisibility" Value="Collapsed"/>
-      <Setter Property="mah:TextBoxHelper.Watermark" Value="Type a command"/>
    </Style>
 
-   <!-- All, Errors, Warnings, Network, Players above the console. The chosen one is white with a line under it. -->
+   <!-- All, Errors, Warnings, Network, Players, Debug above the console. The chosen one is white with a line under it. -->
    <Style x:Key="Home.ConsoleFilter" TargetType="RadioButton">
       <Setter Property="GroupName" Value="ConsoleFilter"/>
       <Setter Property="Foreground" Value="#A0A0A6"/>
@@ -180,6 +179,34 @@
                   <Trigger Property="IsChecked" Value="True">
                      <Setter Property="Foreground" Value="White"/>
                      <Setter TargetName="back" Property="BorderBrush" Value="#CFCFD4"/>
+                  </Trigger>
+               </ControlTemplate.Triggers>
+            </ControlTemplate>
+         </Setter.Value>
+      </Setter>
+   </Style>
+   <!-- the small cross behind the number of errors or warnings -->
+   <Style x:Key="Home.ConsoleReset" TargetType="Button">
+      <Setter Property="Width" Value="18"/>
+      <Setter Property="Height" Value="18"/>
+      <Setter Property="Margin" Value="-7,0,4,0"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <Setter Property="Template">
+         <Setter.Value>
+            <ControlTemplate TargetType="Button">
+               <Border x:Name="back" Background="Transparent" CornerRadius="3" SnapsToDevicePixels="True">
+                  <Path x:Name="cross" Data="M1,1 L7,7 M1,7 L7,1" Stroke="#A0A0A6" StrokeThickness="1.4" Width="8" Height="8" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+               </Border>
+               <ControlTemplate.Triggers>
+                  <Trigger Property="IsMouseOver" Value="True">
+                     <Setter TargetName="back" Property="Background" Value="#2A2A2D"/>
+                     <Setter TargetName="cross" Property="Stroke" Value="White"/>
+                  </Trigger>
+                  <Trigger Property="IsKeyboardFocused" Value="True">
+                     <Setter TargetName="back" Property="Background" Value="#3A3A3F"/>
+                     <Setter TargetName="cross" Property="Stroke" Value="White"/>
                   </Trigger>
                </ControlTemplate.Triggers>
             </ControlTemplate>
