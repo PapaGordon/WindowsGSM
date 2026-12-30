@@ -521,13 +521,20 @@ namespace WindowsGSM.GameServer
             Directory.CreateDirectory(root);
             string path = Path.Combine(root, "server.properties");
             var lines = File.Exists(path) ? File.ReadAllLines(path).ToList() : new List<string>();
+            string[] before = lines.ToArray();
             if (!lines.Any(l => Regex.IsMatch(l, @"^\s*motd\s*[=:]"))) SetProperty(lines, "motd", "Minecraft: Java Edition (Vanilla)");
             SetProperty(lines, "server-port", ValidNumber(_serverData.ServerPort, 25565, 65535).ToString());
             SetProperty(lines, "enable-query", "true");
             SetProperty(lines, "query.port", ValidNumber(_serverData.ServerQueryPort, 25565, 65535).ToString());
             SetProperty(lines, "max-players", ValidNumber(_serverData.ServerMaxPlayer, 20, int.MaxValue).ToString());
             // Existing world names, MOTD, gameplay, RCON and bind settings stay as they are.
-            File.WriteAllLines(path, lines.ToArray(), new UTF8Encoding(false));
+            if (lines.SequenceEqual(before)) return;
+
+            // Over a second file. Cut off halfway, the server would start a new world with the default name.
+            string part = path + ".part";
+            File.WriteAllLines(part, lines.ToArray(), new UTF8Encoding(false));
+            if (File.Exists(path)) File.Replace(part, path, null);
+            else File.Move(part, path);
         }
 
         private int ValidNumber(string value, int fallback, int maximum)

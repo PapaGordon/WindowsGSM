@@ -78,8 +78,9 @@ namespace WindowsGSM.GameServer.Bundled
                     }
                     string java = await Task.Run(() => FindJava(RequiredJava(version)));
                     if (java == null) return null;
-                    string backup = await PrepareAndCommit(root, version, acceptEula,
-                        stage => InstallRuntime(stage, java, version));
+                    // Copies the whole server, that must not hold up the window
+                    string backup = await Task.Run(() => PrepareAndCommit(root, version, acceptEula,
+                        stage => InstallRuntime(stage, java, version)));
                     Notice = "NeoForge " + version + " installed. Previous server files: " + backup;
                 }
             }
@@ -265,11 +266,13 @@ namespace WindowsGSM.GameServer.Bundled
                 var output = p.StandardOutput.ReadToEndAsync();
                 var error = p.StandardError.ReadToEndAsync();
                 await Task.Run(() => p.WaitForExit());
-                File.WriteAllText(Path.Combine(stage, "wgsm-neoforge-installer.log"), await output + await error);
-                if (p.ExitCode != 0) throw new IOException("NeoForge installer exited with code " + p.ExitCode + ". See wgsm-neoforge-installer.log in the prepared folder.");
+                File.WriteAllText(Path.Combine(stage, InstallerLog), await output + await error);
+                if (p.ExitCode != 0) throw new IOException("NeoForge installer exited with code " + p.ExitCode + ". See " + InstallerLog + " in the newest folder of neoforge-update-backups.");
             }
             return File.Exists(ArgsPath(stage, version)) && File.Exists(Path.Combine(stage, "user_jvm_args.txt"));
         }
+
+        private const string InstallerLog = "wgsm-neoforge-installer.log";
 
         internal async Task<string> PrepareAndCommit(string root, string version, bool acceptEula, Func<string, Task<bool>> installer)
         {
@@ -278,18 +281,30 @@ namespace WindowsGSM.GameServer.Bundled
             string parent = Path.GetDirectoryName(Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar));
             string backup = Path.Combine(parent, "neoforge-update-backups", DateTime.UtcNow.ToString("yyyyMMdd-HHmmss") + "-" + Guid.NewGuid().ToString("N"));
             string stage = Path.Combine(backup, "prepared-serverfiles");
-            CopyDirectoryContents(root, stage, true);
-            string libraries = Path.Combine(stage, "libraries");
-            if (Directory.Exists(libraries)) DeleteWritableDirectory(libraries);
-            if (!await installer(stage) || !File.Exists(ArgsPath(stage, version)))
-                throw new IOException("NeoForge preparation failed. The existing server is unchanged. Prepared files: " + stage);
-            string existingArgs = Path.Combine(root, "user_jvm_args.txt");
-            if (File.Exists(existingArgs)) File.Copy(existingArgs, Path.Combine(stage, "user_jvm_args.txt"), true);
-            if (!File.Exists(Path.Combine(stage, "user_jvm_args.txt"))) throw new IOException("NeoForge did not create user_jvm_args.txt.");
-            if (acceptEula) File.WriteAllText(Path.Combine(stage, "eula.txt"), "eula=true" + Environment.NewLine);
-            EnsureServerProperties(stage);
-            Directory.CreateDirectory(Path.Combine(stage, "mods"));
-            File.WriteAllText(Path.Combine(stage, Marker), version + Environment.NewLine);
+            CheckFreeSpace(root);
+            try
+            {
+                CopyDirectoryContents(root, stage, true);
+                string libraries = Path.Combine(stage, "libraries");
+                if (Directory.Exists(libraries)) DeleteWritableDirectory(libraries);
+                if (!await installer(stage) || !File.Exists(ArgsPath(stage, version)))
+                    throw new IOException("NeoForge preparation failed. The existing server is unchanged.");
+                string existingArgs = Path.Combine(root, "user_jvm_args.txt");
+                if (File.Exists(existingArgs)) File.Copy(existingArgs, Path.Combine(stage, "user_jvm_args.txt"), true);
+                if (!File.Exists(Path.Combine(stage, "user_jvm_args.txt"))) throw new IOException("NeoForge did not create user_jvm_args.txt.");
+                if (acceptEula) File.WriteAllText(Path.Combine(stage, "eula.txt"), "eula=true" + Environment.NewLine);
+                EnsureServerProperties(stage);
+                Directory.CreateDirectory(Path.Combine(stage, "mods"));
+                File.WriteAllText(Path.Combine(stage, Marker), version + Environment.NewLine);
+            }
+            catch
+            {
+                // A whole copy of the server, no use to anybody. Only what the installer said stays.
+                string log = Path.Combine(stage, InstallerLog);
+                try { if (File.Exists(log)) File.Copy(log, Path.Combine(backup, InstallerLog), true); } catch { }
+                try { if (Directory.Exists(stage)) DeleteWritableDirectory(stage); } catch { }
+                throw;
+            }
             PublishPreparedUpdate(root, stage, backup);
             return Path.Combine(backup, "serverfiles");
         }

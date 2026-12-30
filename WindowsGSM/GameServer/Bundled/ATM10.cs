@@ -5,6 +5,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Net;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -1007,6 +1008,7 @@ namespace WindowsGSM.GameServer.Bundled
             string backup = Path.Combine(parent, "atm10-update-backups",
                 DateTime.UtcNow.ToString("yyyyMMdd-HHmmss") + "-" + Guid.NewGuid().ToString("N"));
             string stage = Path.Combine(backup, "prepared-serverfiles");
+            CheckFreeSpace(root);
             var conflicts = new List<string>();
             try
             {
@@ -1054,6 +1056,26 @@ namespace WindowsGSM.GameServer.Bundled
             PublishPreparedUpdate(root, stage, backup);
             return new UpdateResult { BackupPath = backup, Conflicts = conflicts.Count };
         }
+
+        // The new files are prepared in a copy of the server. A full drive would hit the running servers too.
+        protected void CheckFreeSpace(string root)
+        {
+            string parent = Path.GetDirectoryName(Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar));
+            long needed = Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories).Sum(file => new FileInfo(file).Length);
+            needed += needed / 10;
+
+            // Asked by folder, the server can be on another drive than its path says
+            ulong free, total, all;
+            try { if (!GetDiskFreeSpaceEx(parent, out free, out total, out all)) return; }
+            catch (DllNotFoundException) { return; }
+
+            if (free < (ulong)needed)
+                throw new IOException("The update needs " + (needed / 1048576) + " MB of free space, the drive has " + (free / 1048576) +
+                    " MB. Nothing was changed. The server files from before earlier updates are in the update backups in " + parent + ".");
+        }
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        private static extern bool GetDiskFreeSpaceEx(string folder, out ulong free, out ulong total, out ulong allFree);
 
         protected virtual string RecoveryMarker(string root)
         {
@@ -1671,6 +1693,7 @@ namespace WindowsGSM.GameServer.Bundled
             var lines = File.Exists(path)
                 ? File.ReadAllLines(path).ToList()
                 : new List<string>();
+            string[] before = lines.ToArray();
 
             // Keep a custom MOTD. WindowsGSM's ServerName isn't the Minecraft MOTD
             // and must not overwrite server.properties on every start/update.
@@ -1686,7 +1709,13 @@ namespace WindowsGSM.GameServer.Bundled
             SetProperty(lines, "max-players", _serverData.ServerMaxPlayer);
             SetProperty(lines, "allow-flight", "true");
 
-            File.WriteAllLines(path, lines.ToArray());
+            if (lines.SequenceEqual(before)) return;
+
+            // Over a second file. Cut off halfway, the server would start a new world with the default name.
+            string part = path + ".part";
+            File.WriteAllLines(part, lines.ToArray());
+            if (File.Exists(path)) File.Replace(part, path, null);
+            else File.Move(part, path);
         }
 
         private void SetProperty(List<string> lines, string key, string value)
