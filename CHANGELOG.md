@@ -26,6 +26,7 @@
 - An error in one spot no longer closes the whole program. It's in the log and in `logs\ERROR_date.log`.
 - A server whose plugin or settings can't be read used to just vanish from the list. Now the log names it.
 - After a crash with **Update on start** or **Backup on start**, the player count and the hang detection were gone until the next restart. Fixed.
+- A Minecraft server can still be running after WindowsGSM lost track of it. Start, backup and restore now stop there and the log names the process. It isn't ended for you.
 - ATM10 and NeoForge updates check the free space first and no longer freeze the window. A damaged ATM10 server pack ZIP stops the update and the server stays as it was.
 - Closing or updating WindowsGSM while a server installs or imports now waits or asks. Enter in the closing question no longer stops all servers.
 - Scheduled commands no longer show passwords in the log. The Discord bot's player list works on full servers too, above roughly 60 players.

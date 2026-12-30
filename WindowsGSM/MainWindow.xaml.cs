@@ -2408,6 +2408,15 @@ namespace WindowsGSM
 
             await EndAllRunningProcess(server.ID);
             await Task.Delay(500);
+            string leftOver = await FindLeftOver(server.ID);
+            if (leftOver != null)
+            {
+                _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Stopped;
+                Log(server.ID, "Server: Failed to start");
+                Log(server.ID, "[ERROR] " + leftOver);
+                SetServerStatus(server, "Stopped");
+                return null;
+            }
 
             if (!await UpdateServerFirewall(server, (string)gameServer.StartPath)
                 && !GetServerMetadata(server.ID).AutoFirewall)
@@ -2975,6 +2984,7 @@ namespace WindowsGSM
             {
                 await EndAllRunningProcess(server.ID);
                 await Task.Delay(1000);
+                if (await FindLeftOver(server.ID) is string leftOver) { throw new IOException(leftOver); }
 
                 var backupConfig = new BackupConfig(server.ID);
                 string backupLocation = string.IsNullOrWhiteSpace(backupConfig.BackupLocation) ? ServerPath.GetBackups(server.ID) : backupConfig.BackupLocation;
@@ -3039,6 +3049,7 @@ namespace WindowsGSM
 
                 await EndAllRunningProcess(server.ID);
                 await Task.Delay(1000);
+                if (await FindLeftOver(server.ID) is string leftOver) { throw new IOException(leftOver); }
                 result = await Task.Run(() => ServerBackup.Restore(Path.Combine(backupLocation, backupFile), serverFolder));
                 if (result.Success) { result.Notices.AddRange(sharedWith); }
             }
@@ -3668,6 +3679,20 @@ namespace WindowsGSM
             var metadata = GetServerMetadata(server.ID);
             var webhook = new DiscordWebhook(metadata.DiscordWebhook, metadata.DiscordMessage, metadata.SkipUserSetup);
             await webhook.Send(server.ID, server.Game, status, server.Name, server.IP, server.Port);
+        }
+
+        // A Minecraft server that still runs although WindowsGSM lost it. Null if there is none.
+        private static async Task<string> FindLeftOver(string serverId)
+        {
+            string holder = null;
+            for (int look = 0; look < 5; look++) // One that just ended needs a moment
+            {
+                if (look > 0) { await Task.Delay(1000); }
+                holder = await Task.Run(() => WorldLock.FindHolder(ServerPath.GetServersServerFiles(serverId)));
+                if (holder == null) { return null; }
+            }
+
+            return $"{holder} still has the world of this server open. That's most likely the server itself, still running from before. End it in Task Manager, then try again.";
         }
 
         private async Task EndAllRunningProcess(string serverId)

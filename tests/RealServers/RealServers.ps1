@@ -1229,6 +1229,24 @@ public static class TrayIcon {
             Report (-not (Get-ChildItem "$Work\servers\1" -Recurse -Filter '*before-restore*')) 'Restore leaves nothing behind'
             Start-Sleep 1; Start-Server $java; Stop-Server $java 'stop after a restore'
         }
+        Step 'A server that WindowsGSM lost' {
+            # The same Java and the same folder, but started by somebody else. Two servers in one world would break it.
+            $lost = Start-Process "$env:JAVA_HOME\bin\java.exe" '-Xmx1G -jar server.jar nogui' -WorkingDirectory $java.Files -PassThru -WindowStyle Minimized
+            Report ([bool](Wait-Until { (Server-Process $java.Id).ProcessId -eq $lost.Id } 180)) 'A server runs outside of WindowsGSM'
+            $from = (Wgsm-Log).Length
+            Select-Server $java.Name
+            Click 'button_Start'
+            Report ([bool](Wait-Log $java.Id "\[ERROR\] java \(process $($lost.Id)\) still has the world" $from 60)) 'The start stops and names the process'
+            Start-Sleep 2
+            Click 'button_Backup'; Answer $true
+            Report ([bool](Wait-Log $java.Id 'Server: Failed to back up' $from 60)) 'No backup of a world that is in use'
+            Write-Host (Wgsm-Log).Substring($from)
+            Report (-not $lost.HasExited) 'It was left alone'
+            Stop-Process -Id $lost.Id -Force
+            $lost.WaitForExit(15000) | Out-Null
+            Start-Server $java
+            Stop-Server $java 'stop after the lost server is gone'
+        }
         Step 'Closing WindowsGSM' {
             Start-Server $neo
             $process = Server-Process 2; $since = Get-Date
