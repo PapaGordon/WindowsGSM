@@ -1457,8 +1457,8 @@ namespace WindowsGSM
                     button_Update.IsEnabled = false;
                     button_Backup.IsEnabled = false;
 
-                    textbox_servercommand.IsEnabled = true;
-                    button_servercommand.IsEnabled = true;
+                    textbox_servercommand.IsEnabled = !OutOfReach(GetServerMetadata(row.ID));
+                    button_servercommand.IsEnabled = textbox_servercommand.IsEnabled;
                 }
                 else
                 {
@@ -1512,7 +1512,8 @@ namespace WindowsGSM
                     button_servercommand.IsEnabled = false;
                 }
                 TextBoxHelper.SetWatermark(textbox_servercommand, !_selectedTakesCommands ? "This game takes no commands"
-                    : textbox_servercommand.IsEnabled ? "Type a command" : "Commands work once the server is running");
+                    : textbox_servercommand.IsEnabled ? "Type a command"
+                    : OutOfReach(GetServerMetadata(row.ID)) ? "Commands work again once you restart the server here" : "Commands work once the server is running");
                 bool allowsEmbedConsole = gameServer != null && gameServer.AllowsEmbedConsole; // null while its plugin is missing
                 switch_embedconsole.IsEnabled = allowsEmbedConsole;
                 switch_embedconsole.IsOn = allowsEmbedConsole && GetServerMetadata(row.ID).EmbedConsole;
@@ -3836,6 +3837,12 @@ namespace WindowsGSM
             textBox_wgsmlog.Clear();
         }
 
+        // A server that ran before WindowsGSM did and has no console window. A command would get lost on the way.
+        private static bool OutOfReach(ServerMetadata metadata)
+        {
+            return metadata.PickedUp && metadata.ServerStatus == ServerStatus.Started && metadata.MainWindow == IntPtr.Zero;
+        }
+
         // Sends a command to a server's console. The answer is what the server wrote while waiting, or why nothing was sent.
         public async Task<(bool Sent, string Answer)> SendCommandAsync(ServerTable server, string command, int waitForDataInMs = 0)
         {
@@ -3846,6 +3853,8 @@ namespace WindowsGSM
             var gameServer = GameServer.Data.Class.Get(server.Game, pluginList: PluginsList);
             if (!GameServer.Data.Class.SupportsConsoleInput(gameServer))
                 return (false, "This server console only displays logs.");
+            if (OutOfReach(GetServerMetadata(server.ID)))
+                return (false, "This server was already running when WindowsGSM started. Commands work again once it's restarted.");
             textbox_servercommand.Focusable = false;
             if (waitForDataInMs != 0)
             {
