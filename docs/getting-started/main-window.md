@@ -43,7 +43,7 @@ Each row is one server.
 | **ID** | The server's number. Its folder is `servers/<ID>`. |
 | The icon | The game. Hover over it to read the game's name. |
 | **Status** | What the server is doing, with a colored dot: `Stopped`, `Starting`, `Started`, `Stopping`, `Restarting`, `Updating`, `Backing up`, `Restoring`, `Deleting`, `Crashed` or `Not responding`. |
-| **Server name** | The name you gave it. |
+| **Server name** | The name you gave it. Since 1.25.9.0 a red cross with a number next to it shows new errors in the server's console. [Colors and filters](#colors-and-filters) |
 | **IP address**, **Port**, **Query port** | Where the server listens. Players join with IP and port. |
 | **Map** | The start map or world, for games that have one. |
 | **Players** | Players online and the maximum, for example `2 / 40`, read from the running server every few seconds. A stopped server shows `0 / 40`. A running server that doesn't answer this question shows a dash in place of the first number, and not every game answers it. A server with the status `Not responding` shows the dash too. |
@@ -97,3 +97,31 @@ The header names the selected server. With **Console inside WindowsGSM** on, the
 An empty console says why it's empty: the server hasn't written anything yet, it uses its own console window, the game can't be shown here, or the server was already running when WindowsGSM started. In that last case WindowsGSM can't show the output or send commands until the server has been started again through WindowsGSM. **Stop** and **Restart** still save and close Minecraft, NeoForge, ATM10, Project Zomboid and Valheim servers in that case. Since 1.25.6.0 they also send the stop command to Source and GoldSource games, Rust, Barotrauma, Reign of Kings, Heat, FiveM and Avorion, and Source games, DayZ and Arma 3 keep showing their output. Up to 1.25.5.0 such a server was ended when its time limit was up.
 
 The window remembers its size for the next start. It can't get smaller than 1000 x 690, so the settings of the selected server always fit without scrolling. Up to 1.25.5.0 the smallest height was 650.
+
+### Colors and filters
+
+Since 1.25.9.0 the lines in the console have a color by what they are about. Colored lines also have a sign in front, so the color is never the only hint:
+
+| Kind | Color | Sign | What it covers |
+| --- | --- | --- | --- |
+| Errors | red | cross | What the game reports as an error. |
+| Warnings | yellow | triangle | What the game reports as a warning. |
+| Network | blue | diamond | Ports, connections, Steam, RCON. |
+| Players | green | dot | Who joins, who leaves, and the chat. |
+| Everything else | gray | none | |
+
+The console stays dark in the light theme too, so the colors look the same in both.
+
+Above the console you choose what to see: **All**, **Errors**, **Warnings**, **Network** or **Players**. **Errors** and **Warnings** show how many there were since the server started or since you clicked **Clear**. An error with a stack trace counts once, however many lines it has, and gets one cross at its first line. A warning with a stack trace counts as one warning. When nothing fits your choice, the console says so, for example "No errors so far."
+
+The field **Search the console** keeps only the lines with your text and marks the text in them. It works together with the choice on its left: "timed out" under **Network**, a player's name under **Players**. Escape or the cross next to the field brings everything back.
+
+In the server list, a red cross with a number next to the server name counts the new errors: the ones that came since you last had that server's console in front of you. Select the server and the number goes away, the next error brings it back. From 1,000 on it shows "999+". While the window is minimized or hidden in the tray, nothing counts as looked at, so the numbers wait for you.
+
+Good to know:
+
+- The console keeps the last 500 lines, as before. On top of that it keeps the last 500 errors, warnings, network lines and player lines. An error from an hour ago can still be read under **Errors** after the console has moved on.
+- Every game writes its console in its own way. Minecraft (Java, NeoForge, ATM10), Minecraft: Bedrock Edition, Garry's Mod and the other Source and GoldSource games, Project Zomboid and DayZ have rules of their own, and Arma 3 goes by the ones of DayZ. In Minecraft, DayZ and Project Zomboid, what players write or what they are called never counts as an error. In Garry's Mod a chat message with "error" in it can still turn red. All other games and the plugins are sorted by words like "error", "warning" or "connected". That is less exact: a line can end up gray that you would call a warning.
+- Some games call things errors that are none. A modded Minecraft server can write dozens of them while it starts and run fine afterwards, and DayZ writes hundreds. WindowsGSM counts what the game says, it doesn't judge it. Look at a server once after it has started. From then on a number in the list means that something happened.
+- Marking and copying work as before, with the mouse, CTRL+C, and a right click for **Copy** and **Select all**.
+- With **Auto scroll** on, the console moves along with new lines. Scroll up and it stays where you are reading. Scroll back down to the end and it moves along again.
