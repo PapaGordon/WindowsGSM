@@ -78,6 +78,12 @@ namespace WindowsGSM.Installer
         private readonly Process _process;
         private readonly Result _result; // null when the output isn't read
         private volatile bool _hung;
+        private static long _lastHang = long.MinValue;
+
+        // Did any SteamCMD hang since then? Asking for the version runs one of its own.
+        public static bool HungSince(long tickCount) => System.Threading.Interlocked.Read(ref _lastHang) >= tickCount;
+
+        public static string Hanging => string.Format(HangingText, Progress.LooksWithout * Progress.SecondsPerLook / 60);
 
         private SteamRun(Process process, Result result)
         {
@@ -91,7 +97,7 @@ namespace WindowsGSM.Installer
         public static string GetError(string serverId)
         {
             if (!Last.TryGetValue(serverId, out SteamRun run)) { return null; }
-            if (run._hung) { return string.Format(HangingText, Progress.LooksWithout * Progress.SecondsPerLook / 60); }
+            if (run._hung) { return Hanging; }
 
             return run._result?.GetError(run.GetExitCode());
         }
@@ -135,6 +141,7 @@ namespace WindowsGSM.Installer
                     if (!progress.Hangs(bytes)) { continue; }
 
                     _hung = true;
+                    System.Threading.Interlocked.Exchange(ref _lastHang, Environment.TickCount64);
                     TerminateJobObject(job, 1);
                     return;
                 }

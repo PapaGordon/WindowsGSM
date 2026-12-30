@@ -129,6 +129,26 @@ namespace WindowsGSM
             }, cancel));
         }
 
+        // Something held the new EXE, so this window runs from WindowsGSM.exe.old.
+        // The next start would take the broken one, so try until it's free.
+        private async void PutMyExeBack()
+        {
+            if (!string.Equals(Environment.ProcessPath, AppUpdate.OldExe(WGSM_PATH), StringComparison.OrdinalIgnoreCase)) { return; }
+
+            Log("Update", "[NOTICE] Another program holds WindowsGSM.exe, so WindowsGSM runs from WindowsGSM.exe.old for now.");
+            while (!_closed)
+            {
+                try
+                {
+                    await Task.Run(() => AppUpdate.SwapBack(WGSM_PATH));
+                    Log("Update", "WindowsGSM.exe is back.");
+                    return;
+                }
+                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }
+                await Task.Delay(TimeSpan.FromSeconds(30));
+            }
+        }
+
         // get: puts the checked EXE next to this one as WindowsGSM.exe.new
         private async Task InstallAppVersion(string version, Func<CancellationToken, Task> get)
         {
@@ -299,6 +319,7 @@ namespace WindowsGSM
                     Log("Update", $"Version {state.To} was not installed. {reason}");
                     ShowUpdateBar(string.Format(UPDATE_FAILED, state.To, mine, reason), button_UpdateLater);
                     StartMissedServers(state);
+                    PutMyExeBack();
                 }
             }
 

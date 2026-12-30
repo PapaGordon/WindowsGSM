@@ -2917,7 +2917,10 @@ namespace WindowsGSM
 
                 string localVersion = gameServer.GetLocalBuild();
                 if (string.IsNullOrWhiteSpace(localVersion) && !validate) { Log(server.ID, $"[NOTICE] {gameServer.Error}"); }
+                long asked = Environment.TickCount64;
                 string remoteVersion = await gameServer.GetRemoteBuild();
+                // The update would only hang for as long once more, and the server is off
+                if (string.IsNullOrWhiteSpace(remoteVersion) && SteamRun.HungSince(asked)) { throw new TimeoutException(SteamRun.Hanging); }
                 if (string.IsNullOrWhiteSpace(remoteVersion) && !validate) { Log(server.ID, $"[NOTICE] {gameServer.Error}"); }
                 if (!validate) { Log(server.ID, $"Checking: Version ({localVersion}) => ({remoteVersion})"); }
 

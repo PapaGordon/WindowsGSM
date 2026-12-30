@@ -285,7 +285,7 @@ namespace WindowsGSM.Functions
                     RunInBackground(entry);
                     return;
                 case CrontabType.ServerConsoleCommand:
-                    Window.Log(Server.ID, $"Scheduled command: {entry.Command}");
+                    Window.Log(Server.ID, $"Scheduled command: {WithoutPassword(entry.Command)}");
                     if (MainWindow.OutOfReach(Window.GetServerMetadata(Server.ID)))
                     {
                         Window.Log(Server.ID, "[ERROR] The scheduled command was not sent. This server was already running when WindowsGSM started. Commands work again once it's restarted.");
@@ -294,7 +294,7 @@ namespace WindowsGSM.Functions
                     ExecuteServerConsoleCommand(entry.Command);
                     return;
                 case CrontabType.RconCommand:
-                    Window.Log(Server.ID, $"Scheduled RCON command: {entry.Command}");
+                    Window.Log(Server.ID, $"Scheduled RCON command: {WithoutPassword(entry.Command)}");
                     if (!int.TryParse(ServerConfig.GetSetting(Server.ID, ServerConfig.SettingName.RconPort), out int rconPort) || rconPort <= 0)
                     {
                         Window.Log(Server.ID, "[ERROR] The scheduled RCON command was not sent, because this server has no RCON port set. Enter the RCON settings in its WindowsGSM.cfg (Browse > Server configs).");
@@ -312,6 +312,12 @@ namespace WindowsGSM.Functions
         }
 
         // not awaited, so a long running program doesn't hold up the next schedule
+        // rcon_password secret, --token=secret
+        private static string WithoutPassword(string command)
+        {
+            return System.Text.RegularExpressions.Regex.Replace(command ?? string.Empty, @"(?i)((?:password|passwd|token|secret)\w*[""']?[\s=:]+)\S+", "$1***");
+        }
+
         private async void RunInBackground(CrontabEntry entry)
         {
             try
