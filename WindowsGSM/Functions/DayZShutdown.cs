@@ -45,6 +45,7 @@ namespace WindowsGSM.Functions
             }
 
             if (string.IsNullOrWhiteSpace(value)) { value = "profile"; }
+            value = Environment.ExpandEnvironmentVariables(value); // Like the start of the server does
             try { return Path.IsPathRooted(value) ? value : Path.Combine(serverFiles, value); }
             catch (ArgumentException) { return Path.Combine(serverFiles, "profile"); }
         }

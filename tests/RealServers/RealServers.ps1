@@ -781,9 +781,9 @@ switch ($Game) {
             Start-Server $java; Start-Sleep 60
             $old = (Server-Process 1).ProcessId; $from = (Wgsm-Log).Length
             Select-Server $java.Name; Send-Command 'stop'
-            $done = Wait-Log 1 'Server: Started \| Restart after a crash' $from 120
+            $done = Wait-Log 1 'Server: Started \| Closed on its own' $from 120
             $text = (Wgsm-Log).Substring($from); Write-Host $text
-            Report ($done -and $text -match 'Server: Closed on its own' -and $text -notmatch 'Server: Crashed') 'A server that shut itself down is started again and not called crashed'
+            Report ($done -and $text -match 'Server: Closed on its own' -and $text -notmatch 'Server: Crashed|Restart after a crash') 'A server that shut itself down is started again, and the log names no crash'
             if (-not (Wait-Until { $p = Server-Process 1; $p -and $p.ProcessId -ne $old } 120)) { throw 'No new process.' }
             Wait-Ready $java
             Stop-Server $java 'stop after its own shutdown'
@@ -1049,6 +1049,102 @@ switch ($Game) {
         Set-Setting 1 'serverip' '0.0.0.0'
         Start-Wgsm
         Test-Common $s
+    }
+
+    # DayZ itself needs a Steam account, which these machines don't have. A stand-in takes its place: it writes a log
+    # the way DayZ does and ends with exit code -1, with or without the last line of a finished shutdown.
+    'DayZ' {
+        New-Server 1 'DayZ Dedicated Server' 'DayZ stand-in' 2302 27016 'dayzOffline.chernarusplus' '-config=serverDZ.cfg -profiles=config'
+        $files = "$Work\servers\1\serverfiles"
+        New-Item -ItemType Directory -Force "$files\mpmissions\dayzOffline.chernarusplus" | Out-Null
+        Add-Type -OutputType ConsoleApplication -OutputAssembly "$files\DayZServer_x64.exe" -TypeDefinition @'
+using System; using System.IO; using System.Threading;
+public static class StandIn {
+    public static int Main(string[] args) {
+        string profiles = null;
+        foreach (string a in args) { if (a.StartsWith("-profiles=")) { profiles = a.Substring(10).Trim('"'); } }
+        string folder = AppDomain.CurrentDomain.BaseDirectory;
+        profiles = Path.Combine(folder, profiles ?? "profile");
+        Directory.CreateDirectory(profiles);
+        string log = Path.Combine(profiles, "DayZServer_x64_" + DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss") + ".RPT");
+        File.AppendAllText(log, " 0:00:01.000  ENGINE       : Stand-in for a DayZ server\r\n 0:00:02.000  SCRIPT       : Mission read.\r\n");
+        while (true) {
+            string clean = Path.Combine(folder, "end-clean"), crash = Path.Combine(folder, "end-crash");
+            if (File.Exists(clean)) {
+                File.Delete(clean);
+                File.AppendAllText(log, " 0:00:09.550  SCRIPT       : ~DayZGame()\r\n 0:00:16.417  ENGINE       : Game destroyed.\r\n 0:00:18.495  --- Termination successfully completed ---\r\n");
+                return -1;
+            }
+            if (File.Exists(crash)) {
+                File.Delete(crash);
+                File.AppendAllText(log, "Fault address:  00000000 00:00000000 Unknown module\r\n=======================================================\r\nnote: Minidump has been generated into the file stand-in.mdmp\r\n");
+                return -1;
+            }
+            Thread.Sleep(200);
+        }
+    }
+}
+'@
+        $s = @{ Id = 1; Name = 'DayZ stand-in'; Ready = { [bool](Get-ChildItem "$files\config" -Filter 'DayZServer_x64_*.RPT' -ErrorAction SilentlyContinue) }.GetNewClosure() }
+        function End-Server([string]$How) { Set-Content "$files\end-$How" '' }
+        function Since([int]$From) { return (Wgsm-Log).Substring($From) }
+
+        Start-Wgsm
+        Step 'A finished shutdown is no crash' {
+            Start-Server $s; Start-Sleep 65
+            $from = (Wgsm-Log).Length
+            End-Server 'clean'
+            $done = Wait-Log 1 'Server: Closed on its own' $from 30
+            Start-Sleep 3; $text = Since $from; Write-Host $text
+            Report ([bool]$done -and $text -notmatch 'Server: Crashed') 'A DayZ server that ends with exit code -1 after a finished shutdown is not called crashed'
+            Report ($text -match '\[NOTICE\] The server shut itself down \(exit code -1\): its log ends with "Termination successfully completed"') 'The log says why: the exit code and the last line of the server log'
+            Report (Row-Has $s.Name 'Stopped') 'The list shows Stopped'
+        }
+        Step 'A crash stays a crash' {
+            Start-Server $s; Start-Sleep 65
+            $from = (Wgsm-Log).Length
+            End-Server 'crash'
+            $done = Wait-Log 1 'Server: Crashed \| Exit code -1' $from 30
+            Start-Sleep 3; $text = Since $from; Write-Host $text
+            Report ([bool]$done -and $text -notmatch 'Closed on its own') 'A DayZ server whose log ends with a crash report is called crashed, with the same exit code -1'
+            Report (Row-Has $s.Name 'Crashed') 'The list shows Crashed'
+        }
+        Step 'A shutdown right after the start' {
+            Start-Server $s
+            $from = (Wgsm-Log).Length
+            End-Server 'clean'
+            $done = Wait-Log 1 'Server: Crashed \| Exit code -1' $from 30
+            Start-Sleep 3; $text = Since $from; Write-Host $text
+            Report ([bool]$done -and $text -notmatch 'Closed on its own') 'In the first minute a finished shutdown still counts as a failed start'
+        }
+        Step 'Picked up by WindowsGSM' {
+            Start-Server $s; Start-Sleep 5
+            Restart-WgsmOnly
+            $back = Wait-Until { Row-Has $s.Name 'Started' } 30
+            Start-Sleep 65
+            $from = (Wgsm-Log).Length
+            End-Server 'clean'
+            $done = Wait-Log 1 'Server: Closed on its own' $from 30
+            Start-Sleep 3; $text = Since $from; Write-Host $text
+            Report ([bool]$back -and [bool]$done -and $text -notmatch 'Server: Crashed') 'A DayZ server that WindowsGSM picked up while it ran is not called crashed after a finished shutdown'
+        }
+        Step 'Started again after a finished shutdown, and after a crash' {
+            Stop-Process -Id $script:Wgsm.Id -Force; Set-Setting 1 'autorestart' '1'; Start-Wgsm
+            Start-Server $s; Start-Sleep 65
+            $old = (Server-Process 1).ProcessId; $from = (Wgsm-Log).Length
+            End-Server 'clean'
+            $done = Wait-Log 1 'Server: Started \| Closed on its own' $from 120
+            $text = Since $from; Write-Host $text
+            Report ([bool]$done -and $text -match 'Server: Closed on its own' -and $text -notmatch 'Crashed|Restart after a crash') 'After a finished shutdown the server is started again, and the log names the shutdown and no crash'
+            $new = Wait-Until { $p = Server-Process 1; if ($p -and $p.ProcessId -ne $old) { $p } } 60
+            Report ([bool]$new -and (Row-Has $s.Name 'Started')) 'A new process runs and the list shows Started'
+            Start-Sleep 65
+            $from = (Wgsm-Log).Length
+            End-Server 'crash'
+            $done = Wait-Log 1 'Server: Started \| Restart after a crash' $from 120
+            $text = Since $from; Write-Host $text
+            Report ([bool]$done -and $text -match 'Server: Crashed \| Exit code -1' -and $text -notmatch 'Closed on its own') 'After a crash it is started again as before, and the log names the crash'
+        }
     }
 
     # Takes its stop command through the console window, which WindowsGSM hides
