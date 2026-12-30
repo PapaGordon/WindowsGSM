@@ -48,6 +48,8 @@ Project Zomboid keeps its worlds in `servers\<ID>\Zomboid`, next to `serverfiles
 
 Since 1.25.6.0 the default backup also takes along the saves of Project Zomboid with `-cachedir`, Farming Simulator 22 and 25, SCP: Secret Laboratory and The Forest, which these games keep outside the server folder. The log names each of these folders, and **Restore backup** puts them back. This applies as long as `saveslocation` still has its default.
 
+Two servers of the same game can share such a folder, for example two Farming Simulator servers under one Windows user. A restore doesn't replace it while the other server is running. The log names that server and nothing is changed. Stop it and restore again. The other server then has the saves from the backup as well, and the log notes that too.
+
 For every other game, and for all games up to 1.25.5.0, the default backup covers `serverfiles` only. If a game keeps worlds or settings somewhere else, add that folder to `saveslocation`.
 
 Check the paths on your own machine before you rely on them, and open one backup ZIP to see that your world is really in it.

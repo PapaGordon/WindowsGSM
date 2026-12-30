@@ -39,3 +39,5 @@ If you used one of our plugins before, you don't have to change anything. Window
 The folder `WindowsGSM-Plugin-Development` in the repository contains a skeleton and many example plugins to start from. The properties and methods a plugin needs are the ones you see in `Examples/Skeleton.cs`.
 
 One field is new in WindowsGSM Evolved and optional: `public int StopSeconds` sets how many seconds your server gets to save and close before WindowsGSM ends its process. Without it the limit is 60 seconds. Let your `Stop` function only ask the server to close and leave the waiting to WindowsGSM. [Stop time limit](../operations/start-stop.md#how-long-a-stop-may-take)
+
+Two methods are optional as well. Some servers finish their shutdown but leave their program open. With `bool HasShutDown(DateTime stopRequestedUtc)` your plugin can tell WindowsGSM that the server is done, for example because its log says so. WindowsGSM then closes what is left and doesn't wait for the time limit. And if the game keeps its saves outside the server folder, name those folders in `string[] GetSaveFolders()`, so the default backup takes them along.
