@@ -311,13 +311,13 @@ namespace WindowsGSM.Functions
             }
         }
 
-        // not awaited, so a long running program doesn't hold up the next schedule
         // rcon_password secret, --token=secret
         private static string WithoutPassword(string command)
         {
             return System.Text.RegularExpressions.Regex.Replace(command ?? string.Empty, @"(?i)((?:password|passwd|token|secret)\w*[""']?[\s=:]+)\S+", "$1***");
         }
 
+        // not awaited, so a long running program doesn't hold up the next schedule
         private async void RunInBackground(CrontabEntry entry)
         {
             try
