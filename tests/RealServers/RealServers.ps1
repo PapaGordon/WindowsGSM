@@ -737,14 +737,22 @@ public static class Hand {
 }
 '@
             Add-Type 'using System; using System.Runtime.InteropServices; public static class HandWindow { [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr window, int how); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr window); [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr window); [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr window); }'
-            # What Windows itself says about the window
-            function Window-State([string]$When, [int]$Seconds = 0) {
-                foreach ($i in 0..$Seconds) {
-                    if ($i) { Start-Sleep 1 }
-                    $list = $null; $why = ''
-                    try { $list = Find 'ServerGrid' } catch { $why = "$_" }
-                    Write-Host "${When}, second ${i}: visible $([HandWindow]::IsWindowVisible($script:Handle)), minimized $([HandWindow]::IsIconic($script:Handle)), at $($script:Window.Current.BoundingRectangle), list found $([bool]$list) $why"
+            # Minimize and Hide both send the window to the notification area. A click on the icon there brings it back.
+            function On-Screen { return [HandWindow]::IsWindowVisible($script:Handle) -and -not [HandWindow]::IsIconic($script:Handle) }
+            function By-Name($Root, [string]$Name) { return $Root.FindFirst($Scope::Descendants, (New-Object System.Windows.Automation.PropertyCondition $UIA::NameProperty, $Name)) }
+            function Window-Of([string]$Class) { return $UIA::RootElement.FindFirst($Scope::Children, (New-Object System.Windows.Automation.PropertyCondition $UIA::ClassNameProperty, $Class)) }
+            function Click-Tray {
+                # Windows keeps new icons behind the arrow
+                $icon = By-Name (Window-Of 'Shell_TrayWnd') 'WindowsGSM Evolved'
+                if (-not $icon) {
+                    $bar = Window-Of 'Shell_TrayWnd'
+                    $arrow = @('Notification Chevron', 'Show hidden icons' | ForEach-Object { By-Name $bar $_ } | Where-Object { $_ })[0]
+                    if (-not $arrow) { Shot 'no-tray-arrow'; throw 'The arrow next to the clock was not found.' }
+                    $r = $arrow.Current.BoundingRectangle; [Hand]::To($r.X + $r.Width / 2, $r.Y + $r.Height / 2); [Hand]::Click()
+                    $icon = Wait-Until { By-Name (Window-Of 'NotifyIconOverflowWindow') 'WindowsGSM Evolved' } 5
                 }
+                if (-not $icon) { Shot 'no-tray-icon'; throw 'The icon next to the clock was not found.' }
+                $r = $icon.Current.BoundingRectangle; [Hand]::To($r.X + $r.Width / 2, $r.Y + $r.Height / 2); [Hand]::Click()
             }
             function Send-Rcon([int]$Port, [string[]]$Commands) {
                 $client = New-Object Net.Sockets.TcpClient '127.0.0.1', $Port
@@ -822,16 +830,17 @@ public static class Hand {
             # "reload" makes the server read the broken function again, which is a new error
             Step 'Minimized and hidden in the tray' {
                 $script:Handle = [IntPtr]$script:Window.Current.NativeWindowHandle
-                Window-State 'At first'
-                $shape = $script:Window.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern)
-                $shape.SetWindowVisualState('Minimized'); Window-State 'Minimized by automation' 4; Shot 'tray-1'
-                $shape.SetWindowVisualState('Normal'); Window-State 'Back by automation' 3; Shot 'tray-2'
-                [HandWindow]::ShowWindow($script:Handle, 9) | Out-Null; Window-State 'Restored' 2; Shot 'tray-3'
-                [HandWindow]::ShowWindow($script:Handle, 5) | Out-Null; Window-State 'Shown' 2; Shot 'tray-4'
-                Click 'Minimize'; Window-State 'Minimize clicked' 4; Shot 'tray-5'
-                [HandWindow]::ShowWindow($script:Handle, 9) | Out-Null; Window-State 'Restored' 3; Shot 'tray-6'
-                Click 'button_Hide'; Window-State 'Hide clicked' 3; Shot 'tray-7'
-                [HandWindow]::ShowWindow($script:Handle, 5) | Out-Null; Window-State 'Shown' 3; Shot 'tray-8'
+                foreach ($way in 'Minimize', 'button_Hide') {
+                    $before = $script:Window.Current.BoundingRectangle
+                    Click $way
+                    $away = Wait-Until { -not (On-Screen) } 5
+                    Start-Sleep 1; Shot "tray-$way"
+                    Click-Tray
+                    $back = Wait-Until { On-Screen } 5
+                    Start-Sleep 1
+                    $after = $script:Window.Current.BoundingRectangle
+                    Report ([bool]$away -and [bool]$back -and "$after" -eq "$before" -and [bool](Find 'ServerGrid')) "$($way -replace 'button_') sends the window away, a click on the icon next to the clock brings it back to the same place ($before, then $after)"
+                }
             }
             Step 'Errors while nobody looks' {
                 Need $java
@@ -842,26 +851,31 @@ public static class Hand {
                 $counted = Wait-Until { [int](Find 'textBlock_ConsoleErrors').Current.Name -gt $before } 15
                 Start-Sleep 2
                 Report ([bool]$counted -and -not (Row-Errors $java.Name)) "An error in the console that is on screen is counted above it ($before, then $((Find 'textBlock_ConsoleErrors').Current.Name)), but is no news in the list ('$(Row-Errors $java.Name)')"
-                $shape = $script:Window.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern)
-                $shape.SetWindowVisualState('Minimized'); Start-Sleep 2
-                Look-For-Crash 'Right after the window was minimized'
-                Send-Rcon 25670 'reload'
-                $new = Wait-Until { Row-Errors $java.Name } 15
-                Look-For-Crash 'New lines while the window is minimized'
-                Write-Host "Minimized: state $($shape.Current.WindowVisualState), running $(-not $script:Wgsm.HasExited), answers $($script:Wgsm.Responding)"
-                $shape.SetWindowVisualState('Normal'); Start-Sleep 1
-                Shot 'back-from-minimized'
-                $gone = Wait-Until { -not (Row-Errors $java.Name) } 5
-                Report ($new -match '^\d+$' -and [bool]$gone) "An error while the window is minimized is news ('$new'), and none any more once it is back"
-
-                # Hidden in the tray the window can still be asked, it is only not on screen
-                $handle = [IntPtr]$script:Window.Current.NativeWindowHandle
-                Click 'button_Hide'; Start-Sleep 2
-                Send-Rcon 25670 'reload'
-                $new = Wait-Until { try { Row-Errors $java.Name } catch { Write-Host "Hidden window: $_" } } 15
-                [HandWindow]::ShowWindow($handle, 5) | Out-Null; [HandWindow]::SetForegroundWindow($handle) | Out-Null
-                $gone = Wait-Until { -not (Row-Errors $java.Name) } 8
-                Report ($new -match '^\d+$' -and [bool]$gone) "The same while it is hidden in the tray ('$new')"
+                # Once the window is back its console is looked at again, so the number is only there for up to a second. That is quick
+                # to miss from out here, so there are a few tries. An error that came on screen never gets a number, see above.
+                $script:Handle = [IntPtr]$script:Window.Current.NativeWindowHandle
+                foreach ($way in 'Minimize', 'button_Hide') {
+                    $new = ''; $gone = $null; $tries = 0
+                    while (-not $new -and $tries -lt 6) {
+                        $tries++
+                        Click $way; Wait-Until { -not (On-Screen) } 5 | Out-Null
+                        Send-Rcon 25670 'reload'; Start-Sleep 3
+                        Click-Tray
+                        $until = (Get-Date).AddSeconds(2)
+                        while (-not $new -and (Get-Date) -lt $until) { try { $new = Row-Errors $java.Name } catch { } }
+                        $gone = Wait-Until { (On-Screen) -and -not (Row-Errors $java.Name) } 5
+                    }
+                    Report ($new -match '^\d+$' -and [bool]$gone) "An error that comes while the window is away ($($way -replace 'button_')) is news ('$new', try $tries), and none any more once it is looked at"
+                }
+                # The server in the back keeps its number until somebody looks at it
+                Select-Server $neo.Name; Wait-Until { -not (Row-Errors $neo.Name) } 5 | Out-Null; Select-Server $java.Name
+                Click 'Minimize'; Wait-Until { -not (On-Screen) } 5 | Out-Null
+                Send-Rcon 25671 'reload'; Start-Sleep 3
+                Click-Tray; Wait-Until { On-Screen } 5 | Out-Null; Start-Sleep 3
+                $kept = Row-Errors $neo.Name; Shot 'tray-back'
+                Select-Server $neo.Name
+                $gone = Wait-Until { -not (Row-Errors $neo.Name) } 5
+                Report ($kept -match '^\d+$' -and [bool]$gone) "Back from the tray the other server shows its new errors ('$kept') until it is looked at"
             }
             Step 'WindowsGSM is opened again' {
                 Need $java; Need $neo

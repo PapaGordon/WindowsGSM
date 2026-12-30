@@ -28,7 +28,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        game: ${{ fromJSON(inputs.game && format('["{0}"]', inputs.game) || '["Minecraft", "Zomboid", "Valheim", "GMod", "FiveM", "PocketMine", "ATM10", "Addons", "Showcase", "Window", "AutoUpdate", "DayZ"]') }}
+        game: ${{ fromJSON(inputs.game && format('["{0}"]', inputs.game) || '["Minecraft", "Zomboid", "Valheim", "GMod", "FiveM", "PocketMine", "ATM10", "Addons", "Showcase", "Tray", "Window", "AutoUpdate", "DayZ"]') }}
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: actions/setup-dotnet@v6.0.0
