@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.25.8.0 - unreleased
+## 1.25.8.0 - 2026-12-30
 
 - **DayZ:** a server that shut itself down is no longer called crashed. A DayZ server can end with exit code -1 after a finished shutdown, the same code a crash leaves behind, and WindowsGSM went by that code. A shutdown through `#shutdown`, a mod or a restart schedule then left "Server: Crashed | Exit code -1" in the log and a crash alert in Discord, and without **Restart after a crash** a red **Crashed** in the list. On our own server that happened at every scheduled restart, three times a day. WindowsGSM now looks at the end of the server's own log, the `.RPT` file the server created in the profile folder when it started. When it ends with "Termination successfully completed", the log says "Server: Closed on its own", no crash alert goes out and the count of crashes in a row starts over.
 - A DayZ server that crashed doesn't write that line, and is reported as crashed like before. So is one that ends in its first minute, because a server that goes down right after the start is a failed start, whatever its log says. An older log never counts, and when two logs appeared in the minute after the start, as with two servers that share one profile folder, WindowsGSM takes neither and reports the end as before.
