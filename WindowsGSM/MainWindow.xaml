@@ -918,8 +918,9 @@
                            </StackPanel>
                         </RadioButton>
                         <TextBox x:Name="textbox_ConsoleSearch" Style="{StaticResource Home.ConsoleSearch}" Margin="8,2,0,2" TextChanged="Textbox_ConsoleSearch_TextChanged" PreviewKeyDown="Textbox_ConsoleSearch_PreviewKeyDown" ToolTip="Shows only the lines with this text"/>
-                        <!-- Our own cross, in the colors of the console. It is only there while something is searched. -->
-                        <Button x:Name="button_ConsoleSearchClear" Style="{StaticResource Home.ConsoleButton}" Height="24" Padding="7,0" Margin="2,2,0,2" Visibility="Collapsed" Click="Button_ConsoleSearchClear_Click" ToolTip="Clear the search" AutomationProperties.Name="Clear the search">
+                        <!-- Our own cross, in the colors of the console. It is only there while something is searched.
+                             The buttons of the home page write their content as text, so this one draws it itself. -->
+                        <Button x:Name="button_ConsoleSearchClear" Style="{StaticResource Home.ConsoleButton}" ContentTemplate="{x:Null}" Height="24" Padding="7,0" Margin="2,2,0,2" Visibility="Collapsed" Click="Button_ConsoleSearchClear_Click" ToolTip="Clear the search" AutomationProperties.Name="Clear the search">
                            <Path Data="M1,1 L8,8 M1,8 L8,1" Stroke="#CFCFD4" StrokeThickness="1.4" Width="9" Height="9"/>
                         </Button>
                      </WrapPanel>
