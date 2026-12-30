@@ -232,6 +232,8 @@ namespace WindowsGSM
             return IntPtr.Zero;
         }
 
+        private readonly Dictionary<ToggleSwitch, ServerSwitch> _serverSwitches; // The ones of the selected server
+
         public MainWindow(bool showCrashHint)
         {
             var splashScreen = new SplashScreen("Images/SplashScreen.png");
@@ -254,6 +256,27 @@ namespace WindowsGSM
 
             Core = new ServerCore(work => System.Windows.Application.Current?.Dispatcher.Invoke(work));
             ListenToCore();
+            _serverSwitches = new Dictionary<ToggleSwitch, ServerSwitch>
+            {
+                [MahAppSwitch_CrashAlert] = ServerSwitch.Find(ServerConfig.SettingName.CrashAlert),
+                [MahAppSwitch_AutoRestartAlert] = ServerSwitch.Find(ServerConfig.SettingName.AutoRestartAlert),
+                [MahAppSwitch_RestartCrontabAlert] = ServerSwitch.Find(ServerConfig.SettingName.RestartCrontabAlert),
+                [MahAppSwitch_AutoStartAlert] = ServerSwitch.Find(ServerConfig.SettingName.AutoStartAlert),
+                [MahAppSwitch_AutoUpdateAlert] = ServerSwitch.Find(ServerConfig.SettingName.AutoUpdateAlert),
+                [MahAppSwitch_AutoIpUpdate] = ServerSwitch.Find(ServerConfig.SettingName.AutoIpUpdateAlert),
+                [MahAppSwitch_SendJoinCodes] = ServerSwitch.Find(ServerConfig.SettingName.SendJoinCodeAlert),
+                [MahAppSwitch_SkipUserSetup] = ServerSwitch.Find(ServerConfig.SettingName.SkipUserSetup),
+                [switch_autostart] = ServerSwitch.Find(ServerConfig.SettingName.AutoStart),
+                [switch_autorestart] = ServerSwitch.Find(ServerConfig.SettingName.AutoRestart),
+                [switch_updateonstart] = ServerSwitch.Find(ServerConfig.SettingName.UpdateOnStart),
+                [switch_autoupdate] = ServerSwitch.Find(ServerConfig.SettingName.AutoUpdate),
+                [switch_backuponstart] = ServerSwitch.Find(ServerConfig.SettingName.BackupOnStart),
+                [switch_restartonhang] = ServerSwitch.Find(ServerConfig.SettingName.RestartOnHang),
+                [switch_warnplayers] = ServerSwitch.Find(ServerConfig.SettingName.WarnPlayers),
+                [switch_restartcrontab] = ServerSwitch.Find(ServerConfig.SettingName.RestartCrontab),
+                [switch_discordalert] = ServerSwitch.Find(ServerConfig.SettingName.DiscordAlert),
+                [switch_embedconsole] = ServerSwitch.Find(ServerConfig.SettingName.EmbedConsole),
+            };
 
             var key = Registry.CurrentUser.OpenSubKey(@"SOFTWARE\WindowsGSM");
             if (key == null)
@@ -1108,46 +1131,34 @@ namespace WindowsGSM
                     : ServerCore.OutOfReach(GetServerMetadata(row.ID)) ? "Commands work again once you restart the server here" : "Commands work once the server is running");
                 bool allowsEmbedConsole = gameServer != null && gameServer.AllowsEmbedConsole; // null while its plugin is missing
                 switch_embedconsole.IsEnabled = allowsEmbedConsole;
-                switch_embedconsole.IsOn = allowsEmbedConsole && GetServerMetadata(row.ID).EmbedConsole;
                 Button_AutoScroll.Content = GetServerMetadata(row.ID).AutoScroll ? "Auto scroll: on" : "Auto scroll: off";
                 button_ConsoleDebug.Content = GetServerMetadata(row.ID).ConsoleDebug ? "Debug: on" : "Debug: off";
                 RefreshConsoleCounts();
 
-                switch_autorestart.IsOn = GetServerMetadata(row.ID).AutoRestart;
-                switch_restartcrontab.IsOn = GetServerMetadata(row.ID).RestartCrontab;
-                switch_autostart.IsOn = GetServerMetadata(row.ID).AutoStart;
-                switch_autoupdate.IsOn = GetServerMetadata(row.ID).AutoUpdate;
-                switch_updateonstart.IsOn = GetServerMetadata(row.ID).UpdateOnStart;
-                switch_backuponstart.IsOn = GetServerMetadata(row.ID).BackupOnStart;
                 switch_restartonhang.IsEnabled = ServerCore.CanDetectHang(gameServer);
                 switch_restartonhang.OnContent = switch_restartonhang.OffContent = switch_restartonhang.IsEnabled
                     ? "No answer for 5 minutes"
                     : "WindowsGSM can't check this game";
-                switch_restartonhang.IsOn = switch_restartonhang.IsEnabled && GetServerMetadata(row.ID).RestartOnHang;
                 string warnObstacle = WarnPlayersObstacle(GetServerMetadata(row.ID), (object)gameServer);
                 switch_warnplayers.IsEnabled = warnObstacle == null;
                 switch_warnplayers.OnContent = switch_warnplayers.OffContent = warnObstacle ?? PlayerWarning.Describe(GetServerMetadata(row.ID).WarnMinutes);
-                switch_warnplayers.IsOn = switch_warnplayers.IsEnabled && GetServerMetadata(row.ID).WarnPlayers;
                 switch_autofirewall.IsOn = GetServerMetadata(row.ID).AutoFirewall;
                 switch_autofirewall.IsEnabled = GetServerMetadata(row.ID).FirewallLock.CurrentCount != 0
                     && GetServerMetadata(row.ID).ServerStatus != ServerStatus.Deleting
                     && GetServerMetadata(row.ID).ServerStatus != ServerStatus.Restoring;
-                switch_discordalert.IsOn = GetServerMetadata(row.ID).DiscordAlert;
+                foreach (var (toggle, setting) in _serverSwitches)
+                {
+                    toggle.IsOn = setting.Value(GetServerMetadata(row.ID)) && (toggle.IsEnabled || !DependsOnGame(toggle));
+                }
                 button_discordtest.IsEnabled = switch_discordalert.IsOn;
 
                 RefreshSchedule(GetServerMetadata(row.ID).CrontabFormat);
                 RefreshConsoleHint();
-
-                MahAppSwitch_AutoStartAlert.IsOn = GetServerMetadata(row.ID).AutoStartAlert;
-                MahAppSwitch_AutoRestartAlert.IsOn = GetServerMetadata(row.ID).AutoRestartAlert;
-                MahAppSwitch_AutoUpdateAlert.IsOn = GetServerMetadata(row.ID).AutoUpdateAlert;
-                MahAppSwitch_RestartCrontabAlert.IsOn = GetServerMetadata(row.ID).RestartCrontabAlert;
-                MahAppSwitch_CrashAlert.IsOn = GetServerMetadata(row.ID).CrashAlert;
-                MahAppSwitch_SendJoinCodes.IsOn = GetServerMetadata(row.ID).SendJoinCodeAlert;
-                MahAppSwitch_AutoIpUpdate.IsOn = GetServerMetadata(row.ID).AutoIpUpdateAlert;
-                MahAppSwitch_SkipUserSetup.IsOn = GetServerMetadata(row.ID).SkipUserSetup;
             }
         }
+
+        // These are grayed out and off when the game can't do it
+        private bool DependsOnGame(ToggleSwitch toggle) => toggle == switch_embedconsole || toggle == switch_restartonhang || toggle == switch_warnplayers;
 
         private void Install_Click(object sender, RoutedEventArgs e)
         {
@@ -2447,47 +2458,6 @@ namespace WindowsGSM
             MahAppFlyout_EditConfig.IsOpen = false;
         }
 
-        private void Button_RestartCrontab_Click(object sender, RoutedEventArgs e)
-        {
-            var server = (ServerTable)ServerGrid.SelectedItem;
-            if (server == null) { return; }
-            _serverMetadata[int.Parse(server.ID)].RestartCrontab = switch_restartcrontab.IsOn;
-            ServerConfig.SetSetting(server.ID, ServerConfig.SettingName.RestartCrontab, GetServerMetadata(server.ID).RestartCrontab ? "1" : "0");
-            RefreshSchedule(GetServerMetadata(server.ID).CrontabFormat);
-        }
-
-        private void Button_EmbedConsole_Click(object sender, RoutedEventArgs e)
-        {
-            var server = (ServerTable)ServerGrid.SelectedItem;
-            if (server == null) { return; }
-            _serverMetadata[int.Parse(server.ID)].EmbedConsole = switch_embedconsole.IsOn;
-            ServerConfig.SetSetting(server.ID, ServerConfig.SettingName.EmbedConsole, GetServerMetadata(server.ID).EmbedConsole ? "1" : "0");
-        }
-
-        private void Button_AutoRestart_Click(object sender, RoutedEventArgs e)
-        {
-            var server = (ServerTable)ServerGrid.SelectedItem;
-            if (server == null) { return; }
-            _serverMetadata[int.Parse(server.ID)].AutoRestart = switch_autorestart.IsOn;
-            ServerConfig.SetSetting(server.ID, ServerConfig.SettingName.AutoRestart, GetServerMetadata(server.ID).AutoRestart ? "1" : "0");
-        }
-
-        private void Button_AutoStart_Click(object sender, RoutedEventArgs e)
-        {
-            var server = (ServerTable)ServerGrid.SelectedItem;
-            if (server == null) { return; }
-            _serverMetadata[int.Parse(server.ID)].AutoStart = switch_autostart.IsOn;
-            ServerConfig.SetSetting(server.ID, ServerConfig.SettingName.AutoStart, GetServerMetadata(server.ID).AutoStart ? "1" : "0");
-        }
-
-        private void Button_AutoUpdate_Click(object sender, RoutedEventArgs e)
-        {
-            var server = (ServerTable)ServerGrid.SelectedItem;
-            if (server == null) { return; }
-            _serverMetadata[int.Parse(server.ID)].AutoUpdate = switch_autoupdate.IsOn;
-            ServerConfig.SetSetting(server.ID, ServerConfig.SettingName.AutoUpdate, GetServerMetadata(server.ID).AutoUpdate ? "1" : "0");
-        }
-
         private async void Button_DiscordAlertSettings_Click(object sender, RoutedEventArgs e)
         {
             var server = (ServerTable)ServerGrid.SelectedItem;
@@ -2495,38 +2465,21 @@ namespace WindowsGSM
             ToggleMahappFlyout(MahAppFlyout_DiscordAlert);
         }
 
-        private void Button_UpdateOnStart_Click(object sender, RoutedEventArgs e)
+        private void ServerSwitch_Toggled(object sender, RoutedEventArgs e)
         {
             var server = (ServerTable)ServerGrid.SelectedItem;
-            if (server == null) { return; }
-            _serverMetadata[int.Parse(server.ID)].UpdateOnStart = switch_updateonstart.IsOn;
-            ServerConfig.SetSetting(server.ID, ServerConfig.SettingName.UpdateOnStart, GetServerMetadata(server.ID).UpdateOnStart ? "1" : "0");
-        }
+            var toggle = (ToggleSwitch)sender;
+            if (server == null || !_serverSwitches.TryGetValue(toggle, out ServerSwitch setting)) { return; }
 
-        private void Button_RestartOnHang_Click(object sender, RoutedEventArgs e)
-        {
-            var server = (ServerTable)ServerGrid.SelectedItem;
-            if (server == null) { return; }
-            if (!switch_restartonhang.IsEnabled) { return; }
-            _serverMetadata[int.Parse(server.ID)].RestartOnHang = switch_restartonhang.IsOn;
-            ServerConfig.SetSetting(server.ID, ServerConfig.SettingName.RestartOnHang, GetServerMetadata(server.ID).RestartOnHang ? "1" : "0");
-        }
+            // Off because the game can't do it, the setting stays. Only a console that can't be in the window is really off.
+            if (!toggle.IsEnabled && DependsOnGame(toggle) && toggle != switch_embedconsole) { return; }
 
-        private void Button_WarnPlayers_Click(object sender, RoutedEventArgs e)
-        {
-            var server = (ServerTable)ServerGrid.SelectedItem;
-            if (server == null) { return; }
-            if (!switch_warnplayers.IsEnabled) { return; }
-            _serverMetadata[int.Parse(server.ID)].WarnPlayers = switch_warnplayers.IsOn;
-            ServerConfig.SetSetting(server.ID, ServerConfig.SettingName.WarnPlayers, GetServerMetadata(server.ID).WarnPlayers ? "1" : "0");
-        }
+            // Also comes when another server is selected
+            if (setting.Value(GetServerMetadata(server.ID)) == toggle.IsOn) { return; }
 
-        private void Button_BackupOnStart_Click(object sender, RoutedEventArgs e)
-        {
-            var server = (ServerTable)ServerGrid.SelectedItem;
-            if (server == null) { return; }
-            _serverMetadata[int.Parse(server.ID)].BackupOnStart = switch_backuponstart.IsOn;
-            ServerConfig.SetSetting(server.ID, ServerConfig.SettingName.BackupOnStart, GetServerMetadata(server.ID).BackupOnStart ? "1" : "0");
+            setting.Set(server.ID, toggle.IsOn);
+            if (toggle == switch_restartcrontab) { RefreshSchedule(GetServerMetadata(server.ID).CrontabFormat); }
+            if (toggle == switch_discordalert) { button_discordtest.IsEnabled = toggle.IsOn; }
         }
 
         private async void Button_AutoFirewall_Click(object sender, RoutedEventArgs e)
@@ -2570,15 +2523,6 @@ namespace WindowsGSM
             }
         }
 
-        private void Button_DiscordAlert_Click(object sender, RoutedEventArgs e)
-        {
-            var server = (ServerTable)ServerGrid.SelectedItem;
-            if (server == null) { return; }
-            _serverMetadata[int.Parse(server.ID)].DiscordAlert = switch_discordalert.IsOn;
-            ServerConfig.SetSetting(server.ID, ServerConfig.SettingName.DiscordAlert, GetServerMetadata(server.ID).DiscordAlert ? "1" : "0");
-            button_discordtest.IsEnabled = GetServerMetadata(server.ID).DiscordAlert;
-        }
-
         private async void Button_CrontabEdit_Click(object sender, RoutedEventArgs e)
         {
             var server = (ServerTable)ServerGrid.SelectedItem;
@@ -2599,72 +2543,6 @@ namespace WindowsGSM
             ServerConfig.SetSetting(server.ID, ServerConfig.SettingName.CrontabFormat, crontabFormat);
 
             RefreshSchedule(crontabFormat);
-        }
-        #endregion
-
-        #region Switches
-        private void Switch_AutoStartAlert_Click(object sender, RoutedEventArgs e)
-        {
-            var server = (ServerTable)ServerGrid.SelectedItem;
-            if (server == null) { return; }
-            _serverMetadata[int.Parse(server.ID)].AutoStartAlert = MahAppSwitch_AutoStartAlert.IsOn;
-            ServerConfig.SetSetting(server.ID, ServerConfig.SettingName.AutoStartAlert, GetServerMetadata(server.ID).AutoStartAlert ? "1" : "0");
-        }
-
-        private void Switch_AutoRestartAlert_Click(object sender, RoutedEventArgs e)
-        {
-            var server = (ServerTable)ServerGrid.SelectedItem;
-            if (server == null) { return; }
-            _serverMetadata[int.Parse(server.ID)].AutoRestartAlert = MahAppSwitch_AutoRestartAlert.IsOn;
-            ServerConfig.SetSetting(server.ID, ServerConfig.SettingName.AutoRestartAlert, GetServerMetadata(server.ID).AutoRestartAlert ? "1" : "0");
-        }
-
-        private void Switch_AutoUpdateAlert_Click(object sender, RoutedEventArgs e)
-        {
-            var server = (ServerTable)ServerGrid.SelectedItem;
-            if (server == null) { return; }
-            _serverMetadata[int.Parse(server.ID)].AutoUpdateAlert = MahAppSwitch_AutoUpdateAlert.IsOn;
-            ServerConfig.SetSetting(server.ID, ServerConfig.SettingName.AutoUpdateAlert, GetServerMetadata(server.ID).AutoUpdateAlert ? "1" : "0");
-        }
-
-        private void Switch_RestartCrontabAlert_Click(object sender, RoutedEventArgs e)
-        {
-            var server = (ServerTable)ServerGrid.SelectedItem;
-            if (server == null) { return; }
-            _serverMetadata[int.Parse(server.ID)].RestartCrontabAlert = MahAppSwitch_RestartCrontabAlert.IsOn;
-            ServerConfig.SetSetting(server.ID, ServerConfig.SettingName.RestartCrontabAlert, GetServerMetadata(server.ID).RestartCrontabAlert ? "1" : "0");
-        }
-
-        private void Switch_CrashAlert_Click(object sender, RoutedEventArgs e)
-        {
-            var server = (ServerTable)ServerGrid.SelectedItem;
-            if (server == null) { return; }
-            _serverMetadata[int.Parse(server.ID)].CrashAlert = MahAppSwitch_CrashAlert.IsOn;
-            ServerConfig.SetSetting(server.ID, ServerConfig.SettingName.CrashAlert, GetServerMetadata(server.ID).CrashAlert ? "1" : "0");
-        }
-
-        private void Switch_AutoIpUpdate_Click(object sender, RoutedEventArgs e)
-        {
-            var server = (ServerTable)ServerGrid.SelectedItem;
-            if (server == null) { return; }
-            _serverMetadata[int.Parse(server.ID)].AutoIpUpdateAlert = MahAppSwitch_AutoIpUpdate.IsOn;
-            ServerConfig.SetSetting(server.ID, ServerConfig.SettingName.AutoIpUpdateAlert, GetServerMetadata(server.ID).AutoIpUpdateAlert ? "1" : "0");
-        }
-
-        private void Switch_SkipUserSetup_Click(object sender, RoutedEventArgs e)
-        {
-            var server = (ServerTable)ServerGrid.SelectedItem;
-            if (server == null) { return; }
-            _serverMetadata[int.Parse(server.ID)].SkipUserSetup = MahAppSwitch_SkipUserSetup.IsOn;
-            ServerConfig.SetSetting(server.ID, ServerConfig.SettingName.SkipUserSetup, GetServerMetadata(server.ID).SkipUserSetup ? "1" : "0");
-        }
-
-        private void Switch_SendJoinCodes_Click(object sender, RoutedEventArgs e)
-        {
-            var server = (ServerTable)ServerGrid.SelectedItem;
-            if (server == null) { return; }
-            _serverMetadata[int.Parse(server.ID)].SendJoinCodeAlert = MahAppSwitch_SendJoinCodes.IsOn;
-            ServerConfig.SetSetting(server.ID, ServerConfig.SettingName.SendJoinCodeAlert, GetServerMetadata(server.ID).SendJoinCodeAlert ? "1" : "0");
         }
         #endregion
 

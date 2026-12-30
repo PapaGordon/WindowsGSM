@@ -221,43 +221,15 @@ namespace WindowsGSM.Core
         {
             ServerMetadata metadata = Metadata(serverConfig.ServerID);
 
-            // Basic Game Server Settings
-            metadata.AutoRestart = serverConfig.AutoRestart;
-            metadata.AutoStart = serverConfig.AutoStart;
-            metadata.AutoUpdate = serverConfig.AutoUpdate;
-            metadata.UpdateOnStart = serverConfig.UpdateOnStart;
-            metadata.BackupOnStart = serverConfig.BackupOnStart;
-            metadata.RestartOnHang = serverConfig.RestartOnHang;
-            metadata.WarnPlayers = serverConfig.WarnPlayers;
+            foreach (ServerSwitch setting in ServerSwitch.All) { setting.Value(metadata) = setting.Saved(serverConfig); }
+
             metadata.WarnMinutes = PlayerWarning.GetMinutes(serverConfig.WarnMinutes);
             metadata.WarnCommand = serverConfig.WarnCommand;
-            metadata.AutoFirewall = serverConfig.AutoFirewall;
-
-            // Discord Alert Settings
-            metadata.DiscordAlert = serverConfig.DiscordAlert;
             metadata.DiscordMessage = serverConfig.DiscordMessage;
             metadata.DiscordWebhook = serverConfig.DiscordWebhook;
-            metadata.AutoRestartAlert = serverConfig.AutoRestartAlert;
-            metadata.AutoStartAlert = serverConfig.AutoStartAlert;
-            metadata.AutoUpdateAlert = serverConfig.AutoUpdateAlert;
-            metadata.AutoIpUpdateAlert = serverConfig.AutoIpUpdate;
-            metadata.SkipUserSetup = serverConfig.SkipUserSetup;
-            metadata.RestartCrontabAlert = serverConfig.RestartCrontabAlert;
-            metadata.CrashAlert = serverConfig.CrashAlert;
-            metadata.SendJoinCodeAlert = serverConfig.SendJoinCodeAlert;
-
-            // Restart Crontab Settings
-            metadata.RestartCrontab = serverConfig.RestartCrontab;
             metadata.CrontabFormat = serverConfig.CrontabFormat;
-
-            // Game Server Start Priority and Affinity
             metadata.CPUPriority = serverConfig.CPUPriority;
             metadata.CPUAffinity = serverConfig.CPUAffinity;
-
-            metadata.EmbedConsole = serverConfig.EmbedConsole;
-            metadata.ShowConsole = serverConfig.ShowConsole;
-            metadata.AutoScroll = serverConfig.AutoScroll;
-            metadata.ConsoleDebug = serverConfig.ConsoleDebug;
         }
     }
 }

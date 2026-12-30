@@ -86,14 +86,14 @@
          <mah:Flyout x:Name="MahAppFlyout_DiscordAlert" Header="What to report" Position="Bottom" Theme="Adapt">
             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                <WrapPanel Margin="20,6,8,12" ItemWidth="275">
-                  <mah:ToggleSwitch x:Name="MahAppSwitch_CrashAlert" Style="{StaticResource Home.Switch}" AutomationProperties.Name="Crash" OnContent="Also when a stop had to be forced" OffContent="Also when a stop had to be forced" Margin="0,4,8,8" Toggled="Switch_CrashAlert_Click"/>
-                  <mah:ToggleSwitch x:Name="MahAppSwitch_AutoRestartAlert" Style="{StaticResource Home.Switch}" AutomationProperties.Name="Restart after a crash" OnContent="" OffContent="" Margin="0,4,8,8" Toggled="Switch_AutoRestartAlert_Click"/>
-                  <mah:ToggleSwitch x:Name="MahAppSwitch_RestartCrontabAlert" Style="{StaticResource Home.Switch}" AutomationProperties.Name="Scheduled restart" OnContent="" OffContent="" Margin="0,4,8,8" Toggled="Switch_RestartCrontabAlert_Click"/>
-                  <mah:ToggleSwitch x:Name="MahAppSwitch_AutoStartAlert" Style="{StaticResource Home.Switch}" AutomationProperties.Name="Auto start" OnContent="Started along with WindowsGSM" OffContent="Started along with WindowsGSM" Margin="0,4,8,8" Toggled="Switch_AutoStartAlert_Click"/>
-                  <mah:ToggleSwitch x:Name="MahAppSwitch_AutoUpdateAlert" Style="{StaticResource Home.Switch}" AutomationProperties.Name="Auto update" OnContent="A game update was installed" OffContent="A game update was installed" Margin="0,4,8,8" Toggled="Switch_AutoUpdateAlert_Click"/>
-                  <mah:ToggleSwitch x:Name="MahAppSwitch_AutoIpUpdate" Style="{StaticResource Home.Switch}" AutomationProperties.Name="Public IP" OnContent="Posts the address when it changes" OffContent="Posts the address when it changes" Margin="0,4,8,8" Toggled="Switch_AutoIpUpdate_Click"/>
-                  <mah:ToggleSwitch x:Name="MahAppSwitch_SendJoinCodes" Style="{StaticResource Home.Switch}" AutomationProperties.Name="Join codes" OnContent="Posts the code from the console" OffContent="Posts the code from the console" Margin="0,4,8,8" Toggled="Switch_SendJoinCodes_Click"/>
-                  <mah:ToggleSwitch x:Name="MahAppSwitch_SkipUserSetup" Style="{StaticResource Home.Switch}" AutomationProperties.Name="Keep webhook name" OnContent="Name and picture set in Discord" OffContent="Name and picture set in Discord" Margin="0,4,8,8" Toggled="Switch_SkipUserSetup_Click"/>
+                  <mah:ToggleSwitch x:Name="MahAppSwitch_CrashAlert" Style="{StaticResource Home.Switch}" AutomationProperties.Name="Crash" OnContent="Also when a stop had to be forced" OffContent="Also when a stop had to be forced" Margin="0,4,8,8" Toggled="ServerSwitch_Toggled"/>
+                  <mah:ToggleSwitch x:Name="MahAppSwitch_AutoRestartAlert" Style="{StaticResource Home.Switch}" AutomationProperties.Name="Restart after a crash" OnContent="" OffContent="" Margin="0,4,8,8" Toggled="ServerSwitch_Toggled"/>
+                  <mah:ToggleSwitch x:Name="MahAppSwitch_RestartCrontabAlert" Style="{StaticResource Home.Switch}" AutomationProperties.Name="Scheduled restart" OnContent="" OffContent="" Margin="0,4,8,8" Toggled="ServerSwitch_Toggled"/>
+                  <mah:ToggleSwitch x:Name="MahAppSwitch_AutoStartAlert" Style="{StaticResource Home.Switch}" AutomationProperties.Name="Auto start" OnContent="Started along with WindowsGSM" OffContent="Started along with WindowsGSM" Margin="0,4,8,8" Toggled="ServerSwitch_Toggled"/>
+                  <mah:ToggleSwitch x:Name="MahAppSwitch_AutoUpdateAlert" Style="{StaticResource Home.Switch}" AutomationProperties.Name="Auto update" OnContent="A game update was installed" OffContent="A game update was installed" Margin="0,4,8,8" Toggled="ServerSwitch_Toggled"/>
+                  <mah:ToggleSwitch x:Name="MahAppSwitch_AutoIpUpdate" Style="{StaticResource Home.Switch}" AutomationProperties.Name="Public IP" OnContent="Posts the address when it changes" OffContent="Posts the address when it changes" Margin="0,4,8,8" Toggled="ServerSwitch_Toggled"/>
+                  <mah:ToggleSwitch x:Name="MahAppSwitch_SendJoinCodes" Style="{StaticResource Home.Switch}" AutomationProperties.Name="Join codes" OnContent="Posts the code from the console" OffContent="Posts the code from the console" Margin="0,4,8,8" Toggled="ServerSwitch_Toggled"/>
+                  <mah:ToggleSwitch x:Name="MahAppSwitch_SkipUserSetup" Style="{StaticResource Home.Switch}" AutomationProperties.Name="Keep webhook name" OnContent="Name and picture set in Discord" OffContent="Name and picture set in Discord" Margin="0,4,8,8" Toggled="ServerSwitch_Toggled"/>
                </WrapPanel>
             </ScrollViewer>
          </mah:Flyout>
@@ -841,20 +841,20 @@
                               <RowDefinition Height="Auto"/>
                               <RowDefinition Height="Auto"/>
                            </Grid.RowDefinitions>
-                           <mah:ToggleSwitch x:Name="switch_autostart" Style="{StaticResource Home.Switch}" AutomationProperties.Name="Auto start" OnContent="Starts with WindowsGSM" OffContent="Starts with WindowsGSM" Toggled="Button_AutoStart_Click" Grid.Row="0" Grid.Column="0"/>
-                           <mah:ToggleSwitch x:Name="switch_autorestart" Style="{StaticResource Home.Switch}" AutomationProperties.Name="Restart after a crash" OnContent="" OffContent="" Toggled="Button_AutoRestart_Click" Grid.Row="0" Grid.Column="2"/>
-                           <mah:ToggleSwitch x:Name="switch_updateonstart" Style="{StaticResource Home.Switch}" AutomationProperties.Name="Update on start" OnContent="Checks for updates first" OffContent="Checks for updates first" Toggled="Button_UpdateOnStart_Click" Grid.Row="1" Grid.Column="0"/>
-                           <mah:ToggleSwitch x:Name="switch_autoupdate" Style="{StaticResource Home.Switch}" AutomationProperties.Name="Auto update" OnContent="Restarts for new updates" OffContent="Restarts for new updates" Toggled="Button_AutoUpdate_Click" Grid.Row="1" Grid.Column="2"/>
-                           <mah:ToggleSwitch x:Name="switch_backuponstart" Style="{StaticResource Home.Switch}" AutomationProperties.Name="Backup on start" OnContent="Saves a copy first" OffContent="Saves a copy first" Toggled="Button_BackupOnStart_Click" Grid.Row="2" Grid.Column="0"/>
+                           <mah:ToggleSwitch x:Name="switch_autostart" Style="{StaticResource Home.Switch}" AutomationProperties.Name="Auto start" OnContent="Starts with WindowsGSM" OffContent="Starts with WindowsGSM" Toggled="ServerSwitch_Toggled" Grid.Row="0" Grid.Column="0"/>
+                           <mah:ToggleSwitch x:Name="switch_autorestart" Style="{StaticResource Home.Switch}" AutomationProperties.Name="Restart after a crash" OnContent="" OffContent="" Toggled="ServerSwitch_Toggled" Grid.Row="0" Grid.Column="2"/>
+                           <mah:ToggleSwitch x:Name="switch_updateonstart" Style="{StaticResource Home.Switch}" AutomationProperties.Name="Update on start" OnContent="Checks for updates first" OffContent="Checks for updates first" Toggled="ServerSwitch_Toggled" Grid.Row="1" Grid.Column="0"/>
+                           <mah:ToggleSwitch x:Name="switch_autoupdate" Style="{StaticResource Home.Switch}" AutomationProperties.Name="Auto update" OnContent="Restarts for new updates" OffContent="Restarts for new updates" Toggled="ServerSwitch_Toggled" Grid.Row="1" Grid.Column="2"/>
+                           <mah:ToggleSwitch x:Name="switch_backuponstart" Style="{StaticResource Home.Switch}" AutomationProperties.Name="Backup on start" OnContent="Saves a copy first" OffContent="Saves a copy first" Toggled="ServerSwitch_Toggled" Grid.Row="2" Grid.Column="0"/>
                            <mah:ToggleSwitch x:Name="switch_autofirewall" Style="{StaticResource Home.Switch}" AutomationProperties.Name="Firewall rules" OnContent="Opens Windows Firewall" OffContent="Opens Windows Firewall" Toggled="Button_AutoFirewall_Click" Grid.Row="2" Grid.Column="2" ToolTip="WindowsGSM adds Windows Firewall rules for this server, for its program or its ports. Turning this off removes those rules and adds no new ones. Rules you made yourself stay as they are."/>
-                           <mah:ToggleSwitch x:Name="switch_restartonhang" Style="{StaticResource Home.Switch}" AutomationProperties.Name="Restart when it hangs" OnContent="No answer for 5 minutes" OffContent="No answer for 5 minutes" Toggled="Button_RestartOnHang_Click" Grid.Row="3" Grid.Column="0" ToolTip="A server counts as hanging when it has answered queries since its last start and then gives no answer for 5 minutes while its process keeps running. WindowsGSM then restarts it and gives it the usual stop time to save first."/>
-                           <mah:ToggleSwitch x:Name="switch_warnplayers" Style="{StaticResource Home.Switch}" AutomationProperties.Name="Warn players" OnContent="15, 5 and 1 min before a restart" OffContent="15, 5 and 1 min before a restart" Toggled="Button_WarnPlayers_Click" Grid.Row="3" Grid.Column="2" ToolTip="Writes a message into the game's chat before a scheduled restart and before Auto update restarts the server. With players online, Auto update then waits as long as the first warning says. An empty server is updated at once. Times and text are set in Edit config."/>
+                           <mah:ToggleSwitch x:Name="switch_restartonhang" Style="{StaticResource Home.Switch}" AutomationProperties.Name="Restart when it hangs" OnContent="No answer for 5 minutes" OffContent="No answer for 5 minutes" Toggled="ServerSwitch_Toggled" Grid.Row="3" Grid.Column="0" ToolTip="A server counts as hanging when it has answered queries since its last start and then gives no answer for 5 minutes while its process keeps running. WindowsGSM then restarts it and gives it the usual stop time to save first."/>
+                           <mah:ToggleSwitch x:Name="switch_warnplayers" Style="{StaticResource Home.Switch}" AutomationProperties.Name="Warn players" OnContent="15, 5 and 1 min before a restart" OffContent="15, 5 and 1 min before a restart" Toggled="ServerSwitch_Toggled" Grid.Row="3" Grid.Column="2" ToolTip="Writes a message into the game's chat before a scheduled restart and before Auto update restarts the server. With players online, Auto update then waits as long as the first warning says. An empty server is updated at once. Times and text are set in Edit config."/>
                         </Grid>
 
                         <Border Style="{StaticResource Home.Separator}"/>
                         <DockPanel Margin="0,0,0,4">
                            <Button x:Name="button_restartcrontabedit" DockPanel.Dock="Right" Style="{StaticResource Home.SmallButton}" Content="Change" Click="Button_CrontabEdit_Click"/>
-                           <mah:ToggleSwitch x:Name="switch_restartcrontab" Style="{StaticResource Home.Switch}" Margin="0" AutomationProperties.Name="Scheduled restart" Toggled="Button_RestartCrontab_Click"/>
+                           <mah:ToggleSwitch x:Name="switch_restartcrontab" Style="{StaticResource Home.Switch}" Margin="0" AutomationProperties.Name="Scheduled restart" Toggled="ServerSwitch_Toggled"/>
                         </DockPanel>
                         <DockPanel Margin="0,0,0,4">
                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
@@ -863,7 +863,7 @@
                               <Button x:Name="button_discordsettings" Style="{StaticResource Home.SmallButton}" Content="What to report" Click="Button_DiscordAlertSettings_Click"/>
                               <Button x:Name="button_discordtest" Style="{StaticResource Home.SmallButton}" Content="Send test" Click="Button_DiscordWebhookTest_Click" IsEnabled="False"/>
                            </StackPanel>
-                           <mah:ToggleSwitch x:Name="switch_discordalert" Style="{StaticResource Home.Switch}" Margin="0" AutomationProperties.Name="Discord alerts" OnContent="" OffContent="" ToolTip="Posts server events to a channel" Toggled="Button_DiscordAlert_Click"/>
+                           <mah:ToggleSwitch x:Name="switch_discordalert" Style="{StaticResource Home.Switch}" Margin="0" AutomationProperties.Name="Discord alerts" OnContent="" OffContent="" ToolTip="Posts server events to a channel" Toggled="ServerSwitch_Toggled"/>
                         </DockPanel>
                         <DockPanel>
                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
@@ -872,7 +872,7 @@
                               <Button x:Name="button_SetAffinity" Style="{StaticResource Home.SmallButton}" Content="CPU cores" Click="Button_SetAffinity_Click"/>
                               <TextBox x:Name="textBox_SetAffinity" Visibility="Collapsed" IsReadOnly="True"/>
                            </StackPanel>
-                           <mah:ToggleSwitch x:Name="switch_embedconsole" Style="{StaticResource Home.Switch}" Margin="0" AutomationProperties.Name="Console inside WindowsGSM" OnContent="Applies at the next start" OffContent="Applies at the next start" ToolTip="Shows the server's output in the console on the right." Toggled="Button_EmbedConsole_Click"/>
+                           <mah:ToggleSwitch x:Name="switch_embedconsole" Style="{StaticResource Home.Switch}" Margin="0" AutomationProperties.Name="Console inside WindowsGSM" OnContent="Applies at the next start" OffContent="Applies at the next start" ToolTip="Shows the server's output in the console on the right." Toggled="ServerSwitch_Toggled"/>
                         </DockPanel>
                      </StackPanel>
                   </ScrollViewer>
