@@ -128,7 +128,7 @@ namespace WindowsGSM.Core
             metadata.ExitCodeUnknown = false;
             // The start of the process itself. A log the server creates in its first moments is never older than that.
             metadata.StartedAt = GetStartTime(p) ?? DateTime.UtcNow;
-            p.Exited += (sender, e) => OnExited(server, p);
+            p.Exited += (sender, e) => Task.Run(() => OnExited(server, p)); // .NET holds a lock on the process in here, and the core could be waiting for that one
 
             var task = WatchWindow(p, server.ID, server.Name);
 

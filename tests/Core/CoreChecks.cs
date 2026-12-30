@@ -43,7 +43,7 @@ static class CoreChecks
             }));
 
             // They open WindowsGSM again, so nothing else can run next to them
-            foreach (var (name, check) in new (string, Func<Task>)[] { ("Reopened", Reopened), ("SignedInAgain", SignedInAgain), ("CutOff", CutOff) })
+            foreach (var (name, check) in new (string, Func<Task>)[] { ("Reopened", Reopened), ("SignedInAgain", SignedInAgain), ("CutOff", CutOff), ("LookingWhileItEnds", LookingWhileItEnds) })
             {
                 try { await check(); }
                 catch (Exception e) { Check(false, name, e.ToString()); }
@@ -582,6 +582,30 @@ static class CoreChecks
         });
         await Task.Delay(1000);
         Check(Status(away) == "Stopped" && !Wanted(away), "After a restart of the PC only Auto start counts");
+    }
+
+    // .NET holds a lock on the process while it tells that it has ended. Whoever waits for the core in there and the core itself could block each other.
+    private static async Task LookingWhileItEnds()
+    {
+        string id = Add(46);
+        for (int round = 1; round <= 5; round++)
+        {
+            await Start(id);
+            Process p = ServerCore.Metadata(id).Process;
+            bool look = true;
+            void Look()
+            {
+                ServerStop.HasExited(p);
+                if (look) { Bench.Thread.Post(_ => Look(), null); }
+            }
+            Bench.Thread.Post(_ => Look(), null);
+            Put(id, "crash");
+            int expected = round;
+            await Until(() => Count(Log, id, "Server: Crashed") == expected, "the core, it hangs", 15);
+            look = false;
+            await Until(() => Status(id) == "Crashed", "the crash");
+        }
+        Check(true, "The core can look at a server in the moment it ends");
     }
 
     private static async Task Trouble()

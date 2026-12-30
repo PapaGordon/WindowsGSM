@@ -264,7 +264,7 @@ namespace WindowsGSM.Core
                 metadata.ExitCodeUnknown = true;
             }
 
-            p.Exited += (sender, e) => OnExited(server, p);
+            p.Exited += (sender, e) => Task.Run(() => OnExited(server, p)); // On another thread, see BeginStart
             // Without this it's only noticed once something asks the process. Windows doesn't always allow it.
             try { p.EnableRaisingEvents = true; }
             catch (Exception) { }
