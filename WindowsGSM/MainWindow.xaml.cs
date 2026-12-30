@@ -5047,7 +5047,7 @@ namespace WindowsGSM
             var server = GetServerTableById(serverId);
             if (server == null) { return Task.FromResult((false, string.Empty)); }
 
-            DiscordBotLog($"Discord: Receive SEND action | {adminName} ({adminID}) | {command}");
+            DiscordBotLog($"Discord: Receive SEND action | {adminName} ({adminID}) | {DisplayText.Command(command)}");
             return SendCommandAsync(server, command, waitForDataInMs);
         }
 
