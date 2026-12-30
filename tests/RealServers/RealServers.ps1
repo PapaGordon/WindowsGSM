@@ -1690,7 +1690,7 @@ public static class StandIn {
             Offer; Click 'button_UpdateInstall'
             $from = (Wgsm-Log).Length
             $gap = Next-Wgsm { Stop-Process -Id $script:Running -Force }
-            Report ([bool](Wait-Log $Id 'Closed during the update' $from 60)) 'It is started again, the log says why'
+            Report ([bool](Wait-Log $Id 'Action: Start \| Closed during the update' $from 60)) 'It is started again, the log says why'
             $again = Wait-Until { $p = Server-Process $Id; if ($p -and $p.ProcessId -ne $script:Running) { $p } } 60
             Report ([bool]$again) "A new process runs ($($again.ProcessId))"
             Write-Host (Wgsm-Log).Substring($from)
