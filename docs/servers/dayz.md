@@ -63,7 +63,7 @@ The pane shows the log only, DayZ doesn't take commands there. **Console window*
 
 DayZ can shut itself down: with `#shutdown`, through a mod or through the restart schedule in `messages.xml`. With **Restart after a crash** on, WindowsGSM starts the server again afterwards.
 
-DayZ ends with exit code -1 after such a shutdown, the same code a crash leaves behind. Up to 1.25.7.0 WindowsGSM went by that code, so every one of these restarts was logged as `Server: Crashed | Exit code -1`, showed as a red **Crashed** in the list and, with crash alerts on, sent an alert to Discord.
+DayZ ends with exit code -1 after such a shutdown, the same code a crash leaves behind. Up to 1.25.7.0 WindowsGSM went by that code, so every one of these restarts was logged as `Server: Crashed | Exit code -1` and, with crash alerts on, sent an alert to Discord. Without **Restart after a crash**, the server also stayed in the list as a red **Crashed**.
 
 Since 1.25.8.0 WindowsGSM reads the end of the newest `.RPT` file in the profile folder. A server that got through its shutdown writes this as its last line:
 
