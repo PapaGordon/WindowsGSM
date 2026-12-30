@@ -277,11 +277,24 @@ function Stop-All {
     Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -like "$Work\*" -or ($Game -match 'Minecraft|Showcase|AutoUpdate' -and $_.Name -eq 'java.exe') } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 }
 
+# When WindowsGSM ends because of an error it writes a report. That is always a failure, also when the check itself went well.
+$script:CrashText = ''
+function Look-For-Crash([string]$When) {
+    $text = (Get-ChildItem "$Work\logs\CRASH_*.log" -ErrorAction SilentlyContinue | ForEach-Object { Read-Shared $_.FullName }) -join "`n"
+    if ($text.Length -le $script:CrashText.Length) { return }
+    Shot "crash-$($When -replace '\W+', '-')"
+    Report $false "${When}: WindowsGSM crashed"
+    Write-Host $text.Substring($script:CrashText.Length)
+    [IO.File]::WriteAllText("$Out\crash.txt", $text)
+    $script:CrashText = $text
+}
+
 function Step([string]$Name, [scriptblock]$Action) {
     Write-Host "`n=== $Name"
-    try { & $Action }
+    try { & $Action; Look-For-Crash $Name }
     catch {
         Report $false "${Name}: $_"
+        Look-For-Crash $Name
         # Clean start for the next step
         Stop-All
         Start-Sleep 2
@@ -741,8 +754,9 @@ public static class Hand {
                 return (Find 'console').FindAll($Scope::Descendants, $type) | Where-Object { $_.Current.BoundingRectangle.Height -gt $_.Current.BoundingRectangle.Width } | Select-Object -First 1
             }
             function Place { $v = (Bar).GetCurrentPattern([System.Windows.Automation.RangeValuePattern]::Pattern).Current; return [pscustomobject]@{ At = $v.Value; End = $v.Maximum; Bottom = ($v.Maximum - $v.Value) -lt 3 } }
-            function Stays([string]$What) { $before = Place; Say-Lines; $after = Place; Report (-not $before.Bottom -and [math]::Abs($after.At - $before.At) -lt 1 -and $after.End -gt $before.End) "$What stops the console where it is, also when new lines come in (at $([int]$before.At), then $([int]$after.At) of $([int]$after.End))" }
-            function Moves([string]$What) { $before = Place; Say-Lines; $after = Place; Report ($before.Bottom -and $after.Bottom -and $after.End -gt $before.End) "$What brings it back to the end, and it moves along again (at $([int]$after.At) of $([int]$after.End))" }
+            # The length of the scroll bar is an estimate until each line was in view, so the lines themselves say whether new ones came
+            function Stays([string]$What) { $before = Place; $had = @(Shown).Count; Say-Lines; $after = Place; $new = @(Shown).Count - $had; Report (-not $before.Bottom -and [math]::Abs($after.At - $before.At) -lt 1 -and $new -ge 6) "$What stops the console where it is, also when new lines come in (at $([int]$before.At) of $([int]$before.End), then $([int]$after.At) of $([int]$after.End) with $new new lines)" }
+            function Moves([string]$What) { $before = Place; $had = @(Shown).Count; Say-Lines; $after = Place; $new = @(Shown).Count - $had; Report ($before.Bottom -and $after.Bottom -and $new -ge 6) "$What brings it back to the end, and it moves along again (at $([int]$after.At) of $([int]$after.End) with $new new lines)" }
             function Menu-Item([string]$Name) {
                 $both = [System.Windows.Automation.AndCondition]::new([System.Windows.Automation.Condition[]]@(
                     (New-Object System.Windows.Automation.PropertyCondition $UIA::NameProperty, $Name),
@@ -804,9 +818,13 @@ public static class Hand {
                 Report ([bool]$counted -and -not (Row-Errors $java.Name)) "An error in the console that is on screen is counted above it ($before, then $((Find 'textBlock_ConsoleErrors').Current.Name)), but is no news in the list ('$(Row-Errors $java.Name)')"
                 $shape = $script:Window.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern)
                 $shape.SetWindowVisualState('Minimized'); Start-Sleep 2
+                Look-For-Crash 'Right after the window was minimized'
                 Send-Rcon 25670 'reload'
                 $new = Wait-Until { Row-Errors $java.Name } 15
-                $shape.SetWindowVisualState('Normal')
+                Look-For-Crash 'New lines while the window is minimized'
+                Write-Host "Minimized: state $($shape.Current.WindowVisualState), running $(-not $script:Wgsm.HasExited), answers $($script:Wgsm.Responding)"
+                $shape.SetWindowVisualState('Normal'); Start-Sleep 1
+                Shot 'back-from-minimized'
                 $gone = Wait-Until { -not (Row-Errors $java.Name) } 5
                 Report ($new -match '^\d+$' -and [bool]$gone) "An error while the window is minimized is news ('$new'), and none any more once it is back"
 
