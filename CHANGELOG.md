@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.25.9.0 - unreleased
+## 1.25.9.0 - 2026-12-30
 
 - The console has colors now. Errors are red, warnings yellow, network blue, players and chat green. The rest is gray.
 - Colored lines also have a small sign in front.
