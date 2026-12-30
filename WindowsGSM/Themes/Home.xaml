@@ -184,11 +184,20 @@
          </Setter.Value>
       </Setter>
    </Style>
+   <!-- Errors and Warnings lie in a grid together with their cross. The cross is part of the tab, so the tab lights up with it. -->
+   <Style x:Key="Home.ConsoleCountFilter" TargetType="RadioButton" BasedOn="{StaticResource Home.ConsoleFilter}">
+      <Style.Triggers>
+         <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=Grid}}" Value="True">
+            <Setter Property="Foreground" Value="White"/>
+         </DataTrigger>
+      </Style.Triggers>
+   </Style>
    <!-- the small cross behind the number of errors or warnings -->
    <Style x:Key="Home.ConsoleReset" TargetType="Button">
       <Setter Property="Width" Value="18"/>
       <Setter Property="Height" Value="18"/>
-      <Setter Property="Margin" Value="-7,0,4,0"/>
+      <Setter Property="Margin" Value="0,0,6,2"/>
+      <Setter Property="HorizontalAlignment" Value="Right"/>
       <Setter Property="VerticalAlignment" Value="Center"/>
       <Setter Property="Cursor" Value="Hand"/>
       <Setter Property="FocusVisualStyle" Value="{x:Null}"/>

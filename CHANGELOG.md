@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.26.0.1 - 2026-12-30
+
+- On its first start WindowsGSM sets the Windows rights in its folder once. That mostly matters on PCs with more than one Windows account. If you're the only one on the PC, you won't notice.
+- The settings of your servers (`servers\<ID>\configs`), the `backups` folder and the files with the Steam login and the Discord bot's token can only be read by administrators, Windows itself and the account WindowsGSM runs under.
+- Other users of the PC can read the WindowsGSM folder, `bin`, `configs`, `plugins`, `servers` and the folder of each server. They can't change or add anything there. Everything else inside the servers you already have (`serverfiles` and so on), `logs` and folders you made yourself keep their rights. With a server you add later, others can read the game files but not change them.
+- If you give someone rights yourself afterwards under **Properties > Security**, WindowsGSM leaves that alone. Works for a group too. A folder where you had turned off inheritance before isn't touched at all. If others can read or change it, the log says so at every start.
+- Backups in a folder you picked yourself stay as they are. If `WindowsGSM.exe` sits directly on a drive, like `D:\WindowsGSM.exe`, the drive, `bin`, `configs`, `plugins` and `servers` stay as they are too. Only the folder of each server, backups and credentials get protected.
+- If one of these folders is a link or junction, the rights go on the folder it points to. Restoring a backup doesn't change these rights. And none of this protects against the game servers, mods and plugins. They run under the same account.
+- The small cross behind the number at **Errors** and **Warnings** sat next to the tab. Now it's part of it. Same for the cross that clears the search, it's inside the search box now.
+
 ## 1.26.0.0 - 2026-12-30
 
 - **Update with one click.** WindowsGSM looks for a new version at the start and once a day. A bar above the server list tells you. Nothing installs without a click.

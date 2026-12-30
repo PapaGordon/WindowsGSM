@@ -70,9 +70,29 @@ Be careful with these files when you share your folder, a screenshot or a log:
 
 - `bin/steamcmd/userData.txt` and `bin/steamcmd/config/config.vdf`: your Steam login. [Steam account and password](../operations/steam-credentials.md)
 - `configs/discordbot/token.txt`: the Discord bot's token.
-- Since 1.26.0.0 WindowsGSM sets the Windows rights on the files with the Steam login and the bot's token, so that only administrators, Windows itself and the account WindowsGSM runs under can read them. It does that once. Single accounts you add by hand afterwards stay.
 - `servers/<ID>/configs/WindowsGSM.cfg`: the Discord webhook URL and, if you set one, the RCON password.
 - The game's own config files often contain server and admin passwords.
+
+## Who can use the folder
+
+Since 1.26.0.1 WindowsGSM sets the Windows rights in its folder on the first start. It does that once.
+
+| Part of the folder | Rights |
+| --- | --- |
+| `servers/<ID>/configs`, `backups/`, the files with the Steam login and the Discord bot's token | Only administrators, Windows itself (SYSTEM) and the account WindowsGSM runs under can read them. |
+| The folder itself, `bin/`, `configs/`, `plugins/`, `servers/` and each `servers/<ID>/` | Other users of the PC can read. They can't change or add anything. |
+| What is inside the servers you already have (`serverfiles/` and the other subfolders except `configs/`), `logs/`, folders you created yourself | Unchanged. |
+| The game files of a server you add later | Other users of the PC can read them. They can't change them. |
+
+This matters on a PC with more than one Windows account. If you are the only user, nothing changes for you.
+
+- To let another account or a group work on settings or backups, allow it under **Properties > Security** of the folder. WindowsGSM doesn't change that afterwards.
+- A folder whose rights you had separated yourself before (inheritance disabled) is left alone. If other users can read or change it, the WindowsGSM log has a line about it at every start.
+- If one of these folders is a link or junction, the rights are set on the folder it points to.
+- Backups in a folder you chose yourself keep their rights.
+- **Restore** doesn't change these rights.
+- If `WindowsGSM.exe` is directly on a drive, for example `D:\WindowsGSM.exe`, the drive, `bin/`, `configs/`, `plugins/` and `servers/` stay unchanged. Only the folder of each server, backups and credentials are protected.
+- The game servers and their mods or plugins run under the same account as WindowsGSM. These rights don't protect against them.
 
 ## Outside the folder
 

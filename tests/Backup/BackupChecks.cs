@@ -3,6 +3,8 @@ using System;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using WindowsGSM.Functions;
 
 static class BackupChecks
@@ -39,6 +41,7 @@ static class BackupChecks
             Run("Server folder behind a link stays behind the link", LinkedFolder);
             Run("Link inside the server folder stays a link, the restore goes behind it", LinkInside);
             Run("Saves that a game keeps outside the server folder", SavesOutside);
+            if (OperatingSystem.IsWindows()) Run("Restore keeps the rights of the folders", RightsStay);
             if (OperatingSystem.IsWindows()) Run("Folder in use: restore changes nothing", FolderInUse);
         }
         finally
@@ -256,6 +259,33 @@ static class BackupChecks
         File.WriteAllText(a, "x"); File.Delete(cfg);
         Restore();
         Equal("a", File.ReadAllText(a)); Equal("c", File.ReadAllText(cfg));
+        NoLeftovers();
+    }
+
+    // Settings stay closed, game files stay as open as they were, also with the backup of the whole server folder
+    static void RightsStay()
+    {
+        string a = Write("serverfiles/a.txt", "a"), cfg = Write("configs/WindowsGSM.cfg", "c");
+        var open = new DirectoryInfo(Files).GetAccessControl(AccessControlSections.Access);
+        open.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier("S-1-5-32-545"), FileSystemRights.Modify, InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit, PropagationFlags.None, AccessControlType.Allow));
+        new DirectoryInfo(Files).SetAccessControl(open);
+        Equal("", string.Join("; ", PrivateFiles.ProtectServer(Server)));
+        string[] paths = { Server, Files, a, Path.GetDirectoryName(cfg), cfg };
+        // Who may do what. Windows sometimes writes the same rights down in another way.
+        string Rights() => string.Join("\n", paths.Select(p =>
+        {
+            FileSystemSecurity rights = Directory.Exists(p) ? new DirectoryInfo(p).GetAccessControl(AccessControlSections.Access) : new FileInfo(p).GetAccessControl(AccessControlSections.Access);
+            return $"{Path.GetFileName(p)} own rules {rights.AreAccessRulesProtected}: " + string.Join(", ", rights.GetAccessRules(true, true, typeof(SecurityIdentifier)).Cast<FileSystemAccessRule>()
+                .GroupBy(rule => $"{rule.AccessControlType} {rule.IdentityReference.Value} {rule.InheritanceFlags} {rule.PropagationFlags}").OrderBy(rules => rules.Key).Select(rules => $"{rules.Key} {rules.Aggregate(0, (sum, rule) => sum | (int)rule.FileSystemRights):X}"));
+        }));
+        string before = Rights();
+        True(ServerBackup.Create("1", Server, Backups, new string[0], 3).Success, "backup failed");
+        Restore();
+        Equal(before, Rights());
+        System.Threading.Thread.Sleep(1100); // The name of a backup goes by the second
+        Backup(Files);
+        Restore();
+        Equal(before, Rights());
         NoLeftovers();
     }
 

@@ -1580,6 +1580,63 @@ public static class StandIn {
             End-Server 'crash'; Wait-Until { Row-Has $s.Name 'Crashed' } 30 | Out-Null
             Restart-WgsmOnly
         }
+        # The crosses lie inside their tab and inside the search box, with every length of number, in both themes and in a narrow window
+        Step 'The crosses are part of the tabs' {
+            Add-Type 'using System; using System.Runtime.InteropServices; public static class TabMouse { [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y); [DllImport("user32.dll")] static extern void mouse_event(uint flags, uint dx, uint dy, int data, UIntPtr extra); [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr window, int x, int y, int width, int height, bool paint); [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr window, int how); public static void To(double x, double y) { SetCursorPos((int)x, (int)y); mouse_event(1, 0, 0, 0, UIntPtr.Zero); System.Threading.Thread.Sleep(400); } }'
+            function Inside([string]$Cross, [string]$Around) {
+                $c = Find $Cross; if (-not $c) { return $false }
+                $in = $c.Current.BoundingRectangle; $out = (Find $Around).Current.BoundingRectangle
+                return $in.Left -gt $out.Left -and $in.Right -lt $out.Right -and $in.Top -ge $out.Top -and $in.Bottom -le $out.Bottom
+            }
+            function Apart { # The number ends before its cross, and no tab lies on the next one
+                $ok = $true
+                foreach ($kind in 'Errors', 'Warnings') { $ok = $ok -and (Find "textBlock_Console$kind").Current.BoundingRectangle.Right -le (Find "button_Reset$kind").Current.BoundingRectangle.Left + 1 }
+                $tabs = @('All', 'Errors', 'Warnings', 'Network', 'Players', 'Debug' | ForEach-Object { (Find "filter_Console$_").Current.BoundingRectangle })
+                for ($i = 1; $i -lt $tabs.Count; $i++) { $ok = $ok -and ($tabs[$i].Left -ge $tabs[$i - 1].Right -or $tabs[$i].Top -ge $tabs[$i - 1].Bottom) }
+                return $ok
+            }
+            function Strip([string]$Name) { # Only the row of tabs, three times as big
+                $first = (Find 'filter_ConsoleAll').Current.BoundingRectangle; $last = (Find 'textbox_ConsoleSearch').Current.BoundingRectangle
+                $width = [int]([Math]::Max($last.Right, (Find 'filter_ConsoleDebug').Current.BoundingRectangle.Right) - $first.Left + 60); $height = [int]($last.Bottom - $first.Top + 50)
+                $small = New-Object System.Drawing.Bitmap $width, $height; $g = [System.Drawing.Graphics]::FromImage($small)
+                $g.CopyFromScreen([int]$first.Left - 10, [int]$first.Top - 30, 0, 0, $small.Size); $g.Dispose()
+                $big = New-Object System.Drawing.Bitmap ($width * 3), ($height * 3); $g = [System.Drawing.Graphics]::FromImage($big)
+                $g.InterpolationMode = 'NearestNeighbor'; $g.PixelOffsetMode = 'Half'; $g.DrawImage($small, 0, 0, $width * 3, $height * 3); $g.Dispose(); $big.Save("$Out\$Name.png"); $big.Dispose(); $small.Dispose()
+            }
+
+            foreach ($dark in 'True', 'False') {
+                $theme = if ($dark -eq 'True') { 'dark' } else { 'light' }
+                Set-ItemProperty 'HKCU:\SOFTWARE\WindowsGSM' DarkTheme $dark
+                Restart-WgsmOnly; Start-Server $s; Select-Server $s.Name
+                $have = 0
+                foreach ($count in 1, 12, 123) {
+                    $new = @(); while ($have -lt $count) { $have++; $new += " 0:00:08.001  SCRIPT    (E): broken line $have", " 0:00:08.002  SCRIPT    (W): odd line $have" }
+                    Say-Lines $new
+                    Choose 'filter_ConsoleAll'; [TabMouse]::To(5, 5)
+                    Report ((Count-Of 'textBlock_ConsoleErrors') -eq "$count" -and (Count-Of 'textBlock_ConsoleWarnings') -eq "$count" -and (Inside 'button_ResetErrors' 'filter_ConsoleErrors') -and (Inside 'button_ResetWarnings' 'filter_ConsoleWarnings') -and (Apart)) "${theme}: with the number $(Count-Of 'textBlock_ConsoleErrors') both crosses lie inside their tab"
+                    Strip "tabs-$theme-$count"
+                }
+
+                Choose 'filter_ConsoleWarnings'; (Find 'filter_ConsoleWarnings').SetFocus(); Start-Sleep -Milliseconds 400; Strip "tabs-$theme-chosen"
+                $cross = (Find 'button_ResetErrors').Current.BoundingRectangle
+                [TabMouse]::To(($cross.Left + $cross.Right) / 2, ($cross.Top + $cross.Bottom) / 2); Strip "tabs-$theme-mouse-on-cross"
+                (Find 'textbox_ConsoleSearch').GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue('a long word that does not fit into the box'); Start-Sleep 1
+                Report (Inside 'button_ConsoleSearchClear' 'textbox_ConsoleSearch') "${theme}: the cross of the search lies inside the box"
+                Strip "tabs-$theme-search"
+
+                $handle = [IntPtr]$script:Window.Current.NativeWindowHandle
+                [TabMouse]::ShowWindow($handle, 1) | Out-Null; [TabMouse]::MoveWindow($handle, 0, 0, 760, 900, $true) | Out-Null; Start-Sleep 2; [TabMouse]::To(1500, 950)
+                Report ((Inside 'button_ResetErrors' 'filter_ConsoleErrors') -and (Inside 'button_ResetWarnings' 'filter_ConsoleWarnings') -and (Inside 'button_ConsoleSearchClear' 'textbox_ConsoleSearch') -and (Apart)) "${theme}: the same in a narrow window"
+                Shot "tabs-$theme-narrow"
+                Click 'button_ConsoleSearchClear'; Start-Sleep 1
+
+                Click 'button_ResetErrors'; Start-Sleep 1
+                Report (-not (Find 'button_ResetErrors') -and (Chosen 'filter_ConsoleWarnings')) "${theme}: a click on the cross resets the number and leaves the chosen tab alone"
+                End-Server 'crash'; Wait-Until { Row-Has $s.Name 'Crashed' } 30 | Out-Null
+            }
+            Set-ItemProperty 'HKCU:\SOFTWARE\WindowsGSM' DarkTheme 'True'
+            Restart-WgsmOnly
+        }
         Step 'A finished shutdown is no crash' {
             Start-Server $s; Start-Sleep 65
             $from = (Wgsm-Log).Length

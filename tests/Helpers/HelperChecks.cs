@@ -7,6 +7,8 @@ using System.Linq;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using System.Threading.Tasks;
 using WindowsGSM;
 using WindowsGSM.Functions;
@@ -136,6 +138,8 @@ static class HelperChecks
             Run("Player list without challenge", () => Players(0));
             Run("Player list from a server that only sends challenges", () => Players(9));
             Run("Token and Steam login: only for administrators and the own account", SecretFiles);
+            Run("Rights: other users can't write next to the program, game servers stay as they are", SharedFolder);
+            Run("Rights: links are followed, rights set by hand stay and the log says so", SharedFolderByHand);
             Run("Player list in several packets", () => PlayersInParts(false));
             Run("Player list in several packets, old games", () => PlayersInParts(true));
             Run("Backup number that can't be read", BackupCount);
@@ -1341,7 +1345,7 @@ static class HelperChecks
         try
         {
             var errors = PrivateFiles.Protect(folder);
-            if (!OperatingSystem.IsWindows()) { Equal(2, errors.Count); Equal("one", File.ReadAllText(token)); return; } // An error doesn't throw
+            if (!OperatingSystem.IsWindows()) { Equal(true, errors.Count > 0); Equal("one", File.ReadAllText(token)); return; } // An error doesn't throw
 
             Equal("", string.Join("; ", errors));
             var me = System.Security.Principal.WindowsIdentity.GetCurrent().User.Value;
@@ -1365,6 +1369,138 @@ static class HelperChecks
             Equal(true, Readers(login).Contains("S-1-5-19"));
         }
         finally { Directory.Delete(folder, true); }
+    }
+
+    const InheritanceFlags All = InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit;
+    const int Reading = (int)(FileSystemRights.ReadAndExecute | FileSystemRights.Synchronize);
+
+    static FileSystemAccessRule Rule(string who, int rights, AccessControlType type = AccessControlType.Allow) => new FileSystemAccessRule(new SecurityIdentifier(who), (FileSystemRights)rights, All, PropagationFlags.None, type);
+    static FileSystemSecurity Rights(string path) => Directory.Exists(path) ? new DirectoryInfo(path).GetAccessControl(AccessControlSections.Access) : new FileInfo(path).GetAccessControl(AccessControlSections.Access);
+    static string RightsText(string path) => Rights(path).GetSecurityDescriptorSddlForm(AccessControlSections.Access);
+    static void Fill(string file) { Directory.CreateDirectory(Path.GetDirectoryName(file)); File.WriteAllText(file, "x"); }
+
+    // What everybody on the PC may do there
+    static int Others(string path)
+    {
+        string[] others = { "S-1-1-0", "S-1-5-11", "S-1-5-32-545", "S-1-5-4" };
+        return Rights(path).GetAccessRules(true, true, typeof(SecurityIdentifier)).Cast<FileSystemAccessRule>().Where(rule => others.Contains(rule.IdentityReference.Value)).Aggregate(0, (sum, rule) => sum | (int)rule.FileSystemRights);
+    }
+
+    // The rights of a drive: users read, and signed-in users create and change
+    static void LikeADrive(string folder)
+    {
+        var drive = new DirectorySecurity();
+        drive.SetAccessRuleProtection(true, false);
+        foreach (var (who, rights) in new[] { ("S-1-5-32-544", 0x1F01FF), ("S-1-5-18", 0x1F01FF), ("S-1-5-32-545", 0x1200A9), ("S-1-5-11", 0x1301BF) }) { drive.AddAccessRule(Rule(who, rights)); }
+        Directory.CreateDirectory(folder).SetAccessControl(drive);
+    }
+
+    static void Junction(string link, string target)
+    {
+        Directory.CreateDirectory(target);
+        using (var cmd = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", $"/c mklink /J \"{link}\" \"{target}\"") { UseShellExecute = false, RedirectStandardOutput = true })) { cmd.WaitForExit(); Equal(0, cmd.ExitCode); }
+    }
+
+    // Other users of the PC can't write next to the program, and what's in the game servers keeps its rights
+    static void SharedFolder()
+    {
+        if (!OperatingSystem.IsWindows()) { return; }
+
+        string outside = Path.Combine(Path.GetTempPath(), "wgsm-shared-" + Guid.NewGuid().ToString("N")), folder = Path.Combine(outside, "WindowsGSM");
+        string In(params string[] parts) => Path.Combine(new[] { folder }.Concat(parts).ToArray());
+        string Plain(string path) => RightsText(path).Replace("D:PAI", "D:").Replace("D:P", "D:").Replace("D:AI", "D:").Replace(";ID;", ";;").Replace("OICIID", "OICI");
+        LikeADrive(outside);
+        try
+        {
+            string exe = In("WindowsGSM.exe"), plugin = In("plugins", "Game.cs", "Game.cs"), steam = In("bin", "steamcmd", "steamcmd.exe"), general = In("configs", "general.txt");
+            string settings = In("servers", "7", "configs", "WindowsGSM.cfg"), schedule = In("servers", "7", "configs", "Crontab", "tasks.csv"), game = In("servers", "7", "serverfiles", "deep", "game.exe");
+            string backup = In("backups", "7", "backup.zip"), own = In("My tools", "tool.txt"), note = In("servers", "Notes", "note.txt"), log = In("logs", "latest.log"), serverLog = In("servers", "7", "logs", "L1.log");
+            foreach (string file in new[] { exe, plugin, steam, general, settings, schedule, game, backup, own, note, log, serverLog }) { Fill(file); }
+            string[] kept = { game, In("servers", "7", "serverfiles"), In("My tools"), own, In("servers", "Notes"), note, In("logs"), log, serverLog };
+            string[] before = kept.Select(Plain).ToArray();
+
+            Equal("", string.Join("; ", PrivateFiles.Protect(folder)));
+            foreach (string path in new[] { folder, exe, In("plugins"), plugin, In("bin"), steam, In("configs"), general, In("servers"), In("servers", "7") }) { Equal(path + " 0", path + " " + (Others(path) & ~Reading)); Equal(Reading, Others(path) & Reading); }
+            foreach (string path in new[] { In("servers", "7", "configs"), settings, schedule, In("backups"), backup }) { Equal(0, Others(path)); }
+            Equal(string.Join("\n", before), string.Join("\n", kept.Select(Plain)));
+
+            // New files: closed next to the program, in plugins and next to the servers, open in the game server
+            foreach (string file in new[] { In("update.json"), In("plugins", "New.cs", "New.cs"), In("servers", "99", "configs", "WindowsGSM.cfg") }) { Fill(file); Equal(0, Others(file) & ~Reading); }
+            Directory.Delete(In("servers", "99"), true);
+            string save = In("servers", "7", "serverfiles", "save.txt"); Fill(save); Equal(true, (Others(save) & ~Reading) != 0);
+            File.WriteAllText(exe, "new"); File.Move(exe, exe + ".old"); File.Delete(exe + ".old"); Fill(exe);
+
+            // A new server
+            Fill(In("servers", "8", "configs", "WindowsGSM.cfg")); Directory.CreateDirectory(In("servers", "8", "serverfiles"));
+            Equal("", string.Join("; ", PrivateFiles.ProtectServer(In("servers", "8"))));
+            Equal(0, Others(In("servers", "8", "configs", "WindowsGSM.cfg"))); Equal(0, Others(In("servers", "8", "serverfiles")) & ~Reading);
+
+            // The next start changes nothing, also not what the admin opened again. It only says so.
+            foreach (string path in new[] { "plugins", "bin", "configs", "servers" })
+            {
+                var opened = new DirectoryInfo(In(path)).GetAccessControl(AccessControlSections.Access);
+                opened.AddAccessRule(Rule("S-1-5-32-545", (int)FileSystemRights.Modify));
+                new DirectoryInfo(In(path)).SetAccessControl(opened);
+            }
+            string[] every = Directory.GetFileSystemEntries(folder, "*", SearchOption.AllDirectories).Append(folder).ToArray();
+            string state = string.Join("\n", every.Select(RightsText));
+            var notices = PrivateFiles.Protect(folder);
+            Equal(4, notices.Count); Equal(true, notices.All(n => n.StartsWith("Other users of this PC can change this.")));
+            Equal(state, string.Join("\n", every.Select(RightsText)));
+        }
+        finally { Directory.Delete(outside, true); }
+    }
+
+    // Links: the folder they point to counts. And what somebody set by hand before stays, the log says so.
+    static void SharedFolderByHand()
+    {
+        if (!OperatingSystem.IsWindows()) { return; }
+
+        string outside = Path.Combine(Path.GetTempPath(), "wgsm-links-" + Guid.NewGuid().ToString("N")), folder = Path.Combine(outside, "real"), link = Path.Combine(outside, "WindowsGSM"), other = Path.Combine(outside, "other");
+        string In(params string[] parts) => Path.Combine(new[] { folder }.Concat(parts).ToArray());
+        LikeADrive(outside);
+        try
+        {
+            foreach (string file in new[] { In("WindowsGSM.exe"), In("servers", "7", "configs", "WindowsGSM.cfg"), In("servers", "7", "serverfiles", "a.txt"), Path.Combine(other, "server", "configs", "WindowsGSM.cfg"), Path.Combine(other, "server", "serverfiles", "b.txt"), Path.Combine(other, "world", "c.txt") }) { Fill(file); }
+            foreach (string name in new[] { "backups", "plugins", "bin", "configs" }) { Junction(In(name), Path.Combine(other, name)); Fill(Path.Combine(other, name, "file.txt")); }
+            Junction(link, folder); Junction(In("servers", "8"), Path.Combine(other, "server")); Junction(In("servers", "7", "serverfiles", "world"), Path.Combine(other, "world"));
+            int open = Others(Path.Combine(other, "world", "c.txt")); Equal(true, (open & ~Reading) != 0);
+
+            Equal("", string.Join("; ", PrivateFiles.Protect(link)));
+            foreach (string path in new[] { folder, In("WindowsGSM.exe"), Path.Combine(other, "plugins", "file.txt"), Path.Combine(other, "bin"), Path.Combine(other, "configs", "file.txt"), Path.Combine(other, "server") }) { Equal(path + " 0", path + " " + (Others(path) & ~Reading)); }
+            foreach (string path in new[] { Path.Combine(other, "backups"), Path.Combine(other, "backups", "file.txt"), Path.Combine(other, "server", "configs", "WindowsGSM.cfg"), In("servers", "7", "configs", "WindowsGSM.cfg") }) { Equal(0, Others(path)); }
+            foreach (string path in new[] { Path.Combine(other, "world", "c.txt"), Path.Combine(other, "server", "serverfiles", "b.txt"), In("servers", "7", "serverfiles", "a.txt") }) { Equal(open, Others(path)); }
+            Equal("", string.Join("; ", PrivateFiles.Protect(link)));
+
+            // Separated by hand before the first start, and a rule from above that forbids something
+            folder = Path.Combine(outside, "by hand");
+            foreach (string file in new[] { In("WindowsGSM.exe"), In("servers", "7", "configs", "WindowsGSM.cfg"), In("servers", "7", "serverfiles", "a.txt") }) { Fill(file); }
+            var server = new DirectoryInfo(In("servers", "7")); var security = server.GetAccessControl(AccessControlSections.Access);
+            security.AddAccessRule(Rule("S-1-5-19", (int)FileSystemRights.Write, AccessControlType.Deny)); server.SetAccessControl(security);
+            var files = new DirectoryInfo(In("servers", "7", "serverfiles")); security = files.GetAccessControl(AccessControlSections.Access);
+            security.AddAccessRule(Rule("S-1-5-19", (int)FileSystemRights.Modify)); files.SetAccessControl(security);
+            foreach (string path in new[] { folder, In("servers", "7", "configs") })
+            {
+                security = new DirectoryInfo(path).GetAccessControl(AccessControlSections.Access); security.SetAccessRuleProtection(true, true); new DirectoryInfo(path).SetAccessControl(security);
+            }
+
+            string[] Order() => new RawSecurityDescriptor(RightsText(files.FullName)).DiscretionaryAcl.Cast<CommonAce>().Select(ace => $"{ace.AceQualifier} {ace.SecurityIdentifier} {ace.AccessMask:X}").ToArray();
+            string order = string.Join("\n", Order()), root = RightsText(folder);
+            var notices = PrivateFiles.Protect(folder);
+            Equal($"Other users of this PC can read this. Its rights were set by hand, so WindowsGSM leaves them alone. {In("servers", "7", "configs")}\nOther users of this PC can change this. Its rights were set by hand, so WindowsGSM leaves them alone. {folder}", string.Join("\n", notices));
+            Equal(root, RightsText(folder)); Equal(order, string.Join("\n", Order()));
+            Fill(In("servers", "7", "new.txt")); Equal(0, Others(In("servers", "7", "new.txt")) & ~Reading);
+        }
+        finally
+        {
+            // The links first, without administrator rights Windows doesn't delete them along with the folder
+            folder = Path.Combine(outside, "real");
+            foreach (string path in new[] { link, In("backups"), In("plugins"), In("bin"), In("configs"), In("servers", "8"), In("servers", "7", "serverfiles", "world") })
+            {
+                if (new DirectoryInfo(path) is DirectoryInfo made && made.Exists && made.LinkTarget != null) { made.Delete(); }
+            }
+            try { Directory.Delete(outside, true); } catch (Exception e) { Console.WriteLine($"     (left over: {outside}, {e.Message})"); }
+        }
     }
 
     // A number nobody can read must not delete backups

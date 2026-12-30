@@ -623,9 +623,9 @@ namespace WindowsGSM
 
         private async void LimitPrivateFiles()
         {
-            foreach (string error in await Task.Run(() => PrivateFiles.Protect(WGSM_PATH)))
+            foreach (string notice in await Task.Run(() => PrivateFiles.Protect(WGSM_PATH)))
             {
-                Log("System", $"[NOTICE] Couldn't limit who can read this. Other users of this PC may still be able to. {error}");
+                Log("System", $"[NOTICE] {notice}");
             }
         }
 
@@ -1185,6 +1185,9 @@ namespace WindowsGSM
             textBlock_ConsoleWarnings.Text = ServerTable.ErrorCount(warnings);
             button_ResetErrors.Visibility = errors > 0 ? Visibility.Visible : Visibility.Collapsed;
             button_ResetWarnings.Visibility = warnings > 0 ? Visibility.Visible : Visibility.Collapsed;
+            // Room for the cross inside the tab
+            filter_ConsoleErrors.Padding = new Thickness(7, 0, errors > 0 ? 25 : 7, 0);
+            filter_ConsoleWarnings.Padding = new Thickness(7, 0, warnings > 0 ? 25 : 7, 0);
         }
 
         private void Button_ResetConsoleCount_Click(object sender, RoutedEventArgs e)
@@ -1228,7 +1231,11 @@ namespace WindowsGSM
         private void Textbox_ConsoleSearch_TextChanged(object sender, TextChangedEventArgs e)
         {
             if (_consoleView != null) { _consoleView.Search = textbox_ConsoleSearch.Text; }
-            if (button_ConsoleSearchClear != null) { button_ConsoleSearchClear.Visibility = textbox_ConsoleSearch.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed; }
+            if (button_ConsoleSearchClear == null) { return; }
+
+            bool searching = textbox_ConsoleSearch.Text.Length > 0;
+            button_ConsoleSearchClear.Visibility = searching ? Visibility.Visible : Visibility.Collapsed;
+            textbox_ConsoleSearch.Padding = new Thickness(4, 0, searching ? 24 : 4, 0); // The cross lies in the box
         }
 
         private void Textbox_ConsoleSearch_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
@@ -3098,6 +3105,7 @@ namespace WindowsGSM
                 await Task.Delay(1000);
                 if (await FindLeftOver(server.ID) is string leftOver) { throw new IOException(leftOver); }
                 result = await Task.Run(() => ServerBackup.Restore(Path.Combine(backupLocation, backupFile), serverFolder));
+                await Task.Run(() => PrivateFiles.ProtectServer(serverFolder)); // The folder is a new one now
                 if (result.Success) { result.Notices.AddRange(sharedWith); }
             }
             catch (Exception e)

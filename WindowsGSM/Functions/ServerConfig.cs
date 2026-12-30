@@ -305,6 +305,7 @@ namespace WindowsGSM.Functions
             Directory.CreateDirectory(ServerPath.GetServers(ServerID));
             Directory.CreateDirectory(ServerPath.GetServersConfigs(ServerID));
             Directory.CreateDirectory(ServerPath.GetServersServerFiles(ServerID));
+            PrivateFiles.ProtectServer(ServerPath.GetServers(ServerID)); // If this fails, the next start says so
         }
 
         public bool DeleteServerDirectory()

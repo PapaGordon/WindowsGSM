@@ -129,7 +129,7 @@ Since 1.26.0.0 the numbers behind **Errors** and **Warnings** have a small cross
 
 Debug lines are hidden under **All** unless you ask for them. Some games write a lot of them, DayZ dozens a second, and they would push everything else out of sight. **Debug** at the end of the row shows only these lines. **Debug: off** in the header of the console switches to **Debug: on** and mixes them in under **All**. That choice is kept per server. Hidden debug lines don't count for the last 500 lines the console keeps.
 
-The field **Search the console** keeps only the lines with your text and marks the text in them. It works together with the choice on its left: "timed out" under **Network**, a player's name under **Players**. Escape or the cross next to the field brings everything back.
+The field **Search the console** keeps only the lines with your text and marks the text in them. It works together with the choice on its left: "timed out" under **Network**, a player's name under **Players**. Escape or the cross in the field brings everything back.
 
 In the server list, a red cross with a number next to the server name counts the new errors: the ones that came since you last had that server's console in front of you. Select the server and the number goes away, the next error brings it back. From 1,000 on it shows "999+". While the window is minimized or hidden in the tray, nothing counts as looked at, so the numbers wait for you.
 

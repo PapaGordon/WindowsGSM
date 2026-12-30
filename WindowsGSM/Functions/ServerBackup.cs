@@ -321,6 +321,7 @@ namespace WindowsGSM.Functions
             MoveAside(target, old, undo, replaced);
 
             string root = Directory.CreateDirectory(target).FullName;
+            PrivateFiles.TakeOver(old, root);
             if (Directory.Exists(old)) KeepLinks(old, root, string.Empty, item, new[] { old, root }, undo, replaced);
 
             foreach (ZipArchiveEntry entry in item.Entries)
@@ -354,6 +355,7 @@ namespace WindowsGSM.Functions
                 string place = Path.Combine(newFolder, sub.Name);
                 if (sub.LinkTarget == null)
                 {
+                    PrivateFiles.TakeOver(sub.FullName, place);
                     KeepLinks(sub.FullName, place, name, item, roots, undo, replaced);
                     continue;
                 }
@@ -370,6 +372,7 @@ namespace WindowsGSM.Functions
                 string oldContent = $"{content}.before-restore-{DateTime.Now:yyyyMMddHHmmss}-{replaced.Count}";
                 MoveAside(content, oldContent, undo, replaced);
                 Directory.CreateDirectory(content);
+                PrivateFiles.TakeOver(oldContent, content);
                 KeepLinks(oldContent, content, name, item, roots.Append(oldContent).Append(content).ToArray(), undo, replaced);
             }
         }

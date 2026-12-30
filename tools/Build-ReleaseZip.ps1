@@ -96,9 +96,9 @@ foreach ($needed in 'WindowsGSM.exe', 'README.md', 'docs/README.md') {
 }
 Copy-Item (Join-Path $stage 'WindowsGSM.exe') (Join-Path $Out 'WindowsGSM.exe') -Force
 
-# One line per file: hash in lower case, two spaces, file name
+# One line per file: hash in lower case, two spaces, file name. Plain line feeds, or sha256sum -c on Linux trips over them
 $lines = foreach ($file in 'WindowsGSM.exe', (Split-Path $zip -Leaf)) { "$((Get-FileHash (Join-Path $Out $file) -Algorithm SHA256).Hash.ToLower())  $file" }
-[IO.File]::WriteAllLines((Join-Path $Out "WindowsGSM-$tag-SHA256SUMS.txt"), $lines)
+[IO.File]::WriteAllText((Join-Path $Out "WindowsGSM-$tag-SHA256SUMS.txt"), (($lines -join "`n") + "`n"))
 
 # the release text, with the checksums of exactly these two files
 $notes = Join-Path $root "releases/$tag.md"
