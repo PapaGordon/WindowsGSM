@@ -111,16 +111,22 @@ namespace WindowsGSM.Core
 
         // Every command that changes something goes through here. One at a time for each server, the next one is refused.
         // In between the server never looks stopped, so the window and Discord see one operation from start to end.
-        private async Task<Answer> Do(ServerTable server, Job job, Sender by, Func<Operation, Task<bool>> work)
+        // why and detail are for the history
+        private async Task<Answer> Do(ServerTable server, Job job, Sender by, Func<Operation, Task<bool>> work, string why = null, string detail = null)
         {
             ServerMetadata metadata = Metadata(server);
-            string why = Operation.WhyNot(job, metadata.ServerStatus, metadata.Operation);
-            if (why != null) { return Answer.No(why); }
+            string what = job.ToString().ToLowerInvariant();
+            string whyNot = Operation.WhyNot(job, metadata.ServerStatus, metadata.Operation);
+            if (whyNot != null)
+            {
+                if (by.IsSomebody) { Record(server, what, by, "refused", whyNot, detail); }
+                return Answer.No(whyNot);
+            }
 
             var operation = new Operation(job, by);
             metadata.Operation = operation;
-            metadata.Run.Operation = job.ToString().ToLowerInvariant();
-            bool done;
+            metadata.Run.Operation = what;
+            bool done = false;
             try
             {
                 done = await work(operation);
@@ -139,6 +145,7 @@ namespace WindowsGSM.Core
                 metadata.Operation = null;
                 metadata.Run.Operation = null;
                 SaveRun(server);
+                Record(server, what, by, done ? "done" : operation.Killed ? "killed" : "failed", why, detail, operation.Running);
             }
 
             NoticeEarlyExit(server);
@@ -167,7 +174,10 @@ namespace WindowsGSM.Core
         public void LogBot(string text)
         {
             string line = $"[{DateTime.Now.ToString("MM/dd/yyyy-HH:mm:ss")}] {text}" + Environment.NewLine;
-            AppendLog($"L{DateTime.Now.ToString("yyyyMMdd")}-DiscordBot.log", line);
+            List<string> notices = new List<string>();
+            try { notices = History.WriteBotLog(ServerPath.GetLogs(), line, DateTime.Now); }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }
+            notices.ForEach(notice => Log("System", $"[NOTICE] {notice}"));
             BotLogged?.Invoke(line);
         }
 

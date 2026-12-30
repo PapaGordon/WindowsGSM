@@ -6,6 +6,8 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="BackupChecks.cs" />
+    <Compile Include="..\..\WindowsGSM\Functions\History.cs" />
+    <Compile Include="..\..\WindowsGSM\Functions\SafeFile.cs" />
     <Compile Include="..\..\WindowsGSM\Functions\PrivateFiles.cs" />
     <Compile Include="..\..\WindowsGSM\Functions\ServerBackup.cs" />
     <Compile Include="..\..\WindowsGSM\Functions\SaveFolders.cs" />

@@ -340,7 +340,7 @@ namespace WindowsGSM.Core
 
                 IsUp(server, gameServer, "Server: Started");
                 return true;
-            });
+            }, notes.Trim(' ', '|'));
 
             return StillUp(server, answer);
         }

@@ -190,7 +190,7 @@ namespace WindowsGSM.Core
                 Log(server.ID, "Server: Stopped");
                 SetState(server, ServerStatus.Stopped);
                 return true;
-            });
+            }, Closing ? "WindowsGSM is closing" : null);
         }
 
         public async Task StopAll()
@@ -215,6 +215,7 @@ namespace WindowsGSM.Core
         {
             ServerMetadata metadata = Metadata(server);
             string why = Operation.WhyNot(Job.Kill, metadata.ServerStatus, metadata.Operation);
+            Record(server, "kill", by, why == null ? "done" : "refused", why);
             if (why != null) { return Answer.No(why); }
 
             // While the server saves and closes, the running stop or restart finishes by itself after the kill

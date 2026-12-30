@@ -31,7 +31,7 @@ static class CoreChecks
             var checks = new Dictionary<string, Func<Task>>
             {
                 ["Life"] = Life, ["Busy"] = Busy, ["Many"] = Many, ["KillEarly"] = KillEarly, ["KillBetween"] = KillBetween,
-                ["EndsAlone"] = EndsAlone, ["CrashInBetween"] = CrashInBetween, ["GivesUp"] = GivesUp, ["Trouble"] = Trouble, ["Reasons"] = Reasons, ["Waiting"] = Waiting
+                ["EndsAlone"] = EndsAlone, ["CrashInBetween"] = CrashInBetween, ["GivesUp"] = GivesUp, ["Trouble"] = Trouble, ["Reasons"] = Reasons, ["Waiting"] = Waiting, ["Remembered"] = Remembered
             };
             Console.WriteLine($"Signed in to Windows: {WindowsSession.GetLogonTime() ?? "unknown"}");
             foreach (Action look in Names) { look(); }
@@ -87,7 +87,7 @@ static class CoreChecks
         string id = Add(1);
         Check((await Start(id)).Done && Status(id) == "Started" && Processes(id) == 1, "Start");
         await Until(() => Core.Run(() => ServerCore.Metadata(id).ServerConsole.Get()).Contains("Stand-in is up"), "the console");
-        var sent = await Core.Run(() => Core.SendCommand(Core.Find(id), "hello", 1000));
+        var sent = await Core.Run(() => Core.SendCommand(Core.Find(id), "hello", Sender.Window, 1000));
         Check(sent.Sent && sent.Answer.Contains("Heard: hello"), "A command reaches the console and brings an answer", sent.Answer);
         Check((await Restart(id)).Done && Status(id) == "Started" && Processes(id) == 1, "Restart");
         Check((await Stop(id)).Done && Status(id) == "Stopped" && Processes(id) == 0, "Stop");
@@ -300,6 +300,44 @@ static class CoreChecks
         await Restart(id);
         Check(Count(Log, id, "Action: Update | Update on start") == 1, "A restart reads the settings again");
         await Stop(id);
+    }
+
+    // What the history says
+    private static async Task Remembered()
+    {
+        string id = Add(12, "servername=Jörg's");
+        string[] Lines() => Directory.GetFiles(ServerPath.GetLogs("history")).OrderBy(f => f).SelectMany(File.ReadAllLines).Where(line => line.Contains($"\"server\":{id},")).ToArray();
+        Sender ana = Sender.Discord("123", "Ana");
+        await Give(id, s => Core.Start(s, Sender.Schedule, " | Because"));
+        await Give(id, s => Core.Backup(s, ana));
+        await Give(id, s => Core.Update(s, Sender.AutoUpdate)); // Only what somebody wanted and didn't get is worth a line
+        await Core.Run(() => Core.SendCommand(Core.Find(id), "say hello", ana, 10));
+        await Core.Run(() => Core.SendCommand(Core.Find(id), "rcon_password abc", Sender.Window));
+        await Core.Run(() => Core.SendCommand(Core.Find(id), "not from anybody", null));
+        await Give(id, s => Core.Restart(s, ana));
+        Put(id, "crash");
+        await Until(() => Status(id) == "Crashed", "the crash");
+        Put(id, "no-start");
+        await Start(id);
+        Remove(id, "no-start"); Put(id, "slow-start");
+        Task<Answer> start = Start(id);
+        await Kill(id);
+        await start;
+
+        string[] expected =
+        {
+            "\"name\":\"Jörg's\",\"what\":\"start\",\"by\":\"schedule\",\"why\":\"Because\",\"result\":\"done\",\"seconds\":",
+            "\"what\":\"backup\",\"by\":\"discord\",\"byId\":\"123\",\"byName\":\"Ana\",\"why\":\"The server has to be stopped first.\",\"result\":\"refused\"}",
+            "\"what\":\"command\",\"by\":\"discord\",\"byId\":\"123\",\"byName\":\"Ana\",\"detail\":\"say hello\",\"result\":\"done\"}",
+            "\"what\":\"command\",\"by\":\"window\",\"detail\":\"rcon_password ***\",\"result\":\"done\"}",
+            "\"what\":\"restart\",\"by\":\"discord\",\"byId\":\"123\",\"byName\":\"Ana\",\"result\":\"done\",\"seconds\":",
+            "\"what\":\"end\",\"by\":\"server\",\"why\":\"exit code 3\",\"result\":\"crashed\"}",
+            "\"what\":\"start\",\"by\":\"window\",\"result\":\"failed\",\"seconds\":",
+            "\"what\":\"kill\",\"by\":\"window\",\"result\":\"done\"}",
+            "\"what\":\"start\",\"by\":\"window\",\"result\":\"killed\",\"seconds\":"
+        };
+        string[] lines = Lines();
+        Check(lines.Length == expected.Length && lines.Zip(expected).All(pair => pair.First.Contains(pair.Second)), "Every command is one line in the history, with who and why", Environment.NewLine + string.Join(Environment.NewLine, lines));
     }
 
     // Every row of the table for opening WindowsGSM

@@ -64,6 +64,8 @@ static class HelperChecks
             Run("SteamCMD: a program that does nothing is ended, one that works is not", SteamHangs);
             Run("Update of WindowsGSM: find, load, check, cancel, swap and back", () => AppUpdateChecks.Run(Root));
             Run("Log: last lines, only from this start", LogLines);
+            Run("History: one file a day, and only days that are over get deleted", HistoryDays);
+            Run("History: only administrators, Windows and I can read it, from the first line on", HistoryRights);
             // Would replace the task of a real installation
             if (OperatingSystem.IsWindows() && Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true") Run("Start with Windows: task without a time limit", StartWithWindows);
             Run("Java: newest version first", JavaVersions);
@@ -1331,6 +1333,62 @@ static class HelperChecks
             Equal(60, players.Count);
             Equal("Player number 59", players[59].Name);
         }
+    }
+
+    static void HistoryDays()
+    {
+        string logs = Path.Combine(Root, "history-days"), folder = History.GetFolder(logs), settings = Path.Combine(Root, "history.json");
+        var night = new DateTimeOffset(2027, 1, 4, 23, 59, 58, TimeSpan.FromHours(1));
+        History.Write(logs, new History.Entry { Server = 3, Name = "Größe \"1\"", What = "command", By = "discord", ById = "1", ByName = "Ana\nB", Detail = "say hi", Result = "done", Seconds = 1.5 }, night);
+        History.Write(logs, new History.Entry { Server = 3, What = "stop", By = "window", Result = "done" }, night.AddSeconds(5));
+        Equal("2027-01-04.jsonl, 2027-01-05.jsonl", string.Join(", ", Directory.GetFiles(folder).Select(Path.GetFileName).OrderBy(n => n)));
+        Equal("{\"time\":\"2027-01-04T23:59:58+01:00\",\"server\":3,\"name\":\"Größe \\\"1\\\"\",\"what\":\"command\",\"by\":\"discord\",\"byId\":\"1\",\"byName\":\"Ana\\nB\",\"detail\":\"say hi\",\"result\":\"done\",\"seconds\":1.5}\n", File.ReadAllText(Path.Combine(folder, "2027-01-04.jsonl")));
+        History.WriteBotLog(logs, "a line\n", night.DateTime);
+        History.WriteBotLog(logs, "one more\n", night.DateTime);
+        Equal("a line\none more\n", File.ReadAllText(Path.Combine(logs, "L20270104-DiscordBot.log")));
+
+        // 90 days: today and the 89 before it
+        var today = new DateTime(2027, 1, 5);
+        string Day(int before) => today.AddDays(-before).ToString("yyyy-MM-dd");
+        string Bot(int before) => $"L{today.AddDays(-before):yyyyMMdd}-DiscordBot.log";
+        string[] stay = { Path.Combine("history", Day(89) + ".jsonl"), Path.Combine("history", Day(-3) + ".jsonl"), Bot(89), "L20200101.log", "L20200101-DiscordBot.log.bak", "L20209999-DiscordBot.log", "My L20200101-DiscordBot.log",
+            Path.Combine("history", "2020-01-01.jsonl.bak"), Path.Combine("history", "2020-01-01 copy.jsonl"), Path.Combine("history", "2020-13-01.jsonl"), Path.Combine("history", "notes.txt") };
+        string[] go = { Path.Combine("history", Day(90) + ".jsonl"), Path.Combine("history", "2020-01-01.jsonl"), Bot(90), Bot(400) };
+        foreach (string name in stay.Concat(go)) { File.WriteAllText(Path.Combine(logs, name), "x"); }
+        Equal(4, History.Clean(logs, 90, today.AddHours(13)));
+        Equal("", string.Join(", ", stay.Where(name => !File.Exists(Path.Combine(logs, name)))));
+        Equal("", string.Join(", ", go.Where(name => File.Exists(Path.Combine(logs, name)))));
+        Equal(0, History.Clean(Path.Combine(Root, "nothing here"), 90, today));
+
+        Equal(90, History.ReadDays(settings, out string problem)); Equal(null, problem);
+        History.SaveDays(settings, 14);
+        Equal(14, History.ReadDays(settings, out problem)); Equal("{\"days\":14}", File.ReadAllText(settings));
+        foreach (string bad in new[] { "", "{}", "{\"days\":0}", "{\"days\":-5}", "{\"days\":731}", "{\"days\":\"many\"}", "{\"days\":9", "null" })
+        {
+            File.WriteAllText(settings, bad);
+            Equal(bad + " ", bad + " " + History.ReadDays(settings, out problem)); Equal(false, string.IsNullOrEmpty(problem));
+        }
+    }
+
+    static void HistoryRights()
+    {
+        if (!OperatingSystem.IsWindows()) { return; }
+
+        string outside = Path.Combine(Path.GetTempPath(), "wgsm-history-" + Guid.NewGuid().ToString("N")), logs = Path.Combine(outside, "logs");
+        LikeADrive(outside);
+        try
+        {
+            string old = Path.Combine(logs, "L20270101-DiscordBot.log"), log = Path.Combine(logs, "L20270104.log");
+            Fill(old); Fill(log); int open = Others(log); Equal(true, open != 0); Equal(open, Others(old));
+            var now = new DateTimeOffset(2027, 1, 4, 12, 0, 0, TimeSpan.Zero);
+            Equal("", string.Join("; ", History.Write(logs, new History.Entry { What = "start", By = "window", Result = "done" }, now).Concat(History.WriteBotLog(logs, "x", now.DateTime))));
+            foreach (string path in new[] { History.GetFolder(logs), Path.Combine(History.GetFolder(logs), "2027-01-04.jsonl"), Path.Combine(logs, "L20270104-DiscordBot.log") }) { Equal(path + " 0", path + " " + Others(path)); }
+
+            // The ones from older versions follow at the next start, the normal log stays as it is
+            PrivateFiles.Protect(outside);
+            Equal(0, Others(old)); Equal(open, Others(log));
+        }
+        finally { Directory.Delete(outside, true); }
     }
 
     static void SecretFiles()

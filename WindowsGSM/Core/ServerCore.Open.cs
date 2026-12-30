@@ -88,6 +88,7 @@ namespace WindowsGSM.Core
         {
             SetState(server, ServerStatus.Stopped);
             SetWanted(server, false, Sender.Window, "archive");
+            Record(server, "archive", Sender.Window, "done");
         }
 
         // WindowsGSM was closed with its X. Without this it was swapped or ended while servers ran.

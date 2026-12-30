@@ -12,12 +12,13 @@ namespace WindowsGSM.Core
             Hang        = new RestartReason(Sender.Hang, "Server: Restarted") { CountsAsCrash = true, Tells = m => m.AutoRestartAlert, Alert = Alert.HungAndRestarted },
             Crash       = new RestartReason(Sender.Crash, "Server: Started | Restart after a crash") { HasEnded = true, CountsAsCrash = true, Tells = m => m.AutoRestartAlert, Alert = Alert.CrashedAndRestarted },
             // After its own shutdown that's the reason. "Restart after a crash" would read like a crash that never happened.
-            ClosedItself = new RestartReason(Sender.Crash, "Server: Started | Closed on its own") { HasEnded = true, CountsAsCrash = true, Tells = m => m.AutoRestartAlert, Alert = Alert.ClosedAndRestarted },
+            ClosedItself = new RestartReason(Sender.Crash, "Server: Started | Closed on its own") { Why = "closed on its own", HasEnded = true, CountsAsCrash = true, Tells = m => m.AutoRestartAlert, Alert = Alert.ClosedAndRestarted },
             // Tells Discord right after the update
             AutoUpdate  = new RestartReason(Sender.AutoUpdate, "Server: Started | Auto update") { IsUpdate = true, WarnsPlayers = true };
 
         public Sender By { get; }
         public string Line { get; } // What the log says once the server is up
+        public string Why { get; private set; } // For the history, where By doesn't say it
         public bool HasEnded { get; private set; } // Nothing to stop. Only then Backup on start makes one, with every schedule it would take too long.
         public bool CountsAsCrash { get; private set; } // The row of crashes goes on
         public bool ClearsConsole { get; private set; } // Otherwise its lines stay, somebody wants to know what happened

@@ -175,7 +175,7 @@ namespace WindowsGSM.Core
 
         public Task<Answer> RestoreBackup(ServerTable server, Sender by, string backupFile)
         {
-            return Do(server, Job.Restore, by, operation => RunRestore(server, backupFile));
+            return Do(server, Job.Restore, by, operation => RunRestore(server, backupFile), detail: backupFile);
         }
 
         private async Task<bool> RunRestore(ServerTable server, string backupFile)

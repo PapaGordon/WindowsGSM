@@ -22,7 +22,15 @@ namespace WindowsGSM.Core
         }
 
         // Sends a command to a server's console. The answer is what the server wrote while waiting, or why nothing was sent.
-        public async Task<(bool Sent, string Answer)> SendCommand(ServerTable server, string command, int waitForDataInMs = 0)
+        // by: null for what WindowsGSM sends by itself
+        public async Task<(bool Sent, string Answer)> SendCommand(ServerTable server, string command, Sender by, int waitForDataInMs = 0)
+        {
+            var result = await SendCommand(server, command, waitForDataInMs);
+            if (by != null) { Record(server, "command", by, result.Sent ? "done" : "failed", result.Sent ? null : result.Answer, DisplayText.Command(command)); }
+            return result;
+        }
+
+        private async Task<(bool Sent, string Answer)> SendCommand(ServerTable server, string command, int waitForDataInMs)
         {
             ServerMetadata metadata = Metadata(server);
             Process p = metadata.Process;
@@ -61,7 +69,7 @@ namespace WindowsGSM.Core
 
             if ((redirected || metadata.MainWindow != IntPtr.Zero) && GameServer.Data.Class.SupportsConsoleInput(gameServer))
             {
-                return ((await SendCommand(server, command)).Sent, null);
+                return ((await SendCommand(server, command, null)).Sent, null);
             }
 
             object game = gameServer;
@@ -112,7 +120,7 @@ namespace WindowsGSM.Core
             if (server == null) { return Task.FromResult((false, string.Empty)); }
 
             LogBot($"Discord: Receive SEND action | {by.Name} ({by.Id}) | {DisplayText.Command(command)}");
-            return SendCommand(server, command, waitForDataInMs);
+            return SendCommand(server, command, by, waitForDataInMs);
         }
 
         // Null if the server can do this now, otherwise why not

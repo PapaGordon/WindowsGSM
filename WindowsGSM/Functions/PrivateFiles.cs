@@ -10,6 +10,7 @@ using System.Text;
 namespace WindowsGSM.Functions
 {
     // The Discord token, the Steam login, the settings of the servers and the backups, those have the settings in them too.
+    // And who did what with the servers: the history and the logs of the Discord bot.
     // In a normal folder every user of the PC can read all that, here it's only administrators, Windows itself
     // and whoever runs WindowsGSM. In the rest of the WindowsGSM folder other users can read but not write,
     // only what's in the folders of the game servers stays as it is.
@@ -26,13 +27,17 @@ namespace WindowsGSM.Functions
         {
             var notices = new List<string>();
             string steam = Path.Combine(wgsmPath, "bin", "steamcmd");
+            string logs = Path.Combine(wgsmPath, "logs");
+            string[] botLogs = new string[0];
+            Try(logs, () => botLogs = History.GetBotLogs(logs), notices);
             foreach (string path in new[]
             {
                 Path.Combine(wgsmPath, "configs", "discordbot"),
                 Path.Combine(steam, "userData.txt"),
                 Path.Combine(steam, "config"), // SteamCMD's saved login
-                Path.Combine(wgsmPath, "backups")
-            })
+                Path.Combine(wgsmPath, "backups"),
+                History.GetFolder(logs)
+            }.Concat(botLogs))
             {
                 Try(path, () => KeepOthersOut(path, notices), notices);
             }
@@ -58,6 +63,14 @@ namespace WindowsGSM.Functions
                 Try(path, () => KeepOthersFromWriting(path, null, notices), notices);
             }
 
+            return notices;
+        }
+
+        // For a file or folder that WindowsGSM has just made
+        public static List<string> KeepPrivate(string path)
+        {
+            var notices = new List<string>();
+            Try(path, () => KeepOthersOut(path, notices), notices);
             return notices;
         }
 

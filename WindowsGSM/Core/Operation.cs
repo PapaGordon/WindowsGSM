@@ -15,6 +15,7 @@ namespace WindowsGSM.Core
         public static Sender Discord(string id, string name) => new Sender("discord", id, name);
 
         public readonly string Kind, Id, Name;
+        public bool IsSomebody => Kind == Window.Kind || Id != null; // Not WindowsGSM by itself
 
         private Sender(string kind, string id = null, string name = null)
         {
@@ -47,6 +48,7 @@ namespace WindowsGSM.Core
         public readonly Sender By;
         public readonly DateTime Since = DateTime.UtcNow;
         private readonly Stopwatch _running = Stopwatch.StartNew();
+        public TimeSpan Running => _running.Elapsed;
         public bool Killed; // Somebody pressed Kill, so the server doesn't come up
 
         public Operation(Job job, Sender by)

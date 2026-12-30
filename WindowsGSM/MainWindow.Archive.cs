@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using System.Windows;
 using MahApps.Metro.Controls.Dialogs;
+using WindowsGSM.Core;
 using WindowsGSM.Functions;
 
 namespace WindowsGSM
@@ -85,6 +86,7 @@ namespace WindowsGSM
             Core.LoadServers();
             var server = Core.Servers.FirstOrDefault(s => s.ID == archived.ID);
             if (server == null) { return; }
+            Core.Record(server, "bring back", Sender.Window, "done");
             ServerGrid.SelectedItem = server;
             ServerGrid.ScrollIntoView(server);
 

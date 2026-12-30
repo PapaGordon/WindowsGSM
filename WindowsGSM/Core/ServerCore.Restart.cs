@@ -79,7 +79,7 @@ namespace WindowsGSM.Core
 
                 IsUp(server, gameServer, reason.Line);
                 return true;
-            });
+            }, reason.Why);
 
             if (answer.Done && metadata.ServerStatus == ServerStatus.Started && metadata.DiscordAlert && reason.Tells(metadata))
             {
@@ -184,6 +184,7 @@ namespace WindowsGSM.Core
                     if (wanted && !Closing) { SetWanted(server, false, closedItself ? Sender.Server : Sender.Crash, closedItself ? "closed itself" : "crash"); }
                     metadata.Process = null; // Before the alert, the server can be started again while that is sent
                     SetState(server, ServerStatus.Stopped, crashed: !closedItself);
+                    Record(server, "end", Sender.Server, closedItself ? "closed on its own" : "crashed", exitCode.HasValue ? $"exit code {exitCode}" : null);
                     await Tell();
                     return;
                 }

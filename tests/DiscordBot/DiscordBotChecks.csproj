@@ -12,7 +12,9 @@
     <Compile Include="..\..\WindowsGSM\AppInfo.cs" />
     <Compile Include="..\..\WindowsGSM\Core\Operation.cs" />
     <Compile Include="..\..\WindowsGSM\Functions\ServerTable.cs" />
+    <Compile Include="..\..\WindowsGSM\Functions\History.cs" />
     <Compile Include="..\..\WindowsGSM\Functions\PrivateFiles.cs" />
+    <Compile Include="..\..\WindowsGSM\Functions\SafeFile.cs" />
     <Compile Include="..\..\WindowsGSM\DiscordBot\**\*.cs" LinkBase="DiscordBot" />
   </ItemGroup>
   <ItemGroup>

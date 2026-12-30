@@ -308,6 +308,7 @@ namespace WindowsGSM
             MahAppSwitch_MinimizeOnStart.IsOn = (key.GetValue(RegistryKeyName.MinimizedOnStart) ?? false).ToString() == "True";
             MahAppSwitch_RestartOnCrash.IsOn = (key.GetValue(RegistryKeyName.RestartOnCrash) ?? false).ToString() == "True";
             MahAppSwitch_AppUpdate.IsOn = (key.GetValue(RegistryKeyName.LookForUpdates) ?? true).ToString() == "True";
+            numericUpDown_HistoryDays.Value = History.ReadDays(ServerCore.HistorySettings, out _); // Empty if the file can't be used
             MahAppSwitch_DiscordBotAutoStart.IsOn = (key.GetValue(RegistryKeyName.DiscordBotAutoStart) ?? false).ToString() == "True";
             string color = (key.GetValue(RegistryKeyName.ThemeColor) ?? string.Empty).ToString();
             comboBox_Themes.SelectionChanged -= ComboBox_Themes_SelectionChanged;
@@ -437,6 +438,8 @@ namespace WindowsGSM
 
             Core.StartIpCheck();
 
+            Core.StartHistoryCleanup();
+
             StartAppUpdateCheck();
         }
 
@@ -446,6 +449,15 @@ namespace WindowsGSM
             {
                 Log("System", $"[NOTICE] {notice}");
             }
+        }
+
+        // Counts from the next cleanup on, so a number that was only typed halfway deletes nothing
+        private void HistoryDays_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double?> e)
+        {
+            if (e.NewValue == null || History.ReadDays(ServerCore.HistorySettings, out _) == (int)e.NewValue) { return; }
+
+            try { History.SaveDays(ServerCore.HistorySettings, (int)e.NewValue); }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { Log("System", $"[NOTICE] The setting couldn't be saved. {ex.Message}"); }
         }
 
         public void AddGamesToComboBox()
@@ -1604,7 +1616,7 @@ namespace WindowsGSM
 
             // 7 Days to Die only takes real key presses, they must not end up here
             textbox_servercommand.Focusable = false;
-            _ = Core.SendCommand(server, command);
+            _ = Core.SendCommand(server, command, Sender.Window);
             textbox_servercommand.Focusable = true;
         }
 
