@@ -9,7 +9,39 @@ using WindowsGSM.Functions;
 
 namespace WindowsGSM.DiscordBot
 {
-    public class Actions
+    // Somebody wants something, with a text command or a slash command
+    public class Request
+    {
+        public string UserId, UserName;
+        public List<string> ServerIds; // What the user may control
+        public Func<string, Embed, Task> Answer;
+
+        public Task Reply(string text = null, Embed embed = null) => Answer(text, embed);
+
+        public static Request From(SocketMessage message, List<string> serverIds) => new Request
+        {
+            UserId = message.Author.Id.ToString(),
+            UserName = message.Author.Username,
+            ServerIds = serverIds,
+            Answer = (text, embed) => message.Channel.SendMessageAsync(text, embed: embed)
+        };
+
+        // Discord takes answers to a slash command for 15 minutes. An update or backup can take longer, then the result goes to the channel.
+        public static Request From(SocketInteraction interaction) => new Request
+        {
+            UserId = interaction.User.Id.ToString(),
+            UserName = interaction.User.Username,
+            ServerIds = Permissions.GetServerIds(interaction.User.Id.ToString(), interaction.IsDMInteraction),
+            Answer = async (text, embed) =>
+            {
+                if (interaction.IsValidToken) { await interaction.FollowupAsync(text, embed: embed); }
+                else if (interaction.Channel != null) { await interaction.Channel.SendMessageAsync(text, embed: embed); }
+            }
+        };
+    }
+
+    // What the bot can do. Text and slash commands both end up here, so they always do the same.
+    public static class Actions
     {
         // Discord limits: 4096 characters in an embed text, 2000 in a message
         private const int MAX_DESCRIPTION_LENGTH = 4096;
@@ -18,9 +50,9 @@ namespace WindowsGSM.DiscordBot
 
         private static ServerCore Core => ServerCore.Current;
 
-        public Embed GetServerList(List<string> serverIds)
+        public static Task List(Request request)
         {
-            return CreateServerList(Core.Run(() => ListServers(serverIds)));
+            return request.Reply(embed: CreateServerList(Core.Run(() => ListServers(request.ServerIds))));
         }
 
         // ID, status and name of the servers a user may control
@@ -59,21 +91,24 @@ namespace WindowsGSM.DiscordBot
             return embed.Build();
         }
 
-        public string GetServerPermissions(List<string> serverIds)
+        // more: what only the text commands can do
+        public static string DescribePermissions(List<string> serverIds, params string[] more)
         {
-            return Permissions.CanControlAll(serverIds)
-                ? "You have full permission.\nCommands: `check`, `list`, `start`, `stop`, `stopall`, `restart`, `send`, `sendr`, `backup`, `update`, `stats`"
-                : $"You have permission for these servers: `{string.Join(",", serverIds)}`\nCommands: `check`, `list`, `start`, `stop`, `restart`, `send`, `sendr`, `backup`, `update`, `stats`";
+            var commands = new List<string> { "check", "list", "start", "stop", "stopall", "restart", "send", "sendr", "backup", "update", "stats" };
+            if (!Permissions.CanControlAll(serverIds)) { commands.Remove("stopall"); }
+
+            return (Permissions.CanControlAll(serverIds) ? "You have full permission." : $"You have permission for these servers: `{string.Join(",", serverIds)}`")
+                + $"\nCommands: {string.Join(", ", commands.Concat(more).Select(command => $"`{command}`"))}";
         }
 
-        public Task StartServer(SocketInteraction interaction, string serverId)
+        public static Task Start(Request request, string serverId)
         {
-            return ForServer(interaction, serverId, async (server, status) =>
+            return ForServer(request, serverId, async (server, status) =>
             {
                 string message;
                 if (status == MainWindow.ServerStatus.Stopped)
                 {
-                    bool started = await Core.StartServerById(serverId, interaction.User.Id.ToString(), interaction.User.Username);
+                    bool started = await Core.StartServerById(serverId, request.UserId, request.UserName);
                     message = $"{server} {(started ? "Started" : "failed to start")}.";
                 }
                 else if (status == MainWindow.ServerStatus.Started)
@@ -85,18 +120,18 @@ namespace WindowsGSM.DiscordBot
                     message = $"{server} can't be started right now. Status: {status}.";
                 }
 
-                await SendServerEmbed(interaction, message, Color.Green, serverId);
+                await ReplyWithServer(request, message, Color.Green, serverId);
             });
         }
 
-        public Task StopServer(SocketInteraction interaction, string serverId)
+        public static Task Stop(Request request, string serverId)
         {
-            return ForServer(interaction, serverId, async (server, status) =>
+            return ForServer(request, serverId, async (server, status) =>
             {
                 string message;
                 if (status == MainWindow.ServerStatus.Started)
                 {
-                    bool stopped = await Core.StopServerById(serverId, interaction.User.Id.ToString(), interaction.User.Username);
+                    bool stopped = await Core.StopServerById(serverId, request.UserId, request.UserName);
                     message = $"{server} {(stopped ? "Stopped" : "failed to stop")}.";
                 }
                 else if (status == MainWindow.ServerStatus.Stopped)
@@ -108,48 +143,46 @@ namespace WindowsGSM.DiscordBot
                     message = $"{server} can't be stopped right now. Status: {status}.";
                 }
 
-                await SendServerEmbed(interaction, message, Color.Orange, serverId);
+                await ReplyWithServer(request, message, Color.Orange, serverId);
             });
         }
 
-        public Task StopAllServer(SocketInteraction interaction)
+        // Every running server, one after the other
+        public static Task StopAll(Request request)
         {
-            return Core.Run(async () => await Reply(interaction, await StopAll(interaction.User)));
-        }
-
-        // Stops every running server, one after the other. Runs on the thread of the core.
-        public static async Task<string> StopAll(IUser user)
-        {
-            int stopped = 0, skipped = 0, failed = 0;
-            foreach (string id in Core.Servers.Select(server => server.ID).ToList())
+            return Core.Run(async () =>
             {
-                if (Core.Find(id) == null) { continue; }
+                int stopped = 0, skipped = 0, failed = 0;
+                foreach (string id in Core.Servers.Select(server => server.ID).ToList())
+                {
+                    if (Core.Find(id) == null) { continue; }
 
-                if (ServerCore.Metadata(id).ServerStatus == MainWindow.ServerStatus.Stopped)
-                {
-                    skipped++;
+                    if (ServerCore.Metadata(id).ServerStatus == MainWindow.ServerStatus.Stopped)
+                    {
+                        skipped++;
+                    }
+                    else if (await Core.StopServerById(id, request.UserId, request.UserName))
+                    {
+                        stopped++;
+                    }
+                    else
+                    {
+                        failed++;
+                    }
                 }
-                else if (await Core.StopServerById(id, user.Id.ToString(), user.Username))
-                {
-                    stopped++;
-                }
-                else
-                {
-                    failed++;
-                }
-            }
 
-            return $"StopAll: ✅ {stopped} stopped | ⏭️ {skipped} already stopped" + (failed > 0 ? $" | ⚠️ {failed} not stopped" : string.Empty);
+                await request.Reply($"StopAll: ✅ {stopped} stopped | ⏭️ {skipped} already stopped" + (failed > 0 ? $" | ⚠️ {failed} not stopped" : string.Empty));
+            });
         }
 
-        public Task RestartServer(SocketInteraction interaction, string serverId)
+        public static Task Restart(Request request, string serverId)
         {
-            return ForServer(interaction, serverId, async (server, status) =>
+            return ForServer(request, serverId, async (server, status) =>
             {
                 string message;
                 if (status == MainWindow.ServerStatus.Started)
                 {
-                    bool restarted = await Core.RestartServerById(serverId, interaction.User.Id.ToString(), interaction.User.Username);
+                    bool restarted = await Core.RestartServerById(serverId, request.UserId, request.UserName);
                     message = $"{server} {(restarted ? "Restarted" : "failed to restart")}.";
                 }
                 else
@@ -157,32 +190,32 @@ namespace WindowsGSM.DiscordBot
                     message = $"{server} can't be restarted right now. Status: {status}.";
                 }
 
-                await SendServerEmbed(interaction, message, Color.Blue, serverId);
+                await ReplyWithServer(request, message, Color.Blue, serverId);
             });
         }
 
-        public Task SendServerCommand(SocketInteraction interaction, string serverId, string command, bool withResponse = false)
+        public static Task Send(Request request, string serverId, string command, bool withAnswer = false)
         {
-            return ForServer(interaction, serverId, async (server, status) =>
+            return ForServer(request, serverId, async (server, status) =>
             {
                 if (status != MainWindow.ServerStatus.Started && status != MainWindow.ServerStatus.Starting)
                 {
-                    await Reply(interaction, $"{server} can't take commands right now. Status: {status}.");
+                    await request.Reply($"{server} can't take commands right now. Status: {status}.");
                     return;
                 }
 
-                var (sent, answer) = await Core.SendCommandById(serverId, command, interaction.User.Id.ToString(), interaction.User.Username, withResponse ? ANSWER_WAIT_IN_MS : 0);
-                await Reply(interaction, DescribeSentCommand(server, command, sent, answer));
-                if (!sent || !withResponse) { return; }
+                var (sent, answer) = await Core.SendCommandById(serverId, command, request.UserId, request.UserName, withAnswer ? ANSWER_WAIT_IN_MS : 0);
+                await request.Reply(DescribeSentCommand(server, command, sent, answer));
+                if (!sent || !withAnswer) { return; }
 
                 foreach (string part in SplitAnswer(answer))
                 {
-                    await Reply(interaction, part);
+                    await request.Reply(part);
                 }
             });
         }
 
-        public static string DescribeSentCommand(string server, string command, bool sent, string answer)
+        private static string DescribeSentCommand(string server, string command, bool sent, string answer)
         {
             // Discord allows commands of up to 6000 characters
             string shown = command.Length > SEND_LENGTH / 2 ? command.Substring(0, SEND_LENGTH / 2) + "…" : command;
@@ -190,7 +223,7 @@ namespace WindowsGSM.DiscordBot
         }
 
         // the answer of a server as code blocks that fit into a message
-        public static IEnumerable<string> SplitAnswer(string answer)
+        private static IEnumerable<string> SplitAnswer(string answer)
         {
             if (string.IsNullOrWhiteSpace(answer))
             {
@@ -206,67 +239,111 @@ namespace WindowsGSM.DiscordBot
             }
         }
 
-        public Task BackupServer(SocketInteraction interaction, string serverId)
+        public static Task Backup(Request request, string serverId)
         {
-            return ForServer(interaction, serverId, async (server, status) =>
+            return ForServer(request, serverId, async (server, status) =>
             {
                 if (status == MainWindow.ServerStatus.Stopped)
                 {
-                    await Reply(interaction, $"{server} Backup started. This may take a while.");
-                    bool done = await Core.BackupServerById(serverId, interaction.User.Id.ToString(), interaction.User.Username);
-                    await Reply(interaction, $"{server} {(done ? "Backup complete" : "Backup failed")}.");
+                    await request.Reply($"{server} Backup started. This may take a while.");
+                    bool done = await Core.BackupServerById(serverId, request.UserId, request.UserName);
+                    await request.Reply($"{server} {(done ? "Backup complete" : "Backup failed")}.");
                 }
                 else if (status == MainWindow.ServerStatus.Backuping)
                 {
-                    await Reply(interaction, $"{server} is already being backed up.");
+                    await request.Reply($"{server} is already being backed up.");
                 }
                 else
                 {
-                    await Reply(interaction, $"{server} can't be backed up right now. Status: {status}.");
+                    await request.Reply($"{server} can't be backed up right now. Status: {status}.");
                 }
             });
         }
 
-        public Task UpdateServer(SocketInteraction interaction, string serverId)
+        public static Task Update(Request request, string serverId)
         {
-            return ForServer(interaction, serverId, async (server, status) =>
+            return ForServer(request, serverId, async (server, status) =>
             {
                 if (status == MainWindow.ServerStatus.Stopped)
                 {
-                    await Reply(interaction, $"{server} Update started. This may take a while.");
-                    bool updated = await Core.UpdateServerById(serverId, interaction.User.Id.ToString(), interaction.User.Username);
-                    await Reply(interaction, $"{server} {(updated ? "Updated" : "failed to update")}.");
+                    await request.Reply($"{server} Update started. This may take a while.");
+                    bool updated = await Core.UpdateServerById(serverId, request.UserId, request.UserName);
+                    await request.Reply($"{server} {(updated ? "Updated" : "failed to update")}.");
                 }
                 else if (status == MainWindow.ServerStatus.Updating)
                 {
-                    await Reply(interaction, $"{server} is already being updated.");
+                    await request.Reply($"{server} is already being updated.");
                 }
                 else
                 {
-                    await Reply(interaction, $"{server} can't be updated right now. Status: {status}.");
+                    await request.Reply($"{server} can't be updated right now. Status: {status}.");
                 }
             });
         }
 
-        public async Task GetServerStats(SocketInteraction interaction)
+        public static Task Players(Request request, string serverId)
+        {
+            return ForServer(request, serverId, async (server, status) =>
+            {
+                var players = Core.Find(serverId).PlayerList ?? new List<GameServer.Query.PlayerData>();
+                var embed = new EmbedBuilder();
+                foreach (var player in players.Take(EmbedBuilder.MaxFieldCount))
+                {
+                    embed.AddField($"Player {player.Id}", $"Name: {player.Name}\nScore: {player.Score}\nConnected: {(player.TimeConnected.HasValue ? ((int)player.TimeConnected.Value.TotalMinutes).ToString() : "?")} min", inline: true);
+                }
+
+                if (players.Count == 0) { embed.AddField("Players", "This server has no player list right now."); }
+                if (players.Count > EmbedBuilder.MaxFieldCount) { embed.WithFooter($"{EmbedBuilder.MaxFieldCount} of {players.Count} players shown"); }
+                await request.Reply(embed: embed.Build());
+            });
+        }
+
+        public static Task ServerDetails(Request request, string serverId)
+        {
+            return ForServer(request, serverId, async (server, status) =>
+            {
+                if (status != MainWindow.ServerStatus.Started && status != MainWindow.ServerStatus.Starting)
+                {
+                    await request.Reply($"{server} has no stats right now. Status: {status}.");
+                    return;
+                }
+
+                ServerTable row = Core.Find(serverId);
+                var embed = new EmbedBuilder
+                {
+                    Title = ":small_orange_diamond: Server details",
+                    Description = $"Computer: {Environment.MachineName}",
+                    Color = Color.Blue
+                };
+                embed.AddField("ID", row.ID, true);
+                embed.AddField("Name", OrDash(row.Name), true);
+                embed.AddField("IP", OrDash(row.IP), true);
+                embed.AddField("Public IP", await Task.Run(() => ServerCore.GetPublicIP()) ?? "Unknown", true);
+                embed.AddField("Players", OrDash(row.Maxplayers), true);
+                embed.WithCurrentTimestamp();
+                await request.Reply(embed: embed.Build());
+            });
+        }
+
+        public static async Task Stats(Request request)
         {
             var system = new SystemMetrics();
             await Task.Run(() => system.GetCPUStaticInfo());
             await Task.Run(() => system.GetRAMStaticInfo());
             await Task.Run(() => system.GetDiskStaticInfo());
 
-            await Reply(interaction, embed: (await GetMessageEmbed(system)).Build());
+            await request.Reply(embed: (await GetMessageEmbed(system)).Build());
         }
 
-        // runs the action with name and status of the server, or answers that there is none
-        private static Task ForServer(SocketInteraction interaction, string serverId, Func<string, MainWindow.ServerStatus, Task> action)
+        // Runs the action with name and status of the server on the thread of the core, or answers that there is none
+        private static Task ForServer(Request request, string serverId, Func<string, MainWindow.ServerStatus, Task> action)
         {
             return Core.Run(async () =>
             {
                 ServerTable server = Core.Find(serverId);
                 if (server == null)
                 {
-                    await Reply(interaction, $"Server (ID: {serverId}) does not exist.");
+                    await request.Reply($"Server (ID: {serverId}) does not exist.");
                     return;
                 }
 
@@ -274,29 +351,19 @@ namespace WindowsGSM.DiscordBot
             });
         }
 
-        private static Task SendServerEmbed(SocketInteraction interaction, string message, Color color, string serverId)
+        private static Task ReplyWithServer(Request request, string message, Color color, string serverId)
         {
-            var server = Core.Find(serverId);
+            ServerTable server = Core.Find(serverId);
             var embed = new EmbedBuilder { Color = color };
             embed.AddField("ID", serverId, inline: true);
-            embed.AddField("Status", server?.Status ?? "-", inline: true);
-            embed.AddField("Name", string.IsNullOrWhiteSpace(server?.Name) ? "-" : server.Name, inline: true);
+            embed.AddField("Status", OrDash(server?.Status), inline: true);
+            embed.AddField("Name", OrDash(server?.Name), inline: true);
 
-            return Reply(interaction, message, embed.Build());
+            return request.Reply(message, embed.Build());
         }
 
-        // Discord takes answers to a command for 15 minutes. An update or backup can take longer, then the result goes to the channel.
-        private static async Task Reply(SocketInteraction interaction, string text = null, Embed embed = null)
-        {
-            if (interaction.IsValidToken)
-            {
-                await interaction.FollowupAsync(text, embed: embed);
-            }
-            else if (interaction.Channel != null)
-            {
-                await interaction.Channel.SendMessageAsync(text, embed: embed);
-            }
-        }
+        // Discord refuses an empty field
+        private static string OrDash(string text) => string.IsNullOrWhiteSpace(text) ? "-" : text;
 
         private static string GetProgressBar(double progress)
         {
@@ -310,7 +377,7 @@ namespace WindowsGSM.DiscordBot
             return $"**`{progressBar}`**";
         }
 
-        private string GetActivePlayersString(int activePlayers)
+        private static string GetActivePlayersString(int activePlayers)
         {
             const int MAX_BLOCK = 23;
             var display = $" {activePlayers} ";
@@ -327,7 +394,7 @@ namespace WindowsGSM.DiscordBot
             return Core.Run(() => (Core.Servers.Count, Core.RunningCount, Core.PlayerCount));
         }
 
-        private async Task<EmbedBuilder> GetMessageEmbed(SystemMetrics system)
+        private static async Task<EmbedBuilder> GetMessageEmbed(SystemMetrics system)
         {
             var embed = new EmbedBuilder
             {

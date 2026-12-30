@@ -149,6 +149,21 @@ static class DiscordBotChecks
         Check("Text: sendr", Did("send 'save all' wait 1000 2") && answer.Contains("Command sent"), answer);
         answer = await Text(LIMITED, "wgsm stop 2");
         Check("Text: a limited admin can't stop a foreign server", answer.Contains("permission") && !Did("stop 2"), answer);
+        answer = await Text(LIMITED, "wgsm list");
+        Check("Text: list only shows own servers", answer.Contains("Zombies") && !answer.Contains("Blocks"), answer);
+        answer = await Text(FULL, "wgsm start 2");
+        Check("Text: start answers like the slash command", answer.Contains("Server Blocks (ID: 2) is already running.") && !Did("start 2"), answer);
+        answer = await Text(FULL, "WGSM   restart  2");
+        Check("Text: upper case and more spaces are fine", Did("restart 2") && answer.Contains("Server Blocks (ID: 2) Restarted."), answer);
+        answer = await Text(FULL, "wgsm stop 2 3");
+        Check("Text: too much behind the ID explains itself", answer.Contains("Usage") && !Did("stop 2"), answer);
+        answer = await Text(FULL, "wgsm send 9 x");
+        Check("Text: an error gets an answer", answer.Contains("The command failed"), answer);
+        answer = await Text(FULL, "wgsm serverstats 2");
+        Check("Text: details of a server", answer.Contains("Server details") && answer.Contains("192.0.2.1"), answer);
+        int requests = Requests("").Length;
+        await Text(FULL, "wgsmstop 2");
+        Check("Text: a word that only starts the same is left alone", !Did("stop 2") && Requests("").Length == requests);
         answer = await Text(LIMITED, "wgsm");
         Check("Text: help", answer.Contains("Commands") && answer.Contains("Show which servers you may control"), answer);
         // Two columns slipped apart when an explanation wrapped: "Stop all servers" stood next to "start"

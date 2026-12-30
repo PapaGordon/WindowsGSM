@@ -1,4 +1,4 @@
-﻿using Discord;
+using Discord;
 using Discord.WebSocket;
 using System;
 using System.Collections.Generic;
@@ -11,8 +11,6 @@ namespace WindowsGSM.DiscordBot
 {
     class Commands
     {
-        private static ServerCore Core => ServerCore.Current;
-
         private readonly DiscordSocketClient _client;
 
         public Commands(DiscordSocketClient client)
@@ -34,9 +32,11 @@ namespace WindowsGSM.DiscordBot
             }
             catch (Exception ex)
             {
-                Core.Run(() => Core.LogBot($"Discord: Command failed | {ex.Message}"));
+                ServerCore.Current.Run(() => ServerCore.Current.LogBot($"Discord: Command failed | {ex.Message}"));
             }
         }
+
+        private const string NOT_ALLOWED = "You don't have permission for this.";
 
         private async Task CommandReceivedAsync(SocketMessage message)
         {
@@ -57,410 +57,61 @@ namespace WindowsGSM.DiscordBot
             List<string> serverIds = Permissions.GetServerIds(userId, isDirectMessage);
 
             // not our prefix
-            var prefix = Configs.GetBotPrefix();
-            var commandLen = prefix.Length + 4;
-            if (message.Content.Length < commandLen) { return; }
-            if (message.Content.Length == commandLen && message.Content.ToLower().Trim() == $"{prefix}wgsm".ToLower().Trim())
+            string start = $"{Configs.GetBotPrefix()}wgsm".Trim();
+            string content = message.Content.Trim();
+            if (!content.StartsWith(start, StringComparison.OrdinalIgnoreCase)) { return; }
+            if (content.Length > start.Length && content[start.Length] != ' ') { return; }
+
+            string[] args = content.Substring(start.Length).Split(' ', 3, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            string command = args.Length > 0 ? args[0].ToLower() : string.Empty;
+            string serverId = args.Length > 1 ? args[1] : string.Empty;
+            string more = args.Length > 2 ? args[2] : string.Empty;
+            var request = Request.From(message, serverIds);
+
+            try
             {
-                await SendHelpEmbed(message);
-                return;
+                await Run(request, command, serverId, more);
             }
-
-            if (message.Content.Length >= commandLen + 1 && message.Content.Substring(0, commandLen + 1).ToLower().Trim() == $"{prefix}wgsm ".ToLower().Trim())
+            catch
             {
-                string[] args = message.Content.Split(new[] { ' ' }, 2);
-                string[] splits = args[1].Split(' ');
-
-                string command = splits[0].Trim().ToLower();
-                switch (command)
-                {
-                    case "start":
-                    case "stop":
-                    case "stopall":
-                    case "restart":
-                    case "send":
-                    case "sendr":
-                    case "list":
-                    case "check":
-                    case "backup":
-                    case "update":
-                    case "stats":
-                    case "players":
-                    case "serverstats":
-                        
-                        if (command == "check")
-                        {
-                            await message.Channel.SendMessageAsync(
-                                serverIds.Contains("0") ?
-                                "You have full permission.\nCommands: `check`, `list`, `start`, `stop`, `stopAll`, `restart`, `send`, `sendR`, `backup`, `update`, `players`, `stats`" :
-                                $"You have permission for these servers: `{string.Join(",", serverIds.ToArray())}`\nCommands: `check`, `start`, `stop`, `restart`, `send`, `sendR`, `backup`, `update`, `players`, `stats`");
-                            break;
-                        }
-
-                        if (command == "list" && serverIds.Contains("0"))
-                        {
-                            await Action_List(message);
-                        }
-                        else if (command == "stopall" && serverIds.Contains("0"))
-                        {
-                            await Action_StopAll(message);
-                        }
-                        // stats is about the computer, needs no server ID
-                        else if (command != "list" && (command == "stats" || Permissions.CanControl(serverIds, splits.Length > 1 ? splits[1] : string.Empty)))
-                        {
-                            switch (command)
-                            {
-                                case "start": await Action_Start(message, args[1]); break;
-                                case "stop": await Action_Stop(message, args[1]); break;
-                                case "restart": await Action_Restart(message, args[1]); break;
-                                case "send": await Action_SendCommand(message, args[1]); break;
-                                case "sendr": await Action_SendCommand(message, args[1], true); break;
-                                case "backup": await Action_Backup(message, args[1]); break;
-                                case "update": await Action_Update(message, args[1]); break;
-                                case "players": await Action_PlayerList(message, args[1]); break;
-                                case "serverstats": await Action_GameServerStats(message, args[1]); break;
-                                case "stats": await Action_Stats(message); break;
-                            }
-                        }
-                        else
-                        {
-                            await message.Channel.SendMessageAsync("You don't have permission for this.");
-                        }
-                        break;
-                    default: await SendHelpEmbed(message); break;
-                }
+                await request.Reply("The command failed.");
+                throw;
             }
         }
 
-        private async Task Action_PlayerList(SocketMessage message, string command)
+        private static async Task Run(Request request, string command, string serverId, string more)
         {
-            var embed = new EmbedBuilder { };
-            string[] args = command.Split(' ');
-            if (args.Length >= 2 && int.TryParse(args[1], out int i))
+            Func<Task> run;
+            switch (command)
             {
-                await Core.Run(async () =>
-                {
-                    if (Core.Find(args[1]) != null)
-                    {
-                        var playerList = Core.Find(args[1]).PlayerList;
-                        if (playerList.Count > EmbedBuilder.MaxFieldCount)
-                        {
-                            embed.WithFooter($"{EmbedBuilder.MaxFieldCount} of {playerList.Count} players shown");
-                        }
-                        foreach (var player in playerList.Take(EmbedBuilder.MaxFieldCount))
-                        {
-                            embed.AddField($"Player {player.Id}", $"Name: {player.Name}\nScore: {player.Score}\nConnected: {(player.TimeConnected.HasValue ? ((int)player.TimeConnected.Value.TotalMinutes).ToString() : "?")} min", inline: true);
-                        }
-                    }
-                    if (embed.Fields.Count == 0)
-                    {
-                        embed.AddField("Players", "This server has no player list right now.");
-                    }
-                });
+                case "check": await request.Reply(Actions.DescribePermissions(request.ServerIds, "players", "serverstats")); return;
+                case "list": await Actions.List(request); return;
+                case "stats": await Actions.Stats(request); return;
+                case "stopall":
+                    await (Permissions.CanControlAll(request.ServerIds) ? Actions.StopAll(request) : request.Reply(NOT_ALLOWED));
+                    return;
+                case "start": run = () => Actions.Start(request, serverId); break;
+                case "stop": run = () => Actions.Stop(request, serverId); break;
+                case "restart": run = () => Actions.Restart(request, serverId); break;
+                case "send": run = () => Actions.Send(request, serverId, more); break;
+                case "sendr": run = () => Actions.Send(request, serverId, more, true); break;
+                case "backup": run = () => Actions.Backup(request, serverId); break;
+                case "update": run = () => Actions.Update(request, serverId); break;
+                case "players": run = () => Actions.Players(request, serverId); break;
+                case "serverstats": run = () => Actions.ServerDetails(request, serverId); break;
+                default: await SendHelp(request); return;
             }
-            else
+
+            bool takesCommand = command == "send" || command == "sendr";
+            if (!Permissions.CanControl(request.ServerIds, serverId)) { await request.Reply(NOT_ALLOWED); }
+            else if (!int.TryParse(serverId, out _) || takesCommand != (more != string.Empty))
             {
-                embed.AddField("Players", $"Usage: {Configs.GetBotPrefix()}wgsm players `<SERVERID>`");
+                await request.Reply($"Usage: {Configs.GetBotPrefix()}wgsm {command} `<SERVERID>`{(takesCommand ? " `<COMMAND>`" : string.Empty)}");
             }
-            await message.Channel.SendMessageAsync(embed: embed.Build());
+            else { await run(); }
         }
 
-        private async Task Action_List(SocketMessage message)
-        {
-            await Core.Run(async () =>
-            {
-                var list = Actions.ListServers(new List<string> { Permissions.ALL });
-
-                await message.Channel.SendMessageAsync(embed: Actions.CreateServerList(list));
-            });
-        }
-
-        private async Task Action_Start(SocketMessage message, string command)
-        {
-            string[] args = command.Split(' ');
-            if (args.Length == 2 && int.TryParse(args[1], out int i))
-            {
-                await Core.Run(async () =>
-                {
-                    if (Core.Find(args[1]) != null)
-                    {
-                        MainWindow.ServerStatus serverStatus = ServerCore.Metadata(args[1]).ServerStatus;
-                        if (serverStatus == MainWindow.ServerStatus.Stopped)
-                        {
-                            bool started = await Core.StartServerById(args[1], message.Author.Id.ToString(), message.Author.Username);
-                            await message.Channel.SendMessageAsync($"Server (ID: {args[1]}) {(started ? "Started" : "failed to start")}.");
-                        }
-                        else if (serverStatus == MainWindow.ServerStatus.Started)
-                        {
-                            await message.Channel.SendMessageAsync($"Server (ID: {args[1]}) is already running.");
-                        }
-                        else
-                        {
-                            await message.Channel.SendMessageAsync($"Server (ID: {args[1]}) can't be started right now. Status: {serverStatus.ToString()}.");
-                        }
-
-                        await SendServerEmbed(message, Color.Green, args[1], ServerCore.Metadata(args[1]).ServerStatus.ToString(), Core.Find(args[1])?.Name ?? string.Empty);
-                    }
-                    else
-                    {
-                        await message.Channel.SendMessageAsync($"Server (ID: {args[1]}) does not exist.");
-                    }
-                });
-            }
-            else
-            {
-                await message.Channel.SendMessageAsync($"Usage: {Configs.GetBotPrefix()}wgsm start `<SERVERID>`");
-            }
-        }
-
-        private async Task Action_Stop(SocketMessage message, string command)
-        {
-            string[] args = command.Split(' ');
-            if (args.Length == 2 && int.TryParse(args[1], out int i))
-            {
-                await Core.Run(async () =>
-                {
-                    if (Core.Find(args[1]) != null)
-                    {
-                        MainWindow.ServerStatus serverStatus = ServerCore.Metadata(args[1]).ServerStatus;
-                        if (serverStatus == MainWindow.ServerStatus.Started || serverStatus == MainWindow.ServerStatus.Starting)
-                        {
-                            bool started = await Core.StopServerById(args[1], message.Author.Id.ToString(), message.Author.Username);
-                            await message.Channel.SendMessageAsync($"Server (ID: {args[1]}) {(started ? "Stopped" : "failed to stop")}.");
-                        }
-                        else if (serverStatus == MainWindow.ServerStatus.Stopped)
-                        {
-                            await message.Channel.SendMessageAsync($"Server (ID: {args[1]}) is already stopped.");
-                        }
-                        else
-                        {
-                            await message.Channel.SendMessageAsync($"Server (ID: {args[1]}) can't be stopped right now. Status: {serverStatus.ToString()}.");
-                        }
-
-                        await SendServerEmbed(message, Color.Orange, args[1], ServerCore.Metadata(args[1]).ServerStatus.ToString(), Core.Find(args[1])?.Name ?? string.Empty);
-                    }
-                    else
-                    {
-                        await message.Channel.SendMessageAsync($"Server (ID: {args[1]}) does not exist.");
-                    }
-                });
-            }
-            else
-            {
-                await message.Channel.SendMessageAsync($"Usage: {Configs.GetBotPrefix()}wgsm stop `<SERVERID>`");
-            }
-        }
-
-        private async Task Action_StopAll(SocketMessage message)
-        {
-            await Core.Run(async () =>
-            {
-                await message.Channel.SendMessageAsync(await Actions.StopAll(message.Author));
-            });
-        }
-
-        private async Task Action_Restart(SocketMessage message, string command)
-        {
-            string[] args = command.Split(' ');
-            if (args.Length == 2 && int.TryParse(args[1], out int i))
-            {
-                await Core.Run(async () =>
-                {
-                    if (Core.Find(args[1]) != null)
-                    {
-                        MainWindow.ServerStatus serverStatus = ServerCore.Metadata(args[1]).ServerStatus;
-                        if (serverStatus == MainWindow.ServerStatus.Started || serverStatus == MainWindow.ServerStatus.Starting)
-                        {
-                            bool started = await Core.RestartServerById(args[1], message.Author.Id.ToString(), message.Author.Username);
-                            await message.Channel.SendMessageAsync($"Server (ID: {args[1]}) {(started ? "Restarted" : "failed to restart")}.");
-                        }
-                        else
-                        {
-                            await message.Channel.SendMessageAsync($"Server (ID: {args[1]}) can't be restarted right now. Status: {serverStatus.ToString()}.");
-                        }
-
-                        await SendServerEmbed(message, Color.Blue, args[1], ServerCore.Metadata(args[1]).ServerStatus.ToString(), Core.Find(args[1])?.Name ?? string.Empty);
-                    }
-                    else
-                    {
-                        await message.Channel.SendMessageAsync($"Server (ID: {args[1]}) does not exist.");
-                    }
-                });
-            }
-            else
-            {
-                await message.Channel.SendMessageAsync($"Usage: {Configs.GetBotPrefix()}wgsm restart `<SERVERID>`");
-            }
-        }
-
-        private async Task Action_SendCommand(SocketMessage message, string command, bool withResponse = false)
-        {
-            string[] args = command.Split(' ');
-            if (args.Length >= 3 && int.TryParse(args[1], out int id))
-            {
-                await Core.Run(async () =>
-                {
-                    if (Core.Find(args[1]) != null)
-                    {
-                        MainWindow.ServerStatus serverStatus = ServerCore.Metadata(args[1]).ServerStatus;
-                        if (serverStatus == MainWindow.ServerStatus.Started || serverStatus == MainWindow.ServerStatus.Starting)
-                        {
-                            string sendCommand = command.Split(new[] { ' ' }, 3)[2].Trim();
-                            var (sent, answer) = await Core.SendCommandById(args[1], sendCommand, message.Author.Id.ToString(), message.Author.Username, withResponse ? 1000 : 0);
-                            await message.Channel.SendMessageAsync(Actions.DescribeSentCommand($"Server (ID: {args[1]})", sendCommand, sent, answer));
-                            if (sent && withResponse)
-                            {
-                                foreach (string part in Actions.SplitAnswer(answer))
-                                {
-                                    await message.Channel.SendMessageAsync(part);
-                                }
-                            }
-                        }
-                        else
-                        {
-                            await message.Channel.SendMessageAsync($"Server (ID: {args[1]}) can't take commands right now. Status: {serverStatus.ToString()}.");
-                        }
-                    }
-                    else
-                    {
-                        await message.Channel.SendMessageAsync($"Server (ID: {args[1]}) does not exist.");
-                    }
-                });
-            }
-            else
-            {
-                await message.Channel.SendMessageAsync($"Usage: {Configs.GetBotPrefix()}wgsm {(withResponse ? "sendr" : "send")} `<SERVERID>` `<COMMAND>`");
-            }
-        }
-
-        private async Task Action_Backup(SocketMessage message, string command)
-        {
-            string[] args = command.Split(' ');
-            if (args.Length >= 2 && int.TryParse(args[1], out int i))
-            {
-                await Core.Run(async () =>
-                {
-                    if (Core.Find(args[1]) != null)
-                    {
-                        MainWindow.ServerStatus serverStatus = ServerCore.Metadata(args[1]).ServerStatus;
-                        if (serverStatus == MainWindow.ServerStatus.Stopped)
-                        {
-                            await message.Channel.SendMessageAsync($"Server (ID: {args[1]}) Backup started. This may take a while.");
-                            bool backuped = await Core.BackupServerById(args[1], message.Author.Id.ToString(), message.Author.Username);
-                            await message.Channel.SendMessageAsync($"Server (ID: {args[1]}) {(backuped ? "Backup complete" : "Backup failed")}.");
-                        }
-                        else if (serverStatus == MainWindow.ServerStatus.Backuping)
-                        {
-                            await message.Channel.SendMessageAsync($"Server (ID: {args[1]}) is already being backed up.");
-                        }
-                        else
-                        {
-                            await message.Channel.SendMessageAsync($"Server (ID: {args[1]}) can't be backed up right now. Status: {serverStatus.ToString()}.");
-                        }
-                    }
-                    else
-                    {
-                        await message.Channel.SendMessageAsync($"Server (ID: {args[1]}) does not exist.");
-                    }
-                });
-            }
-            else
-            {
-                await message.Channel.SendMessageAsync($"Usage: {Configs.GetBotPrefix()}wgsm backup `<SERVERID>`");
-            }
-        }
-
-        private async Task Action_Update(SocketMessage message, string command)
-        {
-            string[] args = command.Split(' ');
-            if (args.Length >= 2 && int.TryParse(args[1], out int i))
-            {
-                await Core.Run(async () =>
-                {
-                    if (Core.Find(args[1]) != null)
-                    {
-                        MainWindow.ServerStatus serverStatus = ServerCore.Metadata(args[1]).ServerStatus;
-                        if (serverStatus == MainWindow.ServerStatus.Stopped)
-                        {
-                            await message.Channel.SendMessageAsync($"Server (ID: {args[1]}) Update started. This may take a while.");
-                            bool updated = await Core.UpdateServerById(args[1], message.Author.Id.ToString(), message.Author.Username);
-                            await message.Channel.SendMessageAsync($"Server (ID: {args[1]}) {(updated ? "Updated" : "failed to update")}.");
-                        }
-                        else if (serverStatus == MainWindow.ServerStatus.Updating)
-                        {
-                            await message.Channel.SendMessageAsync($"Server (ID: {args[1]}) is already being updated.");
-                        }
-                        else
-                        {
-                            await message.Channel.SendMessageAsync($"Server (ID: {args[1]}) can't be updated right now. Status: {serverStatus}.");
-                        }
-                    }
-                    else
-                    {
-                        await message.Channel.SendMessageAsync($"Server (ID: {args[1]}) does not exist.");
-                    }
-                });
-            }
-            else
-            {
-                await message.Channel.SendMessageAsync($"Usage: {Configs.GetBotPrefix()}wgsm update `<SERVERID>`");
-            }
-        }
-
-        private async Task Action_Stats(SocketMessage message)
-        {
-            var system = new SystemMetrics();
-            await Task.Run(() => system.GetCPUStaticInfo());
-            await Task.Run(() => system.GetRAMStaticInfo());
-            await Task.Run(() => system.GetDiskStaticInfo());
-
-            await message.Channel.SendMessageAsync(embed: (await GetMessageEmbed(system)).Build());
-        }
-
-        private async Task Action_GameServerStats(SocketMessage message, string command)
-        {
-            string[] args = command.Split(' ');
-            if (args.Length == 2 && int.TryParse(args[1], out int i))
-            {
-                await Core.Run(async () =>
-                {
-                    if (Core.Find(args[1]) != null)
-                    {
-                        MainWindow.ServerStatus serverStatus = ServerCore.Metadata(args[1]).ServerStatus;
-                        if (serverStatus == MainWindow.ServerStatus.Started || serverStatus == MainWindow.ServerStatus.Starting)
-                        {
-                            var serverTable = Core.Find(args[1]);
-                            await message.Channel.SendMessageAsync(embed: (await GetServerStatsMessage(serverTable)).Build());
-                        }
-                        else
-                        {
-                            await message.Channel.SendMessageAsync($"Server (ID: {args[1]}) has no stats right now. Status: {serverStatus.ToString()}.");
-                        }
-                    }
-                    else
-                    {
-                        await message.Channel.SendMessageAsync($"Server (ID: {args[1]}) does not exist.");
-                    }
-                });
-            }
-            else
-            {
-                await message.Channel.SendMessageAsync($"Usage: {Configs.GetBotPrefix()}wgsm serverstats `<SERVERID>`");
-            }
-        }
-
-
-        private async Task SendServerEmbed(SocketMessage message, Color color, string serverId, string serverStatus, string serverName)
-        {
-            var embed = new EmbedBuilder { Color = color };
-            embed.AddField("ID", serverId, inline: true);
-            embed.AddField("Status", serverStatus, inline: true);
-            embed.AddField("Name", serverName, inline: true);
-
-            await message.Channel.SendMessageAsync(embed: embed.Build());
-        }
-
-        private async Task SendHelpEmbed(SocketMessage message)
+        private static async Task SendHelp(Request request)
         {
             var embed = new EmbedBuilder
             {
@@ -487,82 +138,7 @@ namespace WindowsGSM.DiscordBot
                 ("players <SERVERID>", "List the players, if the game tells")
             }.Select(line => $"`{prefix}wgsm {line.Item1}` {line.Item2}"));
 
-            await message.Channel.SendMessageAsync(embed: embed.Build());
+            await request.Reply(embed: embed.Build());
         }
-
-        private string GetProgressBar(double progress)
-        {
-            // ▌ // ▋ // █ // Which one is the best?
-            const int MAX_BLOCK = 23;
-            string display = $" {(int)progress}% ";
-
-            int startIndex = MAX_BLOCK / 2 - display.Length / 2;
-            string progressBar = string.Concat(Enumerable.Repeat("█", (int)(progress / 100 * MAX_BLOCK))).PadRight(MAX_BLOCK).Remove(startIndex, display.Length).Insert(startIndex, display);
-
-            return $"**`{progressBar}`**";
-        }
-
-        private string GetActivePlayersString(int activePlayers)
-        {
-            const int MAX_BLOCK = 23;
-            string display = $" {activePlayers} ";
-
-            int startIndex = MAX_BLOCK / 2 - display.Length / 2;
-            string activePlayersString = string.Concat(Enumerable.Repeat(" ", MAX_BLOCK)).Remove(startIndex, display.Length).Insert(startIndex, display);
-
-            return $"**`{activePlayersString}`**";
-        }
-
-        private static (int, int, int) CountServers()
-        {
-            return Core.Run(() => (Core.Servers.Count, Core.RunningCount, Core.PlayerCount));
-        }
-
-
-        private async Task<EmbedBuilder> GetServerStatsMessage(ServerTable table)
-        {
-            var embed = new EmbedBuilder
-            {
-                Title = ":small_orange_diamond: Server details",
-                Description = $"Computer: {Environment.MachineName}",
-                Color = Color.Blue
-            };
-
-            embed.AddField("ID", table.ID, true);
-            embed.AddField("Name", table.Name, true);
-            embed.AddField("IP", table.IP, true);
-            embed.AddField("Public IP", await Task.Run(() => ServerCore.GetPublicIP()) ?? "Unknown", true);
-            embed.AddField("Players", table.Maxplayers, true);
-            embed.WithCurrentTimestamp();
-
-            return embed;
-        }
-
-        private async Task<EmbedBuilder> GetMessageEmbed(SystemMetrics system)
-        {
-            var embed = new EmbedBuilder
-            {
-                Title = ":small_orange_diamond: System",
-                Description = $"Computer: {Environment.MachineName}",
-                Color = Color.Blue
-            };
-
-            embed.AddField("CPU", GetProgressBar(await Task.Run(() => system.GetCPUUsage())), true);
-            double ramUsage = await Task.Run(() => system.GetRAMUsage());
-            embed.AddField("Memory: " + SystemMetrics.GetMemoryRatioString(ramUsage, system.RAMTotalSize), GetProgressBar(ramUsage), true);
-            double diskUsage = await Task.Run(() => system.GetDiskUsage());
-            embed.AddField("Disk: " + SystemMetrics.GetDiskRatioString(diskUsage, system.DiskTotalSize), GetProgressBar(diskUsage), true);
-
-            (int serverCount, int startedCount, int activePlayers) = CountServers();
-            embed.AddField($"Servers: {serverCount}/{MainWindow.MAX_SERVER}", GetProgressBar(serverCount * 100 / MainWindow.MAX_SERVER), true);
-            embed.AddField($"Online: {startedCount}/{serverCount}", GetProgressBar((serverCount == 0) ? 0 : startedCount * 100 / serverCount), true);
-            embed.AddField("Players", GetActivePlayersString(activePlayers), true);
-
-            embed.WithFooter(new EmbedFooterBuilder().WithIconUrl(AppInfo.LogoUrl).WithText($"{AppInfo.Name} {MainWindow.WGSM_VERSION} | System"));
-            embed.WithCurrentTimestamp();
-
-            return embed;
-        }
-
     }
 }
