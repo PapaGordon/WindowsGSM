@@ -24,6 +24,15 @@ function Report([bool]$Ok, [string]$Text) {
     Add-Content "$Out\result.txt" $line
 }
 
+# Swaps the EXE for the one of the last release
+function Use-Released {
+    Invoke-WebRequest 'https://github.com/PapaGordon/WindowsGSM-Evolved/releases/download/v1.25.9.0/WindowsGSM.exe' -OutFile "$Work\older.exe" -UseBasicParsing
+    if ((Get-FileHash "$Work\older.exe").Hash -ne 'e95992df37daa7ee6b861b0ee5ecaaa5ec930e4783ef69415b1c86f39954dc69') { throw 'That is not the released EXE.' }
+    Stop-Process -Id $script:Wgsm.Id -Force; $script:Wgsm.WaitForExit(10000) | Out-Null
+    Move-Item "$Work\older.exe" "$Work\WindowsGSM.exe" -Force
+    Start-Wgsm
+}
+
 function Wait-Until([scriptblock]$Check, [int]$Seconds) {
     $end = (Get-Date).AddSeconds($Seconds)
     while ((Get-Date) -lt $end) {
@@ -1863,11 +1872,7 @@ return 4;
         }
         Step 'An older version by hand' {
             # 1.25.9.0 knows nothing of the limited rights and has to get along with them
-            Invoke-WebRequest 'https://github.com/PapaGordon/WindowsGSM-Evolved/releases/download/v1.25.9.0/WindowsGSM.exe' -OutFile "$Work\older.exe" -UseBasicParsing
-            if ((Get-FileHash "$Work\older.exe").Hash -ne 'e95992df37daa7ee6b861b0ee5ecaaa5ec930e4783ef69415b1c86f39954dc69') { throw 'That is not the released EXE.' }
-            Stop-Process -Id $script:Wgsm.Id -Force; $script:Wgsm.WaitForExit(10000) | Out-Null
-            Move-Item "$Work\older.exe" "$Work\WindowsGSM.exe" -Force
-            Start-Wgsm
+            Use-Released
             Report ($script:Window.Current.Name -match '1\.25\.9\.0' -and (Row-Has 'PocketMine test' 'Stopped')) "It opens with the server: $($script:Window.Current.Name)"
             Check-Bot 'With 1.25.9.0'
             Start-Server $s
@@ -1970,7 +1975,16 @@ return 4;
             Stop-Server $s 'stop when picked up'
         }
         Step 'Update' { Update-Server $s }
-        Shot 'template-plugins'
+        # The template is public before the next version is, so it has to work with the released one too
+        Step 'With 1.25.9.0' {
+            Use-Released
+            Report ($script:Window.Current.Name -match '1\.25\.9\.0' -and (Row-Has $s.Name 'Stopped')) "It opens with the server: $($script:Window.Current.Name)"
+            Start-Server $s; Send-Command 'say old version'; Report ([bool](Wait-Until { (Read-Shared $log) -match '(?m)Server: old version' } 20)) 'It takes commands'
+            Stop-Server $s 'stop with 1.25.9.0'
+            Start-Server $s; Restart-WgsmOnly; Check-PickedUp $s $null; Stop-Server $s 'stop with 1.25.9.0 when picked up'
+            Update-Server $s
+            Shot 'template-released'
+        }
     }
 
     # Takes its stop command through the console window, which WindowsGSM hides
