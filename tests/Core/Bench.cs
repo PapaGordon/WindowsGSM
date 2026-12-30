@@ -123,7 +123,7 @@ static class Bench
 
     public static void Open()
     {
-        foreach (string folder in new[] { "servers", "backups", "logs" })
+        foreach (string folder in new[] { "servers", "backups", "logs", "configs" })
         {
             string path = Path.Combine(MainWindow.WGSM_PATH, folder);
             if (Directory.Exists(path)) { Directory.Delete(path, true); }
@@ -131,9 +131,33 @@ static class Bench
         ServerPath.CreateAndFixDirectories();
 
         Thread = new CoreThread();
+        NewCore(null);
+    }
+
+    // As if WindowsGSM was closed and opened again. The servers run on.
+    // goodbye: with its X. session: the time somebody signed in to Windows.
+    public static void Reopen(string session, bool goodbye = false, Action between = null)
+    {
         Thread.Do(() =>
         {
-            Core = new ServerCore(Thread.Do);
+            Core.Closed = true;
+            if (goodbye) { Core.SayGoodbye(); }
+        });
+        between?.Invoke();
+        NewCore(session);
+        Thread.Do(() =>
+        {
+            Core.LoadServers();
+            Core.PickUpServers();
+            Core.AutoStart();
+        });
+    }
+
+    private static void NewCore(string session)
+    {
+        Thread.Do(() =>
+        {
+            Core = new ServerCore(Thread.Do, session);
             Core.Plugins = new List<PluginMetadata> { new PluginMetadata { IsLoaded = true, FullName = StandInGame.FullName, FileName = "Test.cs", Type = typeof(StandInGame) } };
             Core.Logged += line => { Look(); Log.Enqueue(line.Trim()); };
             Core.StateChanged += server => { Look(); States.Enqueue($"{server.ID} {server.Status}"); };

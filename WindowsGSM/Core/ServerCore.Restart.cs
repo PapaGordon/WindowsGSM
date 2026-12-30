@@ -32,6 +32,7 @@ namespace WindowsGSM.Core
                 Process p = metadata.Process;
                 if (p == null) { return false; }
                 metadata.Process = null;
+                SetWanted(server, true, by, "restart");
 
                 // For an update the log says why, two lines further up
                 if (!reason.HasEnded && !reason.IsUpdate) { Log(server.ID, "Action: Restart"); }
@@ -66,9 +67,9 @@ namespace WindowsGSM.Core
                     SetState(server, ServerStatus.Updating);
                     await install();
                 }
-                else if (waiting || metadata.UpdateOnStart)
+                else if (waiting || metadata.UpdateOnStart || metadata.Run.UpdateAgain)
                 {
-                    bool updated = await RunUpdate(server, waiting ? " | Auto update" : " | Update on start");
+                    bool updated = await RunUpdate(server, waiting ? " | Auto update" : metadata.UpdateOnStart ? " | Update on start" : UPDATE_AGAIN_NOTES);
                     if (waiting && !updated) { ReportFailedUpdate(server); }
                 }
 
@@ -147,7 +148,8 @@ namespace WindowsGSM.Core
                 bool closedItself = CrashGuard.IsCleanExit(exitCode, ranFor) || (cleanLog && CrashGuard.RanLongEnough(ranFor));
                 if (closedItself) { crashGuard.ReportCleanExit(ranFor); } else { ReportCrash(metadata); }
                 bool gaveUp = metadata.AutoRestart && !crashGuard.MayRestart;
-                bool autoRestart = metadata.AutoRestart && !gaveUp;
+                bool wanted = metadata.Run.Wanted; // Not if WindowsGSM ended while this server was being stopped, see TakeOver
+                bool autoRestart = metadata.AutoRestart && !gaveUp && wanted;
                 if (closedItself)
                 {
                     Log(server.ID, "Server: Closed on its own");
@@ -179,6 +181,7 @@ namespace WindowsGSM.Core
 
                 if (!autoRestart)
                 {
+                    if (wanted && !Closing) { SetWanted(server, false, closedItself ? Sender.Server : Sender.Crash, closedItself ? "closed itself" : "crash"); }
                     metadata.Process = null; // Before the alert, the server can be started again while that is sent
                     SetState(server, ServerStatus.Stopped, crashed: !closedItself);
                     await Tell();

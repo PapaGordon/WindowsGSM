@@ -33,12 +33,21 @@ static class CoreChecks
                 ["Life"] = Life, ["Busy"] = Busy, ["Many"] = Many, ["KillEarly"] = KillEarly, ["KillBetween"] = KillBetween,
                 ["EndsAlone"] = EndsAlone, ["CrashInBetween"] = CrashInBetween, ["GivesUp"] = GivesUp, ["Trouble"] = Trouble, ["Reasons"] = Reasons, ["Waiting"] = Waiting
             };
+            Console.WriteLine($"Signed in to Windows: {WindowsSession.GetLogonTime() ?? "unknown"}");
             foreach (Action look in Names) { look(); }
+            Rules();
             await Task.WhenAll(checks.Select(async check =>
             {
                 try { await check.Value(); }
                 catch (Exception e) { Check(false, check.Key, e.ToString()); }
             }));
+
+            // They open WindowsGSM again, so nothing else can run next to them
+            foreach (var (name, check) in new (string, Func<Task>)[] { ("Reopened", Reopened), ("SignedInAgain", SignedInAgain) })
+            {
+                try { await check(); }
+                catch (Exception e) { Check(false, name, e.ToString()); }
+            }
 
             Check(WrongThread == 0, "Everything the core reports comes on its own thread", WrongThread.ToString());
             Check(Bench.Thread.Errors.IsEmpty, "No error got lost on that thread", string.Join(Environment.NewLine, Bench.Thread.Errors));
@@ -291,6 +300,155 @@ static class CoreChecks
         await Restart(id);
         Check(Count(Log, id, "Action: Update | Update on start") == 1, "A restart reads the settings again");
         await Stop(id);
+    }
+
+    // Every row of the table for opening WindowsGSM
+    private static void Rules()
+    {
+        void Row(string name, StartupDecision lies, StartupDecision.What what, StartupDecision.Why why)
+        {
+            var got = lies.Decide();
+            Check(got == (what, why), "Opening: " + name, got.ToString());
+        }
+
+        var (pickUp, start, off) = (StartupDecision.What.PickUp, StartupDecision.What.Start, StartupDecision.What.StayOff);
+        Row("it runs", new StartupDecision { Runs = true, RestoreInterrupted = true, Known = true }, pickUp, StartupDecision.Why.Runs);
+        Row("something else of it runs", new StartupDecision { StillThere = true, Known = true, SameSession = true, Wanted = true, AutoStart = true, AutoRestart = true }, off, StartupDecision.Why.StillThere);
+        Row("restore interrupted", new StartupDecision { RestoreInterrupted = true, Known = true, Wanted = true, AutoStart = true }, off, StartupDecision.Why.RestoreInterrupted);
+        foreach (bool wanted in new[] { true, false })
+        {
+            foreach (bool closed in new[] { true, false })
+            {
+                foreach (bool again in new[] { true, false })
+                {
+                    string more = $" (wanted {wanted}, closed {closed}, restart {again})";
+                    StartupDecision Lies(bool known, bool same, bool auto) => new StartupDecision { Known = known, SameSession = same, AutoStart = auto, Wanted = wanted, Closed = closed, AutoRestart = again };
+                    Row("PC restarted, Auto start" + more, Lies(true, false, true), start, StartupDecision.Why.PcRestarted);
+                    Row("PC restarted, no Auto start" + more, Lies(true, false, false), off, StartupDecision.Why.NoAutoStart);
+                    Row("no run.json, Auto start" + more, Lies(false, true, true), start, StartupDecision.Why.NotKnown);
+                    Row("no run.json, no Auto start" + more, Lies(false, true, false), off, StartupDecision.Why.NoAutoStart);
+                    Row("only opened again, Auto start" + more, Lies(true, true, true), wanted ? start : off, wanted ? StartupDecision.Why.WasRunning : StartupDecision.Why.WasOff);
+                    bool missed = wanted && again && !closed;
+                    Row("only opened again, no Auto start" + more, Lies(true, true, false), missed ? start : off, missed ? StartupDecision.Why.WasRunning : StartupDecision.Why.NoAutoStart);
+                }
+            }
+        }
+    }
+
+    private const string Monday = "2027-01-04T08:00:00Z", Tuesday = "2027-01-05T08:00:00Z";
+
+    private static string RunFile(string id) => ServerPath.GetServersCache(id, "run.json");
+    private static bool Wanted(string id) => RunState.Read(id).Wanted;
+
+    private static void EndProcess(string id)
+    {
+        using (Process p = Process.GetProcessById(int.Parse(File.ReadAllText(ServerPath.GetServersCache(id, "pid")))))
+        {
+            p.Kill();
+            p.WaitForExit();
+        }
+    }
+
+    private static async Task Reopened()
+    {
+        Reopen(Monday);
+        string runs = Add(20, "autostart=1"), stopped = Add(21, "autostart=1"), killed = Add(22, "autostart=1", "autorestart=1"), crashed = Add(23, "autostart=1"),
+            missed = Add(24, "autorestart=1"), notMissed = Add(25), lost = Add(26, "autostart=1", "autorestart=1"), restore = Add(27, "autostart=1"), update = Add(28, "autostart=1"),
+            old = Add(29, "autostart=1"), broken = Add(30, "autostart=1"), stopping = Add(31, "autostart=1", "autorestart=1"), failed = Add(32, "autostart=1", "autorestart=1"), asleep = Add(33, "autostart=1");
+        string[] all = { runs, stopped, killed, crashed, missed, notMissed, lost, restore, update, old, broken, stopping, asleep };
+        await Task.WhenAll(all.Select(Start));
+        Check(all.All(id => Status(id) == "Started" && Wanted(id)), "Started servers should run", string.Join(", ", all.Select(Status)));
+
+        await Task.WhenAll(new[] { stopped, restore, update, old, broken }.Select(Stop));
+        Check(!Wanted(stopped), "A stopped one shouldn't");
+        await Kill(killed);
+        Check(!Wanted(killed), "Neither should a killed one");
+        Put(crashed, "crash");
+        await Until(() => Status(crashed) == "Crashed", "the crash");
+        Check(!Wanted(crashed), "Nor one that crashed and isn't restarted");
+        Put(failed, "crash-always");
+        await Start(failed);
+        await Until(() => Status(failed) == "Crashed" && Idle(failed), "the end of the row", 60);
+        Check(!Wanted(failed), "Nor one that WindowsGSM gave up on");
+        Remove(failed, "crash-always");
+        await Restart(runs);
+
+        int log = Log.Count;
+        string before = File.ReadAllText(ServerPath.GetServersCache(runs, "pid"));
+        void Change(string id, Action<RunState> change)
+        {
+            RunState run = RunState.Read(id);
+            change(run);
+            run.Save(id);
+        }
+        Reopen(Monday, between: () =>
+        {
+            foreach (string id in new[] { missed, notMissed, asleep }) { EndProcess(id); }
+            Change(lost, run => run.Started = run.Started.Value.AddMinutes(-3)); // The PID went to somebody else
+            File.WriteAllLines(ServerPath.Get("configs", $"restore-{restore}.txt"), new[] { "WGSM-Backup-Server-27-20270104080000.zip" });
+            Change(update, run => { run.Wanted = true; run.Operation = "update"; });
+            Change(stopping, run => run.Wanted = false);
+            File.SetLastWriteTimeUtc(ServerPath.GetServersCache(old, "state"), DateTime.UtcNow.AddMinutes(1)); // 1.26 was here
+            File.WriteAllText(RunFile(broken), "{ \"version\": 1, \"wan");
+        });
+        await Until(() => new[] { missed, update, old, broken, asleep }.All(id => Status(id) == "Started"), "the ones that should come back");
+        await Task.Delay(1500); // Long enough for one that shouldn't
+        var lines = Log.Skip(log).ToList();
+        string Said(string id) => string.Join(" / ", lines.Where(l => l.Contains($"[#{id}]")));
+
+        Check(Status(runs) == "Started" && Processes(runs) == 1 && File.ReadAllText(ServerPath.GetServersCache(runs, "pid")) == before && Said(runs) == "", "A server that runs on is picked up", Said(runs));
+        foreach (var (id, name) in new[] { (stopped, "stopped"), (killed, "killed"), (failed, "given up") })
+        {
+            Check(Status(id) is "Stopped" or "Crashed" && Processes(id) == 0 && Said(id).Contains("Auto start leaves the server off"), $"One that was {name} stays off and the log says so", Said(id));
+        }
+        Check(Status(crashed) == "Crashed" && Status(failed) == "Crashed" && Processes(crashed) == 0, "A crash is still shown as one", Status(crashed));
+        Check(Said(missed).Contains("Action: Start | Ended while WindowsGSM was closed"), "One that ended in the meantime comes back with Restart after a crash", Said(missed));
+        Check(Said(asleep).Contains("Action: Start | Auto start"), "And with Auto start", Said(asleep));
+        Check(Status(notMissed) == "Stopped" && Processes(notMissed) == 0, "Without both switches it stays off");
+        Check(Status(lost) == "Stopped" && Processes(lost) == 1 && Said(lost).Contains("still runs from the folder of this server"), "A process with another start time isn't picked up, and nobody ends it", $"{Status(lost)} {Said(lost)}");
+        Check(Status(restore) == "Stopped" && Processes(restore) == 0 && Said(restore).Contains("WGSM-Backup-Server-27-20270104080000.zip was interrupted"), "Nothing starts after half a restore", Said(restore));
+        Check(Said(update).Contains("Action: Update | The last one was interrupted") && Said(update).Contains("Server: Started") && !RunState.Read(update).UpdateAgain, "An interrupted update is done again before the start", Said(update));
+        Check(Wanted(old) && Wanted(broken), "After 1.26 or with a broken run.json everything with Auto start starts, and run.json is a new one");
+        Check(Status(stopping) == "Started" && Said(stopping).Contains("was being stopped"), "One that was being stopped is still there", Said(stopping));
+        Put(stopping, "crash");
+        await Until(() => Status(stopping) == "Crashed", "its end");
+        await Task.Delay(1000);
+        Check(Processes(stopping) == 0, "Once it ends it stays off");
+
+        Check((await Start(restore)).Done && !File.Exists(ServerPath.Get("configs", $"restore-{restore}.txt")), "After half a restore it can still be started by hand");
+        Check((await Start(lost)).Done && Processes(lost) == 1, "Start by hand ends what is left and starts a new one");
+
+        // Closed with the X: all are stopped, and what should run comes back
+        Core.Run(() => Core.Closing = true);
+        await Core.Run(() => Core.StopAll());
+        Check(Wanted(runs) && Wanted(missed), "Closing WindowsGSM doesn't change what should run");
+        log = Log.Count;
+        Reopen(Monday, goodbye: true);
+        await Until(() => Status(runs) == "Started" && Status(asleep) == "Started", "Auto start");
+        await Until(() => new[] { runs, asleep, update, old, broken, restore, lost }.All(Idle), "the others");
+        Check(Status(missed) == "Stopped" && Count(Log.Skip(log), missed, "Action: Start") == 0, "Nobody misses a server that was closed together with WindowsGSM");
+        Check(Status(stopped) == "Stopped", "The stopped one is still off");
+    }
+
+    private static async Task SignedInAgain()
+    {
+        // From before: 21 was stopped by hand, 24 has no Auto start
+        int log = Log.Count;
+        Reopen(Tuesday, between: () => EndProcess("20"));
+        await Until(() => new[] { "20", "21", "22", "23" }.All(id => Status(id) == "Started"), "Auto start", 60);
+        Check(Status("24") == "Stopped" && Count(Log.Skip(log), "21", "Action: Start | Auto start") == 1, "After a restart of the PC everything with Auto start starts, whatever was before");
+        Check(RunState.Read("21").Session == Tuesday, "And run.json knows the new day");
+
+        string id = Add(34);
+        string file = RunFile(id);
+        Directory.CreateDirectory(file); // Can't be written
+        Check((await Start(id)).Done && (await Stop(id)).Done && Count(Log, id, "couldn't write down") == 1, "A run.json that can't be written is one line in the log, nothing else");
+        Directory.Delete(file);
+        await Start(id);
+        Check(Wanted(id), "As soon as it can be written it's there again");
+        await Give(id, s => Core.Stop(s, Sender.Window));
+        await Give(id, s => Core.Delete(s, Sender.Window));
+        Check(!Directory.Exists(ServerPath.GetServers(id)), "A deleted server leaves no folder behind");
     }
 
     private static async Task Trouble()

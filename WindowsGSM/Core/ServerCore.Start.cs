@@ -162,11 +162,9 @@ namespace WindowsGSM.Core
                 Log(server.ID, $"[NOTICE] The CPU cores could not be set. ({e.Message})");
             }
 
-            ServerCache.SavePID(server.ID, p.Id);
+            SaveProcess(server, p);
             try
             {
-                ServerCache.SaveProcessName(server.ID, p.ProcessName);
-
                 SetWindowText(p.MainWindowHandle, server.Name);
 
                 // A console that a server opens next to the output WindowsGSM shows stays hidden
@@ -201,6 +199,7 @@ namespace WindowsGSM.Core
                 metadata.CrashGuard.ReportCrash(TimeSpan.Zero);
                 if (!metadata.AutoRestart || !metadata.CrashGuard.MayRestart || Closing)
                 {
+                    if (!Closing) { SetWanted(server, false, operation.By, "didn't start"); }
                     SetState(server, ServerStatus.Stopped, crashed: true);
                     if (!metadata.CrashGuard.MayRestart) { Log(server.ID, $"[NOTICE] The server failed to start {metadata.CrashGuard.Crashes} times in a row. WindowsGSM won't try again. Check the game's own log, then start it by hand."); }
                     if (metadata.DiscordAlert && metadata.CrashAlert) { await ServerAlerts.Send(server, Alert.NotStarted); }
@@ -220,6 +219,7 @@ namespace WindowsGSM.Core
                 if (WasKilled(server, operation)) { return null; }
                 if (!metadata.AutoRestart || Closing)
                 {
+                    if (!Closing) { SetWanted(server, false, operation.By, "didn't start"); }
                     Log(server.ID, "Server: Stopped");
                     SetState(server, ServerStatus.Stopped);
                     return null;
@@ -299,6 +299,8 @@ namespace WindowsGSM.Core
                     return false;
                 }
 
+                SetWanted(server, true, by, "start");
+                ForgetInterruptedRestore(server.ID);
                 ReloadSettings(server);
                 metadata.CrashGuard.Reset();
 
@@ -307,9 +309,9 @@ namespace WindowsGSM.Core
                     await RunBackup(server, " | Backup on start");
                 }
 
-                if (metadata.UpdateOnStart && !operation.Killed)
+                if ((metadata.UpdateOnStart || metadata.Run.UpdateAgain) && !operation.Killed)
                 {
-                    await RunUpdate(server, " | Update on start");
+                    await RunUpdate(server, metadata.UpdateOnStart ? " | Update on start" : UPDATE_AGAIN_NOTES);
                 }
 
                 if (WasKilled(server, operation)) { return false; }
@@ -366,28 +368,6 @@ namespace WindowsGSM.Core
             }
         }
 
-        public async void AutoStart()
-        {
-            foreach (ServerTable server in Servers.ToList())
-            {
-                ServerMetadata metadata = Metadata(server);
-
-                if (metadata.AutoStart && metadata.ServerStatus == ServerStatus.Stopped)
-                {
-                    await Start(server, Sender.AutoStart, " | Auto start");
-
-                    if (metadata.ServerStatus == ServerStatus.Started)
-                    {
-                        if (metadata.DiscordAlert && metadata.AutoStartAlert)
-                        {
-                            await ServerAlerts.Send(server, Alert.AutoStarted);
-                            metadata.LatestAlert = metadata.ServerStatus;
-                        }
-                    }
-                }
-            }
-        }
-
         // A Minecraft server that still runs although WindowsGSM lost it. Null if there is none.
         private static async Task<string> FindLeftOver(string serverId)
         {
@@ -412,7 +392,7 @@ namespace WindowsGSM.Core
                                  {
                                      try
                                      {
-                                         return p_.MainModule.FileName.Contains(Path.Combine(WGSM_PATH, "servers", serverId) + "\\");
+                                         return p_.MainModule.FileName.Contains(Path.Combine(WGSM_PATH, "servers", serverId) + Path.DirectorySeparatorChar);
                                      }
                                      catch
                                      {
@@ -469,89 +449,6 @@ namespace WindowsGSM.Core
             finally
             {
                 metadata.FirewallLock.Release();
-            }
-        }
-
-        // Servers that ran on while WindowsGSM was closed
-        public void PickUpServers()
-        {
-            foreach (var server in Servers.ToList())
-            {
-                ServerMetadata metadata = Metadata(server);
-                var lastState = ServerCache.GetState(server.ID);
-                if (lastState == ServerCache.State.Crashed) { SetState(server, ServerStatus.Stopped, crashed: true); }
-
-                int pid = ServerCache.GetPID(server.ID);
-                if (pid != -1)
-                {
-                    Process p = null;
-                    try
-                    {
-                        p = Process.GetProcessById(pid);
-                    }
-                    catch (ArgumentException)
-                    {
-                        // No such process
-                    }
-
-                    string pName = ServerCache.GetProcessName(server.ID);
-                    if (p != null && !string.IsNullOrWhiteSpace(pName) && p.ProcessName == pName)
-                    {
-                        metadata.Process = p;
-                        metadata.PickedUp = true;
-                        metadata.StartedAt = GetStartTime(p);
-                        SetState(server, ServerStatus.Started);
-
-                        metadata.MainWindow = ServerCache.GetWindowsIntPtr(server.ID);
-                        ServerStop.RememberWindow(p, metadata.MainWindow);
-
-                        // Windows only keeps the exit code of a process while somebody holds on to it.
-                        // Without this a crash of a picked up server would look like a clean exit with code 0.
-                        try
-                        {
-                            _ = p.SafeHandle;
-                            metadata.ExitCodeUnknown = false;
-                        }
-                        catch (Exception)
-                        {
-                            metadata.ExitCodeUnknown = true;
-                        }
-
-                        p.Exited += (sender, e) => OnExited(server, p);
-                        // Without this it's only noticed once something asks the process. Windows doesn't always allow it.
-                        try { p.EnableRaisingEvents = true; }
-                        catch (Exception) { }
-                        ResumeConsole(server, p);
-
-                        StartAutoUpdateCheck(server);
-                        StartSchedule(server);
-                        StartQuery(server);
-                    }
-                    else if (lastState == ServerCache.State.Running)
-                    {
-                        // Nobody saw how it ended: a crash, a shutdown by the game itself or a restart of the computer
-                        SetState(server, ServerStatus.Stopped);
-                        Log(server.ID, "[NOTICE] The server was running when WindowsGSM was last open. It has ended since then.");
-                    }
-                }
-            }
-        }
-
-        // Some games write their console into a file. For those the output goes on after a restart of WindowsGSM,
-        // and commands reach the console window.
-        private void ResumeConsole(ServerTable server, Process p)
-        {
-            try
-            {
-                var config = new ServerConfig(server.ID);
-                if (config.EmbedConsole && GameServer.Data.Class.Get(server.Game, config, Plugins) is IConsoleResume game && game.ResumeConsole(p))
-                {
-                    Metadata(server).PickedUp = false;
-                }
-            }
-            catch (Exception e)
-            {
-                Log(server.ID, $"[NOTICE] The console output could not be continued. {e.Message}");
             }
         }
 

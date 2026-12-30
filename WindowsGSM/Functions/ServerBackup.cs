@@ -178,12 +178,27 @@ namespace WindowsGSM.Functions
             }
         }
 
+        // What to tell when WindowsGSM ended in the middle of a restore. Null if it didn't.
+        public static string GetInterruptedRestore(string marker)
+        {
+            string[] lines;
+            try { lines = File.ReadAllLines(marker); }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { return null; }
+            if (lines.Length == 0) return null;
+
+            var old = lines.Skip(1).Select(line => line.Split('|')).Where(parts => parts.Length == 2 && Exists(parts[1])).ToList();
+            string text = $"The restore of {lines[0]} was interrupted, so the files of this server can be a mix of old and new. The server isn't started. Restore the backup again.";
+            return old.Count == 0 ? text : $"{text} The files from before the restore are still here: {string.Join(", ", old.Select(parts => $"{parts[1]} (was {parts[0]})"))}";
+        }
+
         // Puts everything from the backup back. If anything fails the current files stay.
-        public static Result Restore(string backupFile, string serverFolder)
+        // marker: a file outside of what is replaced. It names the backup and then everything that is moved out of the way,
+        // from the first change until the restore is through. If it's still there later, something came in between.
+        public static Result Restore(string backupFile, string serverFolder, string marker)
         {
             var result = new Result();
             var undo = new Stack<Action>();
-            var replaced = new List<string>();
+            var replaced = new Replaced { Marker = marker };
             try
             {
                 using (ZipArchive zip = ZipFile.OpenRead(backupFile))
@@ -199,6 +214,7 @@ namespace WindowsGSM.Functions
                         }
                     }
 
+                    File.WriteAllLines(marker, new[] { Path.GetFileName(backupFile) });
                     foreach (Item item in items) RestoreItem(item, undo, replaced);
 
                     // folders the game keeps elsewhere, so the admin knows what else changed
@@ -209,16 +225,23 @@ namespace WindowsGSM.Functions
             catch (Exception e)
             {
                 result.Error = e.Message;
+                bool undone = true;
                 while (undo.Count > 0)
                 {
                     try { undo.Pop()(); }
-                    catch (Exception undoError) { result.Error += " " + undoError.Message; }
+                    catch (Exception undoError)
+                    {
+                        result.Error += " " + undoError.Message;
+                        undone = false;
+                    }
                 }
+                if (undone) { TryDelete(marker); }
 
                 result.Notices.AddRange(replaced.Where(Exists).Select(path => $"Not everything could be moved back. The files from before the restore are here: {path}"));
                 return result;
             }
 
+            TryDelete(marker);
             foreach (string old in replaced)
             {
                 try { DeleteReplaced(old); }
@@ -226,6 +249,12 @@ namespace WindowsGSM.Functions
             }
 
             return result;
+        }
+
+        // Where the files from before went
+        private class Replaced : List<string>
+        {
+            public string Marker;
         }
 
         private class Item
@@ -308,7 +337,7 @@ namespace WindowsGSM.Functions
             return items;
         }
 
-        private static void RestoreItem(Item item, Stack<Action> undo, List<string> replaced)
+        private static void RestoreItem(Item item, Stack<Action> undo, Replaced replaced)
         {
             string target = item.Target;
             string old = $"{target}.before-restore-{DateTime.Now:yyyyMMddHHmmss}-{replaced.Count}";
@@ -348,7 +377,7 @@ namespace WindowsGSM.Functions
         // A folder inside the server folder can be a link, e.g. a world on another drive. The backup holds the files behind it.
         // So the restore doesn't turn the link into a normal folder, the link is moved over as it is
         // and the folder it points to is replaced like the server folder itself.
-        private static void KeepLinks(string oldFolder, string newFolder, string relative, Item item, string[] roots, Stack<Action> undo, List<string> replaced)
+        private static void KeepLinks(string oldFolder, string newFolder, string relative, Item item, string[] roots, Stack<Action> undo, Replaced replaced)
         {
             foreach (DirectoryInfo sub in new DirectoryInfo(oldFolder).GetDirectories())
             {
@@ -381,8 +410,9 @@ namespace WindowsGSM.Functions
             }
         }
 
-        private static void MoveAside(string target, string old, Stack<Action> undo, List<string> replaced)
+        private static void MoveAside(string target, string old, Stack<Action> undo, Replaced replaced)
         {
+            File.AppendAllLines(replaced.Marker, new[] { $"{target}|{old}" });
             bool folder = Directory.Exists(target);
             if (!folder && !File.Exists(target))
             {

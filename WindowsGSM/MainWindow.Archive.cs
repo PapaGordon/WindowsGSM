@@ -68,8 +68,7 @@ namespace WindowsGSM
             ServerConfig.SetSetting(server.ID, ServerConfig.SettingName.Archived, DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
             if (string.IsNullOrEmpty(new ServerConfig(server.ID).Archived)) { return; } // not saved, the log says why
 
-            _serverMetadata[int.Parse(server.ID)].Crashed = false;
-            ServerCache.SaveState(server.ID, ServerCache.State.Stopped);
+            Core.SetAside(server);
             Log(server.ID, "Moved to the archive");
             Core.LoadServers();
             if (ServerGrid.SelectedItem == null && ServerGrid.Items.Count > 0) { ServerGrid.SelectedIndex = 0; }

@@ -15,6 +15,7 @@ namespace WindowsGSM
         {
             public ServerStatus ServerStatus = ServerStatus.Stopped;
             public Operation Operation; // What is being done with the server right now, null if nothing is
+            public RunState Run = new RunState(); // What the next start of WindowsGSM has to know
             public Process Process;
             public Process StoppingProcess; // Set while the server saves and closes
             public bool Crashed; // Shown in the list until the server is started again

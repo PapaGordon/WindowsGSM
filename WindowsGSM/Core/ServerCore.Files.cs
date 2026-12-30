@@ -74,6 +74,7 @@ namespace WindowsGSM.Core
         {
             Log(server.ID, validate ? "Action: Check and repair files" : "Action: Update" + notes);
             SetState(server, ServerStatus.Updating);
+            BeginUpdate(server);
 
             string error;
             try
@@ -111,6 +112,7 @@ namespace WindowsGSM.Core
             {
                 error = e.Message;
             }
+            EndUpdate(server, error == null);
 
             if (error != null)
             {
@@ -209,7 +211,7 @@ namespace WindowsGSM.Core
                 await EndAllRunningProcess(server.ID);
                 await Task.Delay(1000);
                 if (await FindLeftOver(server.ID) is string leftOver) { throw new IOException(leftOver); }
-                result = await Task.Run(() => ServerBackup.Restore(Path.Combine(backupLocation, backupFile), serverFolder));
+                result = await Task.Run(() => ServerBackup.Restore(Path.Combine(backupLocation, backupFile), serverFolder, RestoreMarker(server.ID)));
                 await Task.Run(() => PrivateFiles.ProtectServer(serverFolder)); // The folder is a new one now
                 if (result.Success) { result.Notices.AddRange(sharedWith); }
             }
@@ -222,6 +224,7 @@ namespace WindowsGSM.Core
             Log(server.ID, result.Success ? "Server: Restored" : "Server: Failed to restore backup");
             if (!result.Success) { Log(server.ID, "[ERROR] " + result.Error); }
 
+            SaveProcess(server, null); // The backup can bring back older ones
             SetState(server, ServerStatus.Stopped);
             return result.Success;
         }
@@ -276,10 +279,12 @@ namespace WindowsGSM.Core
             }
 
             Log(server.ID, "Server: Deleted");
+            ForgetInterruptedRestore(server.ID);
 
             SetState(server, ServerStatus.Stopped);
 
             // The next server can get the same ID
+            metadata.Run = new RunState();
             metadata.ServerConsole.Clear();
             _rows.Remove(server.ID);
 

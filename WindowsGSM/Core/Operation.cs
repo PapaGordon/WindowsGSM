@@ -10,7 +10,7 @@ namespace WindowsGSM.Core
     public sealed class Sender
     {
         public static readonly Sender Window = new Sender("window"), AutoStart = new Sender("auto start"), AutoUpdate = new Sender("auto update"),
-            Schedule = new Sender("schedule"), Crash = new Sender("crash"), Hang = new Sender("hang");
+            Schedule = new Sender("schedule"), Crash = new Sender("crash"), Hang = new Sender("hang"), Server = new Sender("server");
 
         public static Sender Discord(string id, string name) => new Sender("discord", id, name);
 

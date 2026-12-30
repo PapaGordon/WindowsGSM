@@ -145,6 +145,7 @@ namespace WindowsGSM.Core
         {
             ServerMetadata metadata = Metadata(server);
             string updateError;
+            BeginUpdate(server);
             try
             {
                 updateError = await InstallUpdate(server, gameServer, false);
@@ -154,6 +155,7 @@ namespace WindowsGSM.Core
                 // Whatever went wrong, the server has to come back up
                 updateError = e.Message;
             }
+            EndUpdate(server, updateError == null);
 
             if (updateError == null)
             {

@@ -38,9 +38,11 @@ namespace WindowsGSM.Core
         private readonly Action<Action> _onThread;
 
         // onThread: does something on the thread of the core and waits for it. When that thread is gone it does nothing.
-        public ServerCore(Action<Action> onThread)
+        // session: only the tests make one up
+        public ServerCore(Action<Action> onThread, string session = null)
         {
             _onThread = onThread;
+            _session = session ?? WindowsSession.GetLogonTime();
             Current = this;
 
             for (int i = 0; i <= MAX_SERVER; i++)
@@ -94,6 +96,10 @@ namespace WindowsGSM.Core
                 case ServerStatus.Stopping: ServerCache.SaveState(server.ID, ServerCache.State.Unknown); break; // How it ends is not known yet
             }
 
+            metadata.Run.State = crashed ? "crashed" : status.ToString().ToLowerInvariant();
+            metadata.Run.StateAt = DateTime.UtcNow;
+            SaveRun(server);
+
             if (server.Status != "Started" && server.Maxplayers != null && server.Maxplayers.Contains('/'))
             {
                 var serverConfig = new ServerConfig(server.ID);
@@ -113,6 +119,7 @@ namespace WindowsGSM.Core
 
             var operation = new Operation(job, by);
             metadata.Operation = operation;
+            metadata.Run.Operation = job.ToString().ToLowerInvariant();
             bool done;
             try
             {
@@ -130,6 +137,8 @@ namespace WindowsGSM.Core
             finally
             {
                 metadata.Operation = null;
+                metadata.Run.Operation = null;
+                SaveRun(server);
             }
 
             NoticeEarlyExit(server);

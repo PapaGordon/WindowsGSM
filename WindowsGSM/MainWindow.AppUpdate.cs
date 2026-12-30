@@ -350,13 +350,14 @@ namespace WindowsGSM
             }
         }
 
-        // A server that ended in the seconds without WindowsGSM is started again, if its switch says so
+        // A server that ended in the seconds without WindowsGSM is started again, if its switch says so.
+        // Only after a version up to 1.26, with run.json the core has taken care of it already.
         private async void StartMissedServers(AppUpdate.State state)
         {
             foreach (var server in Core.Servers.ToList())
             {
                 var metadata = GetServerMetadata(server.ID);
-                if (!state.Running.Contains(server.ID) || !metadata.AutoRestart || metadata.AutoStart || metadata.ServerStatus != ServerStatus.Stopped) { continue; }
+                if (Core.HasDecided(server.ID) || !state.Running.Contains(server.ID) || !metadata.AutoRestart || metadata.AutoStart || metadata.ServerStatus != ServerStatus.Stopped) { continue; }
                 await Core.Start(server, Sender.AutoStart, " | Closed during the update");
             }
         }

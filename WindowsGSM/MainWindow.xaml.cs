@@ -124,6 +124,7 @@ namespace WindowsGSM
                 string waiting = string.Join("\n", servers.Where(s => GetServerMetadata(s.ID).ServerStatus != ServerStatus.Stopped).Select(s => $"{s.Name} ({s.Status})"));
                 if (await Ask(CLOSE_NOW_TITLE, string.Format(CLOSE_NOW_TEXT, waiting), "Close now", "Keep waiting", true))
                 {
+                    Core.SayGoodbye();
                     await CloseNow();
                 }
                 return;
@@ -161,6 +162,7 @@ namespace WindowsGSM
             }
             while (_updateRunning != null || ServerGrid.Items.Cast<ServerTable>().Any(s => GetServerMetadata(s.ID).ServerStatus != ServerStatus.Stopped && !busy.Contains(s)));
 
+            Core.SayGoodbye();
             await CloseNow();
         }
 

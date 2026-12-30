@@ -120,8 +120,7 @@ namespace WindowsGSM.Core
             }
             finally
             {
-                ServerCache.SavePID(server.ID, -1);
-                ServerCache.SaveProcessName(server.ID, string.Empty);
+                SaveProcess(server, null);
                 ServerCache.SaveWindowsIntPtr(server.ID, (IntPtr)0);
             }
 
@@ -181,6 +180,8 @@ namespace WindowsGSM.Core
                 Process p = Metadata(server).Process;
                 if (p == null) { return false; }
 
+                // Closing WindowsGSM stops them all, but the next time they should run again
+                if (!Closing) { SetWanted(server, false, by, "stop"); }
                 Log(server.ID, "Action: Stop");
                 SetState(server, ServerStatus.Stopping);
 
@@ -233,6 +234,7 @@ namespace WindowsGSM.Core
 
                 Log(server.ID, "Action: Kill process");
                 metadata.Operation.Killed = true;
+                SetWanted(server, false, by, "kill");
                 metadata.NextTry?.Cancel();
                 return Answer.Yes;
             }
@@ -241,6 +243,7 @@ namespace WindowsGSM.Core
             if (ServerStop.HasExited(p)) { return Answer.Failed; }
 
             Log(server.ID, "Action: Kill process");
+            SetWanted(server, false, by, "kill");
             ServerStop.Kill(p);
 
             Log(server.ID, "Server: Killed");

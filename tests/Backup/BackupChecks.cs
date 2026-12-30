@@ -13,10 +13,14 @@ static class BackupChecks
     static readonly string Server = Path.Combine(Root, "servers", "1");
     static readonly string Files = Path.Combine(Server, "serverfiles");
     static readonly string Backups = Path.Combine(Root, "backups", "1");
+    static readonly string Marker = Path.Combine(Root, "restore-1.txt");
     static int failed;
 
-    static int Main()
+    static int Main(string[] args)
     {
+        // The one that gets killed, see KilledHalfway
+        if (args.Length == 3) return ServerBackup.Restore(args[0], args[1], args[2]).Success ? 0 : 1;
+
         try
         {
             Run("Folder: files, dates and empty folders come back", FolderRoundTrip);
@@ -33,6 +37,7 @@ static class BackupChecks
             Run("Backup folder inside the saved folder", BackupsInside);
             Run("Damaged archive changes nothing", DamagedArchive);
             Run("Error halfway puts everything back", ErrorHalfway);
+            Run("Killed halfway: the next start knows and says where the old files are", KilledHalfway);
             Run("Archive with a path outside the folder is refused", OutsidePath);
             Run("Old archive with an empty entry leaves the folder alone", OldEmptyEntry);
             Run("Whole server folder", WholeServer);
@@ -206,7 +211,7 @@ static class BackupChecks
         FileInfo newest = ServerBackup.GetBackups(inside, "1")[0];
         using (var zip = ZipFile.OpenRead(newest.FullName)) True(!zip.Entries.Any(e => e.Name.EndsWith(".zip")), "backups contain backups");
         File.WriteAllText(a, "x");
-        True(!ServerBackup.Restore(newest.FullName, Server).Success, "the restore would have deleted the backups");
+        True(!ServerBackup.Restore(newest.FullName, Server, Marker).Success, "the restore would have deleted the backups");
         True(File.Exists(newest.FullName) && File.ReadAllText(a) == "x", "something was changed");
     }
 
@@ -215,7 +220,7 @@ static class BackupChecks
         string a = Write("serverfiles/a.txt", "a");
         string zip = Backup(Files);
         using (var stream = File.OpenWrite(zip)) stream.SetLength(stream.Length / 2);
-        True(!ServerBackup.Restore(zip, Server).Success, "a damaged archive was accepted");
+        True(!ServerBackup.Restore(zip, Server, Marker).Success, "a damaged archive was accepted");
         Equal("a", File.ReadAllText(a));
         NoLeftovers();
     }
@@ -234,16 +239,45 @@ static class BackupChecks
 
         File.WriteAllText(a, "now"); File.WriteAllText(s, "now"); File.WriteAllText(ini, "now");
         string extra = Write("serverfiles/new/b.txt", "b");
-        var result = ServerBackup.Restore(zip, Server);
+        var result = ServerBackup.Restore(zip, Server, Marker);
         True(!result.Success, "the broken entry was accepted");
         Equal("now", File.ReadAllText(a)); Equal("now", File.ReadAllText(s)); Equal("now", File.ReadAllText(ini)); Equal("b", File.ReadAllText(extra));
         NoLeftovers();
     }
 
+    static void KilledHalfway()
+    {
+        string a = Write("serverfiles/a.txt", "a");
+        for (int i = 0; i < 4000; i++) Write($"serverfiles/many/{i}.txt", "x");
+        string zip = Backup(Files);
+        File.WriteAllText(a, "now");
+        Equal(null, ServerBackup.GetInterruptedRestore(Marker));
+
+        var start = new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath) { UseShellExecute = false };
+        if (Path.GetFileNameWithoutExtension(Environment.ProcessPath) == "dotnet") start.ArgumentList.Add(Environment.GetCommandLineArgs()[0]);
+        foreach (string arg in new[] { zip, Server, Marker }) start.ArgumentList.Add(arg);
+        using (var p = System.Diagnostics.Process.Start(start))
+        {
+            while (!p.HasExited && !(Directory.Exists(Path.Combine(Files, "many")) && Directory.EnumerateFileSystemEntries(Path.Combine(Files, "..")).Any(f => f.Contains("before-restore")))) System.Threading.Thread.Sleep(1);
+            p.Kill();
+            p.WaitForExit();
+        }
+
+        string old = Directory.GetDirectories(Server).Single(f => f.Contains("before-restore")), text = ServerBackup.GetInterruptedRestore(Marker);
+        True(text != null && text.Contains(Path.GetFileName(zip)) && text.Contains($"{old} (was {Files})"), "it says: " + text);
+        Equal("now", File.ReadAllText(Path.Combine(old, "a.txt")));
+
+        // Once more, all the way
+        Directory.Delete(old, true);
+        Restore();
+        Equal(null, ServerBackup.GetInterruptedRestore(Marker));
+        Equal("a", File.ReadAllText(a));
+    }
+
     static void OutsidePath()
     {
         string a = Write("serverfiles/a.txt", "a"), zip = NewArchive(("backup_manifest.txt", $"0|{Files}\r\n"), ("save_0/../../../evil.txt", "x"));
-        True(!ServerBackup.Restore(zip, Server).Success, "the path was accepted");
+        True(!ServerBackup.Restore(zip, Server, Marker).Success, "the path was accepted");
         True(!Directory.GetFiles(Root, "evil.txt", SearchOption.AllDirectories).Any(), "a file was written outside");
         Equal("a", File.ReadAllText(a));
         NoLeftovers();
@@ -253,7 +287,7 @@ static class BackupChecks
     {
         string a = Write("serverfiles/a.txt", "a"), s = Write("saves/s.txt", "s");
         string zip = NewArchive(("backup_manifest.txt", $"0|{Files}\r\n1|{Path.Combine(Server, "saves")}\r\n"), ("save_0/a.txt", "old"), ("save_1/", null));
-        var result = ServerBackup.Restore(zip, Server);
+        var result = ServerBackup.Restore(zip, Server, Marker);
         True(result.Success, result.Error);
         Equal("old", File.ReadAllText(a)); Equal("s", File.ReadAllText(s));
         Equal(1, result.Notices.Count);
@@ -365,7 +399,7 @@ static class BackupChecks
         int at = Enumerable.Range(0, bytes.Length - name.Length).First(i => bytes.AsSpan(i, name.Length).SequenceEqual(name));
         bytes[at + name.Length] ^= 0xA5;
         File.WriteAllBytes(zip, bytes);
-        True(!ServerBackup.Restore(zip, Server).Success, "the broken entry was accepted");
+        True(!ServerBackup.Restore(zip, Server, Marker).Success, "the broken entry was accepted");
         True(new DirectoryInfo(link).LinkTarget != null, "the link is gone after a failed restore");
         Equal("third", File.ReadAllText(Path.Combine(real, "level.dat")));
         NoLeftovers();
@@ -420,7 +454,7 @@ static class BackupChecks
         Equal(null, SaveFolders.FirstShared(targets, new[] { profile + "2", Path.Combine(Root, "elsewhere") }));
         Equal(null, SaveFolders.FirstShared(targets, new string[0]));
 
-        var restore = ServerBackup.Restore(ServerBackup.GetBackups(Backups, "1")[0].FullName, Server);
+        var restore = ServerBackup.Restore(ServerBackup.GetBackups(Backups, "1")[0].FullName, Server, Marker);
         True(restore.Success, "restore failed: " + restore.Error);
         Equal("first", File.ReadAllText(world));
         Equal("Restored outside the server folder as well: " + profile, string.Join("|", restore.Notices));
@@ -434,7 +468,7 @@ static class BackupChecks
         File.WriteAllText(a, "now"); File.WriteAllText(ini, "now");
         using (new FileStream(b, FileMode.Open, FileAccess.Read, FileShare.Read))
         {
-            True(!ServerBackup.Restore(zip, Server).Success, "the restore should have failed");
+            True(!ServerBackup.Restore(zip, Server, Marker).Success, "the restore should have failed");
         }
 
         Equal("now", File.ReadAllText(a)); Equal("b", File.ReadAllText(b)); Equal("now", File.ReadAllText(ini));
@@ -450,7 +484,7 @@ static class BackupChecks
 
     static void Restore()
     {
-        var result = ServerBackup.Restore(ServerBackup.GetBackups(Backups, "1")[0].FullName, Server);
+        var result = ServerBackup.Restore(ServerBackup.GetBackups(Backups, "1")[0].FullName, Server, Marker);
         True(result.Success, "restore failed: " + result.Error);
     }
 
@@ -482,7 +516,7 @@ static class BackupChecks
 
     static void NoLeftovers()
     {
-        var left = Directory.GetFileSystemEntries(Root, "*", SearchOption.AllDirectories).Where(p => p.Contains("before-restore") || p.EndsWith(".part")).ToList();
+        var left = Directory.GetFileSystemEntries(Root, "*", SearchOption.AllDirectories).Where(p => p.Contains("before-restore") || p.EndsWith(".part") || p == Marker).ToList();
         True(left.Count == 0, "left behind: " + string.Join(", ", left));
     }
 
