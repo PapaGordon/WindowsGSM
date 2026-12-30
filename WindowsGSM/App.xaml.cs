@@ -86,6 +86,31 @@ namespace WindowsGSM
 #endif
             };
 
+            // One failed click or timer must not take the whole program down, nobody would watch the servers then.
+            // Not before the window is there, and not when it goes on and on.
+            MainWindow shown = null;
+            DateTime minute = DateTime.MinValue;
+            int errors = 0;
+            DispatcherUnhandledException += (s, args) =>
+            {
+                if (shown == null) { return; }
+                if (DateTime.UtcNow - minute > TimeSpan.FromMinutes(1)) { minute = DateTime.UtcNow; errors = 0; }
+                if (++errors > 10) { return; }
+
+                args.Handled = true;
+                string details = "";
+                try
+                {
+                    string file = $"ERROR_{DateTime.Now:yyyyMMdd}.log";
+                    File.AppendAllText(Functions.ServerPath.GetLogs(file), $"[{DateTime.Now:MM/dd/yyyy-HH:mm:ss}] {args.Exception}{Environment.NewLine}{Environment.NewLine}");
+                    details = $" Details are in logs\\{file}.";
+                }
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { }
+
+                try { shown.Log("System", $"[ERROR] {args.Exception.Message}{details}"); }
+                catch { } // The log itself can be what failed
+            };
+
             Functions.ServerStop.AllowCtrlCForServers();
 
             MainWindow mainwindow = new MainWindow(showCrashHint);
@@ -98,7 +123,7 @@ namespace WindowsGSM
             {
                 mainwindow.Show();
             }
-
+            shown = mainwindow;
         }
     }
 }

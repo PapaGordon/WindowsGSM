@@ -548,7 +548,7 @@ namespace WindowsGSM.DiscordBot
             embed.AddField("ID", table.ID, true);
             embed.AddField("Name", table.Name, true);
             embed.AddField("IP", table.IP, true);
-            embed.AddField("Public IP", MainWindow.GetPublicIP(), true);
+            embed.AddField("Public IP", await Task.Run(() => MainWindow.GetPublicIP()) ?? "Unknown", true);
             embed.AddField("Players", table.Maxplayers, true);
             embed.WithCurrentTimestamp();
 

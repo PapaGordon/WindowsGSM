@@ -54,7 +54,7 @@ namespace WindowsGSM.Functions
             catch (Exception e) { return e.Message; }
 
             Process p;
-            try { p = Start(folder); }
+            try { p = Start(AppUpdate.Exe(folder), folder); }
             catch (Exception e) { return $"The new version doesn't start. {e.Message}"; }
 
             var time = Stopwatch.StartNew();
@@ -74,21 +74,34 @@ namespace WindowsGSM.Functions
         private static void GoBack(string folder, AppUpdate.State state, string reason)
         {
             state = AppUpdate.ReadState(folder) ?? state; // the list of running servers is written last
-            // Without the swap the old EXE is still in place. A virus scanner can also have taken the new one away.
-            bool there = File.Exists(AppUpdate.Exe(folder)) && AppUpdate.Same(AppUpdate.Hash(AppUpdate.Exe(folder)), state.FromHash);
-            if (!there) { Patiently(() => AppUpdate.SwapBack(folder)); }
-            try { File.Delete(AppUpdate.NewExe(folder)); } catch (IOException) { }
+
+            // Every step for itself. Whatever goes wrong here, at the end some WindowsGSM has to run.
+            bool back = Try(() => Patiently(() =>
+            {
+                // Without the swap the old EXE is still in place. A virus scanner can also have taken the new one away.
+                bool there = File.Exists(AppUpdate.Exe(folder)) && AppUpdate.Same(AppUpdate.Hash(AppUpdate.Exe(folder)), state.FromHash);
+                if (!there) { AppUpdate.SwapBack(folder); }
+            }));
+            Try(() => File.Delete(AppUpdate.NewExe(folder)));
 
             state.Phase = AppUpdate.Failed;
             state.Reason = reason;
-            AppUpdate.SaveState(folder, state);
-            Start(folder);
+            Try(() => Patiently(() => AppUpdate.SaveState(folder, state)));
+
+            // The copy is the old version too. It has to be told that this watcher, the same file, is no second WindowsGSM.
+            if (!back || !Try(() => Start(AppUpdate.Exe(folder), folder))) { Start(AppUpdate.OldExe(folder), folder, "/ForceStart"); }
         }
 
-        private static Process Start(string folder)
+        private static bool Try(Action step)
+        {
+            try { step(); return true; }
+            catch (Exception) { return false; }
+        }
+
+        private static Process Start(string exe, string folder, string arguments = "")
         {
             // Not through the shell. The rights are there already, so Windows doesn't ask.
-            return Process.Start(new ProcessStartInfo(AppUpdate.Exe(folder)) { WorkingDirectory = folder, UseShellExecute = false });
+            return Process.Start(new ProcessStartInfo(exe, arguments) { WorkingDirectory = folder, UseShellExecute = false });
         }
 
         // A virus scanner likes to hold a new file for a moment

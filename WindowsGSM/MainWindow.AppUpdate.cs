@@ -163,7 +163,7 @@ namespace WindowsGSM
                 ShowUpdateBar(string.Format(UPDATE_FAILED, version, MyVersion, e.Message), button_UpdateLater);
             }
 
-            try { File.Delete(AppUpdate.NewExe(WGSM_PATH)); } catch (IOException) { }
+            try { File.Delete(AppUpdate.NewExe(WGSM_PATH)); } catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }
             _updateRunning = null;
         }
 
@@ -205,9 +205,10 @@ namespace WindowsGSM
                 cancel.ThrowIfCancellationRequested();
                 var busy = BusyServer();
                 var restarting = _updateAnyway ? null : SoonRestarting();
-                if (busy == null && restarting == null) { return; }
+                if (busy == null && restarting == null && AddingServer == null) { return; }
 
-                if (busy != null) { ShowUpdateBar(string.Format(UPDATE_BUSY, version, MyVersion, $"{busy.Name} ({busy.Status})"), button_UpdateCancel); }
+                if (AddingServer != null) { ShowUpdateBar(string.Format(UPDATE_BUSY, version, MyVersion, AddingServer), button_UpdateCancel); }
+                else if (busy != null) { ShowUpdateBar(string.Format(UPDATE_BUSY, version, MyVersion, $"{busy.Name} ({busy.Status})"), button_UpdateCancel); }
                 else { ShowUpdateBar(string.Format(UPDATE_PLANNED, version, MyVersion, restarting.Name), button_UpdateAnyway, button_UpdateCancel); }
                 await Task.Delay(500, cancel);
             }
@@ -245,7 +246,7 @@ namespace WindowsGSM
                 using (Process watcher = Process.Start(start))
                 {
                     bool there = await Task.Run(() => here.WaitOne(TimeSpan.FromMinutes(1)));
-                    if (there && BusyServer() == null)
+                    if (there && BusyServer() == null && AddingServer == null)
                     {
                         // whatever ended or started while the watcher came up
                         state.Running = RunningServers();

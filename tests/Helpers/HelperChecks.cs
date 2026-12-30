@@ -58,6 +58,10 @@ static class HelperChecks
             Run("Settings: a locked file is read, not damaged and written after a moment", SettingsLocked);
             Run("Delete: completely or not at all", DeleteAll);
             Run("Download: complete, cut off, refused", Downloads);
+            Run("Auto update: a failing update is tried 3 times, 6 hours apart", FailingUpdates);
+            Run("SteamCMD: its output says if the update went in", SteamOutput);
+            Run("SteamCMD: a slow download is left alone, a hanging one is not", SteamProgress);
+            Run("SteamCMD: a program that does nothing is ended, one that works is not", SteamHangs);
             Run("Update of WindowsGSM: find, load, check, cancel, swap and back", () => AppUpdateChecks.Run(Root));
             Run("Log: last lines, only from this start", LogLines);
             // Would replace the task of a real installation
@@ -131,6 +135,9 @@ static class HelperChecks
             Run("Player list with challenge", () => Players(1));
             Run("Player list without challenge", () => Players(0));
             Run("Player list from a server that only sends challenges", () => Players(9));
+            Run("Player list in several packets", () => PlayersInParts(false));
+            Run("Player list in several packets, old games", () => PlayersInParts(true));
+            Run("Backup number that can't be read", BackupCount);
         }
         finally
         {
@@ -497,6 +504,93 @@ static class HelperChecks
     }
 
     static readonly byte[] NoText = { 0x50, 0x4B, 0x03, 0x04, 0xFF, 0xFE, 0x00, 0x80, 0xC3, 0x28, 0xEF, 0xBB, 0xBF, 0x0D, 0x0A, 0x0A };
+
+    static void Expect(bool ok, string what) { if (!ok) throw new Exception(what); }
+
+    static void FailingUpdates()
+    {
+        var retry = new UpdateRetry();
+        var now = new DateTime(2026, 12, 30, 8, 0, 0, DateTimeKind.Utc);
+        Expect(retry.MayTry("2", now), "the first try");
+        retry.ReportFailure(now);
+        Expect(!retry.MayTry("2", now.AddMinutes(30)) && !retry.MayTry("2", now.AddHours(5)), "tried again too soon");
+        Expect(retry.MayTry("2", now.AddHours(6)), "not tried again after 6 hours");
+        retry.ReportFailure(now.AddHours(6));
+        Expect(retry.MayTry("2", now.AddHours(12)) && !retry.GaveUp, "gave up after 2 tries");
+        retry.ReportFailure(now.AddHours(12));
+        Expect(retry.GaveUp && !retry.MayTry("2", now.AddDays(30)), "goes on after 3 tries");
+        Expect(retry.MayTry("3", now.AddDays(30)) && !retry.GaveUp, "the next version starts anew");
+    }
+
+    static void SteamOutput()
+    {
+        string Error(params string[] lines)
+        {
+            var result = new WindowsGSM.Installer.SteamRun.Result();
+            foreach (string line in lines) result.Read(line);
+            return result.GetError(0);
+        }
+
+        Expect(Error("Loading Steam API...OK", "Success! App '4020' fully installed.") == null, "installed");
+        Expect(Error("\u001b[0mSuccess! App '223350' already up to date.", null, "") == null, "already up to date");
+        Expect(Error("Error! App '90' state is 0x486 after update job.", "Success! App '90' fully installed.") == null, "an error before the success, as with Half-Life servers");
+        Expect(Error().Contains("exit code 0"), "no output at all is not an update");
+
+        string login = Error("Logging in user 'secretname' [U:1:0] to Steam Public...ERROR (Invalid Password)");
+        Expect(login.Contains("Invalid Password") && !login.Contains("secretname"), "the reason of a login without the account name: " + login);
+        Expect(Error("Connecting anonymously to Steam Public...FAILED (No Connection)").Contains("No Connection"), "no connection");
+        Expect(Error("\u001b[0mERROR! Failed to install app '740' (No subscription)") == "SteamCMD: ERROR! Failed to install app '740' (No subscription)", "the error line itself");
+
+        var first = new WindowsGSM.Installer.SteamRun.Result();
+        first.Read("ERROR! Failed to install app '740' (Missing configuration)");
+        Expect(first.AskAgain, "asks again after a self update");
+        first.Read("Success! App '740' fully installed.");
+        Expect(!first.AskAgain, "asks again although it is installed");
+    }
+
+    static void SteamProgress()
+    {
+        var progress = new WindowsGSM.Installer.SteamRun.Progress();
+        ulong bytes = 0;
+        for (int i = 0; i < 10000; i++) Expect(!progress.Hangs(bytes += 7000), "a slow line counted as hanging");
+        progress = new WindowsGSM.Installer.SteamRun.Progress();
+        progress.Hangs(bytes = 1000000);
+        int looks = 1;
+        while (!progress.Hangs(bytes += 500)) looks++;
+        Expect(looks == 40, "10 minutes with nothing but signs of life, was " + looks);
+    }
+
+    // With real programs, so only on Windows
+    static void SteamHangs()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        WindowsGSM.Installer.SteamRun.Progress.SecondsPerLook = 1;
+        WindowsGSM.Installer.SteamRun.Progress.LooksWithout = 4;
+
+        System.Diagnostics.Process Start(string command)
+        {
+            var process = new System.Diagnostics.Process { StartInfo = { FileName = "cmd.exe", Arguments = "/c " + command, UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true } };
+            process.Start();
+            return process;
+        }
+
+        // The child is the one that waits, as with a SteamCMD that has started itself anew
+        using (var waits = Start("cmd /c pause >nul"))
+        using (var works = Start($"for /l %i in (1,1,100000) do @copy /y \"{typeof(HelperChecks).Assembly.Location}\" \"{Path.Combine(Root, "copied")}\" >nul"))
+        {
+            WindowsGSM.Installer.SteamRun.Watch(waits, "1");
+            WindowsGSM.Installer.SteamRun.Watch(works, "2");
+            Expect(waits.WaitForExit(15000), "the program that waits still runs");
+            System.Threading.Thread.Sleep(4000);
+            bool stillWorks = !works.HasExited;
+            works.Kill(true);
+            Expect(stillWorks, "the program that works was ended");
+            Expect(WindowsGSM.Installer.SteamRun.GetError("1")?.StartsWith("SteamCMD did nothing") == true, "the reason is missing");
+            Expect(WindowsGSM.Installer.SteamRun.GetError("2") == null, "a reason without a hang");
+            WindowsGSM.Installer.SteamRun.Forget("1");
+            Expect(WindowsGSM.Installer.SteamRun.GetError("1") == null, "the reason of the last run is kept");
+        }
+    }
 
     static void Downloads()
     {
@@ -1204,6 +1298,48 @@ static class HelperChecks
             if (challenges == 1) Equal("FFFFFFFF5501020304", asked[1]);
             Equal(1, players.Count);
             Equal("Alex", players[0].Name);
+        }
+    }
+
+    // A full server sends its list in several packets, here the second one first
+    static void PlayersInParts(bool old)
+    {
+        using (var server = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0)))
+        {
+            byte[] whole = new byte[] { 0xFF, 0xFF, 0xFF, 0xFF, 0x44, 60 }
+                .Concat(Enumerable.Range(0, 60).SelectMany(i => new byte[] { 0 }.Concat(Encoding.UTF8.GetBytes($"Player number {i}\0"))
+                    .Concat(BitConverter.GetBytes(i)).Concat(BitConverter.GetBytes(61.5f)))).ToArray();
+            _ = Task.Run(async () =>
+            {
+                var request = await server.ReceiveAsync();
+                foreach (int part in new[] { 0, 2, 1 })
+                {
+                    byte[] head = { 0xFE, 0xFF, 0xFF, 0xFF, 7, 0, 0, 0 };
+                    byte[] place = old ? new[] { (byte)(part << 4 | 3) } : new byte[] { 3, (byte)part, 0xE0, 0x04 };
+                    byte[] packet = head.Concat(place).Concat(whole.Skip(part * 600).Take(part == 2 ? whole.Length : 600)).ToArray();
+                    await server.SendAsync(packet, packet.Length, request.RemoteEndPoint);
+                }
+            });
+
+            var query = new A2S();
+            query.SetAddressPort("127.0.0.1", ((IPEndPoint)server.Client.LocalEndPoint).Port, 2);
+            var players = query.GetPlayersData().Result;
+            Equal(60, players.Count);
+            Equal("Player number 59", players[59].Name);
+        }
+    }
+
+    // A number nobody can read must not delete backups
+    static void BackupCount()
+    {
+        string file = ServerPath.GetServersConfigs("77", "BackupConfig.cfg");
+        Directory.CreateDirectory(Path.GetDirectoryName(file));
+        foreach (var (text, count) in new[] { ("5", 5), ("0", int.MaxValue), ("five", int.MaxValue), ("", int.MaxValue) })
+        {
+            File.WriteAllText(file, $"backuplocation=\"\"\r\nmaximumbackups=\"{text}\"\r\n");
+            var config = new BackupConfig("77");
+            Equal(count, config.MaximumBackups);
+            Equal(count == 5, config.Problem == null);
         }
     }
 

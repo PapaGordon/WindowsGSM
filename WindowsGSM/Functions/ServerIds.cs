@@ -22,10 +22,13 @@ namespace WindowsGSM.Functions
 
         // lowest free ID, 0 when all are in use
         // skipped: called for every ID that isn't in the list and still not free
-        public static int FindFree(string wgsmPath, int max, Action<int, Use> skipped = null)
+        // taken: an ID that somebody else is just filling
+        public static int FindFree(string wgsmPath, int max, Action<int, Use> skipped = null, string taken = null)
         {
             for (int id = 1; id <= max; id++)
             {
+                if (id.ToString() == taken) { continue; }
+
                 Use use = Check(wgsmPath, id);
                 if (use == Use.Free) { return id; }
                 if (use != Use.Listed) { skipped?.Invoke(id, use); }

@@ -12,18 +12,31 @@ namespace WindowsGSM.Functions
 
         public int Crashes { get; private set; }
 
-        // false = crashed too often in a row, stays off
-        public bool MayRestart => Crashes < MaxCrashes;
+        // A server that closes itself again and again would otherwise go on forever.
+        // More than for crashes, an admin may shut a server down a few times while setting it up.
+        public const int MaxQuickExits = 5;
+        public int QuickExits { get; private set; }
+
+        // false = crashed or closed too often in a row, stays off
+        public bool MayRestart => Crashes < MaxCrashes && QuickExits < MaxQuickExits;
 
         // Only the first crash of a row makes a backup. Backups of a broken server would push out
         // the good ones, only the newest few are kept.
-        public bool MayBackup => Crashes <= 1;
+        public bool MayBackup => Crashes <= 1 && QuickExits <= 1;
 
         // ranFor: time since the last start, null if unknown
         public void ReportCrash(TimeSpan? ranFor)
         {
             bool shortRun = ranFor.HasValue && ranFor.Value < ShortRun;
             Crashes = shortRun ? Crashes + 1 : 1;
+            if (!shortRun) { QuickExits = 0; }
+        }
+
+        // The server shut itself down
+        public void ReportCleanExit(TimeSpan? ranFor)
+        {
+            Crashes = 0;
+            QuickExits = ranFor.HasValue && ranFor.Value < ShortRun ? QuickExits + 1 : 0;
         }
 
         // exit code 0 only counts as the server's own shutdown after this long
@@ -62,6 +75,7 @@ namespace WindowsGSM.Functions
         public void Reset()
         {
             Crashes = 0;
+            QuickExits = 0;
         }
     }
 }

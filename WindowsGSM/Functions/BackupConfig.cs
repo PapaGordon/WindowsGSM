@@ -25,6 +25,9 @@ namespace WindowsGSM.Functions
         public IReadOnlyList<string> SavesLocations { get; private set; } = new List<string>();
         public int MaximumBackups { get; private set; } = DefaultMaximumBackups;
 
+        // Why the number of backups to keep is unknown, else null. Guessing it would delete good backups.
+        public string Problem { get; private set; }
+
         public BackupConfig(string serverId)
         {
             _serverId = serverId;
@@ -45,7 +48,10 @@ namespace WindowsGSM.Functions
             }
             catch (Exception ex)
             {
-                Debug.WriteLine("BackupConfig initialization failed: " + ex.Message);
+                MaximumBackups = int.MaxValue;
+                Problem = $"{ConfigFileName} could not be read. {ex.Message}";
+                if (string.IsNullOrWhiteSpace(BackupLocation)) { BackupLocation = defaultBackupPath; }
+                if (SavesLocations == null || SavesLocations.Count == 0) { SavesLocations = new List<string> { defaultSavesPath }; }
             }
         }
 
@@ -148,8 +154,9 @@ $@"// Location where backup archives will be stored
                         break;
 
                     case SettingName.MaximumBackups:
-                        int max;
-                        MaximumBackups = int.TryParse(value, out max) ? (max <= 0 ? 1 : max) : DefaultMaximumBackups;
+                        bool valid = int.TryParse(value, out int max) && max > 0;
+                        MaximumBackups = valid ? max : int.MaxValue;
+                        Problem = valid ? null : $"{SettingName.MaximumBackups} in {ConfigFileName} is \"{value}\". It has to be a number from 1 up.";
                         break;
                 }
             }

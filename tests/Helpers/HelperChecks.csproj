@@ -32,6 +32,8 @@
     <Compile Include="..\..\WindowsGSM\Functions\SourceRcon.cs" />
     <Compile Include="..\..\WindowsGSM\Functions\SteamClientFiles.cs" />
     <Compile Include="..\..\WindowsGSM\Functions\UdpClientHandler.cs" />
+    <Compile Include="..\..\WindowsGSM\Functions\UpdateRetry.cs" />
+    <Compile Include="..\..\WindowsGSM\Installer\SteamRun.cs" />
     <Compile Include="..\..\WindowsGSM\GameServer\Query\A2S.cs" />
     <Compile Include="..\..\WindowsGSM\GameServer\Query\RakNet.cs" />
     <Compile Include="..\..\WindowsGSM\GameServer\Query\QueryTemplate.cs" />

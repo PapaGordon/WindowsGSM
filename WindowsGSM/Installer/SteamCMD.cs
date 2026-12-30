@@ -284,9 +284,13 @@ namespace WindowsGSM.Installer
                 var serverConsole = new ServerConsole(serverId);
                 p.OutputDataReceived += serverConsole.AddOutput;
                 p.ErrorDataReceived += serverConsole.AddOutput;
+                var result = new SteamRun.Result();
+                p.OutputDataReceived += (sender, e) => result.Read(e.Data);
                 p.Start();
+                SteamRun.Watch(p, serverId, result);
                 p.BeginOutputReadLine();
                 p.BeginErrorReadLine();
+                SendEnterPreventFreeze(p);
                 return (p, null);
             }
 
@@ -297,6 +301,7 @@ namespace WindowsGSM.Installer
                 p.Start();
             }
 
+            SteamRun.Watch(p, serverId);
             return (p, null);
         }
 
@@ -323,7 +328,7 @@ namespace WindowsGSM.Installer
             return true;
         }
 
-        private async void SendEnterPreventFreeze(Process p)
+        private static async void SendEnterPreventFreeze(Process p)
         {
             try
             {
@@ -435,7 +440,7 @@ namespace WindowsGSM.Installer
                 }
             };
             p.Start();
-            SendEnterPreventFreeze(p);
+            SteamRun.Watch(p);
 
             string output = await p.StandardOutput.ReadToEndAsync();
             Regex regex = new Regex("\"public\"\r\n.{0,}{\r\n.{0,}\"buildid\".{1,}\"(.*?)\"");

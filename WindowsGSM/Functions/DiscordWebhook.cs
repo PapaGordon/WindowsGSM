@@ -14,8 +14,11 @@ namespace WindowsGSM.Functions
         public const string FORCED_STOP_STATUS = "Stop timed out, process ended";
 
         public const string GAVE_UP_STATUS = "Crashed repeatedly, not restarted";
+        public const string KEEPS_CLOSING_STATUS = "Keeps closing, not restarted";
         public const string NOT_RESPONDING_STATUS = "Not responding, process running";
         public const string RESPONDING_STATUS = "Responding again";
+        public const string NOT_STARTED_STATUS = "Failed to start, server is off";
+        public const string UPDATE_FAILED_STATUS = "Update failed, old version kept";
 
         private static readonly HttpClient _httpClient = new HttpClient { Timeout = TimeSpan.FromSeconds(10) }; // an alert must not hold up the restart after a crash
         private readonly string _webhookUrl;
@@ -151,11 +154,11 @@ namespace WindowsGSM.Functions
             {
                 return "65535"; //Cyan
             }
-            else if (serverStatus.Contains("Crashed") || serverStatus == FORCED_STOP_STATUS)
+            else if (serverStatus.Contains("Crashed") || serverStatus == FORCED_STOP_STATUS || serverStatus == NOT_STARTED_STATUS || serverStatus == KEEPS_CLOSING_STATUS)
             {
                 return "16711680"; //Red
             }
-            else if (serverStatus.Contains("Updated") || serverStatus == NOT_RESPONDING_STATUS)
+            else if (serverStatus.Contains("Updated") || serverStatus == NOT_RESPONDING_STATUS || serverStatus == UPDATE_FAILED_STATUS)
             {
                 return "16564292"; //Gold
             }
@@ -173,11 +176,11 @@ namespace WindowsGSM.Functions
             {
                 return ":blue_circle: " + serverStatus;
             }
-            if (serverStatus.Contains("Crashed") || serverStatus == FORCED_STOP_STATUS)
+            if (serverStatus.Contains("Crashed") || serverStatus == FORCED_STOP_STATUS || serverStatus == NOT_STARTED_STATUS || serverStatus == KEEPS_CLOSING_STATUS)
             {
                 return ":red_circle: " + serverStatus;
             }
-            if (serverStatus.Contains("Updated") || serverStatus == NOT_RESPONDING_STATUS)
+            if (serverStatus.Contains("Updated") || serverStatus == NOT_RESPONDING_STATUS || serverStatus == UPDATE_FAILED_STATUS)
             {
                 return ":orange_circle: " + serverStatus;
             }
@@ -196,11 +199,11 @@ namespace WindowsGSM.Functions
             {
                 return $"{url}Restarted.png";
             }
-            if (serverStatus.Contains("Crashed") || serverStatus == FORCED_STOP_STATUS)
+            if (serverStatus.Contains("Crashed") || serverStatus == FORCED_STOP_STATUS || serverStatus == NOT_STARTED_STATUS || serverStatus == KEEPS_CLOSING_STATUS)
             {
                 return $"{url}Crashed.png";
             }
-            if (serverStatus.Contains("Updated"))
+            if (serverStatus.Contains("Updated") || serverStatus == UPDATE_FAILED_STATUS)
             {
                 return $"{url}Updated.png";
             }

@@ -6,12 +6,14 @@ namespace WindowsGSM.Functions
 {
     internal static class ServerUpdateVersion
     {
-        internal static async Task WaitForCompletion(Task update)
+        // SteamCMD's process for games from Steam, null for all others
+        internal static async Task<Process> WaitForCompletion(Task update)
         {
             await update;
             var result = update.GetType().GetProperty("Result");
             var process = result == null ? null : result.GetValue(update) as Process;
             if (process != null) await Task.Run(() => process.WaitForExit());
+            return process;
         }
 
         internal static string InstalledOrReported(object server, string reported)

@@ -45,6 +45,19 @@ static class CrashGuardChecks
         Check(!CrashGuard.IsCleanExit(null, TimeSpan.FromHours(8)), "an unknown exit code is a crash");
         Check(CrashGuard.RanLongEnough(TimeSpan.FromMinutes(1)) && CrashGuard.RanLongEnough(null) && !CrashGuard.RanLongEnough(TimeSpan.FromSeconds(59)), "a shutdown that the log shows also needs a minute of running");
 
+        guard = new CrashGuard();
+        for (int i = 0; i < 20; i++) guard.ReportCleanExit(TimeSpan.FromHours(3));
+        Check(guard.MayRestart && guard.MayBackup, "a server with its own restart schedule goes on forever");
+        guard = new CrashGuard();
+        guard.ReportCleanExit(TimeSpan.FromMinutes(2));
+        Check(guard.MayRestart && guard.MayBackup, "the first quick shutdown: restart with backup");
+        for (int i = 0; i < 3; i++) guard.ReportCleanExit(TimeSpan.FromMinutes(2));
+        Check(guard.MayRestart && !guard.MayBackup, "the fourth in a row: restart without backup");
+        guard.ReportCleanExit(TimeSpan.FromMinutes(2));
+        Check(!guard.MayRestart, "the fifth in a row: stays off");
+        guard.Reset();
+        Check(guard.MayRestart, "and may start again by hand");
+
         CheckHangWatch();
 
         Console.WriteLine(_failed == 0 ? "All checks passed" : _failed + " checks failed");

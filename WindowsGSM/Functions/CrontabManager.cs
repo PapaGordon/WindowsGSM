@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Security.AccessControl;
 using System.Text;
 using System.Threading.Tasks;
@@ -90,7 +91,20 @@ namespace WindowsGSM.Functions
             var files = Directory.GetFiles(configFolder, "*.csv", SearchOption.AllDirectories);
             foreach (var file in files)
             {
-                string[] lines = File.ReadAllLines(file);
+                string[] lines;
+                try
+                {
+                    // Excel keeps a file it has open
+                    using (var reader = new StreamReader(new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)))
+                    {
+                        lines = reader.ReadToEnd().Split('\n').Select(l => l.TrimEnd('\r')).ToArray();
+                    }
+                }
+                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+                {
+                    Window.Log(Server.ID, $"[ERROR] The schedule {Path.GetFileName(file)} could not be read. {e.Message}");
+                    continue;
+                }
 
                 foreach (string line in lines)
                 {
@@ -267,11 +281,16 @@ namespace WindowsGSM.Functions
                     Window.UpdateCrontabTime(Server.ID, entry.Expression?.GetNextOccurrence(DateTime.Now));
                     return;
                 case CrontabType.Exec:
-                    Window.Log(Server.ID, $"Scheduled program: {entry.Command} {entry.Payload}".TrimEnd());
+                    Window.Log(Server.ID, $"Scheduled program: {entry.Command}"); // Without its arguments, they can hold a password
                     RunInBackground(entry);
                     return;
                 case CrontabType.ServerConsoleCommand:
                     Window.Log(Server.ID, $"Scheduled command: {entry.Command}");
+                    if (MainWindow.OutOfReach(Window.GetServerMetadata(Server.ID)))
+                    {
+                        Window.Log(Server.ID, "[ERROR] The scheduled command was not sent. This server was already running when WindowsGSM started. Commands work again once it's restarted.");
+                        return;
+                    }
                     ExecuteServerConsoleCommand(entry.Command);
                     return;
                 case CrontabType.RconCommand:
@@ -365,12 +384,13 @@ namespace WindowsGSM.Functions
                 {
                     //GameServer_Update only runs on a stopped server
                     _serverMetadata[int.Parse(Server.ID)].ServerStatus = ServerStatus.Stopped;
-                    await Window.GameServer_Update(Server, waiting ? " | Auto update" : " | Update on start");
+                    bool updated = await Window.GameServer_Update(Server, waiting ? " | Auto update" : " | Update on start");
+                    if (waiting && !updated) { Window.ReportFailedUpdate(Server); }
                     _serverMetadata[int.Parse(Server.ID)].ServerStatus = ServerStatus.Restarting;
                     Window.SetServerStatus(Server, "Restarting");
                 }
 
-                var gameServer = await Window.Server_BeginStart(Server);
+                var gameServer = await Window.Server_BeginStartUnattended(Server);
                 if (gameServer == null) { return; }
 
                 _serverMetadata[int.Parse(Server.ID)].ServerStatus = ServerStatus.Started;

@@ -31,7 +31,13 @@ namespace WindowsGSM.Functions
 
         public static void SaveState(string serverId, State state)
         {
-            try { File.WriteAllText(GetStatePath(serverId), state.ToString()); }
+            Save(() => GetStatePath(serverId), state.ToString());
+        }
+
+        // These files only help the next start of WindowsGSM. A full drive must not end the one that runs.
+        private static void Save(Func<string> path, string text)
+        {
+            try { File.WriteAllText(path(), text); }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }
         }
 
@@ -39,7 +45,7 @@ namespace WindowsGSM.Functions
 
         public static void SavePID(string serverId, int pid)
         {
-            File.WriteAllText(GetPIDPath(serverId), pid.ToString());
+            Save(() => GetPIDPath(serverId), pid.ToString());
         }
 
         private static string GetPIDPath(string serverId)
@@ -57,7 +63,7 @@ namespace WindowsGSM.Functions
 
         public static void SaveProcessName(string serverId, string pName)
         {
-            File.WriteAllText(GetProcessNamePath(serverId), pName);
+            Save(() => GetProcessNamePath(serverId), pName);
         }
 
         private static string GetProcessNamePath(string serverId)
@@ -84,7 +90,7 @@ namespace WindowsGSM.Functions
 
         public static void SaveWindowsIntPtr(string serverId, IntPtr windows)
         {
-            File.WriteAllText(GetWindowsIntPtrPath(serverId), windows.ToString());
+            Save(() => GetWindowsIntPtrPath(serverId), windows.ToString());
         }
 
         private static string GetWindowsIntPtrPath(string serverId)

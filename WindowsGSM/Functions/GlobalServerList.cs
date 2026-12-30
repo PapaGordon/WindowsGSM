@@ -5,7 +5,8 @@ namespace WindowsGSM.Functions
 {
     static class GlobalServerList
     {
-        public static bool IsServerOnSteamServerList(string publicIP, string port)
+        // null when Steam doesn't answer
+        public static bool? IsServerOnSteamServerList(string publicIP, string port)
         {
             if (WebRequest.Create("http://api.steampowered.com/ISteamApps/GetServersAtAddress/v0001?addr=" + publicIP + "&format=json") is HttpWebRequest webRequest)
             {
@@ -28,6 +29,7 @@ namespace WindowsGSM.Functions
                 }
                 catch
                 {
+                    return null;
                 }
             }
 
