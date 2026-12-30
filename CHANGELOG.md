@@ -31,6 +31,7 @@
 - Closing or updating WindowsGSM while a server installs or imports now waits or asks. Enter in the closing question no longer stops all servers.
 - The files with the Discord bot's token and the Steam login could be read by every Windows user on the PC. Now only administrators, Windows itself and the account WindowsGSM runs under can read them.
 - Scheduled commands no longer show passwords in the log. The Discord bot's player list works on full servers too, above roughly 60 players.
+- The folder `WindowsGSM-Plugin-Development` with the old example plugins is gone, it was outdated. To start your own plugin use [WindowsGSM.Template](https://github.com/PapaGordon/WindowsGSM.Template), it runs a Necesse server.
 
 ## 1.25.9.0 - 2026-12-30
 
