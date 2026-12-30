@@ -1148,7 +1148,7 @@ static class HelperChecks
 
         row.Errors = 1;
         Equal("1", row.ErrorsText);
-        Equal("1 error in the console of this server. Select it and choose Errors above the console to read it.", row.ErrorsTip);
+        Equal("1 new error in the console of this server since you last looked at it. Select it and choose Errors above the console to read it.", row.ErrorsTip);
         Equal("Errors,ErrorsText,ErrorsTip", string.Join(",", changed));
 
         // The same number again tells the list nothing
@@ -1156,7 +1156,7 @@ static class HelperChecks
         Equal(3, changed.Count);
 
         row.Errors = 12;
-        Equal("12 errors in the console of this server. Select it and choose Errors above the console to read them.", row.ErrorsTip);
+        Equal("12 new errors in the console of this server since you last looked at it. Select it and choose Errors above the console to read them.", row.ErrorsTip);
         row.Errors = 999;
         Equal("999", row.ErrorsText);
         row.Errors = 1000;
@@ -1442,6 +1442,7 @@ static class HelperChecks
         lines.Add("[18:00:04] [Server thread/INFO]: Steve joined the game");
         Equal(3, lines.Errors);
         Equal(1, lines.Warnings);
+        Equal(3, lines.NewErrors); // nobody has looked yet
         Equal(ConsoleKind.Error, lines.KindAt(6)); // "... 3 more" still belongs to the error
         Equal(8, lines.Only(ConsoleKind.Error).Count);
         Equal(1, lines.Only(ConsoleKind.Player).Count);
@@ -1468,13 +1469,25 @@ static class HelperChecks
         Equal(8, kinds.Count);
         Equal(8, parts.Count);
         Equal(5, parts.FindAll(part => part).Count);
+        // Looking at the console takes its errors out of the news, the count above the console stays
+        lines.Seen();
+        Equal(0, lines.NewErrors);
+        Equal(3, lines.Errors);
         lines.Add("[18:11:00] [Server thread/ERROR]: Late");
+        Equal(1, lines.NewErrors);
+        Equal(4, lines.Errors);
         kinds.Clear();
         Equal("[18:11:00] [Server thread/ERROR]: Late", lines.Only(ConsoleKind.Error).ReadFrom(ref number, kinds)[0]);
         Equal(ConsoleKind.Error, kinds[0]);
 
+        // A cleared console starts over, also for what was seen
+        lines.Seen();
         lines.Clear();
         Equal(0, lines.Errors);
+        Equal(0, lines.NewErrors);
+        lines.Add("[18:12:00] [Server thread/ERROR]: After the clear");
+        Equal(1, lines.NewErrors);
+        lines.Clear();
         Equal(0, lines.Only(ConsoleKind.Error).Count);
         Equal(0, lines.Count);
     }

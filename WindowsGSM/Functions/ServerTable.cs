@@ -44,7 +44,7 @@ namespace WindowsGSM.Functions
             }
         }
 
-        /// <summary>Errors in the console since the server started or the console was cleared.</summary>
+        /// <summary>Errors in the console that came since the console of this server was last looked at.</summary>
         public int Errors
         {
             get => _errors;
@@ -63,7 +63,7 @@ namespace WindowsGSM.Functions
         public string ErrorsText => ErrorCount(_errors);
 
         public string ErrorsTip => _errors <= 0 ? null
-            : $"{ErrorCount(_errors)} {(_errors == 1 ? "error" : "errors")} in the console of this server. Select it and choose Errors above the console to read {(_errors == 1 ? "it" : "them")}.";
+            : $"{ErrorCount(_errors)} new {(_errors == 1 ? "error" : "errors")} in the console of this server since you last looked at it. Select it and choose Errors above the console to read {(_errors == 1 ? "it" : "them")}.";
 
         public static string ErrorCount(int errors)
         {

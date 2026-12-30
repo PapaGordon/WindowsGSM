@@ -54,6 +54,14 @@ namespace WindowsGSM.Functions
         /// <summary>Warnings since the last Clear, counted like the errors.</summary>
         public int Warnings { get; private set; }
 
+        private int _seenErrors;
+
+        /// <summary>Errors that came since somebody last looked at this console. The list shows this number next to the server.</summary>
+        public int NewErrors => Math.Max(0, Errors - _seenErrors);
+
+        /// <summary>The console is on screen, so its errors are no news any more.</summary>
+        public void Seen() { _seenErrors = Errors; }
+
         /// <summary>Only the lines of one kind, with numbers of their own. ConsoleKind.Other gives all lines.</summary>
         public ConsoleLines Only(ConsoleKind kind)
         {
@@ -101,6 +109,7 @@ namespace WindowsGSM.Functions
             _lastKind = ConsoleKind.Other;
             Errors = 0;
             Warnings = 0;
+            _seenErrors = 0;
             Clears++;
             if (_only != null) { foreach (ConsoleLines lines in _only.Values) { lines.Clear(); } }
         }

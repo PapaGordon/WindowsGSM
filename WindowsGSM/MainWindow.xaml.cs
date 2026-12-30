@@ -1138,11 +1138,15 @@ namespace WindowsGSM
                 // Once a second: how the lines of each game are sorted, and the numbers in the list and above the console
                 if (pass % 10 != 0) { continue; }
 
+                // The list shows the errors that are news: the ones that came since the console of that server was last on screen.
+                // A window that is minimized or hidden shows no console, so nothing counts as seen then.
+                bool looking = console.IsVisible && WindowState != WindowState.Minimized;
                 foreach (ServerTable server in ServerGrid.Items.Cast<ServerTable>())
                 {
                     ConsoleLines lines = GetServerMetadata(server.ID).ServerConsole.Lines;
                     lines.Rules = ConsoleRules.For(server.Game);
-                    server.Errors = lines.Errors;
+                    if (looking && ReferenceEquals(server, row)) { lines.Seen(); }
+                    server.Errors = lines.NewErrors;
                 }
 
                 ConsoleLines shown = row == null ? null : GetServerMetadata(row.ID).ServerConsole.Lines;
