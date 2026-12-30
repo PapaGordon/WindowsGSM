@@ -1406,7 +1406,6 @@ public static class SteamStandIn {
             Start-Server $s
             Write-Host (Since $from)
             Report ((Since $from) -match '\[#1\].*state is 0x602' -and (Row-Has $s.Name 'Started')) 'The server starts with the old files, and the log says why'
-            Report ([bool](Wait-Until { Players } 120)) "It has players: $(Players)"
         }
         Step 'SteamCMD hangs' {
             # The real one, logged in and with nothing to do. It must not look like a download.
@@ -1436,14 +1435,12 @@ public static class SteamStandIn {
             $done = Wait-Log 1 'Server: Started \| Restart after a crash' $from 600
             Write-Host (Since $from)
             Report ($done -and (Since $from) -match 'Server: Updated') 'The server is updated and started again'
-            Report ([bool](Wait-Until { Players } 240)) "The players are back too: $(Players)"
             Set-Setting 1 'updateonstart' '0'
             Restart-WgsmOnly
         }
         Step 'The server does not start again' {
-            # A running EXE can be renamed. The restart finds one that ends right away.
+            # A running EXE can be renamed. The restart then finds none. (Three crashes in a row are in Showcase.)
             Rename-Item "$files\valheim_server.exe" 'valheim_server.real'
-            Add-Type -OutputType ConsoleApplication -OutputAssembly "$files\valheim_server.exe" -TypeDefinition 'public static class Ends { public static int Main() { return 5; } }'
             $from = (Wgsm-Log).Length
             Select-Server $s.Name
             Click 'button_Restart'
@@ -1453,7 +1450,7 @@ public static class SteamStandIn {
             Report ($done -and ([regex]::Matches((Since $from), 'Trying again in')).Count -eq 2) 'WindowsGSM tries 3 times and then says that it stops'
             Report ((Row-Has $s.Name 'Crashed') -and -not $script:Wgsm.HasExited) 'The list says so'
             Shot 'trouble-not-started'
-            Remove-Item "$files\valheim_server.exe"; Rename-Item "$files\valheim_server.real" 'valheim_server.exe'
+            Rename-Item "$files\valheim_server.real" 'valheim_server.exe'
             Start-Server $s
             Stop-Server $s 'stop after all of that'
         }
@@ -2024,6 +2021,19 @@ return 4;
             Remove-Item "$crontab\test.csv"; Set-Setting $Id 'restartcrontab' '0'
             Start-Wgsm
             Stop-Server $s 'stop after a scheduled command'
+        }
+        Step 'A crash with "Update on start"' {
+            # Valheim shows no players on these machines, this one does
+            Stop-Process -Id $script:Wgsm.Id -Force; Set-Setting $Id 'updateonstart' '1'; Set-Setting $Id 'autorestart' '1'; Start-Wgsm
+            Start-Server $s
+            $from = (Wgsm-Log).Length; $old = Server-Process $Id
+            Stop-Process -Id $old.ProcessId -Force
+            $done = Wait-Log $Id 'Server: Started \| Restart after a crash' $from 600
+            Write-Host (Wgsm-Log).Substring($from)
+            Report ($done -and (Wgsm-Log).Substring($from) -match 'Server: Updated') 'The server is updated and started again'
+            Report ([bool](Wait-Until { (Row-Has $s.Name 'Started') -and (Players) } 240)) "The players are back too: $(Players)"
+            Stop-Server $s 'stop after the crash'
+            Stop-Process -Id $script:Wgsm.Id -Force; Set-Setting $Id 'updateonstart' '0'; Set-Setting $Id 'autorestart' '0'; Start-Wgsm
         }
         # The console of the server writes what it says as "Console: ..."
         Step 'Warn players' { Test-Warning $s 'warning with the console inside WindowsGSM' 'Console: Server restarts in 1 minute' }
