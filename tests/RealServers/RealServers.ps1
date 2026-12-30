@@ -613,6 +613,8 @@ switch ($Game) {
             New-Item -ItemType Directory -Force "$pack\data\demo\function" | Out-Null
             Set-Content "$pack\pack.mcmeta" '{"pack":{"pack_format":81,"description":"A function that is no command"}}'
             Set-Content "$pack\data\demo\function\hello.mcfunction" 'this is not a command'
+            # The second server gets the same one, so it has an error of its own at every start
+            Copy-Item "$($java.Files)\world" "$($neo.Files)\world" -Recurse -Force
         }
 
         Start-Wgsm
@@ -627,8 +629,19 @@ switch ($Game) {
             function Need([hashtable]$S) { if (-not (Server-Process $S.Id)) { Start-Server $S; Wait-Until { Row-Has $S.Name '0 / 10' } 90 | Out-Null } }
             $unknown = [string][char]0x2013 + ' / 10'
 
+            # Starts a server and goes straight back to another one. What the server writes while it starts is then news in the list.
+            function Start-Behind([hashtable]$S, [hashtable]$Shown) {
+                $from = (Wgsm-Log).Length
+                Select-Server $S.Name; Click 'button_Start'
+                # The click is taken up a moment later, and it starts the server that is selected then
+                Wait-Log $S.Id 'Action: Start' $from 20 | Out-Null
+                Select-Server $Shown.Name
+                if (-not (Wait-Log $S.Id 'Server: Started' $from 120)) { Shot "start-$($S.Id)"; Write-Host (Wgsm-Log).Substring($from); throw "$($S.Name) did not start." }
+                Wait-Ready $S
+            }
+
             Step 'Both servers run' {
-                Start-Server $java; Start-Server $neo
+                Start-Server $java; Start-Behind $neo $java
                 Wait-Until { (Row-Has $java.Name '0 / 10') -and (Row-Has $neo.Name '0 / 10') } 90 | Out-Null
                 Select-Server $java.Name; Start-Sleep 2
                 $ok = (Row-Has $java.Name 'Started') -and (Row-Has $neo.Name 'Started') -and (Row-Has $java.Name '0 / 10') -and (Row-Has $neo.Name '0 / 10')
@@ -663,7 +676,8 @@ switch ($Game) {
                 Choose 'filter_ConsoleErrors'; $shown = @(Shown); Shot 'show-12-console-errors'
                 $wrong = @($shown | Where-Object { $_ -notmatch '/ERROR\]|Exception|Error\b|^\s+at |^Caused by|^\s+\.\.\. \d+ more' })
                 Report ($shown.Count -ge 1 -and $wrong.Count -eq 0 -and $errors -match '^\d+$') "Picture 12: Errors shows only the errors ($($shown.Count) lines, counted as '$errors'$(if ($wrong) { ', wrong: ' + $wrong[0] }))"
-                Report ((Row-Errors $java.Name) -eq $errors -and $errors) "The list shows the same number next to the server name ('$(Row-Errors $java.Name)')"
+                $behind = Row-Errors $neo.Name
+                Report ($behind -match '^\d+$' -and -not (Row-Errors $java.Name) -and $errors) "The list shows the new errors of the server in the back ('$behind'), and no number for the one that is looked at ('$(Row-Errors $java.Name)')"
 
                 Choose 'filter_ConsoleWarnings'; $shown = @(Shown)
                 $wrong = @($shown | Where-Object { $_ -notmatch '/WARN\]|^\s' })
@@ -684,6 +698,13 @@ switch ($Game) {
                 if ($clear) { $clear.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); Start-Sleep -Milliseconds 900 } else { Search-Console '' }
                 $text = (Find 'textbox_ConsoleSearch').GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value
                 Report ($text -eq '' -and -not (Find 'button_ConsoleSearchClear') -and @(Shown).Count -ge $all.Count) "A click on the cross empties the search, the cross goes away and all lines are back (search '$text')"
+
+                # Looking at the other server takes its number out of the list. Above the console its errors are still counted.
+                Select-Server $neo.Name
+                $gone = Wait-Until { -not (Row-Errors $neo.Name) } 5
+                $total = (Find 'textBlock_ConsoleErrors').Current.Name
+                Report ([bool]$gone -and $total -match '^\d+$' -and $behind -match '^\d+$' -and [int]$total -ge [int]$behind) "A look at that server takes its number away (left: '$(Row-Errors $neo.Name)'), above the console its errors are still counted ('$total')"
+                Select-Server $java.Name
             }
             Step 'WindowsGSM is opened again' {
                 Need $java; Need $neo
@@ -775,13 +796,15 @@ switch ($Game) {
                 $ok = (Row-Has $java.Name 'Crashed') -and (Row-Has $neo.Name 'Started')
                 Shot 'show-10-light'
                 Report $ok 'Picture 10: Crashed stays in the list after WindowsGSM is opened again'
-                # The same console in the light theme, with the number of errors in the list
-                Start-Server $java; Select-Server $java.Name
+                # The same console in the light theme, with the new errors of the other server in the list.
+                # That one was only picked up and has no console here, so it starts again, in the back.
+                Stop-Server $neo 'stop of the picked up server, before the light picture'
+                Start-Server $java; Start-Behind $neo $java
                 Send-Command 'say Back in a minute'
                 $said = Wait-Until { (Console-Text) -match '\[Server\] Back in a minute' } 20
-                Wait-Until { Row-Errors $java.Name } 15 | Out-Null
+                Wait-Until { Row-Errors $neo.Name } 15 | Out-Null
                 Start-Sleep 2; Shot 'show-14-console-light'
-                Report ([bool]$said -and (Row-Errors $java.Name) -match '^\d+$') "Picture 14: light theme, the console keeps its colors and the list shows the errors of the server ('$(Row-Errors $java.Name)')"
+                Report ([bool]$said -and (Row-Errors $neo.Name) -match '^\d+$' -and -not (Row-Errors $java.Name)) "Picture 14: light theme, the console keeps its colors and the list shows the new errors of the server in the back ('$(Row-Errors $neo.Name)')"
                 Stop-Server $java 'stop at the end, after the console pictures'
                 Stop-Server $neo 'stop at the end'
             }
