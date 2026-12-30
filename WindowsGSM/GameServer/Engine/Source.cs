@@ -3,8 +3,6 @@ using System.IO;
 using System.Text;
 using System.Threading.Tasks;
 
-// Made by PapaGordon
-
 namespace WindowsGSM.GameServer.Engine
 {
     public class Source : Functions.IConsoleResume

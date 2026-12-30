@@ -50,7 +50,7 @@ namespace WindowsGSM.Functions
             AddOutputLine(args.Data);
         }
 
-        // Made by PapaGordon: native logs and redirected streams share the same output path.
+        // Native logs and redirected streams share the same output path.
         public void AddOutputLine(string line)
         {
             System.Windows.Application.Current?.Dispatcher.Invoke(() =>

@@ -1,4 +1,3 @@
-// Made by PapaGordon
 using ControlzEx.Theming;
 using LiveCharts;
 using LiveCharts.Wpf;
@@ -2320,7 +2319,7 @@ namespace WindowsGSM
             }
         }
 
-        // Made by PapaGordon: finds the server window, then keeps it in line with Toggle Console.
+        // Finds the server window, then keeps it in line with Toggle Console.
         // SRCDS shows its console again shortly after the start, hiding it once isn't enough.
         private static async Task RegisterNativeWindow(Process process, string serverId, string title)
         {

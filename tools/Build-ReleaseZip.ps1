@@ -1,4 +1,3 @@
-# Made by PapaGordon
 # Builds the release ZIP, the checksum file and the release text with the checksums in it.
 # Links in the copied pages to files outside the ZIP become links to the tag on GitHub,
 # so nothing in the ZIP leads nowhere.

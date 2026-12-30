@@ -1,4 +1,3 @@
-// Made by PapaGordon
 // Builds the GitHub wiki pages from docs/. The docs folder stays the only source:
 // edit the pages there, then run  node tools/build-wiki.cjs <output folder>
 // and copy the result into the wiki repository.

@@ -1,4 +1,3 @@
-// Made by PapaGordon
 using System.Windows;
 using System.Windows.Media;
 

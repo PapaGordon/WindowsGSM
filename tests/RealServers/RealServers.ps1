@@ -1,4 +1,3 @@
-# Made by PapaGordon
 # Starts real game servers through the WindowsGSM window and checks that they save when they are stopped.
 # Meant for a throwaway Windows machine, see .github/workflows/real-servers.yml
 param(

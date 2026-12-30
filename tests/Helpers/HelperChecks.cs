@@ -1,4 +1,3 @@
-// Made by PapaGordon
 // Small helpers with real files and a local query server: settings file, plugin import, game updates, processor selection, player list.
 using System;
 using System.Collections.Generic;

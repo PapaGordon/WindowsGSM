@@ -1,5 +1,4 @@
 @echo off
-rem Made by PapaGordon
 echo Save an encrypted Steam password for WindowsGSM.
 echo Run this as the same Windows user that runs WindowsGSM.
 echo.

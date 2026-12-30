@@ -1,4 +1,3 @@
-// Made by PapaGordon
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -36,7 +35,7 @@ namespace WindowsGSM.GameServer
 
         private const string ManifestUrl = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json";
         private const string VersionMarker = ".wgsm-minecraft-version.json";
-        private const string DefaultJvmArgs = "# Made by PapaGordon\r\n# Adjust RAM here. WindowsGSM parameters can override these Java options.\r\n-Xms2G\r\n-Xmx4G\r\n";
+        private const string DefaultJvmArgs = "# Adjust RAM here. WindowsGSM parameters can override these Java options.\r\n-Xms2G\r\n-Xmx4G\r\n";
 
         public void CreateServerCFG()
         {

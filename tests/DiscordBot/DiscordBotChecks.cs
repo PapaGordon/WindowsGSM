@@ -1,4 +1,3 @@
-// Made by PapaGordon
 // Runs the real Discord bot of the program against a local stand-in for Discord
 using System;
 using System.IO;

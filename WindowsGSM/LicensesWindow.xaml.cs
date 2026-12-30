@@ -1,4 +1,3 @@
-// Made by PapaGordon
 using MahApps.Metro.Controls;
 using System;
 using System.Collections.Generic;

@@ -1,4 +1,3 @@
-// Made by PapaGordon
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -324,8 +323,7 @@ namespace WindowsGSM.GameServer
 
         private static string DefaultConfiguration(string map)
         {
-            return "// Made by PapaGordon\r\n"
-                + "hostname = \"DayZ Dedicated Server\";\r\npassword = \"\";\r\npasswordAdmin = \"\";\r\nmaxPlayers = 60;\r\n"
+            return "hostname = \"DayZ Dedicated Server\";\r\npassword = \"\";\r\npasswordAdmin = \"\";\r\nmaxPlayers = 60;\r\n"
                 + "verifySignatures = 2;\r\nforceSameBuild = 1;\r\ndisableVoN = 0;\r\nvonCodecQuality = 20;\r\n"
                 + "disable3rdPerson = 0;\r\ndisableCrosshair = 0;\r\nserverTime = \"SystemTime\";\r\n"
                 + "serverTimeAcceleration = 1;\r\nserverNightTimeAcceleration = 1;\r\nserverTimePersistent = 1;\r\n"

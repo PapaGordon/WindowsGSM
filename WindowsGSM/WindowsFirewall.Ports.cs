@@ -1,4 +1,3 @@
-// Made by PapaGordon
 using NetFwTypeLib;
 using System;
 using System.Runtime.InteropServices;

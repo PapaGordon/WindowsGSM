@@ -1,4 +1,3 @@
-// Made by PapaGordon
 using System;
 using System.Collections.Concurrent;
 using System.Diagnostics;

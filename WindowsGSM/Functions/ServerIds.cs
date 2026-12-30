@@ -1,5 +1,4 @@
-﻿// Made by PapaGordon
-using System;
+﻿using System;
 using System.IO;
 using System.Linq;
 

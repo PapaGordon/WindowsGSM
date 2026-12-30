@@ -1,4 +1,3 @@
-// Made by PapaGordon
 // Backup and restore with real files in a temp folder, including everything that can go wrong halfway.
 using System;
 using System.IO;

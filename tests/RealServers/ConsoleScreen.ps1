@@ -1,4 +1,3 @@
-# Made by PapaGordon
 # Prints the last lines a hidden server console shows. Runs as its own process,
 # because a process can only look at one console at a time.
 param([Parameter(Mandatory)][int]$ProcessId, [int]$Lines = 14)

@@ -1,4 +1,3 @@
-// Made by PapaGordon
 // A stand-in for Discord: answers the web requests of Discord.Net and plays the gateway. Nothing leaves the computer.
 using Discord.Net.Rest;
 using Discord.Net.WebSockets;

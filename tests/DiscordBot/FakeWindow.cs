@@ -1,4 +1,3 @@
-// Made by PapaGordon
 // Stand-ins for the window and Windows, so that the bot runs without the program
 using System;
 using System.Collections.Generic;

@@ -5,7 +5,6 @@
    <ResourceDictionary.MergedDictionaries>
       <ResourceDictionary Source="Icons.xaml"/>
    </ResourceDictionary.MergedDictionaries>
-   <!-- Made by PapaGordon -->
    <!-- Look of the main view. MainWindow.ApplyHomeColors sets the Home.* colors for the dark and the light theme. -->
    <SolidColorBrush x:Key="Home.Muted" Color="#A0A0A6"/>
    <SolidColorBrush x:Key="Home.Faint" Color="#8E8E94"/>

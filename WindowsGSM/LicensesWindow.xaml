@@ -1,4 +1,3 @@
-<!-- Made by PapaGordon -->
 <mah:MetroWindow x:Class="WindowsGSM.LicensesWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"

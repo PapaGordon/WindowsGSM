@@ -1,4 +1,3 @@
-// Made by PapaGordon
 namespace WindowsGSM
 {
     // Name and links shown in the app. New name? Only here.

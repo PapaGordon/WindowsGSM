@@ -1,4 +1,3 @@
-# Made by PapaGordon
 # Run on the server as the Windows user that runs WindowsGSM.
 [CmdletBinding()]
 param(

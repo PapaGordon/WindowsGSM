@@ -1,4 +1,3 @@
-<!-- Made by PapaGordon -->
 # WindowsGSM.Template
 
 A small working plugin for [WindowsGSM Evolved](https://github.com/PapaGordon/WindowsGSM-Evolved), as a start for your own.
