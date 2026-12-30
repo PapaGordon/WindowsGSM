@@ -82,6 +82,7 @@ namespace WindowsGSM
             public DateTime? StartedAt; // UTC, null when unknown
             public readonly CrashGuard CrashGuard = new CrashGuard();
             public readonly UpdateRetry UpdateRetry = new UpdateRetry();
+            public CancellationTokenSource NextTry; // The pause before a server that didn't come up is started again. Kill ends it.
             public bool PickedUp; // Was already running when WindowsGSM started, so its console is out of reach
             public bool ExitCodeUnknown; // Picked up without a handle: Windows forgets how such a process ended
             public IntPtr MainWindow;
@@ -276,6 +277,7 @@ namespace WindowsGSM
             }
 
             _closing = true;
+            _updateRunning?.Cancel(); // an update that still waits would open WindowsGSM again
             do
             {
                 await StoppAllServers();
@@ -283,7 +285,7 @@ namespace WindowsGSM
                 // A server may still be starting, or stopping since before the click
                 await Task.Delay(500);
             }
-            while (ServerGrid.Items.Cast<ServerTable>().Any(s => GetServerMetadata(s.ID).ServerStatus != ServerStatus.Stopped && !busy.Contains(s)));
+            while (_updateRunning != null || ServerGrid.Items.Cast<ServerTable>().Any(s => GetServerMetadata(s.ID).ServerStatus != ServerStatus.Stopped && !busy.Contains(s)));
 
             await CloseNow();
         }
@@ -1615,9 +1617,10 @@ namespace WindowsGSM
             }
         }
 
-        // never an ID that still has files or backups of an earlier server
-        private string _addingId; // The ID a running install or import has. Its folder can still be empty.
+        // The IDs a running install and import have. Their folders can still be empty.
+        private string _installingId, _importingId;
 
+        // never an ID that still has files or backups of an earlier server
         private ServerConfig GetFreeServer(bool log = true)
         {
             int id = ServerIds.FindFree(WGSM_PATH, MAX_SERVER, (skipped, use) =>
@@ -1626,7 +1629,7 @@ namespace WindowsGSM
                 Log(skipped.ToString(), use == ServerIds.Use.HoldsBackups
                     ? $"[NOTICE] The folder backups\\{skipped} still holds backups of a server that is no longer in the list. A new server does not get this ID, so those backups stay as they are. {AppInfo.ShortName} uses the next free ID."
                     : $"[NOTICE] The folder servers\\{skipped} holds files but no WindowsGSM.cfg, so it is not in the list. {AppInfo.ShortName} leaves it as it is and uses the next free ID.");
-            }, AddingServer == null ? null : _addingId);
+            }, progressbar_InstallProgress.IsIndeterminate ? _installingId : null, progressbar_ImportProgress.IsIndeterminate ? _importingId : null);
 
             return id == 0 ? null : new ServerConfig(id.ToString());
         }
@@ -1660,7 +1663,7 @@ namespace WindowsGSM
             string servername = textbox_InstallServerName.Text;
             string servergame = selectedgame.Name;
 
-            _addingId = newServerConfig.ServerID;
+            _installingId = newServerConfig.ServerID;
             newServerConfig.CreateServerDirectory();
 
             dynamic gameServer = GameServer.Data.Class.Get(servergame, newServerConfig, PluginsList);
@@ -1875,7 +1878,7 @@ namespace WindowsGSM
             textbox_ServerDir.IsEnabled = false;
             button_Browse.IsEnabled = false;
             progressbar_ImportProgress.IsIndeterminate = true;
-            _addingId = newServerConfig.ServerID;
+            _importingId = newServerConfig.ServerID;
             textblock_ImportProgress.Text = "Importing";
 
             string sourcePath = textbox_ServerDir.Text;
@@ -2109,6 +2112,15 @@ namespace WindowsGSM
                 case ServerStatus.Started:
                 case ServerStatus.Starting:
                 case ServerStatus.Stopping:
+                    // It didn't come up and gets another try in a few seconds
+                    var nextTry = GetServerMetadata(server.ID).NextTry;
+                    if (nextTry != null)
+                    {
+                        Log(server.ID, "Action: Kill process");
+                        nextTry.Cancel();
+                        break;
+                    }
+
                     // While the server saves and closes, the running stop or restart finishes by itself after the kill
                     Process stopping = GetServerMetadata(server.ID).StoppingProcess;
                     if (stopping != null)
@@ -2555,7 +2567,23 @@ namespace WindowsGSM
                 metadata.ServerStatus = ServerStatus.Restarting;
                 SetServerStatus(server, "Restarting");
                 Log(server.ID, $"[NOTICE] The server didn't start. Trying again in {START_AGAIN_SECONDS} seconds (try {metadata.CrashGuard.Crashes + 1} of {CrashGuard.MaxCrashes}).");
-                await Task.Delay(START_AGAIN_SECONDS * 1000);
+
+                bool killed;
+                using (metadata.NextTry = new CancellationTokenSource())
+                {
+                    try { await Task.Delay(START_AGAIN_SECONDS * 1000, metadata.NextTry.Token); }
+                    catch (OperationCanceledException) { }
+                    killed = metadata.NextTry.IsCancellationRequested;
+                }
+                metadata.NextTry = null;
+
+                if (killed || !metadata.AutoRestart || _closing)
+                {
+                    metadata.ServerStatus = ServerStatus.Stopped;
+                    Log(server.ID, killed ? "Server: Killed" : "Server: Stopped");
+                    SetServerStatus(server, "Stopped");
+                    return null;
+                }
             }
 
             return null;
@@ -2792,6 +2820,9 @@ namespace WindowsGSM
         {
             if (GetServerMetadata(server.ID).ServerStatus != ServerStatus.Stopped) { return; }
 
+            // "Start all servers" can take minutes. This one may be in the archive by now.
+            if (_closing || ServerGrid.Items.Cast<ServerTable>().All(s => s.ID != server.ID)) { return; }
+
             string error = string.Empty;
             if (!string.IsNullOrWhiteSpace(server.IP) && !IsValidIPAddress(server.IP))
             {
@@ -2825,6 +2856,8 @@ namespace WindowsGSM
             {
                 await GameServer_Update(server, " | Update on start");
             }
+
+            if (_closing) { return; }
 
             _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Starting;
 
@@ -3000,6 +3033,7 @@ namespace WindowsGSM
                 var backupConfig = new BackupConfig(server.ID);
                 string backupLocation = string.IsNullOrWhiteSpace(backupConfig.BackupLocation) ? ServerPath.GetBackups(server.ID) : backupConfig.BackupLocation;
                 string serverFolder = ServerPath.GetServers(server.ID);
+                if (backupConfig.Unreadable) { throw new IOException(backupConfig.Problem); } // it may name more folders to save
                 if (backupConfig.Problem != null) { Log(server.ID, $"[NOTICE] {backupConfig.Problem} No older backup is deleted this time."); }
 
                 // Saves that the game keeps outside the server folder
@@ -3039,13 +3073,15 @@ namespace WindowsGSM
             try
             {
                 var backupConfig = new BackupConfig(server.ID);
+                if (backupConfig.Unreadable) { throw new IOException(backupConfig.Problem); }
                 string backupLocation = string.IsNullOrWhiteSpace(backupConfig.BackupLocation) ? ServerPath.GetBackups(server.ID) : backupConfig.BackupLocation;
                 string serverFolder = ServerPath.GetServers(server.ID);
 
                 // A save folder outside can belong to several servers of the same game. It is not replaced under one that runs.
                 List<string> outside = await Task.Run(() => ServerBackup.OutsideTargets(Path.Combine(backupLocation, backupFile), serverFolder));
                 var sharedWith = new List<string>();
-                foreach (ServerTable other in ServerGrid.Items.Cast<ServerTable>().Where(other => outside.Count > 0 && other.ID != server.ID).ToList())
+                var others = ServerGrid.Items.Cast<ServerTable>().Select(s => (s.ID, s.Name, s.Game)).Concat(_archive.Select(s => (s.ID, s.Name, s.Game)));
+                foreach (var other in others.Where(other => outside.Count > 0 && other.ID != server.ID).ToList())
                 {
                     object otherGame = GameServer.Data.Class.Get(other.Game, new ServerConfig(other.ID), PluginsList);
                     string shared = SaveFolders.FirstShared(outside, SaveFolders.Get(otherGame));
@@ -3403,8 +3439,6 @@ namespace WindowsGSM
             }
         }
 
-        // Before an update restarts a server: warns the players and waits. An empty server doesn't wait.
-        // False when the restart is off, because the server or the switch is off by now.
         public void ReportFailedUpdate(ServerTable server)
         {
             UpdateRetry retry = GetServerMetadata(server.ID).UpdateRetry;
@@ -3414,6 +3448,8 @@ namespace WindowsGSM
                 : $"[NOTICE] Auto update will try again in {UpdateRetry.Pause.TotalHours} hours.");
         }
 
+        // Before an update restarts a server: warns the players and waits. An empty server doesn't wait.
+        // False when the restart is off, because the server or the switch is off by now.
         private async Task<bool> CountDownToRestart(ServerTable server, Process p)
         {
             var metadata = GetServerMetadata(server.ID);

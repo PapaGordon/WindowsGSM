@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Threading;
 using System.Windows;
 
 namespace WindowsGSM
@@ -13,11 +14,14 @@ namespace WindowsGSM
         [DllImport("user32.dll")]
         private static extern bool SetForegroundWindow(IntPtr hWnd);
 
+        private static EventWaitHandle _fromOld; // held until this window is gone
+
         protected override void OnStartup(StartupEventArgs e)
         {
             // the task scheduler starts us in system32
             Directory.SetCurrentDirectory(WindowsGSM.MainWindow.WGSM_PATH);
 
+            string folder = WindowsGSM.MainWindow.WGSM_PATH, oldRuns = Functions.AppUpdate.OldRuns(folder);
             bool forceStart = false, showCrashHint = false;
             foreach (string arg in e.Args)
             {
@@ -30,6 +34,14 @@ namespace WindowsGSM
 
             if (!forceStart)
             {
+                if (EventWaitHandle.TryOpenExisting(oldRuns, out EventWaitHandle running))
+                {
+                    running.Dispose();
+                    System.Media.SystemSounds.Beep.Play();
+                    MessageBox.Show("Another instance is already running", $"{AppInfo.ShortName} already running", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    Process.GetCurrentProcess().Kill();
+                }
+
                 // other running instances of this EXE
                 var wgsm = (from p in Process.GetProcesses()
                             where ((Predicate<Process>)(p_ =>
@@ -56,6 +68,11 @@ namespace WindowsGSM
                         Process.GetCurrentProcess().Kill();
                     }
                 }
+            }
+
+            if (string.Equals(Environment.ProcessPath, Functions.AppUpdate.OldExe(folder), StringComparison.OrdinalIgnoreCase))
+            {
+                _fromOld = new EventWaitHandle(false, EventResetMode.ManualReset, oldRuns);
             }
 
             AppDomain.CurrentDomain.UnhandledException += async (s, args) =>

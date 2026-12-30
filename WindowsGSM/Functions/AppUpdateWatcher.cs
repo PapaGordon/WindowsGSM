@@ -30,14 +30,17 @@ namespace WindowsGSM.Functions
                 try { old = Process.GetProcessById(oldId); }
                 catch (ArgumentException) { }
 
-                using (var here = EventWaitHandle.OpenExisting(args[2])) { here.Set(); }
+                // Nobody waits for the watcher anymore, so nothing gets swapped
+                if (!EventWaitHandle.TryOpenExisting(args[2], out EventWaitHandle here)) { return 2; }
+                using (here) { here.Set(); }
 
                 // Its window is closed by now. Whatever still hangs there, two at once would start servers twice.
-                if (old != null && !old.WaitForExit((int)ForOldVersion.TotalMilliseconds))
+                Try(() =>
                 {
+                    if (old == null || old.WaitForExit((int)ForOldVersion.TotalMilliseconds)) { return; }
                     old.Kill();
                     old.WaitForExit();
-                }
+                });
 
                 string wrong = StartNew(folder, state, signal);
                 if (wrong == null) { return 0; }

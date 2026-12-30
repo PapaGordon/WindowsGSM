@@ -28,6 +28,9 @@ namespace WindowsGSM.Functions
         // Why the number of backups to keep is unknown, else null. Guessing it would delete good backups.
         public string Problem { get; private set; }
 
+        // Nothing in the file could be read, so the folders are only the default ones
+        public bool Unreadable { get; private set; }
+
         public BackupConfig(string serverId)
         {
             _serverId = serverId;
@@ -49,6 +52,7 @@ namespace WindowsGSM.Functions
             catch (Exception ex)
             {
                 MaximumBackups = int.MaxValue;
+                Unreadable = true;
                 Problem = $"{ConfigFileName} couldn't be read. {ex.Message}";
                 if (string.IsNullOrWhiteSpace(BackupLocation)) { BackupLocation = defaultBackupPath; }
                 if (SavesLocations == null || SavesLocations.Count == 0) { SavesLocations = new List<string> { defaultSavesPath }; }

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Text.RegularExpressions;
 using NCrontab;
 
 namespace WindowsGSM.Functions
@@ -20,6 +21,18 @@ namespace WindowsGSM.Functions
             if (time.TotalHours < 1) { return $"{time.Minutes} min"; }
             if (time.TotalDays < 1) { return $"{time.Hours} h {time.Minutes} min"; }
             return $"{(int)time.TotalDays} d {time.Hours} h";
+        }
+
+        private static readonly Regex Secret = new Regex(@"pass|pwd|-pw\b|token|secret|login|logon|adduser|auth|bearer|api.?key", RegexOptions.IgnoreCase);
+
+        // A command for the log. If it could hold a password, only its first word: "rcon_password abc" -> "rcon_password ***"
+        public static string Command(string command)
+        {
+            command = (command ?? string.Empty).Trim();
+            if (!Secret.IsMatch(command)) { return command; }
+
+            string name = Regex.Match(command, @"^[^\s=:""']+").Value;
+            return name == command ? command : (name + " ***").TrimStart();
         }
 
         // "DayZ Dedicated Server [DAYZ.cs]" -> "DayZ"

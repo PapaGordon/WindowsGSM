@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading;
@@ -127,6 +128,8 @@ namespace WindowsGSM.Functions
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is JsonException) { return null; }
         }
 
+        public static bool HasState(string folder) => File.Exists(StateFile(folder));
+
         public static void SaveState(string folder, State state)
         {
             // never half a file, even if the power goes
@@ -147,6 +150,13 @@ namespace WindowsGSM.Functions
         {
             if (!Same(Hash(NewExe(folder)), toHash)) { throw new InvalidDataException("WindowsGSM.exe.new has changed since the download."); }
             File.Move(NewExe(folder), Exe(folder), true);
+        }
+
+        // Set as long as a window runs from WindowsGSM.exe.old, so that a second start of WindowsGSM.exe notices it.
+        // The watcher runs from there too, but doesn't set it.
+        public static string OldRuns(string folder)
+        {
+            return @"Local\WindowsGSM.Old." + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(folder.TrimEnd('\\').ToLowerInvariant())));
         }
 
         // back to the old one

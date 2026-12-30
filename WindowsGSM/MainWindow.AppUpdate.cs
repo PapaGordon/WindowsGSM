@@ -152,7 +152,7 @@ namespace WindowsGSM
         // get: puts the checked EXE next to this one as WindowsGSM.exe.new
         private async Task InstallAppVersion(string version, Func<CancellationToken, Task> get)
         {
-            if (_updateRunning != null) { return; }
+            if (_updateRunning != null || _closing) { return; }
             _updateAnyway = false;
             _updateRunning = new CancellationTokenSource();
             CancellationToken cancel = _updateRunning.Token;
@@ -266,7 +266,7 @@ namespace WindowsGSM
                 using (Process watcher = Process.Start(start))
                 {
                     bool there = await Task.Run(() => here.WaitOne(TimeSpan.FromMinutes(1)));
-                    if (there && BusyServer() == null && AddingServer == null)
+                    if (there && !_closing && BusyServer() == null && AddingServer == null)
                     {
                         // whatever ended or started while the watcher came up
                         state.Running = RunningServers();
@@ -294,7 +294,13 @@ namespace WindowsGSM
             // once the window really works, not while it's still being built
             await Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
 
+            // A virus scanner can hold the file for a moment, and the watcher waits for an answer
             var state = AppUpdate.ReadState(WGSM_PATH);
+            for (int left = 20; state == null && left > 0 && AppUpdate.HasState(WGSM_PATH); left--)
+            {
+                await Task.Delay(500);
+                state = AppUpdate.ReadState(WGSM_PATH);
+            }
             if (state == null) { return; }
 
             string mine = MyVersion.ToString();
@@ -303,9 +309,9 @@ namespace WindowsGSM
             {
                 if (state.Phase == AppUpdate.Handover && state.To == mine)
                 {
+                    signal?.Set(); // before anything that can go wrong, otherwise the old version comes back
                     state.Phase = AppUpdate.Done;
-                    AppUpdate.SaveState(WGSM_PATH, state);
-                    signal?.Set();
+                    SaveDone(state);
                     Log("Update", $"Updated from {state.From} to {state.To}. The old version is still there as WindowsGSM.exe.old.");
                     _newVersion = null;
                     ShowUpdateBar(string.Format(UPDATE_DONE, mine), button_UpdateNotes, button_UpdateLater);
@@ -327,6 +333,19 @@ namespace WindowsGSM
             {
                 menuItem_GoBack.Header = $"Go back to version {state.From}";
                 menuItem_GoBack.Visibility = Visibility.Visible;
+            }
+        }
+
+        private async void SaveDone(AppUpdate.State state)
+        {
+            for (int left = 20; ; left--)
+            {
+                try { AppUpdate.SaveState(WGSM_PATH, state); return; }
+                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+                {
+                    if (left == 0) { Log("Update", $"[NOTICE] Could not write update.json. {e.Message}"); return; }
+                }
+                await Task.Delay(500);
             }
         }
 
