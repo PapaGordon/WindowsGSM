@@ -274,7 +274,7 @@ function Stop-Server([hashtable]$S, [string]$What, [string]$Button = 'button_Sto
 
 # Ends WindowsGSM and every server of this test. Only Minecraft servers use Java from outside the work folder.
 function Stop-All {
-    Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -like "$Work\*" -or ($Game -match 'Minecraft|Showcase|AutoUpdate' -and $_.Name -eq 'java.exe') } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+    Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -like "$Work\*" -or ($Game -match 'Minecraft|Showcase|Tray|AutoUpdate' -and $_.Name -eq 'java.exe') } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 }
 
 # When WindowsGSM ends because of an error it writes a report. That is always a failure, also when the check itself went well.
@@ -289,7 +289,11 @@ function Look-For-Crash([string]$When) {
     $script:CrashText = $text
 }
 
+# The pictures and the window that is minimized or hidden use the same two servers, each group with its own steps
+$TraySteps = 'Both servers run', 'Minimized and hidden in the tray', 'Errors while nobody looks'
+
 function Step([string]$Name, [scriptblock]$Action) {
+    if ($Game -in 'Tray', 'Showcase' -and ($Name -in $TraySteps[1..2]) -ne ($Game -eq 'Tray') -and $Name -ne $TraySteps[0]) { return }
     Write-Host "`n=== $Name"
     try { & $Action; Look-For-Crash $Name }
     catch {
@@ -574,7 +578,7 @@ foreach ($value in @{ HardWareAcceleration = 'True'; UIAnimation = 'False'; Dark
 }
 
 switch ($Game) {
-    { $_ -in 'Minecraft', 'Showcase' } {
+    { $_ -in 'Minecraft', 'Showcase', 'Tray' } {
         $env:JAVA_HOME = $env:JAVA_HOME_21_X64
         function New-Minecraft([int]$Id, [string]$GameName, [string]$Name, [int]$Port) {
             New-Server $Id $GameName $Name $Port $Port 'world'
@@ -595,7 +599,7 @@ switch ($Game) {
             (Get-Content $file) -replace '^enable-rcon=.*', "enable-rcon=$("$On".ToLower())" | Set-Content $file
         }
 
-        $names = $(if ($Game -eq 'Showcase') { 'Survival world', 'Modded world' } else { 'Vanilla test', 'NeoForge test' })
+        $names = $(if ($Game -in 'Showcase', 'Tray') { 'Survival world', 'Modded world' } else { 'Vanilla test', 'NeoForge test' })
         $java = New-Minecraft 1 'Minecraft: Java Edition Server' $names[0] 25570
         $neo = New-Minecraft 2 'Minecraft: NeoForge' $names[1] 25571
 
@@ -619,7 +623,7 @@ switch ($Game) {
             if ($owner) { return Get-CimInstance Win32_Process -Filter "ProcessId=$owner" }
         }
 
-        if ($Game -eq 'Showcase') {
+        if ($Game -in 'Showcase', 'Tray') {
             # A function file that is no command. The server reports it as an error with a stack trace when it loads the world,
             # so the console has a real error to show.
             $pack = "$($java.Files)\world\datapacks\broken"
@@ -633,7 +637,7 @@ switch ($Game) {
         Start-Wgsm
         Shot 'main-dark'
 
-        if ($Game -eq 'Showcase') {
+        if ($Game -in 'Showcase', 'Tray') {
             # Pictures of what is new in the window, with two example servers. Each check says what its picture shows.
             Add-Type 'using System; using System.Runtime.InteropServices; public static class Halt { [DllImport("ntdll.dll")] public static extern int NtSuspendProcess(IntPtr p); [DllImport("ntdll.dll")] public static extern int NtResumeProcess(IntPtr p); }'
             function Hang-Server([int]$Id) { $p = Get-Process -Id (Server-Process $Id).ProcessId; [Halt]::NtSuspendProcess($p.Handle) | Out-Null; return $p }
@@ -732,7 +736,16 @@ public static class Hand {
     public static void Wheel(int turns) { for (int i = 0; i < Math.Abs(turns); i++) { mouse_event(0x800, 0, 0, turns > 0 ? 120 : -120, UIntPtr.Zero); System.Threading.Thread.Sleep(60); } System.Threading.Thread.Sleep(400); }
 }
 '@
-            Add-Type 'using System; using System.Runtime.InteropServices; public static class HandWindow { [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr window, int how); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr window); }'
+            Add-Type 'using System; using System.Runtime.InteropServices; public static class HandWindow { [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr window, int how); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr window); [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr window); [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr window); }'
+            # What Windows itself says about the window
+            function Window-State([string]$When, [int]$Seconds = 0) {
+                foreach ($i in 0..$Seconds) {
+                    if ($i) { Start-Sleep 1 }
+                    $list = $null; $why = ''
+                    try { $list = Find 'ServerGrid' } catch { $why = "$_" }
+                    Write-Host "${When}, second ${i}: visible $([HandWindow]::IsWindowVisible($script:Handle)), minimized $([HandWindow]::IsIconic($script:Handle)), at $($script:Window.Current.BoundingRectangle), list found $([bool]$list) $why"
+                }
+            }
             function Send-Rcon([int]$Port, [string[]]$Commands) {
                 $client = New-Object Net.Sockets.TcpClient '127.0.0.1', $Port
                 try {
@@ -807,6 +820,19 @@ public static class Hand {
                 Report ($text -eq '' -and @(Shown).Count -ge $lines -and $during -lt $lines) "Escape clears the search ($during lines, then $(@(Shown).Count))"
             }
             # "reload" makes the server read the broken function again, which is a new error
+            Step 'Minimized and hidden in the tray' {
+                $script:Handle = [IntPtr]$script:Window.Current.NativeWindowHandle
+                Window-State 'At first'
+                $shape = $script:Window.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern)
+                $shape.SetWindowVisualState('Minimized'); Window-State 'Minimized by automation' 4; Shot 'tray-1'
+                $shape.SetWindowVisualState('Normal'); Window-State 'Back by automation' 3; Shot 'tray-2'
+                [HandWindow]::ShowWindow($script:Handle, 9) | Out-Null; Window-State 'Restored' 2; Shot 'tray-3'
+                [HandWindow]::ShowWindow($script:Handle, 5) | Out-Null; Window-State 'Shown' 2; Shot 'tray-4'
+                Click 'Minimize'; Window-State 'Minimize clicked' 4; Shot 'tray-5'
+                [HandWindow]::ShowWindow($script:Handle, 9) | Out-Null; Window-State 'Restored' 3; Shot 'tray-6'
+                Click 'button_Hide'; Window-State 'Hide clicked' 3; Shot 'tray-7'
+                [HandWindow]::ShowWindow($script:Handle, 5) | Out-Null; Window-State 'Shown' 3; Shot 'tray-8'
+            }
             Step 'Errors while nobody looks' {
                 Need $java
                 Select-Server $java.Name
