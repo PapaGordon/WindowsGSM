@@ -2,12 +2,18 @@
 
 ## Next version - unreleased
 
+- **Update with one click.** WindowsGSM looks for a new version at the start and once a day. A bar above the server list tells you. Nothing installs without a click.
+- It downloads the EXE from the release page, checks the checksum, swaps it and opens again. Running servers keep running. If a server is busy or restarts within 15 minutes, the update waits.
+- If the new version doesn't open, the old one comes back by itself. **Help** has **Go back to version ...** afterwards. **Look for updates** in **Settings** switches the looking off.
+- This works from this version on. So this one still has to be swapped by hand.
+- **Server archive.** **Servers > Archive server** puts a stopped server away. It's gone from the list, isn't started or updated, and the Discord bot doesn't see it. Files and settings stay.
+- The archive is below the list. **Bring back** puts the server back.
 - New kind of line: debug, in dark gray. That's what a server or mod writes all day and nobody needs. DayZ writes dozens of lines a second.
 - Debug lines are hidden under **All** from the start. Hidden ones no longer push other lines out of the last 500. The new filter **Debug** at the end of the row shows only them, and **Debug: off** in the console's header mixes them in under **All**. The setting is per server.
 - The numbers behind **Errors** and **Warnings** have a small cross now. It sets the number back to 0, the lines stay.
 - The command field says why it's locked. It used to say "Type a command" every time.
 - **Garry's Mod and the other Source games:** chat with "error" in it no longer turns red. WindowsGSM now remembers who joined, so it knows the names. A line from \*DEAD\* or (TEAM) counts as chat too. A player named "Error" still gets red chat.
-- **DayZ:** I moved the harmless flaws in models and configs of mods to debug ("No entry ...", "No components in ...", "Wrong inventory shape"). They were counted as errors and warnings.
+- **DayZ:** I moved the harmless flaws in models and configs of mods to debug ("No entry ...", "No components in ...", "Wrong inventory shape"). They were counted as errors and warnings. Broken materials and models in Garry's Mod are debug now too.
 - A Lua error reported by a player counts once now. It used to count twice.
 
 ## 1.25.9.0 - 2026-12-30

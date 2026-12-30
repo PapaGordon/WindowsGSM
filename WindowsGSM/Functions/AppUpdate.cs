@@ -95,7 +95,7 @@ namespace WindowsGSM.Functions
             await Download.ToFile(release.ExeUrl, NewExe(folder), file =>
             {
                 if (new FileInfo(file).Length != release.ExeSize) { return "The download has the wrong size."; }
-                return Same(Hash(file), wanted) ? null : "The checksum of the download is wrong.";
+                return Same(Hash(file), wanted) ? null : "The download has the wrong checksum.";
             }, size => progress?.Report(release.ExeSize > 0 ? Math.Min(1, (double)size / release.ExeSize) : 0), cancel);
         }
 

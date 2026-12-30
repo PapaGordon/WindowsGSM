@@ -19,12 +19,12 @@ namespace WindowsGSM
     {
         // {0} new version, {1} this version, {2} what it waits for or what went wrong
         private const string UPDATE_OFFER = "Version {0} is out, you have {1}. Your servers keep running during the update.";
-        private const string UPDATE_LOADING = "Downloading version {0}, {1} %";
+        private const string UPDATE_LOADING = "Downloading version {0}, {1}%";
         private const string UPDATE_BUSY = "Version {0} is ready. Waiting for {2}.";
-        private const string UPDATE_PLANNED = "Version {0} is ready. It goes in after the restart of {2}.";
+        private const string UPDATE_PLANNED = "Version {0} is ready. It installs after {2} restarts.";
         private const string UPDATE_NOW = "Installing version {0}. This window closes and comes back in a few seconds.";
         private const string UPDATE_DONE = "You now have version {0}.";
-        private const string UPDATE_FAILED = "Version {0} could not be installed, you still have {1}. {2}";
+        private const string UPDATE_FAILED = "Version {0} couldn't be installed, you still have {1}. {2}";
 
         // Players of a server that restarts soon get one break, not two things at once
         private static readonly TimeSpan BeforeRestart = TimeSpan.FromMinutes(15);
@@ -120,7 +120,7 @@ namespace WindowsGSM
         {
             var state = AppUpdate.ReadState(WGSM_PATH);
             if (state == null || _updateRunning != null) { return; }
-            if (!await Ask($"Go back to version {state.From}", $"WindowsGSM closes and opens again as version {state.From}. Your servers keep running.", "Go back", "Cancel")) { return; }
+            if (!await Ask($"Go back to version {state.From}?", $"WindowsGSM closes and opens again as version {state.From}. Your servers keep running.", "Go back", "Cancel")) { return; }
 
             await InstallAppVersion(state.From, cancel => Task.Run(() =>
             {
@@ -170,7 +170,7 @@ namespace WindowsGSM
         private static void CheckUpdateFolder()
         {
             // With its DLLs next to it, it isn't the single EXE of a release
-            if (!File.Exists(AppUpdate.Exe(WGSM_PATH)) || File.Exists(Path.Combine(WGSM_PATH, "WindowsGSM.dll"))) { throw new InvalidOperationException("Only the released WindowsGSM.exe can update itself."); }
+            if (!File.Exists(AppUpdate.Exe(WGSM_PATH)) || File.Exists(Path.Combine(WGSM_PATH, "WindowsGSM.dll"))) { throw new InvalidOperationException("Only the WindowsGSM.exe from the release page can update itself."); }
 
             long needed = new FileInfo(AppUpdate.Exe(WGSM_PATH)).Length * 3;
             if (new DriveInfo(Path.GetPathRoot(WGSM_PATH)).AvailableFreeSpace < needed) { throw new IOException($"The drive needs {needed / 1024 / 1024} MB of free space."); }
@@ -284,7 +284,7 @@ namespace WindowsGSM
                     state.Phase = AppUpdate.Done;
                     AppUpdate.SaveState(WGSM_PATH, state);
                     signal?.Set();
-                    Log("Update", $"Updated from {state.From} to {state.To}. The old version is kept as WindowsGSM.exe.old.");
+                    Log("Update", $"Updated from {state.From} to {state.To}. The old version is still there as WindowsGSM.exe.old.");
                     _newVersion = null;
                     ShowUpdateBar(string.Format(UPDATE_DONE, mine), button_UpdateNotes, button_UpdateLater);
                     StartMissedServers(state);

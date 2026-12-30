@@ -60,7 +60,7 @@ namespace WindowsGSM
 
             if (GetServerMetadata(server.ID).ServerStatus != ServerStatus.Stopped)
             {
-                await this.ShowMessageAsync("Archive server", $"{server.Name} has to be stopped first.");
+                await this.ShowMessageAsync("Archive server", $"Stop {server.Name} first.");
                 return;
             }
 
@@ -93,7 +93,7 @@ namespace WindowsGSM
             {
                 string port = new[] { server.Port, server.QueryPort }.FirstOrDefault(p => !string.IsNullOrWhiteSpace(p) && (p == other.Port || p == other.QueryPort));
                 if (port == null) { continue; }
-                await this.ShowMessageAsync("Port in use", $"{server.Name} and {other.Name} both use port {port}. Change it in Edit config if you want to run them at the same time.");
+                await this.ShowMessageAsync("Port in use", $"{server.Name} and {other.Name} both use port {port}. Change one in Edit config if you want to run both at the same time.");
                 return;
             }
         }

@@ -1623,7 +1623,7 @@ public static class StandIn {
         Step 'Wrong checksum' {
             Publish $newer ('a' * 64)
             Offer; Click 'button_UpdateInstall'
-            Report ([bool](Wait-Bar 'could not be installed.*checksum')) "Nothing is installed: $(Bar)"
+            Report ([bool](Wait-Bar "couldn't be installed.*checksum")) "Nothing is installed: $(Bar)"
             Shot 'update-2-checksum'
             Report ((Get-FileHash "$Work\WindowsGSM.exe").Hash -eq $mine -and -not $script:Wgsm.HasExited -and -not (Leftovers)) "WindowsGSM is untouched, left over: '$(Leftovers)'"
             Click 'button_UpdateLater'
@@ -1631,7 +1631,7 @@ public static class StandIn {
         Step 'Cancel the download' {
             Publish $newer; Set-Content "$site\slow" ''
             Offer; Click 'button_UpdateInstall'
-            Report ([bool](Wait-Bar 'Downloading.* [1-9]\d* %')) "The download shows how far it is: $(Bar)"
+            Report ([bool](Wait-Bar 'Downloading.* [1-9]\d*%')) "The download shows how far it is: $(Bar)"
             Shot 'update-3-download'
             Click 'button_UpdateCancel'
             Report ([bool](Wait-Until { -not (Bar) -and -not (Leftovers) } 20)) "Canceled, left over: '$(Leftovers)'"
@@ -1642,7 +1642,7 @@ public static class StandIn {
             Set-Setting $Id 'restartcrontab' '1'; Set-Setting $Id 'crontabformat' "$($time.Minute) $($time.Hour) * * *"
             Restart-WgsmOnly
             Offer; Click 'button_UpdateInstall'
-            Report ([bool](Wait-Bar 'after the restart of PocketMine test' 120)) "It waits: $(Bar)"
+            Report ([bool](Wait-Bar 'after PocketMine test restarts' 120)) "It waits: $(Bar)"
             Shot 'update-4-waits'
             Start-Sleep 5
             Report (-not $script:Wgsm.HasExited) 'It goes on waiting'

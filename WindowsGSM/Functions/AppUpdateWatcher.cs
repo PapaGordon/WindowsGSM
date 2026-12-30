@@ -61,7 +61,7 @@ namespace WindowsGSM.Functions
             while (time.Elapsed < ForNewVersion)
             {
                 if (signal.WaitOne(250)) { return null; }
-                if (p.HasExited) { return $"The new version closed right after the start (exit code {p.ExitCode})."; }
+                if (p.HasExited) { return $"The new version closed right after starting (exit code {p.ExitCode})."; }
             }
 
             // it may have finished in the last moment

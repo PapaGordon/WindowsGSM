@@ -84,7 +84,7 @@ static class AppUpdateChecks
             Equal("WindowsGSM.exe", string.Join(",", Array.ConvertAll(Directory.GetFiles(folder), Path.GetFileName)));
         }
         string other = new string('a', 64);
-        Refused("The checksum of the download is wrong.", other + "  WindowsGSM.exe", null, NewExe.Length);
+        Refused("The download has the wrong checksum.", other + "  WindowsGSM.exe", null, NewExe.Length);
         Refused("GitHub and the checksum file don't agree about WindowsGSM.exe.", other + "  WindowsGSM.exe", hash, NewExe.Length);
         Refused("The download has the wrong size.", hash + "  WindowsGSM.exe", hash, NewExe.Length + 1);
         Refused("The release has no checksum for WindowsGSM.exe.", hash + "  Something.exe", hash, NewExe.Length);
