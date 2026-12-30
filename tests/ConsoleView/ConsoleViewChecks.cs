@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using ICSharpCode.AvalonEdit;
@@ -63,6 +64,32 @@ static class ConsoleViewChecks
             if (!AtBottom(box)) away++;
         }
         Check(away == 0, "back at the bottom it moves along again");
+
+        // The same with the mouse wheel: one turn up, the view stays; turned back down, it moves along
+        Wheel(box, 120);
+        Wait();
+        reading = FirstLine(box);
+        bool left = !AtBottom(box);
+        moved = 0;
+        for (int round = 0; round < 10; round++)
+        {
+            Write(server, 6);
+            view.Show(server, true);
+            Wait();
+            if (FirstLine(box) != reading) moved++;
+        }
+        Check(left && moved == 0 && !view.Follows, $"one turn of the mouse wheel up and the view stays where it is (moved in {moved} of 10 updates)");
+        if (!left || moved != 0) Note(box, view, "after the wheel went up");
+        for (int turn = 0; turn < 60 && !AtBottom(box); turn++) { Wheel(box, -120); Wait(); }
+        away = 0;
+        for (int round = 0; round < 10; round++)
+        {
+            Write(server, 6);
+            view.Show(server, true);
+            Wait();
+            if (!AtBottom(box)) { away++; Note(box, view, "wheel round " + round); }
+        }
+        Check(away == 0, "turned back down to the end it moves along again");
 
         window.Height = 300;
         Wait();
@@ -252,13 +279,23 @@ static class ConsoleViewChecks
         }
     }
 
+    // A turn of the mouse wheel over the console, as the window gets it from the mouse
+    static void Wheel(TextEditor box, int delta)
+    {
+        foreach (RoutedEvent kind in new[] { UIElement.PreviewMouseWheelEvent, UIElement.MouseWheelEvent })
+        {
+            box.TextArea.RaiseEvent(new MouseWheelEventArgs(Mouse.PrimaryDevice, Environment.TickCount, delta) { RoutedEvent = kind });
+        }
+    }
+
     static int _notes;
 
     // Where the view stands, for a check that failed
     static void Note(TextEditor box, ConsoleView view, string when)
     {
         if (++_notes > 24) return;
-        Console.WriteLine($"NOTE {when}: follows {view.Follows}, offset {box.VerticalOffset:0.0}, viewport {box.ViewportHeight:0.0}, extent {box.ExtentHeight:0.0}, {box.Document.LineCount} lines, written {_number}, last stop: {view.LastStop}");
+        var text = box.TextArea.TextView;
+        Console.WriteLine($"NOTE {when}: follows {view.Follows}, text itself {text.VerticalOffset:0.0} + {text.ActualHeight:0.0} of {text.DocumentHeight:0.0}, offset {box.VerticalOffset:0.0}, viewport {box.ViewportHeight:0.0}, extent {box.ExtentHeight:0.0}, {box.Document.LineCount} lines, written {_number}, last stop: {view.LastStop}");
     }
 
     static bool AtBottom(TextEditor box) => box.VerticalOffset + box.ViewportHeight >= box.ExtentHeight - 2;

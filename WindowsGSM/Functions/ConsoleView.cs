@@ -4,6 +4,8 @@ using System.Collections.Generic;
 using System.Text;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 using System.Windows.Media;
 using ICSharpCode.AvalonEdit;
 using ICSharpCode.AvalonEdit.Document;
@@ -30,7 +32,8 @@ namespace WindowsGSM.Functions
         private int _clears;
         private bool _follow = true;
         private bool _autoScroll = true;
-        private bool _trimming;
+        private bool _busy;
+        private int _byHandAt = Environment.TickCount - 60000;
         private string _search = string.Empty;
         private string _shownSearch = string.Empty;
 
@@ -38,6 +41,9 @@ namespace WindowsGSM.Functions
         {
             _box = box;
             _box.AddHandler(ScrollViewer.ScrollChangedEvent, new ScrollChangedEventHandler(OnScrollChanged));
+            _box.AddHandler(ScrollBar.ScrollEvent, new ScrollEventHandler(OnBarMoved));
+            _box.AddHandler(UIElement.PreviewMouseWheelEvent, new MouseWheelEventHandler(OnWheel), true);
+            _box.AddHandler(UIElement.PreviewKeyDownEvent, new KeyEventHandler(OnKey), true);
 
             _box.Options.EnableHyperlinks = false;
             _box.Options.EnableEmailHyperlinks = false;
@@ -73,7 +79,15 @@ namespace WindowsGSM.Functions
         /// <summary>True while a kind or a search leaves lines out.</summary>
         public bool IsFiltered => Filter != ConsoleKind.Other || _search.Length > 0;
 
-        private bool AtBottom => _box.VerticalOffset + _box.ViewportHeight >= _box.ExtentHeight - 2;
+        // Asked from the text itself. The scroll bar around it learns of a change only after the layout.
+        private bool AtBottom
+        {
+            get
+            {
+                TextView text = _box.TextArea.TextView;
+                return text.VerticalOffset + text.ActualHeight >= text.DocumentHeight - 2;
+            }
+        }
 
         public static Brush BrushOf(ConsoleKind kind)
         {
@@ -105,11 +119,7 @@ namespace WindowsGSM.Functions
         /// <summary>Call this often. It does nothing when there is nothing new.</summary>
         public void Show(ConsoleLines source, bool autoScroll)
         {
-            if (autoScroll && !_autoScroll)
-            {
-                _follow = true;
-                _box.ScrollToEnd();
-            }
+            if (autoScroll && !_autoScroll) { _follow = true; }
             _autoScroll = autoScroll;
 
             ConsoleLines lines = source.Only(Filter);
@@ -126,7 +136,12 @@ namespace WindowsGSM.Functions
 
             _newKinds.Clear();
             List<string> read = lines.ReadFrom(ref _next, _newKinds);
-            if (read.Count == 0) { return; }
+            if (read.Count == 0)
+            {
+                // Nothing new, but the end can have moved: lines are measured when they come into view
+                if (_follow && _autoScroll && !AtBottom) { GoToEnd(); }
+                return;
+            }
 
             var text = new StringBuilder();
             for (int i = 0; i < read.Count; i++)
@@ -143,7 +158,34 @@ namespace WindowsGSM.Functions
 
             if (_kinds.Count > ConsoleLines.MaxLines + SpareLines) { RemoveOldLines(); }
 
-            if (_follow && _autoScroll) { _box.ScrollToEnd(); }
+            if (_follow && _autoScroll) { GoToEnd(); }
+        }
+
+        // The height of a line is only known once it was in view, until then it counts as one row.
+        // So the end moves down while the last lines are measured, and one scroll is not always enough.
+        private void GoToEnd()
+        {
+            // Nothing to do while the console is not on screen
+            TextView text = _box.TextArea.TextView;
+            if (!_box.IsVisible || text.ActualHeight <= 0) { return; }
+
+            _busy = true;
+            try
+            {
+                double before = double.NaN;
+                for (int i = 0; i < 40; i++)
+                {
+                    _box.ScrollToEnd();
+                    _box.UpdateLayout();
+                    if (AtBottom || text.VerticalOffset == before) { break; }
+
+                    before = text.VerticalOffset;
+                }
+            }
+            finally
+            {
+                _busy = false;
+            }
         }
 
         private void RemoveOldLines()
@@ -156,7 +198,7 @@ namespace WindowsGSM.Functions
             bool stay = !(_follow && _autoScroll);
             double height = stay ? _box.TextArea.TextView.GetVisualTopByDocumentLine(lines + 1) : 0;
 
-            _trimming = true;
+            _busy = true;
             try
             {
                 document.Remove(0, document.GetLineByNumber(lines + 1).Offset);
@@ -169,25 +211,58 @@ namespace WindowsGSM.Functions
             }
             finally
             {
-                _trimming = false;
+                _busy = false;
             }
         }
 
         private void OnScrollChanged(object sender, ScrollChangedEventArgs e)
         {
-            if (_trimming) { return; }
+            // What the view does itself never changes whether it moves along
+            if (_busy) { return; }
 
-            // The offset also shrinks when the window is resized or when long lines wrap differently
+            bool atBottom = e.VerticalOffset + e.ViewportHeight >= e.ExtentHeight - 2;
+
+            // Lines grow when they are measured. A view that was at the end before that still belongs there.
+            bool wasAtBottom = e.ExtentHeightChange > 0 && e.VerticalChange >= 0
+                && e.VerticalOffset + e.ViewportHeight >= e.ExtentHeight - e.ExtentHeightChange - 2;
+
+            // The offset also shrinks when the window is resized or when long lines wrap differently.
+            // Right after a turn of the wheel, a key or a pull on the scroll bar it was the user.
             bool resized = e.ViewportHeightChange != 0 || e.ViewportWidthChange != 0;
-            if (!resized && e.VerticalChange < 0 && e.ExtentHeightChange >= 0)
+            bool byHand = unchecked(Environment.TickCount - _byHandAt) < 300;
+            if (e.VerticalChange < 0 && (byHand || (!resized && e.ExtentHeightChange >= 0)))
             {
-                if (_follow) { LastStop = $"offset {e.VerticalOffset:0.0} ({e.VerticalChange:0.0}), extent {e.ExtentHeight:0.0} ({e.ExtentHeightChange:0.0}), viewport {e.ViewportHeight:0.0}"; }
+                if (_follow) { LastStop = $"offset {e.VerticalOffset:0.0} ({e.VerticalChange:0.0}), extent {e.ExtentHeight:0.0} ({e.ExtentHeightChange:0.0}), viewport {e.ViewportHeight:0.0}, by hand {byHand}"; }
                 _follow = false;
             }
-            if (AtBottom) { _follow = true; }
+            if (atBottom || wasAtBottom) { _follow = true; }
 
-            // Lines are measured when they come into view, so the end can move after ScrollToEnd
-            if (_follow && _autoScroll && !AtBottom) { _box.ScrollToEnd(); }
+            if (_follow && _autoScroll && !atBottom) { _box.ScrollToEnd(); }
+        }
+
+        private bool CanScroll => _box.ExtentHeight > _box.ViewportHeight + 2;
+
+        private void OnWheel(object sender, MouseWheelEventArgs e)
+        {
+            _byHandAt = Environment.TickCount;
+            if (e.Delta > 0 && CanScroll) { _follow = false; }
+        }
+
+        private void OnKey(object sender, KeyEventArgs e)
+        {
+            if (e.Key != Key.Up && e.Key != Key.PageUp && e.Key != Key.Home) { return; }
+
+            _byHandAt = Environment.TickCount;
+            if (CanScroll) { _follow = false; }
+        }
+
+        private void OnBarMoved(object sender, ScrollEventArgs e)
+        {
+            var bar = e.OriginalSource as ScrollBar;
+            if (bar == null || bar.Orientation != Orientation.Vertical) { return; }
+
+            _byHandAt = Environment.TickCount;
+            _follow = e.NewValue >= bar.Maximum - 2;
         }
 
         private ConsoleKind KindOf(int lineNumber)
