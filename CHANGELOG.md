@@ -3,8 +3,8 @@
 ## 1.25.9.0 - unreleased
 
 - **The console has colors.** Errors are red, warnings yellow, lines about the network blue, players and chat green, everything else stays gray. Every colored line also has a small sign in front of it, a cross for an error, a triangle for a warning, a diamond for the network and a dot for players, so nobody has to tell the lines apart by color alone.
-- Above the console you choose what to read: **All**, **Errors**, **Warnings**, **Network** or **Players**. Next to it is a search field that keeps only the lines with your text and marks the text in them. Search and choice work together, "timed out" under **Network** for example.
-- **Errors** and **Warnings** show how many there were since the server started or the console was cleared. An error with a stack trace counts once, however many lines it has.
+- Above the console you choose what to read: **All**, **Errors**, **Warnings**, **Network** or **Players**. Next to it is a search field that keeps only the lines with your text and marks the text in them. Search and choice work together, "timed out" under **Network** for example. Escape or the cross next to the field clears the search.
+- **Errors** and **Warnings** show how many there were since the server started or the console was cleared. An error with a stack trace counts once, however many lines it has, and has one cross at its first line.
 - The list shows the number of errors next to the server name, with a red cross. You see which server has something to say without clicking through all of them.
 - The console keeps the last 500 lines, as before. The last 500 errors, warnings, network lines and player lines are kept on top of that, so an error from an hour ago can still be read under **Errors** after the console has long moved on.
 - Every game writes its console in its own way. Minecraft (Java, NeoForge, ATM10), Garry's Mod and the other Source and GoldSource games, Project Zomboid and DayZ have rules of their own, and Arma 3 goes by the ones of DayZ. All other games and the plugins are sorted by words like "error", "warning" or "connected", which is less exact.
