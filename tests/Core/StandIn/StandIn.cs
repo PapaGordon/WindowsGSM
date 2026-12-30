@@ -16,7 +16,6 @@ static class StandIn
 
         using (alone)
         {
-            Console.WriteLine("Stand-in is up");
             var stop = new ManualResetEventSlim();
             new Thread(() =>
             {
@@ -28,8 +27,15 @@ static class StandIn
                 }
             }) { IsBackground = true }.Start();
 
-            while (!stop.Wait(30))
+            // Only this run, the next one stays up
+            var up = System.Diagnostics.Stopwatch.StartNew();
+            int crashAfter = int.MaxValue;
+            if (File.Exists(In("crash-after"))) { crashAfter = int.Parse(File.ReadAllText(In("crash-after"))); File.Delete(In("crash-after")); }
+            Console.WriteLine("Stand-in is up");
+
+            while (!stop.Wait(Math.Min(30, crashAfter)))
             {
+                if (up.ElapsedMilliseconds >= crashAfter) { return 3; }
                 if (File.Exists(In("crash"))) { File.Delete(In("crash")); return 3; }
                 if (File.Exists(In("crash-always"))) { return 3; }
             }

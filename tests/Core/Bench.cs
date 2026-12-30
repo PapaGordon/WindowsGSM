@@ -11,8 +11,17 @@ using WindowsGSM.Core;
 using WindowsGSM.Functions;
 
 // One thread that does everything in turn, like the one of a window but without a window
-sealed class CoreThread : SynchronizationContext
+sealed class CoreThread
 {
+    // WPF has a new one for everything it does. So what comes after an await waits in line, and something else can get in between.
+    private sealed class Turn : SynchronizationContext
+    {
+        private readonly CoreThread _core;
+        public Turn(CoreThread core) { _core = core; }
+        public override void Post(SendOrPostCallback work, object state) => _core._work.Add(() => work(state));
+        public override SynchronizationContext CreateCopy() => new Turn(_core);
+    }
+
     private readonly BlockingCollection<Action> _work = new BlockingCollection<Action>();
     private readonly Thread _thread;
     public readonly ConcurrentQueue<Exception> Errors = new ConcurrentQueue<Exception>();
@@ -21,9 +30,9 @@ sealed class CoreThread : SynchronizationContext
     {
         _thread = new Thread(() =>
         {
-            SetSynchronizationContext(this);
             foreach (Action work in _work.GetConsumingEnumerable())
             {
+                SynchronizationContext.SetSynchronizationContext(new Turn(this));
                 try { work(); }
                 catch (Exception e) { Errors.Enqueue(e); }
             }
@@ -32,8 +41,8 @@ sealed class CoreThread : SynchronizationContext
     }
 
     public bool Here => Thread.CurrentThread == _thread;
-    public override void Post(SendOrPostCallback work, object state) => _work.Add(() => work(state));
-    public override SynchronizationContext CreateCopy() => this;
+
+    public void Post(Action work) => _work.Add(work);
 
     public void Do(Action work)
     {

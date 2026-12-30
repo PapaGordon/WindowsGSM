@@ -31,7 +31,7 @@ static class CoreChecks
             var checks = new Dictionary<string, Func<Task>>
             {
                 ["Life"] = Life, ["Busy"] = Busy, ["Many"] = Many, ["KillEarly"] = KillEarly, ["KillBetween"] = KillBetween,
-                ["EndsAlone"] = EndsAlone, ["CrashInBetween"] = CrashInBetween, ["GivesUp"] = GivesUp, ["Trouble"] = Trouble, ["Reasons"] = Reasons, ["Waiting"] = Waiting, ["Remembered"] = Remembered
+                ["EndsAlone"] = EndsAlone, ["CrashInBetween"] = CrashInBetween, ["GivesUp"] = GivesUp, ["Trouble"] = Trouble, ["Reasons"] = Reasons, ["Waiting"] = Waiting, ["Remembered"] = Remembered, ["CrashRightAfter"] = CrashRightAfter, ["CrashBeforeItIsOver"] = CrashBeforeItIsOver
             };
             Console.WriteLine($"Signed in to Windows: {WindowsSession.GetLogonTime() ?? "unknown"}");
             foreach (Action look in Names) { look(); }
@@ -247,6 +247,63 @@ static class CoreChecks
         Remove(id, "crash-always");
         Check((await Start(id)).Done && Status(id) == "Started", "By hand it starts again");
         await Stop(id);
+    }
+
+    // The server ends in the moment the restart is through, or a little before or after that. Somebody has to notice, and it has to come back.
+    private static async Task CrashRightAfter()
+    {
+        await Task.WhenAll(new[] { 0, 20, 50, 100, 200, 400, 800, 1500 }.Select(async (delay, i) =>
+        {
+            string id = Add(50 + i, "autorestart=1");
+            foreach (var reason in new[] { RestartReason.ByHand, RestartReason.Schedule, RestartReason.Hang, RestartReason.AutoUpdate, RestartReason.Crash })
+            {
+                await Start(id);
+                await Until(() => Core.Run(() => ServerCore.Metadata(id).ServerConsole.Get().Contains("Stand-in is up")), "the first run"); // It mustn't take the file for the next one
+                int Ends() => Count(Log, id, "Server: Crashed") + Count(Log, id, "Server: Failed to start");
+                int ends = Ends(), starts = StandInGame.Calls.Count(c => c == $"{id} start");
+                Put(id, "crash-after", delay.ToString());
+                if (reason == RestartReason.Crash) { ends++; Put(id, "crash"); }
+                else { await Give(id, s => Core.Restart(s, reason.By, reason, install: () => Task.CompletedTask)); }
+
+                await Until(() => Ends() == ends + 1 && Idle(id) && Status(id) == "Started", $"the server after {reason.By.Kind}, {delay} ms");
+                await Task.Delay(300);
+                Check(Status(id) == "Started" && Processes(id) == 1 && Ends() == ends + 1 && StandInGame.Calls.Count(c => c == $"{id} start") == starts + 2, $"It ends {delay} ms after a restart ({reason.By.Kind}) and comes back once");
+                await Stop(id);
+            }
+        }));
+    }
+
+    // The same, but always in the one moment nobody is looking: the restart has the new process, but isn't over yet
+    private static async Task CrashBeforeItIsOver()
+    {
+        foreach (string restart in new[] { "1", "0" })
+        {
+            string id = Add(restart == "1" ? 58 : 59, "autorestart=" + restart);
+            foreach (var reason in new[] { RestartReason.ByHand, RestartReason.Schedule, RestartReason.Hang, RestartReason.AutoUpdate, RestartReason.Crash })
+            {
+                if (reason == RestartReason.Crash && restart == "0") { continue; }
+                await Start(id);
+                int crashes = Count(Log, id, "Server: Crashed"), starts = StandInGame.Calls.Count(c => c == $"{id} start");
+                bool ended = false, busy = false;
+                void End(string line)
+                {
+                    if (ended || !line.Contains($"[#{id}] Server: ") || !(line.Contains("Restarted") || line.Contains("Started"))) { return; }
+                    ended = true;
+                    busy = ServerCore.Metadata(id).Operation != null;
+                    ServerCore.Metadata(id).Process.Kill();
+                    System.Threading.Thread.Sleep(500); // By now the end is in line, ahead of the rest of the restart
+                }
+                Core.Run(() => Core.Logged += End);
+                if (reason == RestartReason.Crash) { crashes++; Put(id, "crash"); }
+                else { await Give(id, s => Core.Restart(s, reason.By, reason, install: () => Task.CompletedTask)); }
+
+                string after = restart == "1" ? "Started" : "Crashed";
+                await Until(() => ended && Count(Log, id, "Server: Crashed") == crashes + 1 && Idle(id) && Status(id) == after, $"{after} after {reason.By.Kind}");
+                Core.Run(() => Core.Logged -= End);
+                Check(busy && Processes(id) == (restart == "1" ? 1 : 0) && StandInGame.Calls.Count(c => c == $"{id} start") == starts + (restart == "1" ? 2 : 1), $"It ends before the restart is over ({reason.By.Kind}): {after}");
+                if (restart == "1") { await Stop(id); }
+            }
+        }
     }
 
     // One way for all restarts, and what each reason leaves out
@@ -596,9 +653,9 @@ static class CoreChecks
             void Look()
             {
                 ServerStop.HasExited(p);
-                if (look) { Bench.Thread.Post(_ => Look(), null); }
+                if (look) { Bench.Thread.Post(Look); }
             }
-            Bench.Thread.Post(_ => Look(), null);
+            Bench.Thread.Post(Look);
             Put(id, "crash");
             int expected = round;
             await Until(() => Count(Log, id, "Server: Crashed") == expected, "the core, it hangs", 15);
