@@ -748,14 +748,27 @@ public static class TrayIcon {
     [DllImport("user32.dll")] static extern bool EnumWindows(Each each, IntPtr more);
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint process);
     [DllImport("shell32.dll")] static extern int Shell_NotifyIconGetRect(ref Id id, out Box box);
-    // middle of the icon, or of the arrow while the icon is behind it. Null without an icon.
+    [DllImport("user32.dll")] static extern IntPtr FindWindow(string type, string title);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
+    [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr window, out Box box);
+    // what Windows said, for the report
+    public static string Said = "";
+    // Where the icons behind the arrow are, null while they are closed
+    public static int[] Behind() {
+        var window = FindWindow("NotifyIconOverflowWindow", null); Box box;
+        return window != IntPtr.Zero && IsWindowVisible(window) && GetWindowRect(window, out box) ? new[] { box.Left, box.Top, box.Right, box.Bottom } : null;
+    }
+    // Middle of the icon, or of the arrow while the icon is behind it (Windows answers 1 then, not 0). Null without an icon.
     public static int[] Find(int process) {
+        Said = "";
         int[] found = null;
         EnumWindows((window, more) => {
             uint owner; GetWindowThreadProcessId(window, out owner);
             for (uint n = 0; owner == process && found == null && n < 10; n++) {
                 var id = new Id { Size = Marshal.SizeOf(typeof(Id)), Window = window, Number = n }; Box box;
-                if (Shell_NotifyIconGetRect(ref id, out box) == 0 && box.Right > box.Left) { found = new[] { (box.Left + box.Right) / 2, (box.Top + box.Bottom) / 2 }; }
+                int answer = Shell_NotifyIconGetRect(ref id, out box);
+                if (answer >= 0) { Said += string.Format(" {0}:{1},{2},{3},{4}", answer, box.Left, box.Top, box.Right, box.Bottom); }
+                if (answer >= 0 && box.Right > box.Left) { found = new[] { (box.Left + box.Right) / 2, (box.Top + box.Bottom) / 2 }; }
             }
             return found == null;
         }, IntPtr.Zero);
@@ -765,13 +778,16 @@ public static class TrayIcon {
 '@
             function Click-Tray {
                 # Windows keeps new icons behind the arrow. Then the first click only opens that.
-                foreach ($try in 1, 2) {
-                    $at = [TrayIcon]::Find($script:Wgsm.Id)
-                    if (-not $at) { Shot 'no-tray-icon'; throw 'The icon next to the clock was not found.' }
+                $said = @()
+                foreach ($try in 1..3) {
+                    $at = Wait-Until { ,[TrayIcon]::Find($script:Wgsm.Id) } 3
+                    $said += "$([TrayIcon]::Said) / $([TrayIcon]::Behind() -join ',')"
+                    if (-not $at) { break }
                     [Hand]::To($at[0], $at[1]); [Hand]::Click()
                     if (Wait-Until { On-Screen } 2) { return }
+                    Shot "tray-click-$try"
                 }
-                Shot 'tray-no-answer'
+                throw "A click on the icon next to the clock did not bring the window back. Windows said: $($said -join ' | ')"
             }
             function Send-Rcon([int]$Port, [string[]]$Commands) {
                 $client = New-Object Net.Sockets.TcpClient '127.0.0.1', $Port
@@ -887,6 +903,7 @@ public static class TrayIcon {
                     Report ($new -match '^\d+$' -and [bool]$gone) "An error that comes while the window is away ($($way -replace 'button_')) is news ('$new', try $tries), and none any more once it is looked at"
                 }
                 # The server in the back keeps its number until somebody looks at it
+                Need $neo
                 Select-Server $neo.Name; Wait-Until { -not (Row-Errors $neo.Name) } 5 | Out-Null; Select-Server $java.Name
                 Click 'Minimize'; Wait-Until { -not (On-Screen) } 5 | Out-Null
                 Send-Rcon 25671 'reload'; Start-Sleep 3
