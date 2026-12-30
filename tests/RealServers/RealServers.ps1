@@ -1718,7 +1718,9 @@ public static class StandIn {
         Add-Type 'using System; using System.Runtime.InteropServices; public static class MenuClick { [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y); [DllImport("user32.dll")] static extern void mouse_event(uint flags, uint dx, uint dy, int data, UIntPtr extra); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr window); public static void At(double x, double y) { SetCursorPos((int)x, (int)y); System.Threading.Thread.Sleep(200); mouse_event(2, 0, 0, 0, UIntPtr.Zero); mouse_event(4, 0, 0, 0, UIntPtr.Zero); System.Threading.Thread.Sleep(900); } }'
         function Open-Page([string]$Name) {
             [MenuClick]::SetForegroundWindow([IntPtr]$script:Window.Current.NativeWindowHandle) | Out-Null
-            $items = (Find 'HamburgerMenuControl').FindAll($Scope::Descendants, (New-Object System.Windows.Automation.PropertyCondition $UIA::ControlTypeProperty, ([System.Windows.Automation.ControlType]::ListItem)))
+            $list = Wait-Until { Find 'ButtonsListView' } 20
+            if (-not $list) { throw 'The menu on the left is not there.' }
+            $items = $list.FindAll($Scope::Descendants, (New-Object System.Windows.Automation.PropertyCondition $UIA::ControlTypeProperty, ([System.Windows.Automation.ControlType]::ListItem)))
             $entry = $items[@{ 'Home' = 0; 'Discord Bot' = 2 }[$Name]]
             if (-not $entry) { throw "No menu entry $Name." }
             $box = $entry.Current.BoundingRectangle
@@ -1726,11 +1728,13 @@ public static class StandIn {
         }
         # The bot's page shows its prefix, which is in the same folder as the token
         function Check-Bot([string]$When) {
-            Open-Page 'Discord Bot'
-            $prefix = Wait-Until { $v = (Find 'textBox_DiscordBotPrefix').GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value; if ($v) { $v } } 10
-            Shot "bot-$($When -replace '\W+', '-')"
-            Report ($prefix -eq 'made-up!') "${When}: WindowsGSM reads the settings of its bot ('$prefix')"
-            Open-Page 'Home'
+            try {
+                Open-Page 'Discord Bot'
+                $prefix = Wait-Until { $v = (Find 'textBox_DiscordBotPrefix').GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value; if ($v) { $v } } 10
+                Shot "bot-$($When -replace '\W+', '-')"
+                Report ($prefix -eq 'made-up!') "${When}: WindowsGSM reads the settings of its bot ('$prefix')"
+                Open-Page 'Home'
+            } catch { Report $false "${When}, page of the bot: $_"; Shot 'bot-page' }
         }
         function Check-Secrets([string]$When) {
             foreach ($file in $secrets) {
