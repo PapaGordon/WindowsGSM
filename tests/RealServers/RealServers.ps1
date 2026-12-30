@@ -1519,6 +1519,15 @@ public static class SteamStandIn {
         function Since([int]$From) { return (Wgsm-Log).Substring($From) }
         function Run-Of([int]$Id) { return Read-Shared "$Work\servers\$Id\cache\run.json" | ConvertFrom-Json }
         function End-Wgsm { Stop-Process -Id $script:Wgsm.Id -Force; $script:Wgsm.WaitForExit(10000) | Out-Null }
+        # What a WindowsGSM that hangs is waiting for
+        function Stacks {
+            try {
+                if (-not (Test-Path "$Work\tools\dotnet-stack.exe")) { dotnet tool install dotnet-stack --tool-path "$Work\tools" | Out-Host }
+                $p = Start-Process "$Work\tools\dotnet-stack.exe" "report -p $($script:Wgsm.Id)" -PassThru -NoNewWindow -RedirectStandardOutput "$Out\stacks.txt"
+                if (-not $p.WaitForExit(60000)) { Stop-Process -Id $p.Id -Force }
+                Get-Content "$Out\stacks.txt" | Select-Object -First 150 | Out-Host
+            } catch { Write-Host "No stacks: $_" }
+        }
         function End-Server([int]$Id) { $p = Server-Process $Id; Stop-Process -Id $p.ProcessId -Force; Wait-Until { -not (Get-Process -Id $p.ProcessId -ErrorAction SilentlyContinue) } 15 | Out-Null }
         function End-Steam { Remove-Item "$steam\hang" -ErrorAction SilentlyContinue; Get-CimInstance Win32_Process -Filter "Name='steamcmd.exe'" | Where-Object { $_.ExecutablePath -like "$steam\*" } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force } }
         # Opens it again and gives it the time it takes to start what it wants to
@@ -1554,13 +1563,17 @@ public static class SteamStandIn {
             Report ((On $night) -and (Off $side)) 'Then Auto start starts its server as always'
         }
         Step 'WindowsGSM is closed with its X' {
-            Start-Server $side
-            [Windows]::PostMessage([IntPtr]$script:Window.Current.NativeWindowHandle, 0x10, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null
-            Answer $true
-            $closed = $script:Wgsm.WaitForExit(200000)
-            Report ($closed -and -not (Server-Process 1) -and -not (Server-Process 2)) 'It stops both servers first'
-            Reopen
-            Report ((On $night) -and (Off $side)) 'The one with Auto start comes back, the other one stays off'
+            # More than once: two servers that end at the same time made it hang, but not always
+            foreach ($round in 1..4) {
+                foreach ($s in $night, $side) { if (-not (Server-Process $s.Id)) { Start-Server $s } }
+                [Windows]::PostMessage([IntPtr]$script:Window.Current.NativeWindowHandle, 0x10, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null
+                Answer $true
+                $closed = $script:Wgsm.WaitForExit(90000)
+                if (-not $closed) { Stacks; End-Wgsm }
+                Report ($closed -and -not (Server-Process 1) -and -not (Server-Process 2)) "It stops both servers first, round $round"
+                Reopen
+                Report ((On $night) -and (Off $side)) 'The one with Auto start comes back, the other one stays off'
+            }
         }
         Step 'Ended in the middle of a start' {
             Stop-Both; Set-Setting 1 'updateonstart' '1'; Set-Content "$steam\hang" ''
@@ -1580,6 +1593,10 @@ public static class SteamStandIn {
             Start-Server $side
             Write-Host (Since $from)
             Report ((Since $from) -match '\[#2\] Action: Update \| The last one was interrupted' -and -not (Run-Of 2).updateAgain) 'The next start does the update first'
+            Stop-Server $side 'stop for an update'; $from = (Wgsm-Log).Length
+            Select-Server $side.Name; Click-Menu 'Actions' 'Update' 'Update'; Answer $true
+            Report ([bool](Wait-Log 2 'Server: Updated' $from 60)) 'An update that nobody cuts off goes through'
+            Start-Server $side
         }
         Step 'Ended in the middle of a stop' {
             # Both switches would bring the server back
@@ -1620,7 +1637,7 @@ public static class SteamStandIn {
         Step 'Ended in the middle of a backup' {
             Stop-Both
             $data = New-Object byte[] 104857600; (New-Object Random 1).NextBytes($data)
-            foreach ($i in 1..5) { [IO.File]::WriteAllBytes("$($night.Files)\big$i.bin", $data) }
+            foreach ($i in 1..12) { [IO.File]::WriteAllBytes("$($night.Files)\big$i.bin", $data) }
             Set-Content "$($night.Files)\marker.txt" 'before'
             Select-Server $night.Name; Click 'button_Backup'; Answer $true
             $busy = Wait-Until { Get-ChildItem "$Work\backups\1" -Filter '*.part' -ErrorAction SilentlyContinue } 30
@@ -1635,8 +1652,11 @@ public static class SteamStandIn {
             Set-Content "$($night.Files)\marker.txt" 'after'
             $note = "$Work\configs\restore-1.txt"
             Select-Server $night.Name; Click-Menu 'Actions' 'Restore backup'; Start-Sleep 2; Click 'button_RestoreBackup'; Answer $true
-            $busy = Wait-Until { Test-Path $note } 30
-            Start-Sleep -Milliseconds 700; End-Wgsm
+            # Only takes a second or two
+            $end = (Get-Date).AddSeconds(30)
+            while (-not [IO.File]::Exists($note) -and (Get-Date) -lt $end) { Start-Sleep -Milliseconds 5 }
+            $busy = [IO.File]::Exists($note)
+            Start-Sleep -Milliseconds 150; End-Wgsm
             Write-Host "Left: $(Get-Content $note -ErrorAction SilentlyContinue) | $((Get-ChildItem "$Work\servers\1" | ForEach-Object Name) -join ', ')"
             # As if it had been running before, so only the restore speaks against it
             $file = "$Work\servers\1\cache\run.json"
@@ -1668,7 +1688,8 @@ public static class SteamStandIn {
             cmd /c mklink /J "$Work\servers\2\cache" 'V:\cache' | Out-Null
             Reopen
             $fill = [IO.File]::Create('V:\fill.bin'); $block = New-Object byte[] 4096
-            try { while ($true) { $fill.Write($block, 0, $block.Length); $fill.Flush() } } catch { } finally { try { $fill.Dispose() } catch { } }
+            foreach ($size in 4096, 1) { try { while ($true) { $fill.Write($block, 0, $size); $fill.Flush() } } catch { } }
+            try { $fill.Dispose() } catch { }
             Write-Host "Free: $((Get-PSDrive V).Free)"
             $from = (Wgsm-Log).Length
             Start-Server $side
