@@ -1979,7 +1979,7 @@ return 4;
             foreach ($i in 1..5) { [IO.File]::WriteAllBytes("$Work\servers\1\serverfiles\big$i.bin", $data) }
             Restart-WgsmOnly; Start-Sleep 8
             $from = (Wgsm-Log).Length
-            Click-Menu 'Actions' 'Servers' 'Start all'
+            Click-Menu 'Actions' 'More...' 'Start all'
             $busy = Wait-Until { Row-Has 'Survival world' 'Backing up' } 20
             Select-Server 'Prop Hunt test'; Click-Menu 'Servers' 'Archive server'
             $archived = Wait-Until { -not (In-List 'Prop Hunt test') } 10
