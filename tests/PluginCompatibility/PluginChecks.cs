@@ -47,6 +47,15 @@ internal static class PluginChecks
         }
     }
 
+    // The password is in a file that the command line names, and not in there itself
+    private static bool LogsIn(string parameters)
+    {
+        string file = System.Text.RegularExpressions.Regex.Match(parameters, "\\+runscript \"([^\"]+)\"").Groups[1].Value;
+        bool ok = !parameters.Contains("fixture-pass") && File.Exists(file) && File.ReadAllText(file).Trim() == "login \"fixture-user\" \"fixture-pass=123\"";
+        SteamLogin.Forget(parameters);
+        return ok;
+    }
+
     private static async Task CheckSteamAgent(object server, string label, string file)
     {
         var agent = server as SteamCMDAgent;
@@ -60,11 +69,11 @@ internal static class PluginChecks
         string encrypted = Convert.ToBase64String(ProtectedData.Protect(Encoding.UTF8.GetBytes("fixture-pass=123"), null, DataProtectionScope.CurrentUser));
         File.WriteAllText(file, "steamUser=\"fixture-user\"\nsteamPass=\"\"\nsteamPassEncrypted=\"" + encrypted + "\"\n");
         string parameters = SteamCMD.GetParameter("fixture", agent.AppId, loginAnonymous: false);
-        Check(parameters.Contains("+login \"fixture-user\" \"fixture-pass=123\""), label + " uses encrypted credentials through the current installer path");
+        Check(LogsIn(parameters), label + " uses encrypted credentials through the current installer path");
         var legacy = new SteamCMD();
         legacy.SetParameter("fixture", "", agent.AppId, true, false);
         string oldArgs = (string)typeof(SteamCMD).GetField("_param", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(legacy);
-        Check(oldArgs.Contains("+login \"fixture-user\" \"fixture-pass=123\""), label + " uses encrypted credentials through the legacy installation path");
+        Check(LogsIn(oldArgs), label + " uses encrypted credentials through the legacy installation path");
         File.WriteAllText(file, "steamUser=fixture-user\nsteamPass=fixture-plaintext-fallback\nsteamPassEncrypted=broken!\n");
         Process install = await agent.Install();
         Check(install == null && agent.Error != null, label + " refuses invalid encrypted data before starting SteamCMD during installation");

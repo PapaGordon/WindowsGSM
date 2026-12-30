@@ -47,6 +47,14 @@ static class HelperChecks
             return players == null ? 1 : 0;
         }
 
+        // "signature <file> <publisher>" checks a real download, the real server tests call it with the Java installer
+        if (args.Length == 3 && args[0] == "signature")
+        {
+            SignedFile.Check(args[1], args[2]);
+            Console.WriteLine("The signature is fine");
+            return 0;
+        }
+
         Directory.CreateDirectory(Root);
         try
         {
@@ -69,6 +77,7 @@ static class HelperChecks
             // Would replace the task of a real installation
             if (OperatingSystem.IsWindows() && Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true") Run("Start with Windows: task without a time limit", StartWithWindows);
             Run("Java: newest version first", JavaVersions);
+            Run("Signature: only untouched files of the right publisher", Signatures);
             Run("Players column: Minecraft Bedrock", Bedrock);
             Run("Ports: a new server gets free ones", Ports);
             Run("New server: scheduled restart is off and prefilled with every eight hours, an existing server keeps its own", () =>
@@ -1368,6 +1377,31 @@ static class HelperChecks
             File.WriteAllText(settings, bad);
             Equal(bad + " ", bad + " " + History.ReadDays(settings, out problem)); Equal(false, string.IsNullOrEmpty(problem));
         }
+    }
+
+    static void Signatures()
+    {
+        if (!OperatingSystem.IsWindows()) { return; }
+
+        string signed = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(typeof(object).Assembly.Location), "..", "..", "..", "dotnet.exe"));
+#pragma warning disable SYSLIB0057
+        using var certificate = new System.Security.Cryptography.X509Certificates.X509Certificate2(System.Security.Cryptography.X509Certificates.X509Certificate.CreateFromSignedFile(signed));
+#pragma warning restore SYSLIB0057
+        string publisher = certificate.GetNameInfo(System.Security.Cryptography.X509Certificates.X509NameType.SimpleName, false), changed = Path.Combine(Root, "changed.exe"), unsigned = Path.Combine(Root, "unsigned.exe");
+        SignedFile.Check(signed, publisher);
+
+        string Refused(string file, string who)
+        {
+            try { SignedFile.Check(file, who); return "nothing"; }
+            catch (InvalidDataException e) { return e.Message; }
+        }
+        byte[] bytes = File.ReadAllBytes(signed);
+        bytes[bytes.Length / 2] ^= 1;
+        File.WriteAllBytes(changed, bytes);
+        File.WriteAllBytes(unsigned, new byte[5000]);
+        Equal($"dotnet.exe is signed by {publisher} and not by Oracle America, Inc., so it isn't started.", Refused(signed, "Oracle America, Inc."));
+        Equal(true, Refused(changed, publisher).StartsWith("changed.exe has no valid signature"));
+        Equal(true, Refused(unsigned, publisher).StartsWith("unsigned.exe has no valid signature"));
     }
 
     static void HistoryRights()

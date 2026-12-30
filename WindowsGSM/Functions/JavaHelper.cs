@@ -49,6 +49,10 @@ namespace WindowsGSM.Functions
                     //Run jre-8u231-windows-i586-iftw.exe to install Java
                     await webClient.DownloadFileTaskAsync(JreDownloadLink, jrePath);
                     string installPath = Functions.ServerPath.GetServersServerFiles(serverID);
+                    // Nobody can swap the file between the check and the start
+                    using var locked = new FileStream(jrePath, FileMode.Open, FileAccess.Read, FileShare.Read);
+                    await Task.Run(() => SignedFile.Check(jrePath, "Oracle America, Inc."));
+
                     ProcessStartInfo psi = new ProcessStartInfo(jrePath);
                     psi.WorkingDirectory = installPath;
                     psi.Arguments = $"INSTALL_SILENT=Enable INSTALLDIR=\"{JreAbsoluteInstallPath}\"";
@@ -68,9 +72,9 @@ namespace WindowsGSM.Functions
                     }
                 }
             }
-            catch
+            catch (Exception e)
             {
-                result.error = String.Concat("Could not install JRE '", JreInstallFileName, "'");
+                result.error = String.Concat("Could not install JRE '", JreInstallFileName, "'", e is InvalidDataException ? ". " + e.Message : "");
                 result.installed = false;
                 return result;
             }

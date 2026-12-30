@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using WindowsGSM.Functions;
 using WindowsGSM.GameServer.Engine;
@@ -110,14 +111,37 @@ internal static class WorkshopChecks
         Write(Path.Combine(steam, "userData.txt"), "steamUser=fixture\nsteamPassEncrypted=" + encrypted);
         Write(Path.Combine(config, "WorkshopMods.cfg"), "123|@Client_Mod|mod");
         string parameters = WorkshopUpdater.Parameters("C:\\fixture", "221100", one);
-        Check(parameters.Contains("+login \"fixture\" \"synthetic-pass\"") && parameters.Contains("+workshop_download_item 221100 123 validate") && !parameters.Contains("+app_update"), "Workshop commands use the host's encrypted login and client app ID");
+        Func<string, string> script = command => Regex.Match(command, "\\+runscript \"([^\"]+)\"").Groups[1].Value;
+        Check(File.ReadAllText(script(parameters)) == "login \"fixture\" \"synthetic-pass\"\r\n" && !parameters.Contains("synthetic-pass") && parameters.Contains("+workshop_download_item 221100 123 validate") && !parameters.Contains("+app_update"), "Workshop commands use the host's encrypted login and client app ID");
         Check(WorkshopUpdater.Parameters("C:\\fixture", "107410", one).Contains("+workshop_download_item 107410 123 validate"), "Arma Workshop uses app 107410");
         var steamCmd = typeof(WindowsGSM.Installer.SteamCMD);
         const System.Reflection.BindingFlags hidden = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static;
         Func<string, bool> confirms = output => (bool)steamCmd.GetMethod("ConfirmsCachedLogin", hidden).Invoke(null, new object[] { output });
         Func<bool, string> login = useCache => (string)steamCmd.GetMethod("BuildAccountLogin", hidden).Invoke(null, new object[] { "fixture", "synthetic-pass", useCache });
         Check(login(true) == "+login \"fixture\"", "A confirmed cached login omits the password");
-        Check(login(false) == "+login \"fixture\" \"synthetic-pass\"", "An unconfirmed cached login keeps the password login");
+        string once = login(false);
+        Check(!once.Contains("fixture") && File.Exists(script(once)), "Any other login has the password in a file and not on the command line");
+        var others = new FileInfo(script(once)).GetAccessControl().GetAccessRules(true, true, typeof(System.Security.Principal.SecurityIdentifier)).Cast<System.Security.AccessControl.FileSystemAccessRule>().Select(rule => rule.IdentityReference.Value).Except(new[] { "S-1-5-32-544", "S-1-5-18", System.Security.Principal.WindowsIdentity.GetCurrent().User.Value });
+        Check(!others.Any(), "Nobody else can read that file");
+        WindowsGSM.Installer.SteamLogin.Forget(once);
+        Check(!File.Exists(script(once)), "And it can be taken away by the command that uses it");
+        using (var run = new System.Diagnostics.Process())
+        {
+            run.StartInfo.Arguments = login(false);
+            WindowsGSM.Installer.SteamLogin.Read(run, "[----] Update complete, launching...");
+            Check(File.Exists(script(run.StartInfo.Arguments)), "It stays while SteamCMD updates itself");
+            WindowsGSM.Installer.SteamLogin.Read(run, "Logging in user 'fixture' to Steam Public...");
+            Check(!File.Exists(script(run.StartInfo.Arguments)), "It goes when SteamCMD logs in");
+            run.StartInfo.Arguments = login(false);
+            WindowsGSM.Installer.SteamLogin.Read(run, null);
+            Check(!File.Exists(script(run.StartInfo.Arguments)), "It goes when SteamCMD ends without a login");
+        }
+        WindowsGSM.Installer.SteamLogin.Forget("+runscript \"" + Path.Combine(steam, "steamcmd.exe") + "\"");
+        Check(File.Exists(Path.Combine(steam, "steamcmd.exe")), "A script of somebody else stays");
+        login(false); WindowsGSM.Installer.SteamLogin.DeleteOld(TimeSpan.FromMinutes(1));
+        Check(Directory.GetFiles(Path.Combine(steam, "login")).Length > 0, "A fresh one stays");
+        WindowsGSM.Installer.SteamLogin.DeleteOld(TimeSpan.Zero);
+        Check(Directory.GetFiles(Path.Combine(steam, "login")).Length == 0, "Left ones go when WindowsGSM opens");
         Check(confirms("Logging in using cached credentials.\nAssertion Failed: Failed to write file after download\nLogging in user 'fixture' [U:1:1] to Steam Public...OK\nWaiting for user info...OK"), "A successful cached login is confirmed despite harmless assertion lines");
         Check(!confirms("Logging in using cached credentials.\nLogging in user 'fixture' [U:1:1] to Steam Public...FAILED (Expired)"), "A rejected cached login falls back to the password");
         Check(!confirms("Cached credentials not found.\nFAILED (No cached credentials and @NoPromptForPassword is set)"), "Missing cached credentials fall back to the password");
@@ -142,6 +166,7 @@ internal static class WorkshopChecks
         Check(skipped != null && runs == 1, "A failed Steam login is not repeated, so Steam Guard is asked only once");
         skipped = null;
         await WorkshopUpdater.Update(live, config, steam, "221100", counted(0, "Success. Downloaded item 123 to C:\\unrelated"), m => skipped = m);
+        Check(Directory.GetFiles(Path.Combine(steam, "login")).Length == 0, "No run leaves its password file behind");
         Check(skipped != null, "Stale cache without a matching receipt path is not deployed");
         skipped = null; runs = 0;
         WorkshopUpdater.FreeSpace = path => 1024;

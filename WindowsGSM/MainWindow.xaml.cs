@@ -418,6 +418,8 @@ namespace WindowsGSM
 
             _ = Task.Run(() => DirectoryManagement.DeleteLeftovers(Path.Combine(WGSM_PATH, "servers")));
 
+            SteamLogin.DeleteOld(TimeSpan.Zero);
+
             Core.LoadServers();
 
             if (ServerGrid.Items.Count > 0)
@@ -1287,6 +1289,7 @@ namespace WindowsGSM
                         string nextLine;
                         while ((nextLine = reader.ReadLine()) != null)
                         {
+                            SteamLogin.Read(installer, nextLine);
                             if (nextLine.Contains("Logging in user "))
                             {
                                 nextLine += Environment.NewLine + "Enter your Steam Guard code below and click Send code.";
@@ -1302,6 +1305,7 @@ namespace WindowsGSM
                             });
                         }
 
+                        SteamLogin.Read(installer, null);
                         installer.WaitForExit();
                     });
                 }

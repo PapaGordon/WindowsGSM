@@ -1749,6 +1749,98 @@ public static class SteamStandIn {
         }
     }
 
+    # What only Steam and Oracle can answer. The Steam account is made up.
+    'Downloads' {
+        $steam = "$Work\bin\steamcmd"
+        New-Server 1 'DayZ Dedicated Server' 'DayZ login' 2302 27016 'dayzOffline.chernarusplus'
+        New-Item -ItemType Directory -Force $steam | Out-Null
+        $word = "Wrong-$([guid]::NewGuid().ToString('N'))"; $account = "wgsm$([guid]::NewGuid().ToString('N').Substring(0, 16))"
+        Set-Content "$steam\userData.txt" "steamUser=""$account""", "steamPass=""$word"""
+        Start-Wgsm
+        Step 'The password is not on the command line' {
+            $seen = [hashtable]::Synchronized(@{ Lines = @(); Files = @(); Stop = $false })
+            $shell = [powershell]::Create()
+            $shell.AddScript({
+                param($seen, $steam)
+                while (-not $seen.Stop) {
+                    foreach ($p in Get-CimInstance Win32_Process -Filter "Name='steamcmd.exe'") { if ($p.CommandLine -and $seen.Lines -notcontains $p.CommandLine) { $seen.Lines += $p.CommandLine } }
+                    foreach ($f in Get-ChildItem "$steam\login" -Filter '*.txt' -ErrorAction SilentlyContinue) { if ($seen.Files -notcontains $f.Name) { $seen.Files += $f.Name } }
+                    Start-Sleep -Milliseconds 100
+                }
+            }).AddArgument($seen).AddArgument($steam) | Out-Null
+            $job = $shell.BeginInvoke()
+            $from = (Wgsm-Log).Length
+            Select-Server 'DayZ login'; Click-Menu 'Actions' 'Update' 'Update'; Answer $true
+            $done = Wait-Log 1 'Server: (Updated|Failed)' $from 600
+            Start-Sleep 2; $seen.Stop = $true; $shell.EndInvoke($job); $shell.Dispose()
+            $text = (Wgsm-Log).Substring($from); Write-Host $text
+            $lines = @($seen.Lines | ForEach-Object { $_ -replace [regex]::Escape($word), 'PASSWORD' -replace $account, 'NAME' }); $lines | ForEach-Object { Write-Host "  $_" }
+            Report (@($lines -match '\+runscript').Count -gt 0 -and @($lines -cmatch 'PASSWORD').Count -eq 0) "SteamCMD gets a file and no password ($($lines.Count) command lines, $($seen.Files.Count) files seen)"
+            Report ($done -and $text -match "SteamCMD couldn't log in \((Invalid Password|Rate Limit Exceeded|Account Not Found)\)") 'Steam got the name and the password and says no'
+            Report (-not (Get-ChildItem "$steam\login" -ErrorAction SilentlyContinue)) 'The file is gone'
+            Report ($text -notmatch [regex]::Escape($word)) 'The log does not have it either'
+        }
+        Step 'A login from a file goes on like one on the command line' {
+            # Anonymous, so it can go through. With an umlaut and a space in the path, and once relative to SteamCMD.
+            $folder = "$Work\Spiele f$([char]0xFC)r alle"; New-Item -ItemType Directory -Force $folder, "$steam\login" | Out-Null
+            foreach ($file in "$folder\login.txt", "$steam\login\test.txt") { [IO.File]::WriteAllText($file, "login anonymous`r`n") }
+            foreach ($case in @{ Name = 'full path'; File = "$steam\login\test.txt" }, @{ Name = 'umlaut and space'; File = "$folder\login.txt" }, @{ Name = 'relative'; File = 'login\test.txt' }) {
+                $target = "$Work\redist-$($case.Name -replace '\W+', '-')"
+                $said = "$Out\steam-$($case.Name -replace '\W+', '-').txt"
+                $p = Start-Process "$steam\steamcmd.exe" "+force_install_dir ""$target"" +runscript ""$($case.File)"" +app_update 1007 validate +quit -overrideminos" -WorkingDirectory $steam -PassThru -WindowStyle Hidden -RedirectStandardOutput $said
+                if (-not $p.WaitForExit(240000)) { Stop-Process -Id $p.Id -Force }
+                $text = Read-Shared $said
+                ($text -split "`n" | Where-Object { $_ -match 'login|runscript|anonym|Success|ERROR|Script|FAILED|No subscription' }) | Select-Object -Last 8 | ForEach-Object { Write-Host "  $($_.Trim())" }
+                Report ($text -match "Success! App '1007'") "SteamCMD logs in from a file and installs what comes after it ($($case.Name))"
+            }
+            Remove-Item "$steam\login\test.txt"
+        }
+        Step 'A fresh SteamCMD still finds the login after updating itself' {
+            $fresh = "$Work\fresh"; New-Item -ItemType Directory -Force $fresh | Out-Null
+            Invoke-WebRequest 'https://steamcdn-a.akamaihd.net/client/installer/steamcmd.zip' -OutFile "$fresh\steamcmd.zip" -UseBasicParsing
+            Expand-Archive "$fresh\steamcmd.zip" $fresh -Force
+            [IO.File]::WriteAllText("$fresh\login.txt", "login anonymous`r`n")
+            $info = New-Object Diagnostics.ProcessStartInfo "$fresh\steamcmd.exe", "+runscript ""$fresh\login.txt"" +quit -overrideminos"
+            $info.WorkingDirectory = $fresh; $info.UseShellExecute = $false; $info.CreateNoWindow = $true; $info.RedirectStandardOutput = $true
+            $p = [Diagnostics.Process]::Start($info)
+            $all = @(); $ended = $null; $login = $null; $until = (Get-Date).AddMinutes(5); $next = $p.StandardOutput.ReadLineAsync()
+            while ((Get-Date) -lt $until) {
+                if (-not $ended -and $p.HasExited) { $ended = $p.ExitTime }
+                if (-not $next.Wait(100)) { continue }
+                if ($null -eq $next.Result) { break }
+                $all += $next.Result
+                if (-not $login -and $next.Result -match 'anonymous') { $login = Get-Date }
+                $next = $p.StandardOutput.ReadLineAsync()
+            }
+            $all | Where-Object { $_ -match 'Update complete|Verifying|anonym|user info|runscript|ERROR|FAILED' } | ForEach-Object { Write-Host "  $($_.Trim())" }
+            # WindowsGSM keeps the file for one more minute after the first process
+            $gap = if ($ended -and $login -and $login -gt $ended) { ($login - $ended).TotalSeconds } else { 0 }
+            Write-Host "  First process ended: $(if ($ended) { $ended.ToString('HH:mm:ss.f') } else { 'no' }), login: $(if ($login) { $login.ToString('HH:mm:ss.f') } else { 'no' })"
+            Report (@($all -match 'Update complete').Count -gt 0) 'It updated itself first'
+            Report (($all -join "`n") -match 'user info\s*\.+\s*OK' -and $gap -lt 50) "Then it logged in from the file ($([int]$gap) s after the end of the first process)"
+            Get-CimInstance Win32_Process -Filter "Name='steamcmd.exe'" | Where-Object { $_.ExecutablePath -like "$fresh\*" } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
+        }
+        Step 'The Java installer is signed by Oracle' {
+            $source = Get-Content "$PSScriptRoot\..\..\WindowsGSM\Functions\JavaHelper.cs" -Raw
+            $url = [regex]::Match($source, 'JreDownloadLink = "([^"]+)"').Groups[1].Value
+            Invoke-WebRequest $url -OutFile "$Work\java.exe" -UseBasicParsing
+            $signed = Get-AuthenticodeSignature "$Work\java.exe"
+            Write-Host "$url | $([int]((Get-Item "$Work\java.exe").Length / 1MB)) MB | $($signed.Status) | $($signed.SignerCertificate.Subject)"
+            Push-Location "$PSScriptRoot\..\Helpers"
+            dotnet run -c Release -- signature "$Work\java.exe" 'Oracle America, Inc.' | Out-Host
+            $code = $LASTEXITCODE; Pop-Location
+            Report ($code -eq 0) 'WindowsGSM accepts it'
+        }
+        Step 'The config templates are there' {
+            $source = Get-Content "$PSScriptRoot\..\..\WindowsGSM\Functions\Github.cs" -Raw
+            $fixed = [regex]::Match($source, 'TemplateSource = "([^"]+)"').Groups[1].Value
+            $file = "Garry's Mod Dedicated Server/server.cfg"
+            $text = foreach ($from in $fixed, ($fixed -replace '/raw/.+$', '/raw/master')) { try { (Invoke-WebRequest "$from/$file" -UseBasicParsing).Content } catch { Write-Host "  $from | $_"; '' } }
+            Write-Host "  $fixed | $($text[0].Length) characters | same as the newest: $($text[0] -eq $text[1])"
+            Report ($text[0].Length -gt 0) 'The fixed state has them'
+        }
+    }
+
     # DayZ itself needs a Steam account, which these machines don't have. A stand-in takes its place: it writes a log
     # the way DayZ does and ends with exit code -1, with or without the last line of a finished shutdown.
     'DayZ' {

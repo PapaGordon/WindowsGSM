@@ -70,7 +70,10 @@ namespace WindowsGSM.GameServer.Engine
             if (parameters == null)
                 throw new InvalidOperationException("Workshop login is unavailable. Check Steam credentials and the Windows account used to encrypt them.");
             if (!parameters.EndsWith(suffix, StringComparison.Ordinal))
+            {
+                WindowsGSM.Installer.SteamLogin.Forget(parameters);
                 throw new InvalidOperationException("This WGSM host has an unsupported SteamCMD parameter format.");
+            }
             return "+@ShutdownOnFailedCommand 1 +@NoPromptForPassword 1 " + parameters.Substring(0, parameters.Length - suffix.Length)
                 + string.Concat(items.Select(i => " +workshop_download_item " + appId + " " + i.Id + " validate")) + " +quit";
         }
@@ -132,7 +135,8 @@ namespace WindowsGSM.GameServer.Engine
                 for (int attempt = 0; attempt < 2; attempt++)
                 {
                     string parameters = await Task.Run(() => Parameters(cache, appId, items));
-                    result = await (runner == null ? Run(exe, parameters) : runner(exe, parameters));
+                    try { result = await (runner == null ? Run(exe, parameters) : runner(exe, parameters)); }
+                    finally { WindowsGSM.Installer.SteamLogin.Forget(parameters); }
                     // one retry if SteamCMD never got to the login (e.g. another instance was still running)
                     if (result.Item1 == 0 || result.Item2.IndexOf("Logging in", StringComparison.OrdinalIgnoreCase) >= 0) break;
                     if (attempt == 0) await Task.Delay(RetryDelay);

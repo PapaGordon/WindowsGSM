@@ -9,8 +9,9 @@ namespace WindowsGSM.Functions
 
     public static class Github
     {
-        // Where the templates come from. The tests point this at their own server.
-        public static string TemplateSource = "https://github.com/WindowsGSM/Game-Server-Configs/raw/master";
+        // Where the templates come from. Always the same state of them, so nobody else decides what a server gets.
+        // A newer one goes in here once I've looked at what changed. The tests point this at their own server.
+        public static string TemplateSource = "https://github.com/WindowsGSM/Game-Server-Configs/raw/a7708eb9e1edde323cc97e63959f4b79b4736ab0";
 
         public static async Task<bool> DownloadGameServerConfig(string filePath, string gameFullName)
         {

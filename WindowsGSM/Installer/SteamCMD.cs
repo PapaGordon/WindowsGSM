@@ -135,7 +135,7 @@ namespace WindowsGSM.Installer
 
         internal static string BuildAccountLogin(string username, string password, bool useCachedLogin)
         {
-            return useCachedLogin ? $"+login \"{username}\"" : $"+login \"{username}\" \"{password}\"";
+            return useCachedLogin ? $"+login \"{username}\"" : SteamLogin.GetCommand(username, password);
         }
 
         // Test login without a password, per account. Any doubt = password login.
@@ -195,6 +195,7 @@ namespace WindowsGSM.Installer
                 //If steamcmd.exe not exists, download steamcmd.exe
                 if (!await Download())
                 {
+                    SteamLogin.Forget(_param);
                     Error = $"Failed to download {_exeFile}";
                     return null;
                 }
@@ -225,6 +226,7 @@ namespace WindowsGSM.Installer
                 },
                 EnableRaisingEvents = true
             };
+            SteamLogin.Watch(p);
             p.Start();
 
             return p;
@@ -254,6 +256,7 @@ namespace WindowsGSM.Installer
             string exePath = Path.Combine(_installPath, _exeFile);
             if (!File.Exists(exePath) && !await Download())
             {
+                SteamLogin.Forget(param);
                 return (null, "Unable to download steamcmd");
             }
 
@@ -273,6 +276,7 @@ namespace WindowsGSM.Installer
                 EnableRaisingEvents = true
             };
 
+            SteamLogin.Watch(p);
             if (embedConsole)
             {
                 p.StartInfo.CreateNoWindow = true;
