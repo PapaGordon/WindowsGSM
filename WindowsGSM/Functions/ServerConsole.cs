@@ -5,6 +5,7 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using WindowsGSM.Core;
 
 namespace WindowsGSM.Functions
 {
@@ -202,8 +203,7 @@ namespace WindowsGSM.Functions
                     var server = WindowsGSM.GetServerTableById(_serverId);
                     if (WindowsGSM.GetServerMetadata(_serverId).DiscordAlert && JoinCodeAlertsEnabled(WindowsGSM))
                     {
-                        var webhook = new DiscordWebhook(WindowsGSM.GetServerMetadata(_serverId).DiscordWebhook, WindowsGSM.GetServerMetadata(_serverId).DiscordMessage, WindowsGSM.GetServerMetadata(_serverId).SkipUserSetup);
-                        await webhook.SendPlain($"Server {_serverId}, {server.Name}:  Join Code Found: {text}");
+                        await ServerAlerts.SendText(server, $"Server {_serverId}, {server.Name}:  Join Code Found: {text}");
                     }
                 }
             });

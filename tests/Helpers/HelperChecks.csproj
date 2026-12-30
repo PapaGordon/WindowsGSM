@@ -26,6 +26,7 @@
     <Compile Include="..\..\WindowsGSM\Functions\PlayerWarning.cs" />
     <Compile Include="..\..\WindowsGSM\Functions\PluginPackage.cs" />
     <Compile Include="..\..\WindowsGSM\Functions\RestartCountdown.cs" />
+    <Compile Include="..\..\WindowsGSM\Functions\SafeFile.cs" />
     <Compile Include="..\..\WindowsGSM\Functions\ServerConfig.cs" />
     <Compile Include="..\..\WindowsGSM\Functions\ServerIds.cs" />
     <Compile Include="..\..\WindowsGSM\Functions\ServerPath.cs" />

@@ -239,9 +239,7 @@ namespace WindowsGSM.Functions
             string configpath = ServerPath.GetServersConfigs(ServerID, "WindowsGSM.cfg");
             if (!File.Exists(configpath))
             {
-                File.Create(configpath).Dispose();
-
-                using (TextWriter textwriter = new StreamWriter(configpath))
+                using (var textwriter = new StringWriter())
                 {
                     textwriter.WriteLine($"{SettingName.ServerGame}=\"{ServerGame}\"");
                     textwriter.WriteLine($"{SettingName.ServerName}=\"{ServerName}\"");
@@ -292,6 +290,8 @@ namespace WindowsGSM.Functions
                     textwriter.WriteLine($"{SettingName.RconIp}=\"{ServerIP}\"");
                     textwriter.WriteLine($"{SettingName.RconPort}=\"0\"");
                     textwriter.WriteLine($"{SettingName.RconPassword}=\"\"");
+
+                    SafeFile.Write(configpath, textwriter.ToString());
                 }
 
                 return true;
@@ -496,10 +496,7 @@ namespace WindowsGSM.Functions
                     }
                 }
 
-                // write a second file first, so a full disk or a crash can't leave an empty config
-                string newFile = configFile + ".new";
-                File.WriteAllLines(newFile, saved ? lines : lines.Append($"{settingName}=\"{data}\""));
-                File.Move(newFile, configFile, true);
+                SafeFile.Write(configFile, saved ? lines : lines.Append($"{settingName}=\"{data}\""));
             }
         }
     }

@@ -29,6 +29,7 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using WindowsGSM.DiscordBot;
+using WindowsGSM.Core;
 using WindowsGSM.Functions;
 using WindowsGSM.GameServer.Query;
 using WindowsGSM.Installer;
@@ -545,7 +546,7 @@ namespace WindowsGSM
             foreach (var server in ServerGrid.Items.Cast<ServerTable>().ToList())
             {
                 var lastState = ServerCache.GetState(server.ID);
-                if (lastState == ServerCache.State.Crashed) { SetServerStatus(server, "Crashed"); }
+                if (lastState == ServerCache.State.Crashed) { SetState(server, ServerStatus.Stopped, crashed: true); }
 
                 int pid = ServerCache.GetPID(server.ID);
                 if (pid != -1)
@@ -566,8 +567,7 @@ namespace WindowsGSM
                         _serverMetadata[int.Parse(server.ID)].Process = p;
                         _serverMetadata[int.Parse(server.ID)].PickedUp = true;
                         _serverMetadata[int.Parse(server.ID)].StartedAt = GetStartTime(p);
-                        _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Started;
-                        SetServerStatus(server, "Started");
+                        SetState(server, ServerStatus.Started);
 
                         _serverMetadata[int.Parse(server.ID)].MainWindow = ServerCache.GetWindowsIntPtr(server.ID);
                         ServerStop.RememberWindow(p, _serverMetadata[int.Parse(server.ID)].MainWindow);
@@ -594,7 +594,7 @@ namespace WindowsGSM
                     else if (lastState == ServerCache.State.Running)
                     {
                         // Nobody saw how it ended: a crash, a shutdown by the game itself or a restart of the computer
-                        SetServerStatus(server, "Stopped");
+                        SetState(server, ServerStatus.Stopped);
                         Log(server.ID, "[NOTICE] The server was running when WindowsGSM was last open. It has ended since then.");
                     }
                 }
@@ -937,30 +937,6 @@ namespace WindowsGSM
                     continue;
                 }
 
-                string status;
-                switch (GetServerMetadata(i).ServerStatus)
-                {
-                    case ServerStatus.Started: status = GetServerMetadata(i).NotResponding ? "Not responding" : "Started"; break;
-                    case ServerStatus.Starting: status = "Starting"; break;
-                    case ServerStatus.Stopped: status = GetServerMetadata(i).Crashed ? "Crashed" : "Stopped"; break;
-                    case ServerStatus.Stopping: status = "Stopping"; break;
-                    case ServerStatus.Restarted: status = "Restarted"; break;
-                    case ServerStatus.Restarting: status = "Restarting"; break;
-                    case ServerStatus.Updated: status = "Updated"; break;
-                    case ServerStatus.Updating: status = "Updating"; break;
-                    case ServerStatus.Backuped: status = "Backed up"; break;
-                    case ServerStatus.Backuping: status = "Backing up"; break;
-                    case ServerStatus.Restored: status = "Restored"; break;
-                    case ServerStatus.Restoring: status = "Restoring"; break;
-                    case ServerStatus.Deleting: status = "Deleting"; break;
-                    default:
-                        {
-                            _serverMetadata[i].ServerStatus = ServerStatus.Stopped;
-                            status = "Stopped";
-                            break;
-                        }
-                }
-
                 try
                 {
                     string serverId = i.ToString();
@@ -980,7 +956,7 @@ namespace WindowsGSM
 
                     server.PID = pidString;
                     server.Icon = GetGameIcon(serverConfig.ServerGame);
-                    server.Status = status;
+                    server.Status = StatusText(GetServerMetadata(i));
                     server.Name = serverConfig.ServerName;
                     server.IP = serverConfig.ServerIP;
                     server.Port = serverConfig.ServerPort;
@@ -1078,19 +1054,18 @@ namespace WindowsGSM
         {
             foreach (ServerTable server in ServerGrid.Items.Cast<ServerTable>().ToList())
             {
-                int serverId = int.Parse(server.ID);
+                ServerMetadata metadata = GetServerMetadata(server.ID);
 
-                if (GetServerMetadata(serverId).AutoStart && GetServerMetadata(server.ID).ServerStatus == ServerStatus.Stopped)
+                if (metadata.AutoStart && metadata.ServerStatus == ServerStatus.Stopped)
                 {
                     await GameServer_Start(server, " | Auto start");
 
-                    if (GetServerMetadata(server.ID).ServerStatus == ServerStatus.Started)
+                    if (metadata.ServerStatus == ServerStatus.Started)
                     {
-                        if (GetServerMetadata(serverId).DiscordAlert && GetServerMetadata(serverId).AutoStartAlert)
+                        if (metadata.DiscordAlert && metadata.AutoStartAlert)
                         {
-                            var webhook = new DiscordWebhook(GetServerMetadata(serverId).DiscordWebhook, GetServerMetadata(serverId).DiscordMessage, GetServerMetadata(serverId).SkipUserSetup);
-                            await webhook.Send(server.ID, server.Game, "Started | Auto start", server.Name, server.IP, server.Port);
-                            GetServerMetadata(serverId).LatestAlert = GetServerMetadata(serverId).ServerStatus;
+                            await ServerAlerts.Send(server, Alert.AutoStarted);
+                            metadata.LatestAlert = metadata.ServerStatus;
                         }
                     }
                 }
@@ -1110,18 +1085,16 @@ namespace WindowsGSM
             {
                 try
                 {
-                    int serverId = int.Parse(server.ID);
-                    Process p = GetServerMetadata(server.ID).Process;
-                    if (GetServerMetadata(server.ID).ServerStatus == ServerStatus.Started || GetServerMetadata(server.ID).ServerStatus == ServerStatus.Starting)
+                    ServerMetadata metadata = GetServerMetadata(server.ID);
+                    if (metadata.ServerStatus == ServerStatus.Started || metadata.ServerStatus == ServerStatus.Starting)
                     {
 
-                        if (GetServerMetadata(serverId).DiscordAlert && GetServerMetadata(server.ID).AutoIpUpdateAlert)
+                        if (metadata.DiscordAlert && metadata.AutoIpUpdateAlert)
                         {
-                            if (_serverMetadata[serverId].CurrentPublicIp == string.Empty || _serverMetadata[serverId].CurrentPublicIp != currentPublicIp)
+                            if (metadata.CurrentPublicIp == string.Empty || metadata.CurrentPublicIp != currentPublicIp)
                             {
-                                var webhook = new DiscordWebhook(GetServerMetadata(serverId).DiscordWebhook, GetServerMetadata(serverId).DiscordMessage, GetServerMetadata(serverId).SkipUserSetup);
-                                await webhook.Send(server.ID, server.Game, "Current public IP", server.Name, currentPublicIp, server.Port);
-                                _serverMetadata[serverId].CurrentPublicIp = currentPublicIp;
+                                await ServerAlerts.Send(server, Alert.PublicIp, currentPublicIp);
+                                metadata.CurrentPublicIp = currentPublicIp;
                             }
                         }
                     }
@@ -2029,8 +2002,7 @@ namespace WindowsGSM
             int serverId = int.Parse(server.ID);
             if (!GetServerMetadata(serverId).DiscordAlert) { return; }
 
-            var webhook = new DiscordWebhook(GetServerMetadata(serverId).DiscordWebhook, GetServerMetadata(serverId).DiscordMessage, GetServerMetadata(serverId).SkipUserSetup);
-            await webhook.Send(server.ID, server.Game, "Test alert", server.Name, server.IP, server.Port);
+            await ServerAlerts.Send(server, Alert.Test);
         }
 
         private void Button_ServerCommand_Click(object sender, RoutedEventArgs e)
@@ -2112,7 +2084,8 @@ namespace WindowsGSM
             var server = (ServerTable)ServerGrid.SelectedItem;
             if (server == null) { return; }
 
-            switch (GetServerMetadata(server.ID).ServerStatus)
+            ServerMetadata metadata = GetServerMetadata(server.ID);
+            switch (metadata.ServerStatus)
             {
                 case ServerStatus.Restarting:
                 case ServerStatus.Restarted:
@@ -2120,7 +2093,7 @@ namespace WindowsGSM
                 case ServerStatus.Starting:
                 case ServerStatus.Stopping:
                     // It didn't come up and gets another try in a few seconds
-                    var nextTry = GetServerMetadata(server.ID).NextTry;
+                    var nextTry = metadata.NextTry;
                     if (nextTry != null)
                     {
                         Log(server.ID, "Action: Kill process");
@@ -2129,25 +2102,24 @@ namespace WindowsGSM
                     }
 
                     // While the server saves and closes, the running stop or restart finishes by itself after the kill
-                    Process stopping = GetServerMetadata(server.ID).StoppingProcess;
+                    Process stopping = metadata.StoppingProcess;
                     if (stopping != null)
                     {
                         Log(server.ID, "Action: Kill process");
-                        _serverMetadata[int.Parse(server.ID)].StoppingProcess = null;
+                        metadata.StoppingProcess = null;
                         ServerStop.Kill(stopping);
                         break;
                     }
 
-                    Process p = GetServerMetadata(server.ID).Process;
+                    Process p = metadata.Process;
                     if (!ServerStop.HasExited(p))
                     {
                         Log(server.ID, "Action: Kill process");
                         ServerStop.Kill(p);
 
-                        _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Stopped;
                         Log(server.ID, "Server: Killed");
-                        SetServerStatus(server, "Stopped");
-                        _serverMetadata[int.Parse(server.ID)].Process = null;
+                        SetState(server, ServerStatus.Stopped);
+                        metadata.Process = null;
                     }
 
                     break;
@@ -2426,13 +2398,13 @@ namespace WindowsGSM
 
         public async Task<dynamic> Server_BeginStart(ServerTable server)
         {
+            ServerMetadata metadata = GetServerMetadata(server.ID);
             dynamic gameServer = GameServer.Data.Class.Get(server.Game, new ServerConfig(server.ID), PluginsList);
             if (gameServer == null)
             {
-                _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Stopped;
                 Log(server.ID, "Server: Failed to start");
                 Log(server.ID, "[ERROR] " + $"The plugin for {server.Game} is missing or failed to load. Check it under Plugins.");
-                SetServerStatus(server, "Stopped");
+                SetState(server, ServerStatus.Stopped);
                 return null;
             }
 
@@ -2441,26 +2413,24 @@ namespace WindowsGSM
             string leftOver = await FindLeftOver(server.ID);
             if (leftOver != null)
             {
-                _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Stopped;
                 Log(server.ID, "Server: Failed to start");
                 Log(server.ID, "[ERROR] " + leftOver);
-                SetServerStatus(server, "Stopped");
+                SetState(server, ServerStatus.Stopped);
                 return null;
             }
 
             if (!await UpdateServerFirewall(server, (string)gameServer.StartPath)
-                && !GetServerMetadata(server.ID).AutoFirewall)
+                && !metadata.AutoFirewall)
             {
-                _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Stopped;
                 Log(server.ID, "Server: Failed to start | Automatic firewall rule could not be removed");
-                SetServerStatus(server, "Stopped");
+                SetState(server, ServerStatus.Stopped);
                 return null;
             }
 
-            _serverMetadata[int.Parse(server.ID)].MainWindow = IntPtr.Zero;
+            metadata.MainWindow = IntPtr.Zero;
             ServerCache.SaveWindowsIntPtr(server.ID, IntPtr.Zero);
             // A game that doesn't offer its console inside WindowsGSM runs in its own window, whatever an older setting says
-            gameServer.AllowsEmbedConsole = gameServer.AllowsEmbedConsole && GetServerMetadata(server.ID).EmbedConsole;
+            gameServer.AllowsEmbedConsole = gameServer.AllowsEmbedConsole && metadata.EmbedConsole;
             Process p = null;
             string startError = null;
             try
@@ -2477,19 +2447,18 @@ namespace WindowsGSM
 
             if (p == null)
             {
-                _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Stopped;
                 Log(server.ID, "Server: Failed to start");
                 Log(server.ID, "[ERROR] " + (startError ?? (string)gameServer.Error));
-                SetServerStatus(server, "Stopped");
+                SetState(server, ServerStatus.Stopped);
 
                 return null;
             }
 
-            _serverMetadata[int.Parse(server.ID)].Process = p;
-            _serverMetadata[int.Parse(server.ID)].PickedUp = false;
-            _serverMetadata[int.Parse(server.ID)].ExitCodeUnknown = false;
+            metadata.Process = p;
+            metadata.PickedUp = false;
+            metadata.ExitCodeUnknown = false;
             // The start of the process itself. A log the server creates in its first moments is never older than that.
-            _serverMetadata[int.Parse(server.ID)].StartedAt = GetStartTime(p) ?? DateTime.UtcNow;
+            metadata.StartedAt = GetStartTime(p) ?? DateTime.UtcNow;
             p.Exited += (sender, e) => OnGameServerExited(server, p);
 
             var task = RegisterNativeWindow(p, server.ID, server.Name);
@@ -2497,20 +2466,19 @@ namespace WindowsGSM
             // already exited right after the start, ShowWindow has nothing to work on then
             if (ServerStop.HasExited(p))
             {
-                _serverMetadata[int.Parse(server.ID)].Process = null;
+                metadata.Process = null;
 
-                _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Stopped;
                 Log(server.ID, "Server: Failed to start");
                 Log(server.ID, "[ERROR] Exit Code: " + p.ExitCode.ToString());
                 if (CrashGuard.Explain(p.ExitCode) != null) { Log(server.ID, CrashGuard.Explain(p.ExitCode)); }
-                SetServerStatus(server, "Stopped");
+                SetState(server, ServerStatus.Stopped);
 
                 return null;
             }
 
             try
             {
-                Functions.CPU.Priority.SetProcessWithPriority(p, Functions.CPU.Priority.GetPriorityInteger(GetServerMetadata(server.ID).CPUPriority));
+                Functions.CPU.Priority.SetProcessWithPriority(p, Functions.CPU.Priority.GetPriorityInteger(metadata.CPUPriority));
             }
             catch (Exception e)
             {
@@ -2519,7 +2487,7 @@ namespace WindowsGSM
 
             try
             {
-                p.ProcessorAffinity = Functions.CPU.Affinity.GetAffinityIntPtr(GetServerMetadata(server.ID).CPUAffinity);
+                p.ProcessorAffinity = Functions.CPU.Affinity.GetAffinityIntPtr(metadata.CPUAffinity);
             }
             catch (Exception e)
             {
@@ -2534,7 +2502,7 @@ namespace WindowsGSM
                 SetWindowText(p.MainWindowHandle, server.Name);
 
                 // A console that a server opens next to the output WindowsGSM shows stays hidden
-                bool show = _serverMetadata[int.Parse(server.ID)].ShowConsole && !p.StartInfo.RedirectStandardOutput;
+                bool show = metadata.ShowConsole && !p.StartInfo.RedirectStandardOutput;
                 ShowWindow(p.MainWindowHandle, show ? WindowShowStyle.ShowNormal : WindowShowStyle.Hide);
             }
             catch (InvalidOperationException)
@@ -2564,15 +2532,13 @@ namespace WindowsGSM
                 metadata.CrashGuard.ReportCrash(TimeSpan.Zero);
                 if (!metadata.AutoRestart || !metadata.CrashGuard.MayRestart || _closing)
                 {
-                    metadata.ServerStatus = ServerStatus.Stopped;
-                    SetServerStatus(server, "Crashed");
+                    SetState(server, ServerStatus.Stopped, crashed: true);
                     if (!metadata.CrashGuard.MayRestart) { Log(server.ID, $"[NOTICE] The server failed to start {metadata.CrashGuard.Crashes} times in a row. WindowsGSM won't try again. Check the game's own log, then start it by hand."); }
-                    if (metadata.DiscordAlert && metadata.CrashAlert) { await SendAlert(server, DiscordWebhook.NOT_STARTED_STATUS); }
+                    if (metadata.DiscordAlert && metadata.CrashAlert) { await ServerAlerts.Send(server, Alert.NotStarted); }
                     return null;
                 }
 
-                metadata.ServerStatus = ServerStatus.Restarting;
-                SetServerStatus(server, "Restarting");
+                SetState(server, ServerStatus.Restarting);
                 Log(server.ID, $"[NOTICE] The server didn't start. Trying again in {START_AGAIN_SECONDS} seconds (try {metadata.CrashGuard.Crashes + 1} of {CrashGuard.MaxCrashes}).");
 
                 bool killed;
@@ -2586,9 +2552,8 @@ namespace WindowsGSM
 
                 if (killed || !metadata.AutoRestart || _closing)
                 {
-                    metadata.ServerStatus = ServerStatus.Stopped;
                     Log(server.ID, killed ? "Server: Killed" : "Server: Stopped");
-                    SetServerStatus(server, "Stopped");
+                    SetState(server, ServerStatus.Stopped);
                     return null;
                 }
             }
@@ -2605,10 +2570,9 @@ namespace WindowsGSM
             }
             catch (Exception e) when (ServerStop.HasExited(GetServerMetadata(server.ID).Process))
             {
-                GetServerMetadata(server.ID).ServerStatus = ServerStatus.Stopped;
                 Log(server.ID, "Server: Failed to start");
                 Log(server.ID, "[ERROR] " + e.Message);
-                SetServerStatus(server, "Stopped");
+                SetState(server, ServerStatus.Stopped);
                 return null;
             }
         }
@@ -2633,9 +2597,8 @@ namespace WindowsGSM
             catch { return null; }
         }
 
-        private void ReportCrash(int serverId)
+        private static void ReportCrash(ServerMetadata metadata)
         {
-            var metadata = GetServerMetadata(serverId);
             metadata.CrashGuard.ReportCrash(DateTime.UtcNow - metadata.StartedAt);
         }
 
@@ -2664,11 +2627,11 @@ namespace WindowsGSM
         // afterHang: the server hangs. Counts like a crash, the row of crashes goes on.
         public async Task<bool> Server_BeginStop(ServerTable server, Process p, bool afterHang = false)
         {
-            int serverId = int.Parse(server.ID);
-            if (!afterHang) { _serverMetadata[serverId].CrashGuard.Reset(); }
-            _serverMetadata[serverId].Process = null;
-            _serverMetadata[serverId].StoppingProcess = p;
-            MakeWindowFindable(p, _serverMetadata[serverId].MainWindow);
+            ServerMetadata metadata = GetServerMetadata(server.ID);
+            if (!afterHang) { metadata.CrashGuard.Reset(); }
+            metadata.Process = null;
+            metadata.StoppingProcess = p;
+            MakeWindowFindable(p, metadata.MainWindow);
 
             // the game classes need the server's config to find their log and RCON settings
             var serverConfig = new ServerConfig(server.ID);
@@ -2746,8 +2709,8 @@ namespace WindowsGSM
                 ServerStop.Kill(p);
             }
 
-            bool killedByUser = _serverMetadata[serverId].StoppingProcess == null;
-            _serverMetadata[serverId].StoppingProcess = null;
+            bool killedByUser = metadata.StoppingProcess == null;
+            metadata.StoppingProcess = null;
 
             if (killedByUser)
             {
@@ -2787,8 +2750,7 @@ namespace WindowsGSM
             var metadata = GetServerMetadata(server.ID);
             if (!metadata.DiscordAlert || !metadata.CrashAlert) { return; }
 
-            var webhook = new DiscordWebhook(metadata.DiscordWebhook, metadata.DiscordMessage, metadata.SkipUserSetup);
-            await webhook.Send(server.ID, server.Game, DiscordWebhook.FORCED_STOP_STATUS, server.Name, server.IP, server.Port);
+            await ServerAlerts.Send(server, Alert.StopTimedOut);
         }
 
         // Installs the update and waits for it. Returns what went wrong, null if nothing did.
@@ -2825,7 +2787,8 @@ namespace WindowsGSM
         #region Actions - Game Server
         private async Task GameServer_Start(ServerTable server, string notes = "")
         {
-            if (GetServerMetadata(server.ID).ServerStatus != ServerStatus.Stopped) { return; }
+            ServerMetadata metadata = GetServerMetadata(server.ID);
+            if (metadata.ServerStatus != ServerStatus.Stopped) { return; }
 
             // "Start all servers" can take minutes. This one may be in the archive by now.
             if (_closing || ServerGrid.Items.Cast<ServerTable>().All(s => s.ID != server.ID)) { return; }
@@ -2849,87 +2812,82 @@ namespace WindowsGSM
                 return;
             }
 
-            Process p = GetServerMetadata(server.ID).Process;
+            Process p = metadata.Process;
             if (p != null) { return; }
 
-            _serverMetadata[int.Parse(server.ID)].CrashGuard.Reset();
+            metadata.CrashGuard.Reset();
 
-            if (GetServerMetadata(server.ID).BackupOnStart)
+            if (metadata.BackupOnStart)
             {
                 await GameServer_Backup(server, " | Backup on start");
             }
 
-            if (GetServerMetadata(server.ID).UpdateOnStart)
+            if (metadata.UpdateOnStart)
             {
                 await GameServer_Update(server, " | Update on start");
             }
 
             if (_closing) { return; }
 
-            _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Starting;
-
             // The output of the last run stays readable until here
-            GetServerMetadata(server.ID).ServerConsole.Clear();
+            metadata.ServerConsole.Clear();
             Log(server.ID, "Action: Start" + notes);
-            SetServerStatus(server, "Starting");
+            SetState(server, ServerStatus.Starting);
 
             // With notes WindowsGSM starts it by itself, without them somebody clicked and sees what happens
             var gameServer = notes.Length > 0 ? await Server_BeginStartUnattended(server) : await Server_TryBeginStart(server);
             if (gameServer == null) { return; }
 
-            _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Started;
             Log(server.ID, "Server: Started");
             if (!string.IsNullOrWhiteSpace(gameServer.Notice))
             {
                 Log(server.ID, "[Notice] " + gameServer.Notice);
             }
-            SetServerStatus(server, "Started", ServerCache.GetPID(server.ID).ToString());
+            SetState(server, ServerStatus.Started, pid: ServerCache.GetPID(server.ID));
             NoticeEarlyExit(server);
         }
 
         private async Task GameServer_Stop(ServerTable server)
         {
-            if (GetServerMetadata(server.ID).ServerStatus != ServerStatus.Started) { return; }
+            ServerMetadata metadata = GetServerMetadata(server.ID);
+            if (metadata.ServerStatus != ServerStatus.Started) { return; }
 
-            Process p = GetServerMetadata(server.ID).Process;
+            Process p = metadata.Process;
             if (p == null) { return; }
 
-            _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Stopping;
             Log(server.ID, "Action: Stop");
-            SetServerStatus(server, "Stopping");
+            SetState(server, ServerStatus.Stopping);
 
             await Server_BeginStop(server, p);
 
             Log(server.ID, "Server: Stopped");
-            _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Stopped;
-            SetServerStatus(server, "Stopped");
+            SetState(server, ServerStatus.Stopped);
         }
 
         private async Task GameServer_Restart(ServerTable server, bool afterHang = false)
         {
-            if (GetServerMetadata(server.ID).ServerStatus != ServerStatus.Started) { return; }
+            ServerMetadata metadata = GetServerMetadata(server.ID);
+            if (metadata.ServerStatus != ServerStatus.Started) { return; }
 
-            Process p = GetServerMetadata(server.ID).Process;
+            Process p = metadata.Process;
             if (p == null) { return; }
 
-            _serverMetadata[int.Parse(server.ID)].Process = null;
+            metadata.Process = null;
 
-            _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Restarting;
             Log(server.ID, "Action: Restart");
-            SetServerStatus(server, "Restarting");
+            SetState(server, ServerStatus.Restarting);
 
             await Server_BeginStop(server, p, afterHang);
-            if (!afterHang) { GetServerMetadata(server.ID).ServerConsole.Clear(); }
+            if (!afterHang) { metadata.ServerConsole.Clear(); }
 
             await Task.Delay(500);
 
-            if (GetServerMetadata(server.ID).UpdateOnStart)
+            if (metadata.UpdateOnStart)
             {
                 //GameServer_Update only runs on a stopped server
-                _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Stopped;
+                metadata.ServerStatus = ServerStatus.Stopped;
                 await GameServer_Update(server, " | Update on start");
-                _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Restarting;
-                SetServerStatus(server, "Restarting");
+                SetState(server, ServerStatus.Restarting);
             }
 
             await Task.Delay(500);
@@ -2937,13 +2895,12 @@ namespace WindowsGSM
             var gameServer = await Server_BeginStartUnattended(server);
             if (gameServer == null) { return; }
 
-            _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Started;
             Log(server.ID, "Server: Restarted");
             if (!string.IsNullOrWhiteSpace(gameServer.Notice))
             {
                 Log(server.ID, "[Notice] " + gameServer.Notice);
             }
-            SetServerStatus(server, "Started", ServerCache.GetPID(server.ID).ToString());
+            SetState(server, ServerStatus.Started, pid: ServerCache.GetPID(server.ID));
             NoticeEarlyExit(server);
         }
 
@@ -2965,9 +2922,8 @@ namespace WindowsGSM
                 return false;
             }
 
-            _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Updating;
             Log(server.ID, validate ? "Action: Check and repair files" : "Action: Update" + notes);
-            SetServerStatus(server, "Updating");
+            SetState(server, ServerStatus.Updating);
 
             string error;
             try
@@ -3013,8 +2969,7 @@ namespace WindowsGSM
                 if (notes.Length > 0) { await SendUpdateFailedAlert(server); } // Nobody clicked, so nobody is watching
             }
 
-            _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Stopped;
-            SetServerStatus(server, "Stopped");
+            SetState(server, ServerStatus.Stopped);
 
             return error == null;
         }
@@ -3026,9 +2981,8 @@ namespace WindowsGSM
                 return false;
             }
 
-            _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Backuping;
             Log(server.ID, "Action: Backup" + notes);
-            SetServerStatus(server, "Backing up");
+            SetState(server, ServerStatus.Backuping);
 
             ServerBackup.Result result;
             try
@@ -3060,8 +3014,7 @@ namespace WindowsGSM
             Log(server.ID, result.Success ? "Server: Backed up" : "Server: Failed to back up");
             if (!result.Success) { Log(server.ID, "[ERROR] " + result.Error); }
 
-            _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Stopped;
-            SetServerStatus(server, "Stopped");
+            SetState(server, ServerStatus.Stopped);
             return result.Success;
         }
 
@@ -3072,9 +3025,8 @@ namespace WindowsGSM
                 return false;
             }
 
-            _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Restoring;
             Log(server.ID, "Action: Restore Backup");
-            SetServerStatus(server, "Restoring");
+            SetState(server, ServerStatus.Restoring);
 
             ServerBackup.Result result;
             try
@@ -3117,21 +3069,20 @@ namespace WindowsGSM
             Log(server.ID, result.Success ? "Server: Restored" : "Server: Failed to restore backup");
             if (!result.Success) { Log(server.ID, "[ERROR] " + result.Error); }
 
-            _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Stopped;
-            SetServerStatus(server, "Stopped");
+            SetState(server, ServerStatus.Stopped);
             return result.Success;
         }
 
         private async Task<bool> GameServer_Delete(ServerTable server)
         {
-            if (GetServerMetadata(server.ID).ServerStatus != ServerStatus.Stopped)
+            ServerMetadata metadata = GetServerMetadata(server.ID);
+            if (metadata.ServerStatus != ServerStatus.Stopped)
             {
                 return false;
             }
 
-            _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Deleting;
             Log(server.ID, "Action: Delete");
-            SetServerStatus(server, "Deleting");
+            SetState(server, ServerStatus.Deleting);
 
             var portRules = new List<ServerFirewall.PortRule>();
             try
@@ -3154,8 +3105,7 @@ namespace WindowsGSM
                 Log(server.ID, "Server: Failed to delete");
                 Log(server.ID, $"[ERROR] Nothing was deleted, because a program still uses a file or folder of this server. Close it and try again. Details: {error}");
 
-                _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Stopped;
-                SetServerStatus(server, "Stopped");
+                SetState(server, ServerStatus.Stopped);
                 return false;
             }
 
@@ -3174,11 +3124,10 @@ namespace WindowsGSM
 
             Log(server.ID, "Server: Deleted");
 
-            _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Stopped;
-            SetServerStatus(server, "Stopped");
+            SetState(server, ServerStatus.Stopped);
 
             // The next server can get the same ID
-            _serverMetadata[int.Parse(server.ID)].ServerConsole.Clear();
+            metadata.ServerConsole.Clear();
             _rows.Remove(server.ID);
 
             LoadServerTable();
@@ -3189,6 +3138,8 @@ namespace WindowsGSM
 
         private async void OnGameServerExited(ServerTable server, Process exited)
         {
+            ServerMetadata metadata = GetServerMetadata(server.ID);
+
             if (System.Windows.Application.Current == null) { return; }
 
             // DayZ can return exit code -1 after a clean shutdown too, its log tells the two apart.
@@ -3201,7 +3152,6 @@ namespace WindowsGSM
                     DateTime? startedAt = null;
                     bool wasRunning = System.Windows.Application.Current.Dispatcher.Invoke(() =>
                     {
-                        var metadata = GetServerMetadata(server.ID);
                         startedAt = metadata.StartedAt;
                         return metadata.ServerStatus == ServerStatus.Started && ReferenceEquals(metadata.Process, exited);
                     });
@@ -3215,22 +3165,19 @@ namespace WindowsGSM
 
             await System.Windows.Application.Current.Dispatcher.Invoke(async () =>
             {
-                int serverId = int.Parse(server.ID);
-
                 // Closing for an update of WindowsGSM: the next version starts it again, not both
                 if (_closed) { return; }
 
-                if (GetServerMetadata(server.ID).ServerStatus == ServerStatus.Started && ReferenceEquals(GetServerMetadata(server.ID).Process, exited))
+                if (metadata.ServerStatus == ServerStatus.Started && ReferenceEquals(metadata.Process, exited))
                 {
                     // A server that shut itself down has not crashed, but is started again like one
-                    int? exitCode = GetServerMetadata(serverId).ExitCodeUnknown ? null : ServerStop.GetExitCode(exited);
-                    CrashGuard crashGuard = GetServerMetadata(serverId).CrashGuard;
-                    TimeSpan? ranFor = DateTime.UtcNow - GetServerMetadata(serverId).StartedAt;
+                    int? exitCode = metadata.ExitCodeUnknown ? null : ServerStop.GetExitCode(exited);
+                    CrashGuard crashGuard = metadata.CrashGuard;
+                    TimeSpan? ranFor = DateTime.UtcNow - metadata.StartedAt;
                     bool closedItself = CrashGuard.IsCleanExit(exitCode, ranFor) || (cleanLog && CrashGuard.RanLongEnough(ranFor));
-                    if (closedItself) { crashGuard.ReportCleanExit(ranFor); } else { ReportCrash(serverId); }
-                    bool gaveUp = GetServerMetadata(serverId).AutoRestart && !crashGuard.MayRestart;
-                    bool autoRestart = GetServerMetadata(serverId).AutoRestart && !gaveUp;
-                    _serverMetadata[int.Parse(server.ID)].ServerStatus = autoRestart ? ServerStatus.Restarting : ServerStatus.Stopped;
+                    if (closedItself) { crashGuard.ReportCleanExit(ranFor); } else { ReportCrash(metadata); }
+                    bool gaveUp = metadata.AutoRestart && !crashGuard.MayRestart;
+                    bool autoRestart = metadata.AutoRestart && !gaveUp;
                     if (closedItself)
                     {
                         Log(server.ID, "Server: Closed on its own");
@@ -3249,62 +3196,58 @@ namespace WindowsGSM
                             ? $"[NOTICE] The server closed on its own {crashGuard.QuickExits} times in a row and never ran longer than {CrashGuard.ShortRun.TotalMinutes} minutes. WindowsGSM won't start it again. Check the game's own log, then start it by hand."
                             : $"[NOTICE] The server crashed {crashGuard.Crashes} times in a row and never ran longer than {CrashGuard.ShortRun.TotalMinutes} minutes after a restart. WindowsGSM will not restart it again. Check the game's own log, then start it by hand.");
                     }
-                    _serverMetadata[int.Parse(server.ID)].Process = null; // Before the alert below, the server can be started again while that is sent
-                    SetServerStatus(server, autoRestart ? "Restarting" : closedItself ? "Stopped" : "Crashed");
+                    metadata.Process = null; // Before the alert below, the server can be started again while that is sent
+                    SetState(server, autoRestart ? ServerStatus.Restarting : ServerStatus.Stopped, crashed: !autoRestart && !closedItself);
 
-                    if ((!closedItself || gaveUp) && GetServerMetadata(serverId).DiscordAlert && GetServerMetadata(serverId).CrashAlert)
+                    if ((!closedItself || gaveUp) && metadata.DiscordAlert && metadata.CrashAlert)
                     {
-                        if (CheckWebhookThreshold(ref GetServerMetadata(serverId).LastCrashAlert) || GetServerMetadata(serverId).LatestAlert != ServerStatus.Crashed || gaveUp)
+                        if (CheckWebhookThreshold(ref metadata.LastCrashAlert) || metadata.LatestAlert != ServerStatus.Crashed || gaveUp)
                         {
-                            var webhook = new DiscordWebhook(GetServerMetadata(serverId).DiscordWebhook, GetServerMetadata(serverId).DiscordMessage, GetServerMetadata(serverId).SkipUserSetup);
-                            await webhook.Send(server.ID, server.Game, gaveUp ? (closedItself ? DiscordWebhook.KEEPS_CLOSING_STATUS : DiscordWebhook.GAVE_UP_STATUS) : "Crashed", server.Name, server.IP, server.Port);
-                            GetServerMetadata(serverId).LatestAlert = ServerStatus.Crashed;
+                            await ServerAlerts.Send(server, gaveUp ? (closedItself ? Alert.KeepsClosing : Alert.GaveUp) : Alert.Crashed);
+                            metadata.LatestAlert = ServerStatus.Crashed;
                         }
                     }
 
                     if (autoRestart)
                     {
-                        if (GetServerMetadata(server.ID).BackupOnStart && !crashGuard.MayBackup)
+                        if (metadata.BackupOnStart && !crashGuard.MayBackup)
                         {
                             Log(server.ID, "[NOTICE] Backup on start skipped because the server closed again right after a restart. This keeps your older backups from being replaced.");
                         }
-                        else if (GetServerMetadata(server.ID).BackupOnStart)
+                        else if (metadata.BackupOnStart)
                         {
-                            _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Stopped;
+                            metadata.ServerStatus = ServerStatus.Stopped;
                             await GameServer_Backup(server, " | Backup on start");
                         }
 
-                        if (GetServerMetadata(server.ID).UpdateOnStart)
+                        if (metadata.UpdateOnStart)
                         {
-                            _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Stopped;
+                            metadata.ServerStatus = ServerStatus.Stopped;
                             await GameServer_Update(server, " | Update on start");
                         }
 
                         // Backup and update only run on a stopped server, and the query ends itself when it sees one
-                        _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Restarting;
-                        SetServerStatus(server, "Restarting");
+                        SetState(server, ServerStatus.Restarting);
 
                         var gameServer = await Server_BeginStartUnattended(server);
                         if (gameServer == null) { return; }
 
-                        _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Started;
                         // After its own shutdown that's the reason. "Restart after a crash" would read like a crash that never happened.
                         Log(server.ID, closedItself ? "Server: Started | Closed on its own" : "Server: Started | Restart after a crash");
                         if (!string.IsNullOrWhiteSpace(gameServer.Notice))
                         {
                             Log(server.ID, "[Notice] " + gameServer.Notice);
                         }
-                        SetServerStatus(server, "Started", ServerCache.GetPID(server.ID).ToString());
+                        SetState(server, ServerStatus.Started, pid: ServerCache.GetPID(server.ID));
                         NoticeEarlyExit(server);
 
-                        if (GetServerMetadata(serverId).DiscordAlert && GetServerMetadata(serverId).AutoRestartAlert)
+                        if (metadata.DiscordAlert && metadata.AutoRestartAlert)
                         {
                             // Webhook_Start only if there was no retry in the last X min
-                            if (CheckWebhookThreshold(ref GetServerMetadata(serverId).LastAutoRestartAlert))
+                            if (CheckWebhookThreshold(ref metadata.LastAutoRestartAlert))
                             {
-                                var webhook = new DiscordWebhook(GetServerMetadata(serverId).DiscordWebhook, GetServerMetadata(serverId).DiscordMessage, GetServerMetadata(serverId).SkipUserSetup);
-                                await webhook.Send(server.ID, server.Game, closedItself ? "Restarted | Closed on its own" : "Restarted | Restart after a crash", server.Name, server.IP, server.Port);
-                                GetServerMetadata(serverId).LatestAlert = GetServerMetadata(serverId).ServerStatus;
+                                await ServerAlerts.Send(server, closedItself ? Alert.ClosedAndRestarted : Alert.CrashedAndRestarted);
+                                metadata.LatestAlert = metadata.ServerStatus;
                             }
                         }
                     }
@@ -3325,10 +3268,9 @@ namespace WindowsGSM
         }
         private async void StartAutoUpdateCheck(ServerTable server)
         {
-            int serverId = int.Parse(server.ID);
-
-            Process p = GetServerMetadata(server.ID).Process;
-            GetServerMetadata(server.ID).UpdateWaiting = false; // A new start looks for itself
+            ServerMetadata metadata = GetServerMetadata(server.ID);
+            Process p = metadata.Process;
+            metadata.UpdateWaiting = false; // A new start looks for itself
 
             dynamic gameServer = GameServer.Data.Class.Get(server.Game, new ServerConfig(server.ID), PluginsList);
 
@@ -3341,7 +3283,7 @@ namespace WindowsGSM
             {
                 await Task.Delay(60000 * UPDATE_INTERVAL_MINUTE);
 
-                if (!GetServerMetadata(server.ID).AutoUpdate || GetServerMetadata(server.ID).ServerStatus == ServerStatus.Updating)
+                if (!metadata.AutoUpdate || metadata.ServerStatus == ServerStatus.Updating)
                 {
                     continue;
                 }
@@ -3362,7 +3304,7 @@ namespace WindowsGSM
 
                 if (!string.IsNullOrWhiteSpace(localVersion) && !string.IsNullOrWhiteSpace(remoteVersion))
                 {
-                    if (GetServerMetadata(server.ID).ServerStatus != ServerStatus.Started)
+                    if (metadata.ServerStatus != ServerStatus.Started)
                     {
                         break;
                     }
@@ -3371,15 +3313,14 @@ namespace WindowsGSM
 
                     if (localVersion != remoteVersion)
                     {
-                        UpdateRetry retry = GetServerMetadata(server.ID).UpdateRetry;
+                        UpdateRetry retry = metadata.UpdateRetry;
                         if (!retry.MayTry(remoteVersion, DateTime.UtcNow)) { continue; }
 
                         if (!await CountDownToRestart(server, p)) { continue; }
 
-                        _serverMetadata[int.Parse(server.ID)].Process = null;
+                        metadata.Process = null;
 
-                        _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Stopping;
-                        SetServerStatus(server, "Stopping");
+                        SetState(server, ServerStatus.Stopping);
 
                         await Server_BeginStop(server, p);
 
@@ -3388,8 +3329,7 @@ namespace WindowsGSM
                             ServerStop.Kill(p);
                         }
 
-                        _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Updating;
-                        SetServerStatus(server, "Updating");
+                        SetState(server, ServerStatus.Updating);
 
                         string updateError;
                         try
@@ -3408,11 +3348,10 @@ namespace WindowsGSM
                             Log(server.ID, $"Server: Updated ({remoteVersion})");
                             LogUpdateNotice(server.ID, gameServer);
 
-                            if (GetServerMetadata(serverId).DiscordAlert && GetServerMetadata(serverId).AutoUpdateAlert)
+                            if (metadata.DiscordAlert && metadata.AutoUpdateAlert)
                             {
-                                var webhook = new DiscordWebhook(GetServerMetadata(serverId).DiscordWebhook, GetServerMetadata(serverId).DiscordMessage, GetServerMetadata(serverId).SkipUserSetup);
-                                await webhook.Send(server.ID, server.Game, "Updated | Auto update", server.Name, server.IP, server.Port);
-                                GetServerMetadata(serverId).LatestAlert = GetServerMetadata(serverId).ServerStatus;
+                                await ServerAlerts.Send(server, Alert.AutoUpdated);
+                                metadata.LatestAlert = metadata.ServerStatus;
                             }
                         }
                         else
@@ -3423,14 +3362,12 @@ namespace WindowsGSM
                             await SendUpdateFailedAlert(server);
                         }
 
-                        _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Starting;
-                        SetServerStatus(server, "Starting");
+                        SetState(server, ServerStatus.Starting);
 
                         var gameServerStart = await Server_BeginStartUnattended(server);
                         if (gameServerStart == null) { return; }
 
-                        _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Started;
-                        SetServerStatus(server, "Started", ServerCache.GetPID(server.ID).ToString());
+                        SetState(server, ServerStatus.Started, pid: ServerCache.GetPID(server.ID));
                         NoticeEarlyExit(server);
 
                         break;
@@ -3574,13 +3511,14 @@ namespace WindowsGSM
 
         private async void StartQuery(ServerTable server)
         {
+            ServerMetadata metadata = GetServerMetadata(server.ID);
             if (string.IsNullOrWhiteSpace(server.IP)) { return; }
 
             dynamic gameServer = GameServer.Data.Class.Get(server.Game, pluginList: PluginsList);
             if (gameServer == null) { return; }
             if (gameServer.QueryMethod == null) { return; }
 
-            Process p = GetServerMetadata(server.ID).Process;
+            Process p = metadata.Process;
             var hangWatch = new HangWatch();
 
             // Changes in Edit config only apply after a restart, so keep asking the address this start uses.
@@ -3591,7 +3529,7 @@ namespace WindowsGSM
             // Query server every 5 seconds
             while (!ServerStop.HasExited(p))
             {
-                if (GetServerMetadata(server.ID).ServerStatus == ServerStatus.Stopped)
+                if (metadata.ServerStatus == ServerStatus.Stopped)
                 {
                     break;
                 }
@@ -3612,7 +3550,7 @@ namespace WindowsGSM
                     string players = await query.GetPlayersAndMaxPlayers();
                     answered = players != null;
 
-                    if (players != null && !ServerStop.HasExited(p) && GetServerMetadata(server.ID).ServerStatus == ServerStatus.Started)
+                    if (players != null && !ServerStop.HasExited(p) && metadata.ServerStatus == ServerStatus.Started)
                     {
                         // Reign of Kings answers with a limit of 0. The limit from Edit config says more then.
                         if (players.EndsWith("/0"))
@@ -3631,7 +3569,7 @@ namespace WindowsGSM
                     // swallowed, as before
                 }
 
-                if (CanDetectHang(gameServer) && !ServerStop.HasExited(p) && GetServerMetadata(server.ID).ServerStatus == ServerStatus.Started)
+                if (CanDetectHang(gameServer) && !ServerStop.HasExited(p) && metadata.ServerStatus == ServerStatus.Started)
                 {
                     await HandleQueryResult(server, hangWatch.Report(answered, DateTime.UtcNow));
                 }
@@ -3678,46 +3616,46 @@ namespace WindowsGSM
             if (change == HangWatch.Change.RespondingAgain)
             {
                 Log(server.ID, "[NOTICE] The server answers queries again.");
-                SetServerStatus(server, "Started");
-                await SendHangAlert(server, DiscordWebhook.RESPONDING_STATUS);
+                SetState(server, ServerStatus.Started);
+                await SendHangAlert(server, Alert.RespondingAgain);
             }
 
             if (change != HangWatch.Change.NotResponding) { return; }
 
-            SetServerStatus(server, "Not responding");
+            SetState(server, ServerStatus.Started, notResponding: true);
             if (!metadata.RestartOnHang)
             {
                 Log(server.ID, $"[NOTICE] The server has not answered queries for {HangWatch.Limit.TotalMinutes} minutes, but its process is still running. It may be hanging.");
-                await SendHangAlert(server, DiscordWebhook.NOT_RESPONDING_STATUS);
+                await SendHangAlert(server, Alert.NotResponding);
                 return;
             }
 
             // a restart after a hang counts like a crash, so this can't go on forever either
-            ReportCrash(serverId);
+            ReportCrash(metadata);
             if (!metadata.CrashGuard.MayRestart)
             {
                 Log(server.ID, $"[NOTICE] The server has not answered queries for {HangWatch.Limit.TotalMinutes} minutes. It has now crashed or hung {metadata.CrashGuard.Crashes} times in a row, so WindowsGSM leaves it running and will not restart it. Check the game's own log, then restart it by hand.");
-                await SendHangAlert(server, DiscordWebhook.NOT_RESPONDING_STATUS);
+                await SendHangAlert(server, Alert.NotResponding);
                 return;
             }
 
             Log(server.ID, $"[NOTICE] The server has not answered queries for {HangWatch.Limit.TotalMinutes} minutes. WindowsGSM is restarting it because \"Restart when it hangs\" is on.");
-            await SendHangAlert(server, DiscordWebhook.NOT_RESPONDING_STATUS);
+            await SendHangAlert(server, Alert.NotResponding);
             await GameServer_Restart(server, true);
 
             // same switch as the message after a crash, so nobody has to wonder whether the server came back
             if (metadata.ServerStatus == ServerStatus.Started && metadata.DiscordAlert && metadata.AutoRestartAlert)
             {
-                await SendAlert(server, "Restarted | Restart when it hangs");
+                await ServerAlerts.Send(server, Alert.HungAndRestarted);
             }
         }
 
-        private async Task SendHangAlert(ServerTable server, string status)
+        private async Task SendHangAlert(ServerTable server, Alert alert)
         {
             var metadata = GetServerMetadata(server.ID);
             if (!metadata.DiscordAlert || !metadata.CrashAlert) { return; }
 
-            await SendAlert(server, status);
+            await ServerAlerts.Send(server, alert);
         }
 
         // Under both switches: without the update the server may be too old for its players
@@ -3726,14 +3664,7 @@ namespace WindowsGSM
             var metadata = GetServerMetadata(server.ID);
             if (!metadata.DiscordAlert || !(metadata.AutoUpdateAlert || metadata.CrashAlert)) { return; }
 
-            await SendAlert(server, DiscordWebhook.UPDATE_FAILED_STATUS);
-        }
-
-        private async Task SendAlert(ServerTable server, string status)
-        {
-            var metadata = GetServerMetadata(server.ID);
-            var webhook = new DiscordWebhook(metadata.DiscordWebhook, metadata.DiscordMessage, metadata.SkipUserSetup);
-            await webhook.Send(server.ID, server.Game, status, server.Name, server.IP, server.Port);
+            await ServerAlerts.Send(server, Alert.UpdateFailed);
         }
 
         // A Minecraft server that still runs although WindowsGSM lost it. Null if there is none.
@@ -3782,26 +3713,25 @@ namespace WindowsGSM
             });
         }
 
-        public void SetServerStatus(ServerTable server, string status, string pid = null)
+        // The only place that says what a server is doing, for the program and for the list
+        // crashed: stopped, but not on purpose. notResponding: runs, but hangs.
+        public void SetState(ServerTable server, ServerStatus status, bool crashed = false, bool notResponding = false, int? pid = null)
         {
-            server.Status = status;
-            if (pid != null)
-            {
-                server.PID = pid;
-            }
-            if (status == "Stopped" || status == "Crashed")
-            {
-                server.PID = string.Empty;
-            }
-            _serverMetadata[int.Parse(server.ID)].Crashed = status == "Crashed";
+            ServerMetadata metadata = GetServerMetadata(server.ID);
+            metadata.ServerStatus = status;
+            metadata.Crashed = crashed;
+            metadata.NotResponding = notResponding;
+
+            server.Status = StatusText(metadata);
+            if (pid != null) { server.PID = pid.ToString(); }
+            if (status == ServerStatus.Stopped) { server.PID = string.Empty; }
+
             switch (status)
             {
-                case "Started": ServerCache.SaveState(server.ID, ServerCache.State.Running); break;
-                case "Stopped": ServerCache.SaveState(server.ID, ServerCache.State.Stopped); break;
-                case "Crashed": ServerCache.SaveState(server.ID, ServerCache.State.Crashed); break;
-                case "Stopping": ServerCache.SaveState(server.ID, ServerCache.State.Unknown); break; // How it ends is not known yet
+                case ServerStatus.Started: if (!notResponding) { ServerCache.SaveState(server.ID, ServerCache.State.Running); } break;
+                case ServerStatus.Stopped: ServerCache.SaveState(server.ID, crashed ? ServerCache.State.Crashed : ServerCache.State.Stopped); break;
+                case ServerStatus.Stopping: ServerCache.SaveState(server.ID, ServerCache.State.Unknown); break; // How it ends is not known yet
             }
-            _serverMetadata[int.Parse(server.ID)].NotResponding = status == "Not responding";
 
             if (server.Status != "Started" && server.Maxplayers != null && server.Maxplayers.Contains('/'))
             {
@@ -3812,6 +3742,17 @@ namespace WindowsGSM
             RefreshSortedList();
             RefreshSummary();
             DataGrid_RefreshElements();
+        }
+
+        private static string StatusText(ServerMetadata metadata)
+        {
+            switch (metadata.ServerStatus)
+            {
+                case ServerStatus.Started: return metadata.NotResponding ? "Not responding" : "Started";
+                case ServerStatus.Stopped: return metadata.Crashed ? "Crashed" : "Stopped";
+                case ServerStatus.Backuping: return "Backing up";
+                default: return metadata.ServerStatus.ToString();
+            }
         }
 
         // The rows update themselves. Only a list sorted by a column has to be sorted again.
@@ -3998,21 +3939,22 @@ namespace WindowsGSM
         // Sends a command to a server's console. The answer is what the server wrote while waiting, or why nothing was sent.
         public async Task<(bool Sent, string Answer)> SendCommandAsync(ServerTable server, string command, int waitForDataInMs = 0)
         {
-            Process p = GetServerMetadata(server.ID).Process;
+            ServerMetadata metadata = GetServerMetadata(server.ID);
+            Process p = metadata.Process;
             int.TryParse(server.ID, out var id);
             if (p == null) { return (false, string.Empty); }
 
             var gameServer = GameServer.Data.Class.Get(server.Game, pluginList: PluginsList);
             if (!GameServer.Data.Class.SupportsConsoleInput(gameServer))
                 return (false, "This server console only displays logs.");
-            if (OutOfReach(GetServerMetadata(server.ID)))
+            if (OutOfReach(metadata))
                 return (false, "This server was already running when WindowsGSM started. Commands work again once it's restarted.");
             textbox_servercommand.Focusable = false;
             if (waitForDataInMs != 0)
             {
                 _serverMetadata[id].ServerConsole.StartRecorder();
             }
-            _serverMetadata[id].ServerConsole.Input(p, command, GetServerMetadata(server.ID).MainWindow);
+            _serverMetadata[id].ServerConsole.Input(p, command, metadata.MainWindow);
             textbox_servercommand.Focusable = true;
 
             if (waitForDataInMs != 0)

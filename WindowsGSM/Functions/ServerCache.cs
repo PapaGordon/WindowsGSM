@@ -37,7 +37,7 @@ namespace WindowsGSM.Functions
         // These files only help the next start of WindowsGSM. A full drive must not end the one that runs.
         private static void Save(Func<string> path, string text)
         {
-            try { File.WriteAllText(path(), text); }
+            try { SafeFile.Write(path(), text); }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }
         }
 

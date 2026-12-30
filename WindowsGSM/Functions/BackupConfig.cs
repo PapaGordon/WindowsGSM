@@ -73,7 +73,7 @@ $@"// Location where backup archives will be stored
 // Maximum number of backup archives to keep
 {SettingName.MaximumBackups}=""{DefaultMaximumBackups}""";
 
-            File.WriteAllText(path, content);
+            SafeFile.Write(path, content);
         }
 
         private void UpdateConfigWithMissingKeys(string path, string backupPath, string savePath)
@@ -100,7 +100,7 @@ $@"// Location where backup archives will be stored
 
             if (modified)
             {
-                File.WriteAllLines(path, lines);
+                SafeFile.Write(path, lines);
             }
         }
 

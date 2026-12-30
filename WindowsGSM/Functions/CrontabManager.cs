@@ -7,6 +7,7 @@ using System.Linq;
 using System.Security.AccessControl;
 using System.Text;
 using System.Threading.Tasks;
+using WindowsGSM.Core;
 using static WindowsGSM.MainWindow;
 
 namespace WindowsGSM.Functions
@@ -371,9 +372,8 @@ namespace WindowsGSM.Functions
 
             if (Window.GetServerMetadata(Server.ID).ServerStatus == ServerStatus.Started)
             {
-                _serverMetadata[int.Parse(Server.ID)].ServerStatus = ServerStatus.Restarting;
                 Window.Log(Server.ID, "Action: Restart");
-                Window.SetServerStatus(Server, "Restarting");
+                Window.SetState(Server, ServerStatus.Restarting);
 
                 await Window.Server_BeginStop(Server, Process);
 
@@ -386,26 +386,23 @@ namespace WindowsGSM.Functions
                     _serverMetadata[int.Parse(Server.ID)].ServerStatus = ServerStatus.Stopped;
                     bool updated = await Window.GameServer_Update(Server, waiting ? " | Auto update" : " | Update on start");
                     if (waiting && !updated) { Window.ReportFailedUpdate(Server); }
-                    _serverMetadata[int.Parse(Server.ID)].ServerStatus = ServerStatus.Restarting;
-                    Window.SetServerStatus(Server, "Restarting");
+                    Window.SetState(Server, ServerStatus.Restarting);
                 }
 
                 var gameServer = await Window.Server_BeginStartUnattended(Server);
                 if (gameServer == null) { return; }
 
-                _serverMetadata[int.Parse(Server.ID)].ServerStatus = ServerStatus.Started;
                 Window.Log(Server.ID, "Server: Restarted | Scheduled restart");
                 if (!string.IsNullOrWhiteSpace(gameServer.Notice))
                 {
                     Window.Log(Server.ID, "[Notice] " + gameServer.Notice);
                 }
-                Window.SetServerStatus(Server, "Started", ServerCache.GetPID(Server.ID).ToString());
+                Window.SetState(Server, ServerStatus.Started, pid: ServerCache.GetPID(Server.ID));
                 Window.NoticeEarlyExit(Server);
 
                 if (Window.GetServerMetadata(serverId).DiscordAlert && Window.GetServerMetadata(serverId).RestartCrontabAlert)
                 {
-                    var webhook = new DiscordWebhook(Window.GetServerMetadata(serverId).DiscordWebhook, Window.GetServerMetadata(serverId).DiscordMessage, Window.GetServerMetadata(serverId).SkipUserSetup);
-                    await webhook.Send(Server.ID, Server.Game, "Restarted | Scheduled restart", Server.Name, Server.IP, Server.Port);
+                    await ServerAlerts.Send(Server, Alert.ScheduledRestart);
                     Window.GetServerMetadata(serverId).LatestAlert = ServerStatus.Restarted;
                 }
             }

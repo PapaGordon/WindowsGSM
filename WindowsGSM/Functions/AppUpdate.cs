@@ -132,10 +132,7 @@ namespace WindowsGSM.Functions
 
         public static void SaveState(string folder, State state)
         {
-            // never half a file, even if the power goes
-            string part = StateFile(folder) + ".part";
-            File.WriteAllText(part, JsonSerializer.Serialize(state, Json));
-            File.Move(part, StateFile(folder), true);
+            SafeFile.Write(StateFile(folder), JsonSerializer.Serialize(state, Json));
         }
 
         public static void DeleteState(string folder)
