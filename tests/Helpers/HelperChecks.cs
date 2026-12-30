@@ -1966,11 +1966,52 @@ static class HelperChecks
             Kinds(rules, ConsoleKind.Warning,
                 "18:00:00.123 !!! [CE][VehicleRespawner] (PRIVehicleBoat) :: Respawning: \"VehicleBoat\" - Failed to spawn the requested amount (0 < 2) within 10 attempts.",
                 "18:00:00.123 !!! [CE][DE][SPAWNS] :: [WARNING] :: Skipping entry for non-existing event 'VehicleBus'.",
-                " 8:36:48.843  PHYSICS   (E): LODShape: 'dz\\x.p3d' was instanced with interaction layer 'CHARACTER' but now there is an attempt to load it with 'ITEM_LARGE'.",
+                " 8:36:48.843  PHYSICS   (E): LODShape: 'mod\\x.p3d' was instanced with interaction layer 'CHARACTER' but now there is an attempt to load it with 'ITEM_LARGE'.",
                 "18:00:00.123 [CE][SpawnRandomLoot] (StaticTrain) :: Type: Example :: !!! Sum of container LootMax is lower than event child LootMax (1 < 2)",
                 "18:00:00.123  ENTITY    (E): Type 'ExampleType' must be inherited from class 'Building'",
                 "18:00:00.123  ANIMATION (E): Can't load @example.anim.xml",
                 "18:00:00.123 [CE][Storage] ver:27 stamp:12, valid:NO, name:\"dynamic_001.002\"");
+            // Models of DayZ itself, and what mods write about theirs
+            Kinds(rules, ConsoleKind.Debug,
+                " 0:13:05.246    PHYSICS   (E): LODShape: 'dz\\weapons\\x.p3d' was instanced with interaction layer 'CHARACTER' but now there is an attempt to load it with 'ITEM_LARGE'. Likely mismatching 'physLayer' in Config",
+                " 0:01:02.345 Warning Message: Animation source CS_Raw not found in config.bin/CfgVehicles/ExampleMeat/",
+                " 0:01:02.345 Warning Message: Animation source hide not found in config.bin/CfgNonAIVehicles/ProxyOptic/",
+                " 0:01:02.345    PHYSICS   (W): While attempting to add proxy physics for the selection 'Example', the corresponding bone could not be found in the shape 'mod\\wall.p3d'",
+                " 0:01:02.345   PHYSICS   (W): ExampleOptic - PhysShape missing Vertex Data at level 0...",
+                " 0:01:02.345 Warn: Shape '???' contains water texture however it does not carry a property \"class=pond\". Consider creating one to speed up the detection!");
+            Kinds(rules, ConsoleKind.Error,
+                " 0:01:02.345    PHYSICS   (E): LODShape: 'dz\\weapons\\x.p3d' has no geometry",
+                " 0:01:02.345    PHYSICS   (E): While attempting to add proxy physics for the selection 'Example', the shape is gone",
+                " 0:01:02.345   PHYSICS   (E): ExampleOptic - PhysShape missing Vertex Data at level 0...",
+                " 0:01:02.345    MATERIAL  (E): Object dz/characters/x.xob - cannot load material x.emat",
+                " 0:01:02.345  WORLD     (E): PRESET LOAD ERROR: Spawnable type 'Example' could not load preset item 'Mag_Example' because it is ignored.");
+            Kinds(rules, ConsoleKind.Warning,
+                " 0:01:02.345 Warning Message: Cannot open object dz\\x\\y.p3d",
+                " 0:01:02.345 Warning Message: Animation source file is broken",
+                " 0:01:02.345   PHYSICS   (W): ExampleOptic - PhysShape can't be used",
+                " 0:01:02.345 Warn: Shape 'x.p3d' is broken");
+            // What Expansion and a trader menu write while players shop
+            Kinds(rules, ConsoleKind.Debug,
+                " 0:13:08.437  SCRIPT       : ExpansionHardlineSettings<0x0000013F9E4F46A0>::GetLimitByReputation - Level: 5 | Limit: 20",
+                " 0:13:08.437    SCRIPT       : ExpansionActionOpenPersonalStorageMenu<0x0000013F9E4F46A0>::OnExecuteServer - Need to have reputation: 0",
+                " 0:13:08.437     SCRIPT       : ExpansionActionOpenTraderMenu::OnStartServer - Start",
+                " 0:13:08.440  SCRIPT       : Ammo_762x54 36206 161",
+                " 0:13:08.440    SCRIPT       : AKM 23998 191");
+            Kinds(rules, ConsoleKind.Error,
+                " 0:13:08.437  SCRIPT       : ExpansionHardlineSettings<0x0000013F9E4F46A0>::Load - Failed to read the settings",
+                " 0:13:08.437  SCRIPT       : ExpansionHardlineSettings<0x0000013F9E4F46A0>::Load - ERROR: no settings",
+                " 0:13:08.437  SCRIPT       : ExpansionHardlineSettings<0x0000013F9E4F46A0>::Load - Cannot open the file",
+                " 0:13:08.437  SCRIPT    (E): ExpansionHardlineSettings<0x0000013F9E4F46A0>::Load - Level: 5",
+                " 0:13:08.440  SCRIPT       : Error 36206 161",
+                " 0:13:08.440  SCRIPT    (E): Ammo_762x54 36206 161");
+            // In doubt a line stays
+            Kinds(rules, ConsoleKind.Other,
+                " 0:13:08.437  SCRIPT       : ExpansionHardlineSettings<0x0000013F9E4F46A0>::Load - Couldn't find the file",
+                " 0:13:08.437  SCRIPT       : ExpansionHardlineSettings<0x0000013F9E4F46A0>::Load - File not found",
+                " 0:13:08.437  SCRIPT       : ExpansionActionOpenTraderMenu::OnStartServer - No trader here",
+                " 0:13:08.440  SCRIPT       : Ammo_762x54 36206 161 is too much",
+                " 0:13:08.440  SCRIPT       : Ammo_762x54 36206",
+                " 0:13:08.440  SCRIPT       : The trader has 5 7");
             // The same places when something did go wrong
             Kinds(rules, ConsoleKind.Error,
                 " 8:00:15.123 ENGINE    (F): Crashed",

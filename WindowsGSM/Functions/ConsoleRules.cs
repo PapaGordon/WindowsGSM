@@ -229,6 +229,9 @@ namespace WindowsGSM.Functions
         // a line that says something went wrong is never debug, no matter where it comes from
         private const string Fine = @"(?!.*\b([Ff]ail(ed|ure|s)?|[Ee]rror|[Ff]atal|[Ee]xception|[Cc]rash(ed)?|unable|invalid)\b)";
 
+        // The same for lines of scripts. Mods have many ways to say it.
+        private const string Harmless = Fine + @"(?!.*(\b([Cc]annot|[Cc]an't|[Cc]ould ?n[o']t|[Mm]issing|[Ww]rong|[Dd]enied|[Ww]arn(ing)?|WARN(ING)?|ERROR|FAILED|NULL)\b|\bnot (found|valid|loaded)\b))";
+
         private static readonly KeyValuePair<ConsoleKind, Regex>[] DayZRules =
         {
             // Flaws in the models and configs of mods. DayZ calls them warnings and even errors, but only the
@@ -236,9 +239,14 @@ namespace WindowsGSM.Functions
             Rule(ConsoleKind.Debug, Clock + @"(Warning Message: (No entry '|Trying to access error value|Size: '/' not an array)|Warning: No components in |DamageSystem Warning: |PerfWarning: )"),
             Rule(ConsoleKind.Debug, Clock + @"(ENTITY\s*\(W\): (Unknown object class|Door )|PHYSICS\s*\(W\): While attempting to remove proxy physics)"),
             Rule(ConsoleKind.Debug, Clock + @"!!! (Wrong inventory shape=|\[Inputs\] Attempt to insert input twice|Shape \S+ does not have defined min&max|\[CE\]\[Point\] Removing |\[CE\]\[LoadPrototype\] \d+ groups have no points|\[CE\]\[offlineDB\] :: No Shutdown message)"),
+            Rule(ConsoleKind.Debug, Clock + @"Warning Message: Animation source \S+ not found in config\.bin/Cfg(Vehicles|NonAIVehicles)/\w+/"),
+            Rule(ConsoleKind.Debug, Clock + @"PHYSICS\s*\(W\): (While attempting to add proxy physics for the selection '|\w+ - PhysShape missing Vertex Data at level \d)"),
+            Rule(ConsoleKind.Debug, Clock + @"Warn: Shape '[^']*' contains water texture however it does not carry a property "),
+            // These models come with DayZ itself. For one of a mod it stays a warning.
+            Rule(ConsoleKind.Debug, Clock + @"PHYSICS\s*\(E\): LODShape: 'dz\\[^']+' was instanced with interaction layer '\w+' but now there is an attempt to load it with '\w+'"),
             // still worth a look, but nothing broke
             Rule(ConsoleKind.Warning, Clock + @"!!! \[CE\].*(Failed to spawn the requested amount|will be ignored|\[WARNING\])"),
-            Rule(ConsoleKind.Warning, Clock + @"(PHYSICS\s*\(E\): LODShape: |DEFAULT\s*\(E\): AnimPhysCommandHumanMelee|\[CE\]\[Storage\].*\bvalid:NO\b)"),
+            Rule(ConsoleKind.Warning, Clock + @"(PHYSICS\s*\(E\): LODShape: '[^']+' was instanced with interaction layer |DEFAULT\s*\(E\): AnimPhysCommandHumanMelee|\[CE\]\[Storage\].*\bvalid:NO\b)"),
             Rule(ConsoleKind.Warning, Clock + @"\[CE\]\[SpawnRandomLoot\].* :: !!! "),
             Rule(ConsoleKind.Warning, Clock + @"(ENTITY\s*\(E\): .* must be inherited from |AUDIO\s*\(E\): .* missing sound shader |ANIMATION\s*\(E\): (Failed to open file|Can't load )|Placement \S+ failed on model )"),
             Rule(ConsoleKind.Error, Clock + @"(!!!|[A-Z]+\s*\([EF]\):|(Error|ERROR)\s*:)"),
@@ -255,6 +263,9 @@ namespace WindowsGSM.Functions
             Rule(ConsoleKind.Debug, Clock + Fine + @"(ANIMATION|AI|AUDIO|DEFAULT|ENGINE|ENTITY|INVENTORY|LOGINQUEUE|PHYSICS|PLAYER|PROFILING|RESOURCES|WORLD)\s*:"),
             Rule(ConsoleKind.Debug, Clock + @"NETWORK\s*: (Simulate networked player|Network (post )?simulation)"),
             Rule(ConsoleKind.Debug, Clock + Fine + @"(SCRIPT\s*:\s+\[EXPANSION DEBUG\]|Convex |CHAR_DEBUG\b|Updating base class |Localization not present: )"),
+            // Expansion says when it goes into a function and what it finds there. A trader menu lists everything he sells: name and two numbers.
+            Rule(ConsoleKind.Debug, Clock + Harmless + @"SCRIPT\s*:\s+Expansion\w+(<0x[0-9A-Fa-f]+>::\w+ - |::\w+ - Start\s*$)"),
+            Rule(ConsoleKind.Debug, Clock + Harmless + @"SCRIPT\s*:\s+[A-Za-z]\w* \d+ \d+\s*$"),
             Rule(ConsoleKind.Debug, @" - unknown animation source \S+\s*$"),
             // what follows below CHAR_DEBUG, and below a loaded character
             Rule(ConsoleKind.Debug, @"^\s*[\d:.]+ {5,}(player .*\(dpnid = |Identity: playerID|Person\s*: playerID)|^ {4}(uid|dpnid|playerID|charID) "),
