@@ -46,7 +46,11 @@ namespace WindowsGSM.Functions
                     TryDelete(left);
                 }
 
-                string zipFile = Path.Combine(backupFolder, GetNamePrefix(serverId) + DateTime.Now.ToString("yyyyMMddHHmmss") + ".zip");
+                // Two within one second would get the same name
+                DateTime time = DateTime.Now;
+                string zipFile;
+                while (File.Exists(zipFile = Path.Combine(backupFolder, GetNamePrefix(serverId) + time.ToString("yyyyMMddHHmmss") + ".zip"))) { time = time.AddSeconds(1); }
+
                 string part = zipFile + UnfinishedExtension;
                 unfinished = part;
                 using (var stream = new FileStream(part, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None))

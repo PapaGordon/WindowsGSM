@@ -26,6 +26,7 @@ static class BackupChecks
             Run("Folder with only one file stays a folder", OneFileFolder);
             Run("Failed backup keeps the older ones", FailedBackupKeepsOld);
             Run("Only the newest backups stay", KeepsMaximum);
+            Run("Two backups within the same second", SameSecond);
             Run("Other servers' backups stay", OtherServers);
             Run("Missing folder is reported and never emptied by a restore", MissingFolder);
             Run("Nothing found means no backup", NothingFound);
@@ -154,6 +155,12 @@ static class BackupChecks
         var names = ServerBackup.GetBackups(Backups, "1").Select(f => f.Name).ToList();
         Equal(3, names.Count);
         True(names[1].Contains("20260104") && names[2].Contains("20260103"), "wrong backups were kept: " + string.Join(", ", names));
+    }
+
+    static void SameSecond()
+    {
+        for (int i = 0; i < 4; i++) { True(ServerBackup.Create("1", Server, Backups, new[] { Files }, 9).Success, "backup " + i + " failed"); }
+        True(Directory.GetFiles(Backups, "*.zip").Length == 4, "one is missing");
     }
 
     static void OtherServers()
