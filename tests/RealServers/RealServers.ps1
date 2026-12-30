@@ -1420,7 +1420,7 @@ public static class SteamStandIn {
             $from = (Wgsm-Log).Length
             Select-Server $s.Name
             Click 'button_Restart'
-            $done = Wait-Log 1 '\[NOTICE\] The server did not start 3 times in a row' $from 180
+            $done = Wait-Log 1 '\[NOTICE\] The server failed to start 3 times in a row' $from 180
             Start-Sleep 20
             Write-Host (Since $from)
             Report ($done -and ([regex]::Matches((Since $from), 'Trying again in')).Count -eq 2) 'WindowsGSM tries 3 times and then says that it stops'

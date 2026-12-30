@@ -18,6 +18,17 @@
 - **Garry's Mod and the other Source games:** chat with "error" in it no longer turns red. WindowsGSM now remembers who joined, so it knows the names. A line from \*DEAD\* or (TEAM) counts as chat too. A player named "Error" still gets red chat.
 - **DayZ:** I moved the harmless flaws in models and configs of mods to debug ("No entry ...", "No components in ...", "Wrong inventory shape"). They were counted as errors and warnings. Broken materials and models in Garry's Mod are debug now too.
 - A Lua error reported by a player counts once now. It used to count twice.
+- SteamCMD hanging during an update used to leave the server off without a word. Now it's ended after 10 minutes of doing nothing and the server starts with the old files. The log and Discord say so.
+- A failed update could end up in the log as "Updated". Now the log has the reason from SteamCMD, no matter how the update was started.
+- An auto update that fails tries again after 6 hours, 3 times at most per version. It used to stop the server every 30 minutes.
+- A server that doesn't come back after a scheduled restart, an update or a crash gets 3 tries if **Restart after a crash** is on. If it stays off, the list says Crashed and Discord gets a message. A server that shuts itself down within minutes 5 times in a row isn't started again.
+- A backup setting that can't be read no longer deletes older backups.
+- An error in one spot no longer closes the whole program. It's in the log and in `logs\ERROR_date.log`.
+- A server whose plugin or settings can't be read used to just vanish from the list. Now the log names it.
+- After a crash with **Update on start** or **Backup on start**, the player count and the hang detection were gone until the next restart. Fixed.
+- ATM10 and NeoForge updates check the free space first and no longer freeze the window. A damaged ATM10 server pack ZIP stops the update and the server stays as it was.
+- Closing or updating WindowsGSM while a server installs or imports now waits or asks. Enter in the closing question no longer stops all servers.
+- Scheduled commands no longer show passwords in the log. The Discord bot's player list works on full servers too, above roughly 60 players.
 
 ## 1.25.9.0 - 2026-12-30
 

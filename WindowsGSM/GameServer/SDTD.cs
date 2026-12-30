@@ -116,7 +116,7 @@ namespace WindowsGSM.GameServer
                 if (!File.Exists(configPath) || new FileInfo(configPath).Length == 0)
                 {
                     // Without it the game would start a different world with its own settings
-                    Error = $"serverconfig.xml is missing and could not be loaded again ({configPath}).";
+                    Error = $"serverconfig.xml is missing and couldn't be loaded again ({configPath}).";
                     return null;
                 }
             }

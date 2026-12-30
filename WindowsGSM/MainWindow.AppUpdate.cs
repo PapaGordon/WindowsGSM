@@ -135,7 +135,7 @@ namespace WindowsGSM
         {
             if (!string.Equals(Environment.ProcessPath, AppUpdate.OldExe(WGSM_PATH), StringComparison.OrdinalIgnoreCase)) { return; }
 
-            Log("Update", "[NOTICE] Another program holds WindowsGSM.exe, so WindowsGSM runs from WindowsGSM.exe.old for now.");
+            Log("Update", "[NOTICE] Another program is using WindowsGSM.exe, so WindowsGSM is running from WindowsGSM.exe.old for now.");
             while (!_closed)
             {
                 try

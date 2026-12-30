@@ -49,7 +49,7 @@ namespace WindowsGSM.Functions
             catch (Exception ex)
             {
                 MaximumBackups = int.MaxValue;
-                Problem = $"{ConfigFileName} could not be read. {ex.Message}";
+                Problem = $"{ConfigFileName} couldn't be read. {ex.Message}";
                 if (string.IsNullOrWhiteSpace(BackupLocation)) { BackupLocation = defaultBackupPath; }
                 if (SavesLocations == null || SavesLocations.Count == 0) { SavesLocations = new List<string> { defaultSavesPath }; }
             }
@@ -156,7 +156,7 @@ $@"// Location where backup archives will be stored
                     case SettingName.MaximumBackups:
                         bool valid = int.TryParse(value, out int max) && max > 0;
                         MaximumBackups = valid ? max : int.MaxValue;
-                        Problem = valid ? null : $"{SettingName.MaximumBackups} in {ConfigFileName} is \"{value}\". It has to be a number from 1 up.";
+                        Problem = valid ? null : $"{SettingName.MaximumBackups} in {ConfigFileName} is \"{value}\". It has to be a number, 1 or higher.";
                         break;
                 }
             }

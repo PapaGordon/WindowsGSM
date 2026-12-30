@@ -951,7 +951,7 @@ namespace WindowsGSM.GameServer.Bundled
             }
             catch (Exception e) when (e is IOException || e is InvalidDataException || e is UnauthorizedAccessException || e is NotSupportedException || e is ArgumentException)
             {
-                throw new IOException("The server pack ZIP could not be unpacked completely" + (current == null ? "" : ", it stopped at " + current) + ". " + e.Message, e);
+                throw new IOException("The server pack ZIP couldn't be unpacked completely" + (current == null ? "" : ". It stopped at " + current) + ". " + e.Message, e);
             }
         }
 
@@ -1071,7 +1071,7 @@ namespace WindowsGSM.GameServer.Bundled
 
             if (free < (ulong)needed)
                 throw new IOException("The update needs " + (needed / 1048576) + " MB of free space, the drive has " + (free / 1048576) +
-                    " MB. Nothing was changed. The server files from before earlier updates are in the update backups in " + parent + ".");
+                    " MB. Nothing was changed. Backups from earlier updates are in " + parent + ".");
         }
 
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]

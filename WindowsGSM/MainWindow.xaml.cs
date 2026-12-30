@@ -993,7 +993,7 @@ namespace WindowsGSM
                 }
                 catch (Exception e)
                 {
-                    LogMissing(i, $"Its settings could not be read. {e.Message}");
+                    LogMissing(i, $"Its settings couldn't be read. {e.Message}");
                 }
             }
 
@@ -1008,7 +1008,7 @@ namespace WindowsGSM
         // Once per server, the list is loaded often
         private void LogMissing(int serverId, string reason)
         {
-            if (_missing.Add(serverId)) { Log(serverId.ToString(), $"[ERROR] The server is not in the list, so WindowsGSM doesn't watch it. {reason}"); }
+            if (_missing.Add(serverId)) { Log(serverId.ToString(), $"[ERROR] This server isn't in the list, so WindowsGSM isn't watching it. {reason}"); }
         }
 
         private string GetGameIcon(string game)
@@ -2527,14 +2527,14 @@ namespace WindowsGSM
                 {
                     metadata.ServerStatus = ServerStatus.Stopped;
                     SetServerStatus(server, "Crashed");
-                    if (!metadata.CrashGuard.MayRestart) { Log(server.ID, $"[NOTICE] The server did not start {metadata.CrashGuard.Crashes} times in a row. WindowsGSM will not try again. Check the game's own log, then start it by hand."); }
+                    if (!metadata.CrashGuard.MayRestart) { Log(server.ID, $"[NOTICE] The server failed to start {metadata.CrashGuard.Crashes} times in a row. WindowsGSM won't try again. Check the game's own log, then start it by hand."); }
                     if (metadata.DiscordAlert && metadata.CrashAlert) { await SendAlert(server, DiscordWebhook.NOT_STARTED_STATUS); }
                     return null;
                 }
 
                 metadata.ServerStatus = ServerStatus.Restarting;
                 SetServerStatus(server, "Restarting");
-                Log(server.ID, $"[NOTICE] The server did not start. Trying again in {START_AGAIN_SECONDS} seconds ({metadata.CrashGuard.Crashes + 1} of {CrashGuard.MaxCrashes}).");
+                Log(server.ID, $"[NOTICE] The server didn't start. Trying again in {START_AGAIN_SECONDS} seconds (try {metadata.CrashGuard.Crashes + 1} of {CrashGuard.MaxCrashes}).");
                 await Task.Delay(START_AGAIN_SECONDS * 1000);
             }
 
@@ -3180,7 +3180,7 @@ namespace WindowsGSM
                     if (gaveUp)
                     {
                         Log(server.ID, closedItself
-                            ? $"[NOTICE] The server closed on its own {crashGuard.QuickExits} times in a row and never ran longer than {CrashGuard.ShortRun.TotalMinutes} minutes. WindowsGSM will not start it again. Check the game's own log, then start it by hand."
+                            ? $"[NOTICE] The server closed on its own {crashGuard.QuickExits} times in a row and never ran longer than {CrashGuard.ShortRun.TotalMinutes} minutes. WindowsGSM won't start it again. Check the game's own log, then start it by hand."
                             : $"[NOTICE] The server crashed {crashGuard.Crashes} times in a row and never ran longer than {CrashGuard.ShortRun.TotalMinutes} minutes after a restart. WindowsGSM will not restart it again. Check the game's own log, then start it by hand.");
                     }
                     _serverMetadata[int.Parse(server.ID)].Process = null; // Before the alert below, the server can be started again while that is sent
@@ -3388,8 +3388,8 @@ namespace WindowsGSM
             UpdateRetry retry = GetServerMetadata(server.ID).UpdateRetry;
             retry.ReportFailure(DateTime.UtcNow);
             Log(server.ID, retry.GaveUp
-                ? $"[NOTICE] This update failed {UpdateRetry.MaxTries} times. Auto update waits for the next version now. You can still try it by hand with Update."
-                : $"[NOTICE] Auto update tries again in {UpdateRetry.Pause.TotalHours} hours.");
+                ? $"[NOTICE] This update failed {UpdateRetry.MaxTries} times. Auto update now waits for the next version. You can still try it by hand with Update."
+                : $"[NOTICE] Auto update will try again in {UpdateRetry.Pause.TotalHours} hours.");
         }
 
         private async Task<bool> CountDownToRestart(ServerTable server, Process p)
@@ -3484,7 +3484,7 @@ namespace WindowsGSM
             }
             catch (Exception e)
             {
-                Log(server.ID, $"[ERROR] The restart schedule doesn't run until the next start of the server. {e.Message}");
+                Log(server.ID, $"[ERROR] The restart schedule won't run until the server is started again. {e.Message}");
             }
             finally
             {
@@ -4225,7 +4225,7 @@ namespace WindowsGSM
             bool? listed = await Task.Run(() => GlobalServerList.IsServerOnSteamServerList(publicIP, queryPort));
             if (listed == null)
             {
-                Log(row.ID, "Failed to check. Reason: Steam gave no answer.");
+                Log(row.ID, "Failed to check. Reason: Steam didn't answer.");
             }
             else if (listed == true)
             {

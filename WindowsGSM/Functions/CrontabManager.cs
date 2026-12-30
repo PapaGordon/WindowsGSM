@@ -102,7 +102,7 @@ namespace WindowsGSM.Functions
                 }
                 catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
                 {
-                    Window.Log(Server.ID, $"[ERROR] The schedule {Path.GetFileName(file)} could not be read. {e.Message}");
+                    Window.Log(Server.ID, $"[ERROR] The schedule {Path.GetFileName(file)} couldn't be read. {e.Message}");
                     continue;
                 }
 
@@ -288,7 +288,7 @@ namespace WindowsGSM.Functions
                     Window.Log(Server.ID, $"Scheduled command: {WithoutPassword(entry.Command)}");
                     if (MainWindow.OutOfReach(Window.GetServerMetadata(Server.ID)))
                     {
-                        Window.Log(Server.ID, "[ERROR] The scheduled command was not sent. This server was already running when WindowsGSM started. Commands work again once it's restarted.");
+                        Window.Log(Server.ID, "[ERROR] The scheduled command wasn't sent. This server was already running when WindowsGSM started. Restart the server and commands work again.");
                         return;
                     }
                     ExecuteServerConsoleCommand(entry.Command);

@@ -60,7 +60,7 @@ namespace WindowsGSM.Installer
 
                 // The line of a login holds the account name, only the reason behind it is used
                 var login = Regex.Match(line, @"(Logging in|Connecting anonymously|Waiting for user info).*(FAILED|ERROR)\s*\(([^)]*)\)", RegexOptions.IgnoreCase);
-                if (login.Success) { _reason = $"SteamCMD could not log in ({login.Groups[3].Value})."; }
+                if (login.Success) { _reason = $"SteamCMD couldn't log in ({login.Groups[3].Value})."; }
                 else if (line.IndexOf("Error!", StringComparison.OrdinalIgnoreCase) is int start && start >= 0) { _reason = "SteamCMD: " + line.Substring(start).Trim(); }
             }
 

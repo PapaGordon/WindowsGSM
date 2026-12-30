@@ -267,7 +267,7 @@ namespace WindowsGSM.GameServer.Bundled
                 var error = p.StandardError.ReadToEndAsync();
                 await Task.Run(() => p.WaitForExit());
                 File.WriteAllText(Path.Combine(stage, InstallerLog), await output + await error);
-                if (p.ExitCode != 0) throw new IOException("NeoForge installer exited with code " + p.ExitCode + ". See " + InstallerLog + " in the newest folder of neoforge-update-backups.");
+                if (p.ExitCode != 0) throw new IOException("The NeoForge installer exited with code " + p.ExitCode + ". See " + InstallerLog + " in the newest folder in neoforge-update-backups.");
             }
             return File.Exists(ArgsPath(stage, version)) && File.Exists(Path.Combine(stage, "user_jvm_args.txt"));
         }
