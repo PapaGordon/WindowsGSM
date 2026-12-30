@@ -1,6 +1,6 @@
 # Changelog
 
-## Next version - unreleased
+## 1.26.0.0 - unreleased
 
 - **Update with one click.** WindowsGSM looks for a new version at the start and once a day. A bar above the server list tells you. Nothing installs without a click.
 - It downloads the EXE from the release page, checks the checksum, swaps it and opens again. Running servers keep running. If a server is busy or restarts within 15 minutes, the update waits.
