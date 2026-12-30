@@ -161,7 +161,15 @@ static class Bench
         return id.ToString();
     }
 
-    public static void Put(string id, string name, string text = "") => File.WriteAllText(ServerPath.GetServersServerFiles(id, name), text);
+    // The server deletes some of these files itself, and two checks can write the same one
+    public static void Put(string id, string name, string text = "")
+    {
+        for (int left = 50; ; left--)
+        {
+            try { File.WriteAllText(ServerPath.GetServersServerFiles(id, name), text); return; }
+            catch (Exception e) when ((e is IOException || e is UnauthorizedAccessException) && left > 0) { System.Threading.Thread.Sleep(20); }
+        }
+    }
     public static void Remove(string id, string name) => File.Delete(ServerPath.GetServersServerFiles(id, name));
     public static bool Has(string id, string name) => File.Exists(ServerPath.GetServersServerFiles(id, name));
 
