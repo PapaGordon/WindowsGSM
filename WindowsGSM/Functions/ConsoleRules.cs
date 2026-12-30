@@ -27,6 +27,9 @@ namespace WindowsGSM.Functions
 
         private readonly KeyValuePair<ConsoleKind, Regex>[] _rules;
 
+        // where a game puts names into its lines
+        private Regex _names;
+
         // Java servers. A line starts with its level there, so an exception below a warning belongs to it.
         public bool Java { get; private set; }
 
@@ -47,6 +50,7 @@ namespace WindowsGSM.Functions
             if (string.IsNullOrWhiteSpace(line)) { return ConsoleKind.Other; }
 
             string look = line.Length > LongestLook ? line.Substring(0, LongestLook) : line;
+            if (_names != null) { look = _names.Replace(look, "-"); }
             foreach (var rule in _rules)
             {
                 if (rule.Value.IsMatch(look)) { return rule.Key; }
@@ -154,8 +158,18 @@ namespace WindowsGSM.Functions
 
         // DayZ and Arma 3. BattlEye lines are network, also when they name a player.
         // First what the log says at the start of a line, then chat and players, words last.
-        // A player who writes "help me!!!" or is called "Error" is no server error.
+        // A player who writes "help me!!!" is no server error.
         private const string Clock = @"^\s*([\d:.]+\s+)?";
+
+        // Somebody will be called "Error" some day, so names don't count.
+        private static readonly Regex DayZNames = new Regex(
+            @"(?<=\b[Pp]layer:? ).{1,64}?(?= \(|\[| id=| (is |has |has been )?(connect|disconnect|kicked))"
+            + @"|(?<=\b[Pp]arty ).{1,64}?(?= \()"
+            + @"|(?<=\bAdmin \().{1,64}?(?=\) \()"
+            + @"|(?<=\bname[ =]).{1,64}(?=, id )|(?<=\bname=).{1,64}(?= [A-Z]+ ->)"
+            + @"|(?<=, to \d+ \().*(?=\)$)"
+            + @"|""[^""]*""", Options);
+
         private static readonly KeyValuePair<ConsoleKind, Regex>[] DayZRules =
         {
             Rule(ConsoleKind.Error, Clock + @"(!!!|[A-Z]+\s*\(E\):|(Error|ERROR)\s*:)"),
@@ -169,7 +183,7 @@ namespace WindowsGSM.Functions
             Rule(ConsoleKind.Network, @"\bBattlEye\b|\bBE (Master|Server)\b"),
             // The log names its part in capitals: "0:00:12.345  NETWORK      : ..."
             Rule(ConsoleKind.Network, @"^\s*[\d:.]+\s+NETWORK\s*:"),
-            Rule(ConsoleKind.Player, @"\bPlayer .+ (connected|disconnected|connecting|is connected|kicked|has been kicked)\b|\[(Login|Logout|Disconnect)\]|\[StateMachine\]: Player "),
+            Rule(ConsoleKind.Player, @"\bPlayer .+ (connected|disconnected|connecting|kicked|initiated disconnect|aborted logout)\b|\[(Login|LoginMachine|Logout|Disconnect)\]|\[StateMachine\]: Player "),
             Rule(ConsoleKind.Player, @"\bChat\(|\((Global|Direct|Side|Group|Vehicle)\) "),
             Rule(ConsoleKind.Network, @"\bNetServer\b|\bSteam\w*\b|\bConnection\b|\b[Tt]imeout\b|\bRCon\b|\bHost identity\b|\bGame Port\b|\bQuery\b"),
         };
@@ -179,7 +193,7 @@ namespace WindowsGSM.Functions
         private static readonly ConsoleRules Bedrock = new ConsoleRules(BedrockRules, Words);
         private static readonly ConsoleRules Source = new ConsoleRules(SourceRules, Words);
         private static readonly ConsoleRules Zomboid = new ConsoleRules(ZomboidRules, Words) { Java = true };
-        private static readonly ConsoleRules DayZ = new ConsoleRules(DayZRules, Words);
+        private static readonly ConsoleRules DayZ = new ConsoleRules(DayZRules, Words) { _names = DayZNames };
 
         private static readonly Regex SourceGames = new Regex(
             @"Garry's Mod|Counter-Strike|Team Fortress|Day of Defeat|Half-Life|Left 4 Dead|No More Room in Hell|Zombie Panic|^Insurgency Dedicated|Ricochet|Deathmatch Classic|Source SDK", Options);

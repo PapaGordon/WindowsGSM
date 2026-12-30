@@ -1432,7 +1432,39 @@ static class HelperChecks
                 "Player Error404 connected (id=xyz)",
                 "(Global) Alex: help me!!!",
                 "18:00:00 (Global) Alex: Can't find the trader",
-                "BattlEye Server: (Side) Alex: ERROR: lol");
+                "BattlEye Server: (Side) Alex: ERROR: lol",
+                "18:00:00.123 [LoginMachine]: Add player Error (1234567 127.0.0.1)",
+                "18:00:00.123 [Login]: Adding player Error (1234567) to login queue at position 0",
+                "18:00:00.123 [StateMachine]: Player Crash (dpnid 1234567 uid ) Entering WaitAuthPlayerLoginState",
+                " 8:00:00.123 [Disconnect]: Start script disconnect 1234567 (dbCharacterId 1 dbPlayerId 1) logoutTime 15",
+                "18:00:00.123 SCRIPT       : [Logout]: Player abcABC123_-= finished",
+                "18:00:00.123  SCRIPT       : Player \"The Error\" (steamid=1) initiated disconnect process...",
+                "18:00:00.123  SCRIPT       : [VPPAT] Player \"Crash\" (steamId=1) connected to server!",
+                "18:00:00.123 Player \"Error\" (steamID=1 pos=<1.0, 2.0, 3.0>) is connected",
+                "18:00:00.123 Player Crash (id=abc pos=<1.0, 2.0, 3.0>) has connected.",
+                "18:00:00.123 Player Error (id=abc) connecting",
+                "18:00:00.123  SCRIPT       : Player \"Error\" (steamid=1) disconnected early from server (EXIT NOW).",
+                "18:00:00.123  SCRIPT       : [VPPAT] Player \"Crash\" (steamId=1) aborted logout process [canceledLogout]");
+            Kinds(rules, ConsoleKind.Network,
+                "18:00:00.123  NETWORK      : Server: SetClientState dpid=1 id=2 name=Error CREATED -> CONNECTED",
+                "18:00:00.123  NETWORK      : Server: Player info removed - name Crash, id 2 (total 0 identities, 0 players)",
+                "18:00:00.123  NETWORK      : Server: Identity removed - name Can't Aim, id 2 (total 0 identities, 0 players)",
+                "18:00:00.123  NETWORK      : Login: Player Error (1234567) preloading at: 1.0 2.0 3.0, yaw: 0.0, new: 0");
+            // The list of everybody online, groups, files
+            Kinds(rules, ConsoleKind.Other,
+                "18:00:00.123  SCRIPT       :  [EXPANSION DEBUG]: ExpansionPartyData<0x1>::OnJoin party The Crash (ID 1) player Error (ID abc)",
+                "18:00:00.123  SCRIPT       :  [EXPANSION DEBUG]: X<0x1> ::LoadPlayerData - Loaded player hardline data for player Error[abc]",
+                "18:00:00.123  SCRIPT       :  [EXPANSION LOG]: | Player: Error id=abc pos=<1.0, 2.0, 3.0>",
+                "18:00:00.123 [StateMachine]: Kick player Crash (dpnid 1 uid ) State WaitAuth",
+                "18:00:00.123 [Inputs] Loading inputs cfg \"F:\\x\\Users\\Error\\Server.core.xml\"",
+                "18:00:00.123 Respawn: Add player Error (1) to respawn machine",
+                "18:00:00.123  SCRIPT       : [Permissions Manager] Admin (Error) (1) Successfully Logged in!",
+                "18:00:00.123     player Error (dpnid = 1234567)", " 8:00:00.123     player Crash (2) (dpnid = 1234567)");
+            // The same places can still report a real error
+            Kinds(rules, ConsoleKind.Error, "18:00:00.123 [Login]: ERROR: no answer from the database", "18:00:00.123 SCRIPT    (E): Player \"Alex\" (steamid=1) has no body",
+                "18:00:00.123 [StateMachine]: Player Alex (dpnid 1 uid ) State Error (WaitAuth)", "18:00:00.123 Message not sent - error 0, message ID = ffffffff, to 1 (Warning)",
+                "18:00:00.123  SCRIPT       : [Mod] ERROR: no data for player Alex (steamid=1)", "18:00:00.123  SCRIPT       : Cannot open \"abc.json\"",
+                "18:00:00.123  NETWORK   (E): Server: no name=x");
             Kinds(rules, ConsoleKind.Other, "18:00:00 Mission read.", "18:00:00 Game started.", " 0:00:12.345  SCRIPT       : the module is loaded for every player");
         }
     }
