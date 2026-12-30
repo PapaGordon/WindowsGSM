@@ -12,7 +12,7 @@ It works with more than 50 games, among them Minecraft, DayZ, Garry's Mod, Valhe
 
 ![The main window of WindowsGSM Evolved: the server list on top, the selected server's settings at the bottom left and its console at the bottom right](docs/images/main-window.png)
 
-[First steps](#first-steps) | [New in 1.25.7.0](#new-in-12570) | [What it does](#what-it-does) | [Supported servers](#supported-servers) | [Docs](#documentation) | [Where it comes from](#where-it-comes-from)
+[First steps](#first-steps) | [New in 1.25.8.0](#new-in-12580) | [What it does](#what-it-does) | [Supported servers](#supported-servers) | [Docs](#documentation) | [Where it comes from](#where-it-comes-from)
 
 ## First steps
 
@@ -40,6 +40,13 @@ Never run a game server before? These pages take you through it:
 Already using WindowsGSM? You can keep your folder and your servers. [Coming from WindowsGSM](docs/getting-started/install.md#coming-from-windowsgsm)
 
 To update, you replace `WindowsGSM.exe`. Your servers can keep running while you do it. [Update WindowsGSM itself](docs/operations/start-stop.md#update-windowsgsm-itself)
+
+## New in 1.25.8.0
+
+A small version for everybody who runs DayZ. [Release notes](releases/v1.25.8.0.md)
+
+- **A DayZ shutdown isn't a crash.** DayZ ends with the same exit code after a finished shutdown as after a crash. WindowsGSM now reads the end of the server's own log and only reports a crash when there was one.
+- **Clearer log after a shutdown.** A server that closed on its own and is started again shows "Server: Started | Closed on its own".
 
 ## New in 1.25.7.0
 

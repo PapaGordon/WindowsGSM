@@ -30,7 +30,7 @@ WindowsGSM starts when a user signs in, not when Windows boots. On a machine nob
 
 ## Come back after a crash
 
-**Restart after a crash** covers the game server. When the process disappears, WindowsGSM logs `Server: Crashed`, runs **Backup on start** and **Update on start** if they're on, and starts the server again. The log then says `Server: Started | Restart after a crash` (`Server: Started | Auto Restart` up to 1.25.5.0).
+**Restart after a crash** covers the game server. When the process disappears, WindowsGSM logs `Server: Crashed`, runs **Backup on start** and **Update on start** if they're on, and starts the server again. The log then says `Server: Started | Restart after a crash` (`Server: Started | Auto Restart` up to 1.25.5.0). Since 1.25.8.0 a server that closed on its own and is started again gets `Server: Started | Closed on its own` instead.
 
 It reacts to every exit it didn't cause itself. If your game has its own shutdown timer or you stop the server with an in-game command, **Restart after a crash** brings it back too. Use **Stop** in WindowsGSM when you want a server to stay off.
 

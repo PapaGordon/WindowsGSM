@@ -59,6 +59,24 @@ The pane shows the log only, DayZ doesn't take commands there. **Console window*
 
 **Stop** first sends CTRL+C and waits for DayZ to shut down, then tries to close its window. If the server still runs after 60 seconds, WindowsGSM ends the process. [Stop time limit](../operations/start-stop.md#how-long-a-stop-may-take) For planned shutdowns with warnings for your players, use DayZ's `messages.xml` and check in the RPT log that the server shuts down cleanly before you rely on automatic restarts.
 
+## Restarts of the game itself
+
+DayZ can shut itself down: with `#shutdown`, through a mod or through the restart schedule in `messages.xml`. With **Restart after a crash** on, WindowsGSM starts the server again afterwards.
+
+DayZ ends with exit code -1 after such a shutdown, the same code a crash leaves behind. Up to 1.25.7.0 WindowsGSM went by that code, so every one of these restarts was logged as `Server: Crashed | Exit code -1`, showed as a red **Crashed** in the list and, with crash alerts on, sent an alert to Discord.
+
+Since 1.25.8.0 WindowsGSM reads the end of the newest `.RPT` file in the profile folder. A server that got through its shutdown writes this as its last line:
+
+```text
+--- Termination successfully completed ---
+```
+
+When the log ends with it, WindowsGSM writes `Server: Closed on its own`, sends no crash alert and starts the count of crashes in a row over. The line below names the exit code and the reason. A server that really crashed never gets to that line and is reported as crashed, as before.
+
+- The profile folder is the one from `-profiles=` in the start parameters, `profile` if you never set it.
+- Only the log of the run that just ended counts. An older file with a clean end doesn't.
+- A server that ends in its first minute still counts as crashed. Going down right after the start is a failed start, whatever the log says.
+
 ## Bohemia's documentation
 
 - [Server configuration](https://community.bistudio.com/wiki/DayZ:Server_Configuration)

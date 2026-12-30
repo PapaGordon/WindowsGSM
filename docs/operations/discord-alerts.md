@@ -21,7 +21,7 @@ Each alert shows the server's name, the game, the status, and the address and po
 | Alert | When it's sent |
 | --- | --- |
 | **Auto start** | WindowsGSM started the server by itself because **Auto start** is on. |
-| **Restart after a crash** | The server was started again after a crash. Since 1.25.6.0 also when WindowsGSM restarted a server that hung. The status is `Restarted \| Restart after a crash` or `Restarted \| Restart when it hangs`. Up to 1.25.5.0 it was `Restarted \| Auto Restart`. |
+| **Restart after a crash** | The server was started again after a crash. Since 1.25.6.0 also when WindowsGSM restarted a server that hung. The status is `Restarted \| Restart after a crash` or `Restarted \| Restart when it hangs`. Since 1.25.8.0 a server that closed on its own and was started again is reported as `Restarted \| Closed on its own`. Up to 1.25.5.0 it was `Restarted \| Auto Restart`. |
 | **Crash** | The server's process ended unexpectedly. Also covers a server that hangs or didn't close in time, see the statuses below. |
 | **Auto update** | **Auto update** installed a new version. |
 | **Scheduled restart** | The server restarted on its schedule. |
