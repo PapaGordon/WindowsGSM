@@ -296,38 +296,6 @@ static class ConsoleViewChecks
         if (++_notes > 24) return;
         var text = box.TextArea.TextView;
         Console.WriteLine($"NOTE {when}: follows {view.Follows}, text itself {text.VerticalOffset:0.0} + {text.ActualHeight:0.0} of {text.DocumentHeight:0.0}, offset {box.VerticalOffset:0.0}, viewport {box.ViewportHeight:0.0}, extent {box.ExtentHeight:0.0}, {box.Document.LineCount} lines, written {_number}, last stop: {view.LastStop}");
-        Detail(box);
-    }
-
-    static int _details;
-
-    // The last lines as the text box keeps them, and which way of scrolling reaches the end
-    static void Detail(TextEditor box)
-    {
-        if (++_details > 3) return;
-        var text = box.TextArea.TextView;
-        var document = box.Document;
-        Console.WriteLine($"NOTE   row height {text.DefaultLineHeight:0.00}, width {text.ActualWidth:0.0}, lines in view {text.VisualLines.Count}");
-        foreach (var line in text.VisualLines.Skip(Math.Max(0, text.VisualLines.Count - 4)))
-        {
-            Console.WriteLine($"NOTE   in view: line {line.FirstDocumentLine.LineNumber}, {line.FirstDocumentLine.Length} characters, top {line.VisualTop:0.0}, height {line.Height:0.0}, rows {line.TextLines.Count}");
-        }
-        for (int n = Math.Max(1, document.LineCount - 3); n <= document.LineCount; n++)
-        {
-            double top = text.GetVisualTopByDocumentLine(n);
-            double next = n < document.LineCount ? text.GetVisualTopByDocumentLine(n + 1) : text.DocumentHeight;
-            Console.WriteLine($"NOTE   kept: line {n}, {document.GetLineByNumber(n).Length} characters, top {top:0.0}, height {next - top:0.0}");
-        }
-        box.ScrollToEnd(); box.UpdateLayout();
-        Console.WriteLine($"NOTE   after ScrollToEnd: {text.VerticalOffset:0.0} + {text.ActualHeight:0.0} of {text.DocumentHeight:0.0}");
-        box.ScrollToVerticalOffset(text.DocumentHeight); box.UpdateLayout();
-        Console.WriteLine($"NOTE   after ScrollToVerticalOffset(height): {text.VerticalOffset:0.0} + {text.ActualHeight:0.0} of {text.DocumentHeight:0.0}");
-        box.ScrollToVerticalOffset(text.DocumentHeight - text.ActualHeight); box.UpdateLayout();
-        Console.WriteLine($"NOTE   after ScrollToVerticalOffset(height - view): {text.VerticalOffset:0.0} + {text.ActualHeight:0.0} of {text.DocumentHeight:0.0}");
-        foreach (var line in text.VisualLines.Skip(Math.Max(0, text.VisualLines.Count - 2)))
-        {
-            Console.WriteLine($"NOTE   then in view: line {line.FirstDocumentLine.LineNumber}, top {line.VisualTop:0.0}, height {line.Height:0.0}, rows {line.TextLines.Count}");
-        }
     }
 
     static bool AtBottom(TextEditor box) => box.VerticalOffset + box.ViewportHeight >= box.ExtentHeight - 2;

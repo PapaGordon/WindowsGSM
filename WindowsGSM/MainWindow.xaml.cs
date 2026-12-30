@@ -1166,6 +1166,21 @@ namespace WindowsGSM
         private void Textbox_ConsoleSearch_TextChanged(object sender, TextChangedEventArgs e)
         {
             if (_consoleView != null) { _consoleView.Search = textbox_ConsoleSearch.Text; }
+            if (button_ConsoleSearchClear != null) { button_ConsoleSearchClear.Visibility = textbox_ConsoleSearch.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed; }
+        }
+
+        private void Textbox_ConsoleSearch_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+        {
+            if (e.Key != System.Windows.Input.Key.Escape || textbox_ConsoleSearch.Text.Length == 0) { return; }
+
+            textbox_ConsoleSearch.Clear();
+            e.Handled = true;
+        }
+
+        private void Button_ConsoleSearchClear_Click(object sender, RoutedEventArgs e)
+        {
+            textbox_ConsoleSearch.Clear();
+            textbox_ConsoleSearch.Focus();
         }
 
         private async void StartDashBoardRefresh()

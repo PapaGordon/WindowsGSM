@@ -18,6 +18,7 @@ namespace WindowsGSM.Functions
 
         private readonly List<string> _lines = new List<string>();
         private readonly List<ConsoleKind> _kinds = new List<ConsoleKind>();
+        private readonly List<bool> _parts = new List<bool>();
         private readonly Dictionary<ConsoleKind, ConsoleLines> _only;
         private ConsoleKind _lastKind = ConsoleKind.Other;
         private long _firstNumber;
@@ -40,6 +41,9 @@ namespace WindowsGSM.Functions
         public string this[int index] => _lines[index];
 
         public ConsoleKind KindAt(int index) => _kinds[index];
+
+        /// <summary>True for a line that only continues the error or warning above it, like the frame of a stack trace.</summary>
+        public bool IsPartAt(int index) => _parts[index];
 
         /// <summary>Goes up with every Clear.</summary>
         public int Clears { get; private set; }
@@ -70,18 +74,20 @@ namespace WindowsGSM.Functions
             if (kind == ConsoleKind.Warning && !part) { Warnings++; }
 
             _lastKind = kind;
-            Add(line, kind);
-            if (kind != ConsoleKind.Other && _only != null) { _only[kind].Add(line, kind); }
+            Add(line, kind, part);
+            if (kind != ConsoleKind.Other && _only != null) { _only[kind].Add(line, kind, part); }
         }
 
-        private void Add(string line, ConsoleKind kind)
+        private void Add(string line, ConsoleKind kind, bool part)
         {
             _lines.Add(line);
             _kinds.Add(kind);
+            _parts.Add(part);
             if (_lines.Count > MaxLines)
             {
                 _lines.RemoveAt(0);
                 _kinds.RemoveAt(0);
+                _parts.RemoveAt(0);
                 _firstNumber++;
             }
         }
@@ -91,6 +97,7 @@ namespace WindowsGSM.Functions
             _firstNumber += _lines.Count;
             _lines.Clear();
             _kinds.Clear();
+            _parts.Clear();
             _lastKind = ConsoleKind.Other;
             Errors = 0;
             Warnings = 0;
@@ -107,11 +114,18 @@ namespace WindowsGSM.Functions
         /// <summary>The same, and fills in the kind of every returned line.</summary>
         public List<string> ReadFrom(ref long number, List<ConsoleKind> kinds)
         {
+            return ReadFrom(ref number, kinds, null);
+        }
+
+        /// <summary>The same, and also tells which lines only continue the one above them.</summary>
+        public List<string> ReadFrom(ref long number, List<ConsoleKind> kinds, List<bool> parts)
+        {
             int start = (int)Math.Max(0, number - _firstNumber);
             number = _firstNumber + _lines.Count;
             if (start >= _lines.Count) { return new List<string>(); }
 
             kinds?.AddRange(_kinds.GetRange(start, _lines.Count - start));
+            parts?.AddRange(_parts.GetRange(start, _lines.Count - start));
             return _lines.GetRange(start, _lines.Count - start);
         }
 

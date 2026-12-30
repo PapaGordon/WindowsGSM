@@ -1432,6 +1432,14 @@ static class HelperChecks
         Equal(1, lines.Only(ConsoleKind.Player).Count);
         Equal(11, lines.Only(ConsoleKind.Other).Count); // all lines
 
+        // One sign for each error that was counted: the first line of an error is its head, the rest are parts
+        ConsoleLines errors = lines.Only(ConsoleKind.Error);
+        int heads = 0;
+        for (int i = 0; i < errors.Count; i++) { if (!errors.IsPartAt(i)) heads++; }
+        Equal(3, heads);
+        Equal(false, lines.IsPartAt(0));
+        Equal(true, lines.IsPartAt(6));
+
         // The console moves on, the errors stay readable
         for (int i = 0; i < ConsoleLines.MaxLines + 20; i++) { lines.Add("[18:10:00] [Server thread/INFO]: Preparing spawn area: " + i); }
         Equal(ConsoleLines.MaxLines, lines.Count);
@@ -1440,9 +1448,11 @@ static class HelperChecks
         Equal(3, lines.Errors);
 
         // A reader gets what is new, with the kinds
-        long number = 0; var kinds = new List<ConsoleKind>();
-        Equal(8, lines.Only(ConsoleKind.Error).ReadFrom(ref number, kinds).Count);
+        long number = 0; var kinds = new List<ConsoleKind>(); var parts = new List<bool>();
+        Equal(8, lines.Only(ConsoleKind.Error).ReadFrom(ref number, kinds, parts).Count);
         Equal(8, kinds.Count);
+        Equal(8, parts.Count);
+        Equal(5, parts.FindAll(part => part).Count);
         lines.Add("[18:11:00] [Server thread/ERROR]: Late");
         kinds.Clear();
         Equal("[18:11:00] [Server thread/ERROR]: Late", lines.Only(ConsoleKind.Error).ReadFrom(ref number, kinds)[0]);

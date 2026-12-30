@@ -27,6 +27,8 @@ namespace WindowsGSM.Functions
         private readonly TextEditor _box;
         private readonly List<ConsoleKind> _kinds = new List<ConsoleKind>();
         private readonly List<ConsoleKind> _newKinds = new List<ConsoleKind>();
+        private readonly List<bool> _parts = new List<bool>();
+        private readonly List<bool> _newParts = new List<bool>();
         private ConsoleLines _source;
         private long _next;
         private int _clears;
@@ -131,11 +133,13 @@ namespace WindowsGSM.Functions
                 _next = 0;
                 _follow = true;
                 _kinds.Clear();
+                _parts.Clear();
                 _box.Document.Text = string.Empty;
             }
 
             _newKinds.Clear();
-            List<string> read = lines.ReadFrom(ref _next, _newKinds);
+            _newParts.Clear();
+            List<string> read = lines.ReadFrom(ref _next, _newKinds, _newParts);
             if (read.Count == 0)
             {
                 // Nothing new, but the end can have moved: lines are measured when they come into view
@@ -152,6 +156,7 @@ namespace WindowsGSM.Functions
                 if (_kinds.Count > 0) { text.Append('\n'); }
                 text.Append(read[i].Replace('\r', ' ').Replace('\n', ' '));
                 _kinds.Add(_newKinds[i]);
+                _parts.Add(_newParts[i]);
             }
 
             if (text.Length > 0) { _box.Document.Insert(_box.Document.TextLength, text.ToString()); }
@@ -163,6 +168,7 @@ namespace WindowsGSM.Functions
 
         // The height of a line is only known once it was in view, until then it counts as one row.
         // So the end moves down while the last lines are measured, and one scroll is not always enough.
+        // The end is given as a number: asked to scroll past it, the text box can stop one row short.
         private void GoToEnd()
         {
             // Nothing to do while the console is not on screen
@@ -172,19 +178,38 @@ namespace WindowsGSM.Functions
             _busy = true;
             try
             {
-                double before = double.NaN;
                 for (int i = 0; i < 40; i++)
                 {
-                    _box.ScrollToEnd();
+                    double offset = text.VerticalOffset;
+                    double height = text.DocumentHeight;
+                    _box.ScrollToVerticalOffset(End);
                     _box.UpdateLayout();
-                    if (AtBottom || text.VerticalOffset == before) { break; }
-
-                    before = text.VerticalOffset;
+                    if (AtBottom || (text.VerticalOffset == offset && text.DocumentHeight == height)) { break; }
                 }
             }
             finally
             {
                 _busy = false;
+            }
+        }
+
+        // Where the view stands when its last row is the last row of the text
+        private double End
+        {
+            get
+            {
+                TextView text = _box.TextArea.TextView;
+                return Math.Max(0, text.DocumentHeight - text.ActualHeight);
+            }
+        }
+
+        // No further than one row from the end. That is where the text box stops when it is scrolled past the end.
+        private bool NearBottom
+        {
+            get
+            {
+                TextView text = _box.TextArea.TextView;
+                return text.VerticalOffset + text.ActualHeight >= text.DocumentHeight - text.DefaultLineHeight - 2;
             }
         }
 
@@ -203,6 +228,7 @@ namespace WindowsGSM.Functions
             {
                 document.Remove(0, document.GetLineByNumber(lines + 1).Offset);
                 _kinds.RemoveRange(0, lines);
+                _parts.RemoveRange(0, lines);
                 if (stay)
                 {
                     _box.ScrollToVerticalOffset(Math.Max(0, _box.VerticalOffset - height));
@@ -235,9 +261,9 @@ namespace WindowsGSM.Functions
                 if (_follow) { LastStop = $"offset {e.VerticalOffset:0.0} ({e.VerticalChange:0.0}), extent {e.ExtentHeight:0.0} ({e.ExtentHeightChange:0.0}), viewport {e.ViewportHeight:0.0}, by hand {byHand}"; }
                 _follow = false;
             }
-            if (atBottom || wasAtBottom) { _follow = true; }
+            if (atBottom || wasAtBottom || (byHand && e.VerticalChange > 0 && NearBottom)) { _follow = true; }
 
-            if (_follow && _autoScroll && !atBottom) { _box.ScrollToEnd(); }
+            if (_follow && _autoScroll && !atBottom) { _box.ScrollToVerticalOffset(End); }
         }
 
         private bool CanScroll => _box.ExtentHeight > _box.ViewportHeight + 2;
@@ -246,14 +272,16 @@ namespace WindowsGSM.Functions
         {
             _byHandAt = Environment.TickCount;
             if (e.Delta > 0 && CanScroll) { _follow = false; }
+            if (e.Delta < 0 && NearBottom) { _follow = true; }
         }
 
         private void OnKey(object sender, KeyEventArgs e)
         {
-            if (e.Key != Key.Up && e.Key != Key.PageUp && e.Key != Key.Home) { return; }
+            bool up = e.Key == Key.Up || e.Key == Key.PageUp || e.Key == Key.Home;
+            if (!up && e.Key != Key.Down && e.Key != Key.PageDown && e.Key != Key.End) { return; }
 
             _byHandAt = Environment.TickCount;
-            if (CanScroll) { _follow = false; }
+            if (up && CanScroll) { _follow = false; }
         }
 
         private void OnBarMoved(object sender, ScrollEventArgs e)
@@ -262,12 +290,17 @@ namespace WindowsGSM.Functions
             if (bar == null || bar.Orientation != Orientation.Vertical) { return; }
 
             _byHandAt = Environment.TickCount;
-            _follow = e.NewValue >= bar.Maximum - 2;
+            _follow = e.NewValue >= bar.Maximum - _box.TextArea.TextView.DefaultLineHeight - 2;
         }
 
         private ConsoleKind KindOf(int lineNumber)
         {
             return lineNumber >= 1 && lineNumber <= _kinds.Count ? _kinds[lineNumber - 1] : ConsoleKind.Other;
+        }
+
+        private bool IsPart(int lineNumber)
+        {
+            return lineNumber >= 1 && lineNumber <= _parts.Count && _parts[lineNumber - 1];
         }
 
         // The color of each line, and a light background behind what the search found
@@ -295,7 +328,8 @@ namespace WindowsGSM.Functions
             }
         }
 
-        // A small sign in front of each line that is not ordinary: cross, triangle, diamond, dot
+        // A small sign in front of each line that is not ordinary: cross, triangle, diamond, dot.
+        // The frames of a stack trace get none, so there is one sign for each error that was counted.
         private class Signs : AbstractMargin
         {
             private const double Size = 7;
@@ -333,7 +367,7 @@ namespace WindowsGSM.Functions
                 foreach (VisualLine line in view.VisualLines)
                 {
                     ConsoleKind kind = _view.KindOf(line.FirstDocumentLine.LineNumber);
-                    if (kind == ConsoleKind.Other) { continue; }
+                    if (kind == ConsoleKind.Other || _view.IsPart(line.FirstDocumentLine.LineNumber)) { continue; }
 
                     double middle = line.VisualTop - view.VerticalOffset + view.DefaultLineHeight / 2;
                     Draw(drawing, kind, new Point(Size / 2 + 2, Math.Round(middle)));

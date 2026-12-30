@@ -195,7 +195,6 @@
       <Setter Property="BorderThickness" Value="1"/>
       <Setter Property="BorderBrush" Value="#333336"/>
       <Setter Property="mah:TextBoxHelper.Watermark" Value="Search the console"/>
-      <Setter Property="mah:TextBoxHelper.ClearTextButton" Value="True"/>
    </Style>
 
    <!-- "1 server crashed: ..." next to the buttons -->
