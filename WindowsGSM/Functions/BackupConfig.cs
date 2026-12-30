@@ -162,7 +162,7 @@ $@"// Location where backup archives will be stored
                 SavesLocations = new[] { Path.Combine(MainWindow.WGSM_PATH, "Servers", _serverId, "serverfiles") }.ToList();
             }
 
-            // Project Zomboid keeps its worlds next to the server files, so the default folder alone would miss them
+            // Zomboid keeps its worlds next to the server files, the default folder alone would miss them
             string zomboidPath = ServerPath.GetServers(_serverId, "Zomboid");
             if (SavesLocations.Count == 1 && Directory.Exists(zomboidPath)
                 && string.Equals(SavesLocations[0].TrimEnd('\\', '/'), Path.Combine(MainWindow.WGSM_PATH, "Servers", _serverId, "serverfiles"), StringComparison.OrdinalIgnoreCase))

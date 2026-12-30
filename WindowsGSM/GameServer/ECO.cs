@@ -4,15 +4,9 @@ using System.Threading.Tasks;
 
 namespace WindowsGSM.GameServer
 {
-    /// <summary>
-    /// 
-    /// Note:
-    /// This game launches two windows normally - console and configuration application
-    /// The console correctly embeds in WGSM (if selected), but the config app will also launch on server start.
-    /// There's no need to suppress this from happening as the entire server config files are managed from here.
-    /// The config app can be closed if unwanted by the user, the server continues to run.
-    /// 
-    /// </summary>
+    // This game opens two windows, the console and a config app.
+    // The console embeds fine in WGSM (if selected), the config app still opens on server start.
+    // No need to stop that, the server config files are managed from here. It can be closed, the server keeps running.
     class ECO : Engine.Unity
     {
         private readonly Functions.ServerConfig _serverData;

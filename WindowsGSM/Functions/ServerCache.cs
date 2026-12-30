@@ -20,7 +20,7 @@ namespace WindowsGSM.Functions
             return -1;
         }
 
-        /// <summary>The last state of the server, for the next start of WindowsGSM</summary>
+        // last state of the server, for the next start of WindowsGSM
         public enum State { Unknown, Running, Stopped, Crashed }
 
         public static State GetState(string serverId)

@@ -10,26 +10,11 @@ using WindowsGSM.GameServer.Query;
 
 namespace WindowsGSM.GameServer
 {
-    /// <summary>
-    /// 
-    /// Notes:
-    /// 7 Days to Die Dedicated Server has a special console template which, when RedirectStandardOutput=true, the console output is still working.
-    /// The console output seems have 3 channels, RedirectStandardOutput catch the first channel, RedirectStandardError catch the second channel, the third channel left on the game server console.
-    /// Moreover, it has his input bar on the bottom so a normal sendkey method is not working.
-    /// We need to send a {TAB} => (Send text) => {TAB} => (Send text) => {ENTER} to make the input cursor is on the input bar and send the command successfully.
-    /// 
-    /// RedirectStandardInput:  NO WORKING
-    /// RedirectStandardOutput: YES (Used)
-    /// RedirectStandardError:  YES (Used)
-    /// SendKeys Input Method:  YES (Used)
-    /// 
-    /// There are two methods to shutdown this special server
-    /// 1. {TAB} => (Send shutdown) => {TAB} => (Send shutdown) => {ENTER}
-    /// 2. p.CloseMainWindow(); => {ENTER}
-    /// 
-    /// The second one is used.
-    /// 
-    /// </summary>
+    // The 7 Days to Die console still shows output with RedirectStandardOutput=true. Looks like three channels:
+    // RedirectStandardOutput gets the first, RedirectStandardError the second, the third stays on the game's console.
+    // It has its own input bar at the bottom, so normal sendkeys don't work:
+    // {TAB} => (text) => {TAB} => (text) => {ENTER} puts the cursor on the bar and sends the command.
+    // RedirectStandardInput doesn't work. Output, error and SendKeys are used.
     class SDTD : SteamCMDAgent
     {
         public const string FullName = "7 Days to Die Dedicated Server";
@@ -92,14 +77,10 @@ namespace WindowsGSM.GameServer
                     else if (line.Contains("{{maxplayers}}"))
                         sb.AppendLine(line.Replace("{{maxplayers}}", Maxplayers));
                     else if (line.Contains("=\"UserDataFolder\""))
-                        //Move WorldData to local windowsGSM installation.
-                        //it is not good to have the serverdata in %AppData% as the user will forget it, as nearly all windowsgsm servers store it inside the WindosGSM structure
-                        //also the backup function would be useless without
+                        // World data goes into the WindowsGSM folder. In %AppData% people forget it, nearly all WindowsGSM servers
+                        // keep it inside the WindowsGSM structure, and the backup would be useless without it.
                         sb.AppendLine($"<property name=\"UserDataFolder\"\t\t\t\tvalue=\"userdata\" />");
                     else if (line.Contains("=\"GameName\""))
-                        //Move WorldData to local windowsGSM installation.
-                        //it is not good to have the serverdata in %AppData% as the user will forget it, as nearly all windowsgsm servers store it inside the WindosGSM structure
-                        //also the backup function would be useless without
                         sb.AppendLine($"<property name=\"GameName\"\t\t\t\t\t\tvalue=\"{serverData.ServerName}\"/>");
                     else
                         sb.AppendLine(line);

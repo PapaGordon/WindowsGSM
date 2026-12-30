@@ -18,7 +18,7 @@ namespace WindowsGSM.DiscordBot
         private CancellationTokenSource _cancellationTokenSource;
         private Interactions _interactions;
         private bool _profileSet;
-        private int _session; // Changes with every start and stop
+        private int _session; // changes with every start and stop
         private string _connectionProblem;
 
         public Bot()
@@ -26,26 +26,26 @@ namespace WindowsGSM.DiscordBot
             Configs.CreateConfigs();
         }
 
-        /// <summary>Connection settings, the checks in tests/DiscordBot put a local stand-in for Discord behind them</summary>
+        // tests/DiscordBot put a local stand-in for Discord behind these
         internal DiscordSocketConfig Connection { get; } = new DiscordSocketConfig
         {
             GatewayIntents = GatewayIntents.Guilds | GatewayIntents.GuildMessages |
                              GatewayIntents.GuildMessageReactions | GatewayIntents.GuildMessageTyping |
                              GatewayIntents.DirectMessages | GatewayIntents.DirectMessageReactions |
                              GatewayIntents.DirectMessageTyping | GatewayIntents.MessageContent,
-            // A computer clock that is a few seconds off would make every slash command fail
+            // a PC clock a few seconds off would make every slash command fail
             UseInteractionSnowflakeDate = false
         };
 
-        /// <summary>Called with the reason when the bot gives up, because Discord does not accept its token</summary>
+        // called with the reason when the bot gives up because Discord doesn't take its token
         public Action<string> GaveUp;
 
         private const string BAD_TOKEN = "Discord does not accept the bot token.";
 
-        /// <summary>Starts connecting. Without a network the bot keeps trying until it is stopped.</summary>
+        // without a network the bot keeps trying until it's stopped
         public async Task Start()
         {
-            // The setting in the Discord Developer Portal may have been changed since the last start
+            // the Developer Portal setting may have changed since the last start
             Connection.GatewayIntents |= GatewayIntents.MessageContent;
             Interlocked.Increment(ref _session);
             await Connect();
@@ -53,7 +53,6 @@ namespace WindowsGSM.DiscordBot
 
         private async Task Connect()
         {
-            // Always create a new client instance
             _client = new DiscordSocketClient(Connection);
             _client.Ready += On_Bot_Ready;
             _client.Disconnected += On_Bot_Disconnected;
@@ -61,7 +60,6 @@ namespace WindowsGSM.DiscordBot
             _profileSet = false;
             _connectionProblem = null;
 
-            // Listen Commands
             new Commands(_client);
 
             try
@@ -98,19 +96,19 @@ namespace WindowsGSM.DiscordBot
             }
             else if (closeCode == DisallowedIntents && (Connection.GatewayIntents & GatewayIntents.MessageContent) != 0)
             {
-                // Discord refuses the whole connection if the bot asks for something that is switched off in the Developer Portal.
-                // Without the content of messages the text commands don't work, but the slash commands do.
+                // Discord refuses the whole connection if the bot asks for something that's off in the Developer Portal.
+                // Without message content the text commands are dead, slash commands still work.
                 Connection.GatewayIntents &= ~GatewayIntents.MessageContent;
                 Log("\"Message Content Intent\" is off, so only slash commands work. To use text commands as well, turn it on in the Discord Developer Portal under Bot and restart the bot.");
                 _ = Task.Run(async () =>
                 {
                     await Disconnect();
-                    if (session == _session) { await Connect(); } // Not if it was switched off in the meantime
+                    if (session == _session) { await Connect(); } // not if it was switched off meanwhile
                 });
             }
             else if (ex != null && !(ex is GatewayReconnectException) && _connectionProblem == null)
             {
-                // Once per problem, the client tries again by itself
+                // once per problem, the client retries by itself
                 _connectionProblem = (ex.InnerException ?? ex).Message;
                 Log($"No connection to Discord, the bot keeps trying. Reason: {_connectionProblem}");
             }
@@ -134,7 +132,6 @@ namespace WindowsGSM.DiscordBot
 
             await SetProfile();
 
-            // Set initial presence
             int serverCount = 0;
             if (Application.Current != null)
             {
@@ -146,13 +143,12 @@ namespace WindowsGSM.DiscordBot
             }
             await _client.SetGameAsync($"{serverCount} game server{(serverCount != 1 ? "s" : string.Empty)}");
 
-            // Start the background update loop
             _cancellationTokenSource?.Cancel();
             _cancellationTokenSource = new CancellationTokenSource();
             _ = Task.Run(() => StartDiscordPresenceUpdate(_cancellationTokenSource.Token));
         }
 
-        /// <summary>Name and avatar, once per start. Ready also comes after every lost connection and Discord limits these changes.</summary>
+        // Name and avatar, once per start. Ready also comes after every reconnect and Discord limits these changes.
         private async Task SetProfile()
         {
             if (_profileSet) { return; }
@@ -203,7 +199,7 @@ namespace WindowsGSM.DiscordBot
 
                 try
                 {
-                    await Task.Delay(900000, token); // 15 minutes or until cancelled
+                    await Task.Delay(900000, token); // 15 minutes
                 }
                 catch (TaskCanceledException)
                 {
@@ -257,7 +253,6 @@ namespace WindowsGSM.DiscordBot
                 }
                 catch
                 {
-                    // ignore
                 }
             }
         }

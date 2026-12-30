@@ -9,13 +9,13 @@ using WindowsGSM.Functions;
 
 namespace WindowsGSM.GameServer.Engine
 {
-    // Keep SRCDS on a real console and follow only this start's log output.
+    // keeps SRCDS on a real console and follows only this start's log output
     internal sealed class SourceConsoleLog
     {
         private readonly LogFile[] files;
 
-        // Before each start the previous console.log gets its own dated name, so it can expire by age.
-        // SRCDS keeps the file locked while it runs; only a stopped server can hand it over.
+        // Before each start the old console.log gets its own dated name, so it can expire by age.
+        // SRCDS locks the file while it runs, only a stopped server lets go of it.
         internal static string Rotate(string directory)
         {
             string path = Path.Combine(directory, "console.log");
@@ -44,7 +44,7 @@ namespace WindowsGSM.GameServer.Engine
             this.files = files;
         }
 
-        /// <summary>The log of a server that is already running, null if it doesn't write one</summary>
+        // the log of a server that's already running, null if it writes none
         internal static SourceConsoleLog Resume(string directory, DateTime serverStartUtc)
         {
             var paths = new[] { "console.log", "console.txt" }.Select(name => Path.Combine(directory, name)).Where(path => LogTail.WasWrittenSince(path, serverStartUtc)).ToArray();
@@ -70,7 +70,7 @@ namespace WindowsGSM.GameServer.Engine
                         output("[WindowsGSM] Waiting for Source console log output. Check -condebug and any custom con_logfile setting.");
                         warned = true;
                     }
-                    // One final pass after exit picks up the last flushed lines.
+                    // one last pass after the exit for the last flushed lines
                     if (ended) break;
                     try { ended = process.HasExited; }
                     catch (InvalidOperationException) { ended = true; }
@@ -80,7 +80,7 @@ namespace WindowsGSM.GameServer.Engine
             }
             catch (InvalidOperationException)
             {
-                // Closing WGSM must not affect the server process.
+                // closing WGSM must not touch the server process
             }
         }
 
@@ -149,7 +149,7 @@ namespace WindowsGSM.GameServer.Engine
                             {
                                 if (chars[i] == '\n') Flush(output);
                                 else if (chars[i] != '\uFEFF') pending.Append(chars[i]);
-                                // A broken addon must not create an unbounded line in memory.
+                                // a broken addon must not build an endless line in memory
                                 if (pending.Length >= 16384) Flush(output);
                             }
                             offset = stream.Position;

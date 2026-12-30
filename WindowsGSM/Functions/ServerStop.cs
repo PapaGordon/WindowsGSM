@@ -7,40 +7,36 @@ using System.Threading;
 
 namespace WindowsGSM.Functions
 {
-    /// <summary>
-    /// Asks a server to close and leaves it the time to save.
-    /// MainWindow.Server_BeginStop does the waiting and only ends the process after the time limit.
-    /// </summary>
+    // Asks a server to close and leaves it time to save.
+    // MainWindow.Server_BeginStop does the waiting and only ends the process after the time limit.
     public static class ServerStop
     {
         public const int DefaultSeconds = 60;
         public const int MinimumSeconds = 10;
         public const int MaximumSeconds = 1800;
 
-        // Time a server always gets after its stop command, however long saving took before
+        // a server always gets this after its stop command, however long saving took before
         public const int MinimumAfterStopMs = 10000;
 
-        // Longest time a stop function may run beyond the limit
+        // longest a stop function may run beyond the limit
         public const int HangingStopMs = 240000;
 
-        // WindowsGSM can only be attached to one console at a time, so stops of several servers take turns here
+        // WindowsGSM can only be attached to one console at a time, so stops of several servers take turns
         public static readonly object ConsoleLock = new object();
 
-        // Longest time an attach waits for a server that is just being started
+        // longest an attach waits for a server that's just starting
         private const int StartWaitMs = 10000;
         private static int _starting;
 
-        /// <summary>
-        /// A new process gets the console that WindowsGSM is attached to at that moment, and would later receive the CTRL+C meant for the other server.
-        /// So a start waits until WindowsGSM is attached to nothing, and nothing attaches while a start runs. Dispose the result after the start.
-        /// </summary>
+        // A new process gets the console WindowsGSM is attached to at that moment, and would later get the CTRL+C meant for the other server.
+        // So a start waits until WindowsGSM is attached to nothing, and nothing attaches during a start. Dispose the result after the start.
         public static IDisposable BeginStart()
         {
             lock (ConsoleLock) { _starting++; }
             return new StartScope();
         }
 
-        /// <summary>For the window: waits without blocking it</summary>
+        // for the window: waits without blocking it
         public static System.Threading.Tasks.Task<IDisposable> BeginStartAsync() => System.Threading.Tasks.Task.Run(() => BeginStart());
 
         private sealed class StartScope : IDisposable
@@ -49,7 +45,7 @@ namespace WindowsGSM.Functions
             public void Dispose() { if (Interlocked.Exchange(ref _ended, 1) == 0) { Interlocked.Decrement(ref _starting); } }
         }
 
-        /// <summary>Call inside <see cref="ConsoleLock"/> before attaching to a console. A start that hangs is not waited for forever.</summary>
+        // Call inside ConsoleLock before attaching to a console. A hanging start isn't waited for forever.
         public static void WaitForStarts()
         {
             for (int waited = 0; Volatile.Read(ref _starting) > 0 && waited < StartWaitMs; waited += 50) { Thread.Sleep(50); }
@@ -72,20 +68,17 @@ namespace WindowsGSM.Functions
 
         private delegate bool ConsoleCtrlDelegate(uint ctrlType);
 
-        // A handler of our own instead of SetConsoleCtrlHandler(null, true): Windows passes that ignore flag on to
-        // new processes, and a server started in this moment would never react to CTRL+C.
+        // Our own handler instead of SetConsoleCtrlHandler(null, true): Windows passes that ignore flag on to
+        // new processes, and a server started right then would never react to CTRL+C.
         private static readonly ConsoleCtrlDelegate IgnoreHandler = ctrlType => ctrlType == 0;
 
-        /// <summary>Clears an ignore flag that WindowsGSM itself was started with, otherwise all servers would inherit it.</summary>
+        // Clears an ignore flag WindowsGSM itself was started with, or all servers would inherit it.
         public static void AllowCtrlCForServers()
         {
             SetConsoleCtrlHandler(null, false);
         }
 
-        /// <summary>
-        /// Time limit for a stop. The setting of the server counts first, then the field StopSeconds
-        /// of the game class (plugins can have one too), then the default.
-        /// </summary>
+        /// <summary>Time limit for a stop: the server's setting first, then the field StopSeconds of the game class or plugin, then the default.</summary>
         public static int GetSeconds(string setting, object gameServer)
         {
             int seconds;
@@ -95,10 +88,7 @@ namespace WindowsGSM.Functions
             return GetDefaultSeconds(gameServer);
         }
 
-        /// <summary>
-        /// How long a stop function may wait by itself, so that the time limit of the server holds:
-        /// the time it wants, but never more than the limit less the time every server gets after the stop command.
-        /// </summary>
+        /// <summary>How long a stop function may wait by itself so the server's time limit holds: the time it wants, at most the limit minus what every server gets after the stop command.</summary>
         public static int GetWaitMs(string setting, object gameServer, int wantedMs)
         {
             return Math.Max(1000, Math.Min(wantedMs, GetSeconds(setting, gameServer) * 1000 - MinimumAfterStopMs));
@@ -185,7 +175,7 @@ namespace WindowsGSM.Functions
         [DllImport("user32.dll")]
         private static extern uint MapVirtualKeyW(uint code, uint mapType);
 
-        /// <summary>The key presses for a line of text and Enter, as a keyboard would deliver them to a console.</summary>
+        // key presses for a line of text plus Enter, as a keyboard would deliver them to a console
         public static ushort[][] KeysFor(string line, Func<char, short> keyOf)
         {
             var keys = new System.Collections.Generic.List<ushort[]>();
@@ -200,10 +190,7 @@ namespace WindowsGSM.Functions
             return keys.ToArray();
         }
 
-        /// <summary>
-        /// Types a line into the console of the server as key presses. Some consoles read the keyboard themselves
-        /// and never see text that is only posted to their window. False when the console could not be reached.
-        /// </summary>
+        /// <summary>Types a line into the server console as key presses. Some consoles read the keyboard themselves and never see text posted to their window. False if the console couldn't be reached.</summary>
         public static bool TypeIntoConsole(Process process, string line)
         {
             lock (ConsoleLock)
@@ -295,10 +282,10 @@ namespace WindowsGSM.Functions
         private const uint WM_CLOSE = 0x0010;
         private const uint GW_OWNER = 4;
 
-        // The windows WindowsGSM has found for its servers, by process id. It hides them, and Windows only finds visible windows.
+        // Windows found for the servers, by process id. WindowsGSM hides them, and Windows only finds visible ones.
         private static readonly System.Collections.Concurrent.ConcurrentDictionary<int, IntPtr> Windows = new System.Collections.Concurrent.ConcurrentDictionary<int, IntPtr>();
 
-        /// <summary>Keeps the window of a server so that it is still found after it was hidden</summary>
+        // keeps the window of a server so it's still found after hiding
         public static void RememberWindow(Process process, IntPtr window)
         {
             try
@@ -308,10 +295,7 @@ namespace WindowsGSM.Functions
             catch (InvalidOperationException) { }
         }
 
-        /// <summary>
-        /// The window of the server that takes its commands and its close button, also when WindowsGSM has hidden it.
-        /// Zero when the server has none.
-        /// </summary>
+        /// <summary>The server window that takes commands and the close button, also when WindowsGSM has hidden it. Zero if there is none.</summary>
         public static IntPtr FindWindow(Process process)
         {
             try
@@ -325,7 +309,7 @@ namespace WindowsGSM.Functions
 
                 if (Windows.TryGetValue(id, out known) && BelongsTo(known, id)) { return known; }
 
-                // A console window belongs to the server even while it is hidden. Other hidden windows are helpers of Windows and get nothing.
+                // A console window belongs to the server even while hidden. Other hidden windows are Windows helpers and get nothing.
                 IntPtr console = IntPtr.Zero, visible = IntPtr.Zero;
                 EnumWindows((window, parameter) =>
                 {
@@ -346,13 +330,10 @@ namespace WindowsGSM.Functions
             catch (EntryPointNotFoundException) { return IntPtr.Zero; }
         }
 
-        // Hidden windows of servers without a console that close the server cleanly when they are asked to close
+        // hidden windows of servers without a console, they close the server cleanly when asked to close
         private static readonly string[] QuitWindows = { "Unity.BatchModeWindow", "Conan Exiles Control Window" };
 
-        /// <summary>
-        /// The window that gets the close request. Servers of some engines run without a console and without a visible window,
-        /// but keep a hidden one that shuts the server down in order. Zero when there is none.
-        /// </summary>
+        /// <summary>The window that gets the close request. Some engines run without console and visible window but keep a hidden one that shuts the server down properly. Zero if there is none.</summary>
         public static IntPtr FindWindowToClose(Process process)
         {
             IntPtr window = FindWindow(process);
@@ -403,7 +384,7 @@ namespace WindowsGSM.Functions
                 if (process.HasExited)
                     return true;
 
-                // Process.CloseMainWindow only knows visible windows, and WindowsGSM hides the window of its servers
+                // Process.CloseMainWindow only knows visible windows, and WindowsGSM hides its servers' windows
                 IntPtr window = FindWindowToClose(process);
                 return window != IntPtr.Zero && PostMessage(window, WM_CLOSE, IntPtr.Zero, IntPtr.Zero);
             }
@@ -427,10 +408,7 @@ namespace WindowsGSM.Functions
                 ServerConsole.SendMessageToMainWindow(window, command);
         }
 
-        /// <summary>
-        /// Sends a command the way the server takes it: through its input if WindowsGSM shows its console, otherwise through its window.
-        /// A server that WindowsGSM picked up while it was running has lost its input. Without a window it gets CTRL+C.
-        /// </summary>
+        /// <summary>Sends a command the way the server takes it: through its input if WindowsGSM shows its console, else through its window. A server picked up while running has lost its input. Without a window it gets CTRL+C.</summary>
         public static void SendCommand(Process process, string command)
         {
             bool hasInput;
@@ -443,14 +421,14 @@ namespace WindowsGSM.Functions
                 SendToWindow(process, command);
         }
 
-        /// <summary>For servers that take neither CTRL+C nor a close button there is nothing to wait for.</summary>
+        // servers that take neither CTRL+C nor a close button: nothing to wait for
         public static void RequestOrKill(Process process)
         {
             if (!Request(process))
                 Kill(process);
         }
 
-        // Processes that WindowsGSM ended itself. Tells them apart from a server that ends itself with the same exit code.
+        // Processes WindowsGSM ended itself. Tells them from a server that ends itself with the same exit code.
         private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Process, object> Ended = new System.Runtime.CompilerServices.ConditionalWeakTable<Process, object>();
 
         public static void Kill(Process process)
@@ -482,7 +460,7 @@ namespace WindowsGSM.Functions
             catch (Win32Exception) { return false; }
         }
 
-        /// <summary>Null when Windows no longer knows it, for example for a server that ended before WindowsGSM looked</summary>
+        // null when Windows no longer knows it, e.g. a server that ended before WindowsGSM looked
         public static int? GetExitCode(Process process)
         {
             try { return process != null && process.HasExited ? process.ExitCode : (int?)null; }
@@ -490,11 +468,9 @@ namespace WindowsGSM.Functions
             catch (Win32Exception) { return null; }
         }
 
-        /// <summary>
-        /// True when the stop did not end the way the server ends itself: something ended its process.
-        /// A game class whose server leaves with exit code -1 after its own stop command (Rust does, after it has saved)
-        /// says so with the field QuitExitCode. Then only a kill by WindowsGSM counts.
-        /// </summary>
+        // True when something ended the process instead of the server ending itself.
+        // A game class whose server leaves with -1 after its own stop command (Rust does, after saving)
+        // says so in the field QuitExitCode. Then only a kill by WindowsGSM counts.
         public static bool WasForced(Process process, object gameServer)
         {
             if (!WasKilled(process)) { return false; }
@@ -506,20 +482,15 @@ namespace WindowsGSM.Functions
             return !(field != null && field.FieldType == typeof(int) && (int)field.GetValue(gameServer) == -1);
         }
 
-        /// <summary>
-        /// True for a game that can only be ended: no console, no command, no window that takes a close request.
-        /// Its game class says so with the field EndsWithoutShutdown. The log then names that instead of warning about a failed shutdown.
-        /// </summary>
+        // A game that can only be ended: no console, no command, no window that takes a close request.
+        // Its game class says so in the field EndsWithoutShutdown, and the log names that instead of warning about a failed shutdown.
         public static bool EndsWithoutShutdown(object gameServer)
         {
             var field = gameServer == null ? null : gameServer.GetType().GetField("EndsWithoutShutdown");
             return field != null && field.FieldType == typeof(bool) && (bool)field.GetValue(gameServer);
         }
 
-        /// <summary>
-        /// Some servers finish their shutdown, close their log and then never end their program.
-        /// A game class or plugin that knows this says so with a method bool HasShutDown(DateTime stopRequestedUtc).
-        /// </summary>
+        /// <summary>Some servers finish their shutdown, close their log and never end their program. A game class or plugin that knows this says so in a method bool HasShutDown(DateTime stopRequestedUtc).</summary>
         public static bool SaysItHasShutDown(object gameServer, DateTime stopRequestedUtc)
         {
             try
@@ -533,11 +504,7 @@ namespace WindowsGSM.Functions
             }
         }
 
-        /// <summary>
-        /// True when a program started from this file is running. For servers that consist of a console program and the game
-        /// it starts: when the game is gone, the server has shut down, even if the console program stays open.
-        /// A process that can't be looked at counts as running.
-        /// </summary>
+        /// <summary>True when a program started from this file is running. For servers made of a console program and the game it starts: game gone = server has shut down, even if the console program stays open. A process that can't be looked at counts as running.</summary>
         public static bool RunsFrom(string file)
         {
             foreach (Process process in Process.GetProcessesByName(System.IO.Path.GetFileNameWithoutExtension(file)))

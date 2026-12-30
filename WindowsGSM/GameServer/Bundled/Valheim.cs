@@ -46,7 +46,7 @@ namespace WindowsGSM.GameServer.Bundled
         public string Defaultmap = "Dedicated";
         public string Maxplayers = "10";
 
-        // Steam backend only. Crossplay is intentionally not enabled in this MeFriendos build.
+        // Steam backend only, no crossplay.
         // Change the placeholder password before starting the server.
         public string Additional = "-password \"CHANGE_ME\" -savedir \".\\save-data\" -public 1 -saveinterval 1800 -backups 4 -backupshort 7200 -backuplong 43200";
 
@@ -86,10 +86,8 @@ namespace WindowsGSM.GameServer.Bundled
                 EnableRaisingEvents = true
             };
 
-            // Embedded Console is output-only. stdout/stderr are forwarded into WindowsGSM,
-            // while stdin stays attached to the native console for clean CTRL+C shutdown.
-            // Raziel WindowsGSM disables Toggle Console while stdout is redirected, which is
-            // intentional here because the useful runtime output is already shown in WindowsGSM.
+            // Embed console is output only. stdout/stderr go into WindowsGSM,
+            // stdin stays on the native console for a clean CTRL+C shutdown.
             if (embedConsole)
             {
                 process.StartInfo.RedirectStandardOutput = true;
@@ -181,9 +179,8 @@ namespace WindowsGSM.GameServer.Bundled
             string parameters = "-nographics -batchmode";
             string serverParameters = _serverData.ServerParam ?? string.Empty;
 
-            // Valheim redirects its live server output away from the process streams when
-            // -logFile is used. WindowsGSM's embedded console reads those process streams,
-            // so suppress -logFile only while Embed Console is enabled.
+            // With -logFile Valheim takes its live output away from the process streams, and the embedded console
+            // reads exactly those. So no -logFile while Embed console is on.
             if (embedConsole)
                 serverParameters = RemoveArgumentWithValue(serverParameters, "-logFile");
 

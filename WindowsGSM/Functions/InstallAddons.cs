@@ -60,7 +60,7 @@ namespace WindowsGSM.Functions
             await DownloadAndExtract("https://github.com/OxideMod/Oxide.Rust/releases/latest/download/Oxide.Rust.zip", Functions.ServerPath.GetServersServerFiles(server.ID));
         }
 
-        /// <summary>Existing files are replaced. Everything that goes wrong is reported, nothing is called installed that isn't.</summary>
+        // Existing files are replaced. Whatever goes wrong is reported, nothing is called installed that isn't.
         internal static async Task DownloadAndExtract(string url, string folder)
         {
             string zipPath = Path.Combine(folder, "__addon.zip");

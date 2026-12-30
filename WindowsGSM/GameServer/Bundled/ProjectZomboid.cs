@@ -12,9 +12,8 @@ using WindowsGSM.GameServer.Query;
 namespace WindowsGSM.GameServer.Bundled
 {
     // MeFriendos build based on WindowsGSM.ProjectZomboid by Richard Beard.
-	public class ProjectZomboid : SteamCMDAgent // Project Zomboid is installed and updated through SteamCMD.
+	public class ProjectZomboid : SteamCMDAgent
     {
-		// - Plugin details
         public Plugin Plugin = new Plugin
 		{
 			name = "WindowsGSM.ProjectZomboid",
@@ -25,38 +24,31 @@ namespace WindowsGSM.GameServer.Bundled
 			color = "#38CDD4"
 		};
 
-		// - Standard Constructor and properties
 		public ProjectZomboid(ServerConfig serverData) : base(serverData) => base.serverData = serverData;
 
-		// - Settings properties for SteamCMD installer
-		public override bool loginAnonymous => true; // Project Zomboid does not require a steam account to install the server, so loginAnonymous = true
-		public override string AppId => "380870"; // Game server appId, Project Zomboid is 380870
+		public override bool loginAnonymous => true; // no Steam account needed to install the server
+		public override string AppId => "380870";
 
-		// - Game server Fixed variables
-		public override string StartPath => "jre64\\bin\\java.exe"; // Bundled Java runtime used to start GameServer directly.
-		public string FullName = "Project Zomboid Dedicated Server"; // Game server FullName
-		public bool AllowsEmbedConsole = true;  // Does this server support output redirect?
-		public int PortIncrements = 2; // One for the game, one for direct connections (UDPPort). This tells WindowsGSM how many ports should skip after installation
-		public object QueryMethod = new A2S(); // Query method should be use on current server type. Accepted value: null or new A2S() or new FIVEM() or new UT3()
+		public override string StartPath => "jre64\\bin\\java.exe"; // the bundled Java runtime starts the server directly
+		public string FullName = "Project Zomboid Dedicated Server";
+		public bool AllowsEmbedConsole = true;
+		public int PortIncrements = 2; // one for the game, one for direct connections (UDPPort). WindowsGSM skips this many ports after an install
+		public object QueryMethod = new A2S(); // null, new A2S(), new FIVEM() or new UT3()
 
-		// - Game server default values
-		public string Port = "16261"; // Default port
-		public string QueryPort = "16261"; // Default query port
-		public string Defaultmap = "Muldraugh, KY"; // Default map name
-		public string Maxplayers = "64"; // Default maxplayers
-		public string Additional = ""; // Additional server start parameter
+		public string Port = "16261";
+		public string QueryPort = "16261";
+		public string Defaultmap = "Muldraugh, KY";
+		public string Maxplayers = "64";
+		public string Additional = "";
 
-		// - Create a default cfg for the game server after installation
 		public void CreateServerCFG()
 		{
 			// The game writes its own config at the first start. The second port is decided at every start, see GetUdpPort.
 		}
 
-		/// <summary>
-		/// The game writes 16262 as the second port into every new INI, so a second server on the same machine needs another one.
-		/// It is worked out at every start, so it follows when the port of the server is changed later.
-		/// </summary>
-		/// <returns>The port to pass with -udpport, null to leave it to the start parameters or the INI</returns>
+		// The game writes 16262 as second port into every new INI, so a second server on the same machine needs another one.
+		// Worked out at every start, so it follows when the server's port changes later.
+		// Returns the port for -udpport, null to leave it to the start parameters or the INI.
 		internal static string GetUdpPort(string port, string parameters, string settings)
 		{
 			if (GetParameter(parameters, "udpport") != null || port == "16261" || !int.TryParse(port, out int number)) { return null; }
@@ -76,11 +68,10 @@ namespace WindowsGSM.GameServer.Bundled
             param.Append($"\"-Djava.awt.headless=true\" \"-Dzomboid.steam=1\" \"-Dzomboid.znetlog=1\" \"-Duser.home={homePath.Parent.FullName}\"");
             param.Append(" \"-XX:+UseZGC\" \"-XX:-CreateCoredumpOnCrash\" \"-XX:-OmitStackTraceInFastThrow\"");
             param.Append(" " + memory + " \"-Djava.library.path=natives/;natives/win64/;.\" \"-Dstatistic=0\"");
-            //java classpath copied from startScript
+            // java classpath copied from the start script
             param.Append(" -cp \"java/;java/projectzomboid.jar/\"");
             //actual start class
             param.Append(" zombie.network.GameServer");
-            //add custom parameters and ports
             param.Append($" -port {serverData.ServerPort} {gameParameters} ");
 
             string settingsFile = GetSettingsFile(ServerPath.GetServers(serverData.ServerID), serverData.ServerParam);
@@ -91,8 +82,8 @@ namespace WindowsGSM.GameServer.Bundled
             return param.ToString();
         }
 
-        // RAM comes from -Xms/-Xmx in the start parameters, otherwise it stays at 16 GB as before.
-        // If only one of the two is given, it is used for both. Everything else is passed to the game.
+        // RAM comes from -Xms/-Xmx in the start parameters, else 16 GB as before.
+        // If only one is given it's used for both. Everything else goes to the game.
         internal static string SplitMemory(string parameters, out string gameParameters)
         {
             const string pattern = @"(?:^|\s+)-Xm([sx])([1-9][0-9]*[kKmMgG]?)(?=\s|$)";
@@ -108,10 +99,8 @@ namespace WindowsGSM.GameServer.Bundled
             return "-Xms" + (xms ?? xmx) + " -Xmx" + (xmx ?? xms);
         }
 
-		// - Start server function, return its Process to WindowsGSM
 		public async Task<Process> Start()
 		{
-			// Prepare Process
             var p = new Process
             {
                 StartInfo =
@@ -125,7 +114,6 @@ namespace WindowsGSM.GameServer.Bundled
                 EnableRaisingEvents = true,
             };
 
-            // Set up Redirect Input and Output to WindowsGSM Console if EmbedConsole is on
             if (serverData.EmbedConsole)
             {
                 p.StartInfo.CreateNoWindow = true;
@@ -136,7 +124,6 @@ namespace WindowsGSM.GameServer.Bundled
                 p.OutputDataReceived += serverConsole.AddOutput;
                 p.ErrorDataReceived += serverConsole.AddOutput;
 
-                // Start Process
                 try
                 {
                     p.Start();
@@ -144,7 +131,7 @@ namespace WindowsGSM.GameServer.Bundled
                 catch (Exception e)
                 {
                     Error = e.Message;
-                    return null; // return null if fail to start
+                    return null;
                 }
 
                 p.BeginOutputReadLine();
@@ -152,7 +139,6 @@ namespace WindowsGSM.GameServer.Bundled
                 return p;
             }
 
-            // Start Process
             try
             {
                 p.Start();
@@ -161,17 +147,17 @@ namespace WindowsGSM.GameServer.Bundled
             catch (Exception e)
             {
                 Error = e.Message;
-                return null; // return null if fail to start
+                return null;
             }
         }
 
-        // - Time to save and close, big modded worlds need longer than other games
+        // big modded worlds need longer to save and close than other games
         public int StopSeconds = 120;
 
-        // - Tells the players about a planned restart
+        // tells the players about a planned restart
         public string WarnCommand = "servermsg \"{message}\"";
 
-        // - Stop server function: save, then quit. CTRL+C only when neither the console nor RCON is available.
+        // save, then quit. CTRL+C only when neither console nor RCON is available.
         public async Task Stop(Process p)
         {
             await Task.Run(() =>
@@ -209,16 +195,14 @@ namespace WindowsGSM.GameServer.Bundled
             catch (IOException) { return false; }
         }
 
-        // For a running server that WindowsGSM picked up without its console
+        // for a running server WindowsGSM picked up without its console
         public bool SendRcon(string command)
         {
             string answer;
             return SendRcon(command, out answer);
         }
 
-        /// <summary>
-        /// The answer of the server comes along. A message to the players only counts as sent when the server confirms it.
-        /// </summary>
+        // With the server's answer. A message to the players only counts as sent when the server confirms it.
         public bool SendRcon(string command, out string answer)
         {
             answer = string.Empty;
@@ -236,7 +220,7 @@ namespace WindowsGSM.GameServer.Bundled
             return !command.StartsWith("servermsg ", StringComparison.OrdinalIgnoreCase) || IsMessageConfirmed(answer);
         }
 
-        /// <summary>The server answers "Message sent." when it has put a servermsg into the chat.</summary>
+        // the server answers "Message sent." when it has put a servermsg into the chat
         public static bool IsMessageConfirmed(string answer)
         {
             return (answer ?? string.Empty).IndexOf("Message sent", StringComparison.OrdinalIgnoreCase) >= 0;

@@ -9,8 +9,7 @@ namespace WindowsGSM.Functions
 
     public static class Github
     {
-        // Old function
-        // Where the templates come from. The tests point this at a server of their own.
+        // Where the templates come from. The tests point this at their own server.
         public static string TemplateSource = "https://github.com/WindowsGSM/Game-Server-Configs/raw/master";
 
         public static async Task<bool> DownloadGameServerConfig(string filePath, string gameFullName)
@@ -18,25 +17,17 @@ namespace WindowsGSM.Functions
             return await DownloadGameServerConfig(filePath, gameFullName, new List<(string, string)>());
         }
 
-        // New function
-        /// <summary>
-        /// Download the config from https://github.com/WindowsGSM/Game-Server-Configs/
-        /// </summary>
-        /// <param name="configPath">Local config location</param>
-        /// <param name="serverGame">Server Game FullName</param>
-        /// <param name="replaceValues">Replace Values</param>
-        /// <returns></returns>
+        // config from https://github.com/WindowsGSM/Game-Server-Configs/, serverGame is the FullName
         public static async Task<bool> DownloadGameServerConfig(string configPath, string serverGame, List<(string, string)> replaceValues)
         {
-            // Create Directory for the config file
             Directory.CreateDirectory(Path.GetDirectoryName(configPath));
 
             try
             {
-                // Download config file from github. An existing file stays if that fails.
+                // an existing file stays if the download fails
                 await Download.ToFile($"{TemplateSource}/{serverGame.Replace(":", "")}/{Path.GetFileName(configPath)}", configPath);
 
-                // Replace values. Without any the file stays as it was loaded: some games load a ZIP this way,
+                // Without replace values the file stays as loaded: some games load a ZIP this way,
                 // and reading that as text and writing it back breaks it.
                 if (replaceValues != null && replaceValues.Count > 0)
                 {

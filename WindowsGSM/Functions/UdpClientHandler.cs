@@ -6,21 +6,12 @@ using System.Net.Sockets;
 
 namespace WindowsGSM.Functions
 {
-    /// <summary>
-    /// UDP client utils
-    /// </summary>
     public sealed class UdpClientHandler : IDisposable
     {
         private IPEndPoint _endPoint;
         private readonly UdpClient _udpClient;
         private bool _disposed;
 
-        /// <summary>
-        /// Base constructor.
-        /// </summary>
-        /// <param name="endPoint">IP and port of the remote PC.</param>
-        /// <param name="sendTimeout">Send timeout.</param>
-        /// <param name="receiveTimeout">Recieve timeout.</param>
         public UdpClientHandler(IPEndPoint endPoint)
         {
             this._endPoint = endPoint ?? throw new ArgumentNullException(nameof(endPoint));
@@ -28,12 +19,6 @@ namespace WindowsGSM.Functions
             this._udpClient.Connect(_endPoint);
         }
 
-        /// <summary>
-        /// Send your data then get the response data from the remote PC.
-        /// </summary>
-        /// <param name="requestData">Your data</param>
-        /// <param name="length">Data length</param>
-        /// <returns></returns>
         public IEnumerable<byte> GetResponse(IEnumerable<byte> requestData, int length, int sendTimeout, int receiveTimeout)
         {
             if (_disposed)
@@ -78,16 +63,12 @@ namespace WindowsGSM.Functions
 
             if (disposing)
             {
-                // if you need that
             }
 
             _udpClient.Dispose();
             _disposed = true;
         }
 
-        /// <summary>
-        /// If you forget to invoke dispose GC will do it for you
-        /// </summary>
         ~UdpClientHandler()
         {
             Dispose(false);

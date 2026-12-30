@@ -5,11 +5,9 @@ using System.Linq;
 
 namespace WindowsGSM.Functions
 {
-    /// <summary>
-    /// Which ID a new server gets. An ID is only free when nothing of an earlier server is left under it:
-    /// no settings, no files and no backups. Otherwise the new server would start in foreign files or
-    /// take over the backups of a deleted server and thin them out.
-    /// </summary>
+    // Which ID a new server gets. An ID is only free when nothing of an earlier server is left under it:
+    // no settings, no files, no backups. Otherwise the new server starts in foreign files
+    // or takes over a deleted server's backups and thins them out.
     public static class ServerIds
     {
         public enum Use { Free, Listed, HoldsFiles, HoldsBackups }
@@ -23,8 +21,8 @@ namespace WindowsGSM.Functions
             return Use.Free;
         }
 
-        /// <summary>The lowest free ID, 0 when all are in use</summary>
-        /// <param name="skipped">Called for every ID that is not in the list and still not free</param>
+        // lowest free ID, 0 when all are in use
+        // skipped: called for every ID that isn't in the list and still not free
         public static int FindFree(string wgsmPath, int max, Action<int, Use> skipped = null)
         {
             for (int id = 1; id <= max; id++)

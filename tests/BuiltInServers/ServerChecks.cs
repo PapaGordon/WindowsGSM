@@ -226,7 +226,7 @@ internal static class ServerChecks
         Prepare(create(other));
         Check(File.ReadAllText(Path.Combine(secondRoot, "serverDZ.cfg")).Contains("Other instance") && !File.ReadAllText(path).Contains("Other instance"), "DayZ instances keep separate configurations");
 
-        // An imported server keeps what its serverDZ.cfg says. The first start would write the values of a new server over it.
+        // An imported server keeps what its serverDZ.cfg says. The first start would write a new server's values over it.
         var import = ((object)dayz).GetType().GetMethod("GetImportedSettings");
         if (import != null)
         {
@@ -363,7 +363,7 @@ internal static class ServerChecks
         Check(((IEnumerable)portMethod.Invoke(null, new object[] { settings, false })).Cast<object>().Count() == 2, "Vanilla firewall disable works even with an invalid saved port");
     }
 
-    // Project Zomboid: RAM aus den Startparametern, sonst 16 GB.
+    // Project Zomboid: RAM from the start parameters, else 16 GB
     private static void CheckZomboid(string id)
     {
         object pz = Create("Project Zomboid Dedicated Server", Settings(id));

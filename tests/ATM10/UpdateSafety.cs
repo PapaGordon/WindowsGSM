@@ -162,7 +162,7 @@ class UpdateSafety
                     Unchanged(root, before);
                     FileIs(Path.Combine(stage, "config/Advancedperipherals/settings.toml"), "local=true");
                     FileIs(Path.Combine(stage, "user_jvm_args.txt"), jvmArgs);
-                    // Check if the updater can recover from an installer rewriting this file.
+                    // can the updater recover when an installer rewrites this file?
                     Write(Path.Combine(stage, "user_jvm_args.txt"), "-Xmx4G\n");
                     Write(Path.Combine(stage, "libraries/runtime.txt"), "runtime");
                     return Task.FromResult(true);
@@ -366,7 +366,7 @@ class UpdateSafety
                 try { Directory.CreateSymbolicLink(Path.Combine(root, "linked-world"), Child("external")); }
                 catch (IOException e) when ((e.HResult & 0xffff) == 1314)
                 {
-                    // A junction exercises the same reparse-point guard without symlink privilege.
+                    // a junction hits the same reparse-point guard and needs no symlink privilege
                     using (var process = Process.Start(new ProcessStartInfo("cmd.exe", "/c mklink /J \"" +
                         Path.Combine(root, "linked-world") + "\" \"" + Child("external") + "\"")
                         { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true }))

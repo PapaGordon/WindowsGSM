@@ -131,8 +131,8 @@ namespace WindowsGSM.GameServer.Query
             }
             finally
             {
-                // Clear token to avoid sharing across concurrent queries / servers.
-                // Protected so one query finishing doesn't clobber another's token mid-flight.
+                // Clear the token so concurrent queries / servers don't share it.
+                // Locked, so one query finishing doesn't wipe another's token.
                 lock (_tokenLock)
                 {
                     if (!string.IsNullOrEmpty(_accessToken) && string.Equals(_accessToken, token, StringComparison.Ordinal))

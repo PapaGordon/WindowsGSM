@@ -4,8 +4,8 @@ using System.IO;
 using System.IO.Compression;
 using System.Threading.Tasks;
 
-// Compile the real plugin without WindowsGSM. Tests do not start Java or touch a
-// running WindowsGSM installation; only the update's real filesystem code runs.
+// Compiles the real plugin without WindowsGSM. No Java is started and no running WindowsGSM
+// install is touched, only the update's real filesystem code runs.
 namespace WindowsGSM.Functions
 {
     public class Plugin { public string name, author, description, version, url, color; }

@@ -19,7 +19,7 @@ namespace WindowsGSM.Functions
         internal static async Task<bool> Synchronize(ServerConfig settings, string startPath,
             Func<string, bool, Task<bool>> setProgram, Func<PortRule, bool, Task<bool>> setPort)
         {
-            // Use one switch value for the complete operation, including all child processes.
+            // one switch value for the whole run, child processes included
             bool enabled = settings.AutoFirewall;
             bool success = true;
             foreach (string path in GetProgramPaths(settings.ServerID, settings.ServerGame, startPath, enabled))
@@ -38,13 +38,13 @@ namespace WindowsGSM.Functions
                 case "Farming Simulator 25 Dedicated Server": programs = new[] { "dedicatedServer.exe", @"x64\FarmingSimulator2025Game.exe" }; break;
                 case "SCP: Secret Laboratory Dedicated Server": programs = new[] { "LocalAdmin.exe", "SCPSL.exe" }; break;
                 case MC.FullName:
-                    // Java servers use scoped port rules, never a global Java exception.
+                    // Java servers get port rules, never a global Java exception
                     if (!enabled) yield return ServerPath.GetServersServerFiles(serverId, "server.jar");
                     yield break;
                 case GameServer.Bundled.NeoForge.ServerName:
                     yield break;
                 case "Minecraft: All the Mods 10 (ATM10)":
-                    // Remove an old batch-file rule when disabling. Java uses the port rules below.
+                    // Remove an old batch file rule when switching off. Java uses the port rules below.
                     if (!enabled) yield return ServerPath.GetServersServerFiles(serverId, "startserver.bat");
                     yield break;
                 default:

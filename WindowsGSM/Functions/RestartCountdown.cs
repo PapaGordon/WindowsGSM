@@ -4,20 +4,17 @@ using System.Threading.Tasks;
 
 namespace WindowsGSM.Functions
 {
-    /// <summary>
-    /// The wait before an update restarts a server: the players are warned, and the restart comes when the longest
-    /// warning time is over. An empty server doesn't wait. What the countdown has to know about the server is handed
-    /// in, so it can be run against a clock that is not the real one.
-    /// </summary>
+    // The wait before an update restarts a server: players are warned, the restart comes when the longest warning time is over.
+    // An empty server doesn't wait. What the countdown needs to know about the server is handed in,
+    // so it can run against a clock that isn't the real one.
     public class RestartCountdown
     {
         public enum Result
         {
-            /// <summary>Restart now.</summary>
             Restart,
-            /// <summary>No restart: the server or Auto update is off by now.</summary>
+            // server or Auto update is off by now
             Off,
-            /// <summary>No restart of its own: a planned restart is close and installs the update.</summary>
+            // a planned restart is close and installs the update
             WithPlannedRestart
         }
 
@@ -26,32 +23,32 @@ namespace WindowsGSM.Functions
         public Func<DateTime> Now = () => DateTime.Now;
         public Func<TimeSpan, Task> Wait = time => Task.Delay(time);
 
-        /// <summary>The switch Warn players.</summary>
+        // the switch Warn players
         public Func<bool> Warns;
-        /// <summary>Players online. Null when the server doesn't tell.</summary>
+        // players online, null if the server doesn't tell
         public Func<int?> Players;
-        /// <summary>Still the same running server.</summary>
+        // still the same running server
         public Func<bool> Running;
         public Func<bool> AutoUpdate;
-        /// <summary>Tells the players. False when there is no way to reach them.</summary>
+        // tells the players, false if there's no way to reach them
         public Func<int, Task<bool>> Warn;
-        /// <summary>The next planned restart after the given time, null without one.</summary>
+        // next planned restart after this time, null without one
         public Func<DateTime, DateTime?> PlannedRestart;
         public Action<string> Log;
 
-        /// <summary>The planned restart that takes the update along, when the result says so.</summary>
+        // the planned restart that takes the update along, if the result says so
         public DateTime? PlannedAt { get; private set; }
 
         public async Task<Result> Run(int[] minutes)
         {
-            // Nobody is told, or nobody is there: no reason to wait. Without an answer from the server nobody knows, so it waits.
+            // Nobody is told or nobody is there: no reason to wait. No answer from the server = nobody knows, so it waits.
             if (!Warns() || Players() == 0) { return Result.Restart; }
 
             DateTime lastLook = Now();
             DateTime restart = lastLook.AddMinutes(minutes[0]);
 
-            // A planned restart warns the players itself. When its warnings would mix with these, it installs the update,
-            // and the players read one countdown and see one restart.
+            // A planned restart warns the players itself. If its warnings would mix with these, it installs the update,
+            // so players read one countdown and see one restart.
             DateTime? planned = PlannedRestart?.Invoke(lastLook);
             if (planned.HasValue && planned.Value <= restart.AddMinutes(minutes[0]))
             {
@@ -59,7 +56,7 @@ namespace WindowsGSM.Functions
                 return Result.WithPlannedRestart;
             }
 
-            if (!await Warn(minutes[0])) { return Result.Restart; } // Nobody can be told, so waiting helps nobody
+            if (!await Warn(minutes[0])) { return Result.Restart; } // nobody can be told, waiting helps nobody
 
             while (true)
             {

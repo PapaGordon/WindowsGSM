@@ -7,7 +7,6 @@ using System.Threading.Tasks;
 
 namespace WindowsGSM.DiscordBot
 {
-    /// <summary>Registers the slash commands with Discord and runs them</summary>
     public class Interactions
     {
         private readonly DiscordSocketClient _client;
@@ -20,7 +19,7 @@ namespace WindowsGSM.DiscordBot
             _service = new InteractionService(client);
         }
 
-        /// <summary>Only possible once the client is ready. Ready comes again after a lost connection, the commands stay registered.</summary>
+        // Only once the client is ready. Ready comes again after a reconnect, the commands stay registered.
         public async Task Register()
         {
             if (_registered) { return; }
@@ -41,7 +40,7 @@ namespace WindowsGSM.DiscordBot
             await _service.ExecuteCommandAsync(new SocketInteractionContext(_client, interaction), null);
         }
 
-        /// <summary>Tells the user why a command didn't work. Without it Discord shows an endless "is thinking".</summary>
+        // Tells the user why a command failed. Otherwise Discord shows "is thinking" forever.
         private static async Task InteractionExecuted(ICommandInfo command, IInteractionContext context, IResult result)
         {
             if (result.IsSuccess || context.Interaction is IAutocompleteInteraction) { return; }

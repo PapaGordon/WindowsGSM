@@ -97,11 +97,10 @@ namespace WindowsGSM
             }
             catch
             {
-                // ignore
             }
         }
 
-        //Remove the firewall rule by similar path
+        // removes the firewall rules with a similar path
         public async void RemoveRuleEx()
         {
             await Task.Run(() =>
@@ -127,7 +126,6 @@ namespace WindowsGSM
                 }
                 catch
                 {
-                    // ignore
                 }
             });
         }

@@ -17,7 +17,7 @@ namespace WindowsGSM.GameServer.Addon
             await InstallLatest($"https://sm.alliedmods.net/smdrop/{Version}/", "sourcemod-latest-windows", path);
         }
 
-        /// <summary>The "latest" file holds the name of the newest ZIP file</summary>
+        // the "latest" file holds the name of the newest ZIP
         internal static async Task InstallLatest(string folderUrl, string latest, string path)
         {
             string fileName = (await Download.GetText(folderUrl + latest)).Trim();

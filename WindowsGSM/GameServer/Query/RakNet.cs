@@ -9,7 +9,7 @@ using WindowsGSM.Functions;
 
 namespace WindowsGSM.GameServer.Query
 {
-    /// <summary>The question that Minecraft: Bedrock Edition asks for its server list. The answer has no player names.</summary>
+    // The question Minecraft: Bedrock Edition asks for its server list. The answer has no player names.
     public class RakNet : QueryTemplate
     {
         private static readonly byte[] Magic = { 0x00, 0xFF, 0xFF, 0x00, 0xFE, 0xFE, 0xFE, 0xFE, 0xFD, 0xFD, 0xFD, 0xFD, 0x12, 0x34, 0x56, 0x78 };

@@ -11,9 +11,6 @@ using WindowsGSM.Functions;
 
 namespace WindowsGSM.Installer
 {
-    /// <summary>
-    /// This script is very old, so it doesn't written in the best practice, but at least it works
-    /// </summary>
     public class SteamCMD
     {
         private static readonly string _exeFile = "steamcmd.exe";
@@ -54,7 +51,6 @@ namespace WindowsGSM.Installer
             }
         }
 
-        // Old parameter script
         public void SetParameter(string installDir, string modName, string appId, bool validate, bool loginAnonymous = true)
         {
             _param = $"+force_install_dir \"{installDir}\"";
@@ -91,15 +87,12 @@ namespace WindowsGSM.Installer
             _param += " +quit";
         }
 
-        // New parameter script
         public static string GetParameter(string forceInstallDir, string appId, bool validate = true, bool loginAnonymous = true, string modName = null, string custom = null)
         {
             var sb = new StringBuilder();
 
-            // Set up force_install_dir parameter
             sb.Append($"+force_install_dir \"{forceInstallDir}\"");
 
-            // Set up login parameter
             if (loginAnonymous)
             {
                 sb.Append(" +login anonymous");
@@ -111,37 +104,31 @@ namespace WindowsGSM.Installer
                 sb.Append(" " + GetAccountLogin(username, password));
             }
 
-            // Set up app_set_config parameter
             sb.Append(!string.IsNullOrWhiteSpace(modName) ? $" +app_set_config {appId} mod \"{modName}\"" : string.Empty);
 
             // Install 4 more times if hlds.exe (appId = 90)
             for (var i = 0; i < 4; i++)
             {
-                // Set up app_update parameter
                 sb.Append($" +app_update {appId}");
 
-                // Set up app_update extra parameter
                 sb.Append(!string.IsNullOrWhiteSpace(custom) ? $" {custom}" : string.Empty); // custom parameter like -beta latest_experimental
 
-                // Set up app_update validate parameter
                 sb.Append(validate ? " validate" : string.Empty);
 
                 if (appId != "90") { break; }
             }
 
-            // Set up quit parameter
             sb.Append(" +quit");
 
             return sb.ToString();
         }
 
-        // New parameter script
         private static (string, string) GetSteamUsernamePassword()
         {
             return SteamCredentials.Read(_userDataPath);
         }
 
-        // Passing the password makes SteamCMD bypass its cached session and can trigger Steam Guard again.
+        // Passing the password makes SteamCMD skip its cached session, and that can trigger Steam Guard again.
         private static string GetAccountLogin(string username, string password)
         {
             return BuildAccountLogin(username, password, HasWorkingCachedLogin(username));
@@ -152,7 +139,7 @@ namespace WindowsGSM.Installer
             return useCachedLogin ? $"+login \"{username}\"" : $"+login \"{username}\" \"{password}\"";
         }
 
-        // Test login without a password, per account. Any doubt falls back to the password login.
+        // Test login without a password, per account. Any doubt = password login.
         private static bool HasWorkingCachedLogin(string username)
         {
             string exePath = Path.Combine(_installPath, _exeFile);
@@ -246,7 +233,7 @@ namespace WindowsGSM.Installer
 
         public async Task<Process> Install(string serverId, string modName, string appId, bool validate = true, bool loginAnonymous = true)
         {
-            // Fix the SteamCMD issue
+            // empty steamapps folder before SteamCMD runs, fixes a SteamCMD issue
             Directory.CreateDirectory(Path.Combine(ServerPath.GetServersServerFiles(serverId), "steamapps"));
 
             await Task.Run(() => SetParameter(ServerPath.GetServersServerFiles(serverId), modName, appId, validate, loginAnonymous));
@@ -255,7 +242,6 @@ namespace WindowsGSM.Installer
             return p;
         }
 
-        // New
         public static async Task<(Process, string)> UpdateEx(string serverId, string appId, bool validate = true, bool loginAnonymous = true, string modName = null, string custom = null, bool embedConsole = true)
         {
             if (string.IsNullOrWhiteSpace(custom) || !custom.Contains("-overrideminos"))
@@ -272,7 +258,7 @@ namespace WindowsGSM.Installer
                 return (null, "Unable to download steamcmd");
             }
 
-            // Fix the SteamCMD issue
+            // empty steamapps folder before SteamCMD runs, fixes a SteamCMD issue
             Directory.CreateDirectory(Path.Combine(ServerPath.GetServersServerFiles(serverId), "steamapps"));
 
             var p = new Process
@@ -306,7 +292,7 @@ namespace WindowsGSM.Installer
             }
 
             // With its own window SteamCMD takes the console WindowsGSM is attached to at that moment, like a server does.
-            // That happens while another server is being stopped, and SteamCMD would get the CTRL+C meant for that server.
+            // If another server is being stopped right then, SteamCMD would get its CTRL+C.
             using (Functions.ServerStop.BeginStart())
             {
                 p.Start();
@@ -315,7 +301,6 @@ namespace WindowsGSM.Installer
             return (p, null);
         }
 
-        // Old
         public async Task<bool> Update(string serverId, string modName, string appId, bool validate, bool loginAnonymous = true)
         {
             await Task.Run(() => SetParameter(Functions.ServerPath.GetServersServerFiles(serverId), modName, appId, validate, loginAnonymous));

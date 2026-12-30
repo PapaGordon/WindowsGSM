@@ -19,7 +19,7 @@ namespace WindowsGSM.Functions.CPU
             }
             string returnBits = sb.ToString();
 
-            // Cannot all '0', at least one '1'
+            // all 0 isn't allowed, needs at least one 1
             if (!returnBits.Contains("1"))
             {
                 return string.Concat(Enumerable.Repeat("1", Environment.ProcessorCount));

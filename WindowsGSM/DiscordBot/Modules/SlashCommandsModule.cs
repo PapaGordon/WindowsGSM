@@ -5,8 +5,8 @@ using WindowsGSM.DiscordBot.Preconditions;
 
 namespace WindowsGSM.DiscordBot.Modules
 {
-    // Discord only accepts command names in lower case.
-    // Every command answers within three seconds by deferring first, the real answer follows.
+    // Discord only takes lower case command names.
+    // Every command defers first (3 second limit), the real answer follows.
     [RequireAdmin]
     public class SlashCommandsModule : InteractionModuleBase<SocketInteractionContext>
     {

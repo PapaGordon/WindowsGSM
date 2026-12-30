@@ -3,23 +3,21 @@ using System.IO;
 
 namespace WindowsGSM.Functions
 {
-    /// <summary>Puts a downloaded Minecraft: Bedrock Edition server over an installed one</summary>
+    // puts a downloaded Bedrock server over an installed one
     public static class BedrockUpdate
     {
-        // What belongs to the admin. An update leaves these as they are and only adds what is missing.
+        // The admin's files. An update leaves them alone and only adds what's missing.
         public static readonly string[] Kept =
         {
             "server.properties", "allowlist.json", "whitelist.json", "permissions.json", "config", "worlds", "world_templates",
             "development_behavior_packs", "development_resource_packs", "development_skin_packs"
         };
 
-        // The packs of the game are replaced one by one. Packs the admin added are not in the download and stay.
+        // Game packs are replaced one by one. Packs the admin added aren't in the download and stay.
         public static readonly string[] PackFolders = { "behavior_packs", "resource_packs" };
 
-        /// <summary>
-        /// Everything else comes from the download, so a file that a later version of the game adds arrives as well.
-        /// All at once or nothing: if a file can't be replaced, the server is put back as it was.
-        /// </summary>
+        // Everything else comes from the download, so files a later game version adds arrive too.
+        // All or nothing: if a file can't be replaced the server is put back as it was.
         public static void Apply(string downloaded, string serverFiles)
         {
             if (!File.Exists(Path.Combine(downloaded, "bedrock_server.exe")))

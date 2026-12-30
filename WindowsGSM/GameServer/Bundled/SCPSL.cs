@@ -53,9 +53,9 @@ namespace WindowsGSM.GameServer.Bundled
         public string Defaultmap = "";
         public string Maxplayers = "20";
 
-        // LocalAdmin V2 parameters. The server port is inserted automatically as the first argument.
-        // --useDefault avoids the LocalAdmin configuration wizard when no LocalAdmin config exists yet.
-        // EULA acceptance is intentionally NOT automated. Read and accept Northwood's EULA yourself.
+        // LocalAdmin V2 parameters. The server port goes in automatically as first argument.
+        // --useDefault skips the LocalAdmin setup wizard when there's no LocalAdmin config yet.
+        // The EULA is NOT accepted for you. Read and accept Northwood's EULA yourself.
         public string Additional = "--useDefault";
 
         public Task<Process> Start()
@@ -101,9 +101,8 @@ namespace WindowsGSM.GameServer.Bundled
 
             if (embedConsole)
             {
-                // LocalAdmin V2 accepts stdin when redirected and can mirror SCPSL stdout/stderr
-                // into its own stream through --printStd. This gives WindowsGSM useful live output
-                // while still allowing a graceful "exit" command on shutdown.
+                // LocalAdmin V2 takes stdin when redirected and can mirror SCPSL stdout/stderr into its own stream
+                // with --printStd. So WindowsGSM gets live output and "exit" still works for a clean shutdown.
                 process.StartInfo.RedirectStandardInput = true;
                 process.StartInfo.RedirectStandardOutput = true;
                 process.StartInfo.RedirectStandardError = true;
@@ -160,7 +159,7 @@ namespace WindowsGSM.GameServer.Bundled
                     return;
                 }
 
-                // Preferred path for WindowsGSM Embedded Console.
+                // with Embed console
                 try
                 {
                     if (process.StartInfo.RedirectStandardInput)
@@ -176,7 +175,7 @@ namespace WindowsGSM.GameServer.Bundled
                 {
                 }
 
-                // Native LocalAdmin console fallback.
+                // otherwise the native LocalAdmin console
                 try
                 {
                     // Also finds the console window that WindowsGSM has hidden. A refresh of the process would lose it.
@@ -205,8 +204,8 @@ namespace WindowsGSM.GameServer.Bundled
                 return false;
             }
 
-            // LocalAdmin requires the port as its first positional argument. Prevent users from
-            // accidentally replacing it with another positional port in Start parameters.
+            // LocalAdmin needs the port as first positional argument. Keeps users from replacing it
+            // with another positional port in the start parameters.
             string extra = (_serverData.ServerParam ?? string.Empty).Trim();
             if (Regex.IsMatch(extra, @"^\d{1,5}(?:\s|$)"))
             {
@@ -224,8 +223,7 @@ namespace WindowsGSM.GameServer.Bundled
 
             string serverParameters = (_serverData.ServerParam ?? string.Empty).Trim();
 
-            // These are LocalAdmin V2 flags, not SCPSL.exe flags. They are added only when
-            // WindowsGSM Embedded Console is enabled and never override explicit user values.
+            // LocalAdmin V2 flags, not SCPSL.exe flags. Only with Embed console on, and never over the user's own values.
             if (embedConsole)
             {
                 AppendFlagIfMissing(parameters, serverParameters, "--printStd");

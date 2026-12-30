@@ -7,10 +7,8 @@ using System.Linq;
 
 namespace WindowsGSM.Functions
 {
-    /// <summary>
-    /// Writes and restores the backup archives of a server.
-    /// A backup counts only once it is complete, and a restore either replaces everything or changes nothing.
-    /// </summary>
+    // Writes and restores the backup archives of a server.
+    // A backup only counts once it's complete. A restore replaces everything or changes nothing.
     static class ServerBackup
     {
         public class Result
@@ -25,7 +23,7 @@ namespace WindowsGSM.Functions
 
         private static string GetNamePrefix(string serverId) => $"WGSM-Backup-Server-{serverId}-";
 
-        /// <summary>All backups of a server, newest first.</summary>
+        // newest first
         public static List<FileInfo> GetBackups(string backupLocation, string serverId)
         {
             if (!Directory.Exists(backupLocation)) return new List<FileInfo>();
@@ -35,9 +33,7 @@ namespace WindowsGSM.Functions
                 .ToList();
         }
 
-        /// <summary>
-        /// Writes a new backup and removes the oldest ones afterwards. Without any location the whole server folder is stored.
-        /// </summary>
+        // Writes a new backup, then removes the oldest ones. No locations = the whole server folder.
         public static Result Create(string serverId, string serverFolder, string backupLocation, IReadOnlyList<string> locations, int maximumBackups)
         {
             var result = new Result();
@@ -125,7 +121,7 @@ namespace WindowsGSM.Functions
 
         private static void AddFolder(ZipArchive zip, string folder, string prefix, string backupFolder, Result result)
         {
-            // The backups themselves would make every new backup bigger than the last one
+            // the backups themselves would make every new backup bigger than the last
             if (IsInside(backupFolder, folder) && IsInside(folder, backupFolder))
             {
                 result.Notices.Add($"The backup folder itself is not in the backup: {backupFolder}");
@@ -144,7 +140,7 @@ namespace WindowsGSM.Functions
             {
                 if (sub.LinkTarget != null)
                 {
-                    // A link to nowhere has nothing to save, and one to its own parent folder would never end
+                    // a link to nowhere has nothing to save, one to its own parent folder would never end
                     string linkTarget = sub.ResolveLinkTarget(true).FullName;
                     if (!Directory.Exists(linkTarget) || IsInside(sub.FullName, linkTarget)) continue;
                 }
@@ -168,7 +164,7 @@ namespace WindowsGSM.Functions
             }
         }
 
-        /// <summary>The folders outside the server folder that a restore of this backup replaces</summary>
+        // folders outside the server folder that a restore of this backup replaces
         public static List<string> OutsideTargets(string backupFile, string serverFolder)
         {
             using (ZipArchive zip = ZipFile.OpenRead(backupFile))
@@ -179,7 +175,7 @@ namespace WindowsGSM.Functions
             }
         }
 
-        /// <summary>Puts everything from the backup back in place. If anything fails, the current files stay.</summary>
+        // Puts everything from the backup back. If anything fails the current files stay.
         public static Result Restore(string backupFile, string serverFolder)
         {
             var result = new Result();
@@ -202,7 +198,7 @@ namespace WindowsGSM.Functions
 
                     foreach (Item item in items) RestoreItem(item, undo, replaced);
 
-                    // Folders that the game keeps elsewhere, so the admin knows what else has changed
+                    // folders the game keeps elsewhere, so the admin knows what else changed
                     result.Notices.AddRange(items.Where(item => !IsInside(item.Target, serverFolder) && !IsInside(item.Target, ResolveFolder(serverFolder)))
                         .Select(item => $"Restored outside the server folder as well: {item.Target}"));
                 }
@@ -238,7 +234,7 @@ namespace WindowsGSM.Functions
 
             private HashSet<string> _folders;
 
-            /// <summary>Does the backup hold this folder? The name is relative to the item and ends with a slash.</summary>
+            // name is relative to the item and ends with a slash
             public bool HasFolder(string name)
             {
                 if (_folders == null)
@@ -345,16 +341,14 @@ namespace WindowsGSM.Functions
             }
         }
 
-        /// <summary>
-        /// A folder inside the server folder can be a link, for example a world that lies on another drive.
-        /// The backup holds the files behind it. So that the restore does not turn the link into a normal folder,
-        /// the link is moved over as it is, and the folder it points to is replaced like the server folder itself.
-        /// </summary>
+        // A folder inside the server folder can be a link, e.g. a world on another drive. The backup holds the files behind it.
+        // So the restore doesn't turn the link into a normal folder, the link is moved over as it is
+        // and the folder it points to is replaced like the server folder itself.
         private static void KeepLinks(string oldFolder, string newFolder, string relative, Item item, string[] roots, Stack<Action> undo, List<string> replaced)
         {
             foreach (DirectoryInfo sub in new DirectoryInfo(oldFolder).GetDirectories())
             {
-                // What the backup does not hold is not there after the restore either
+                // what the backup doesn't hold isn't there after the restore either
                 string name = relative + sub.Name + "/";
                 if (!item.HasFolder(name)) continue;
 

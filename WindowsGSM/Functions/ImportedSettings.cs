@@ -7,13 +7,9 @@ using System.Text.RegularExpressions;
 
 namespace WindowsGSM.Functions
 {
-    /// <summary>
-    /// What an imported server has already set in its own files: port, slots, name, map.
-    /// Some games get these values written into their files at every start. Without this class
-    /// the first start after an import would write the values of a new server over them.
-    /// A game class or a plugin names them in a method
-    /// <c>Dictionary&lt;string, string&gt; GetImportedSettings(string serverFiles)</c>.
-    /// </summary>
+    // Some games get port, slots, name, map written into their files at every start.
+    // Without this the first start after an import would write a new server's values over them.
+    /// <summary>What an imported server has already set in its own files. A game class or plugin names them in a method <c>Dictionary&lt;string, string&gt; GetImportedSettings(string serverFiles)</c>.</summary>
     public static class ImportedSettings
     {
         public const string Name = "name";
@@ -22,14 +18,14 @@ namespace WindowsGSM.Functions
         public const string MaxPlayers = "maxplayers";
         public const string Map = "map";
 
-        /// <summary>The settings of a server after the import and what the log says about them</summary>
+        // the settings after the import and what the log says about them
         public class Result
         {
             public string Name, Port, QueryPort, MaxPlayers, Map;
             public List<string> Notes = new List<string>();
         }
 
-        /// <summary>What the game finds in the imported files. Empty when it names nothing or fails.</summary>
+        // what the game finds in the imported files, empty if it names nothing or fails
         public static Dictionary<string, string> Get(object gameServer, string serverFiles)
         {
             var found = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -47,17 +43,14 @@ namespace WindowsGSM.Functions
             }
             catch (Exception)
             {
-                // A file that cannot be read must not stop the import. The server then gets the values of a new one.
+                // an unreadable file must not stop the import, the server gets a new one's values then
             }
 
             return found;
         }
 
-        /// <summary>
-        /// Puts the values from the imported files in the place of the values a new server would get.
-        /// A port another server here already uses is not taken over.
-        /// </summary>
-        /// <param name="nameTyped">The user typed a name of their own instead of leaving the suggestion</param>
+        // Imported values replace what a new server would get. A port another server here already uses isn't taken over.
+        // nameTyped: the user typed a name instead of keeping the suggestion
         public static Result Combine(IDictionary<string, string> found, Result fresh, bool nameTyped, ICollection<int> usedPorts)
         {
             var result = new Result { Name = fresh.Name, Port = fresh.Port, QueryPort = fresh.QueryPort, MaxPlayers = fresh.MaxPlayers, Map = fresh.Map };
@@ -72,7 +65,7 @@ namespace WindowsGSM.Functions
             int query = Number(found, QueryPort, 65535);
             if (port > 0)
             {
-                // Without a query port of its own the server keeps the distance a new server would have
+                // no query port of its own: keep the distance a new server would have
                 int wanted = query > 0 ? query : port + (freshQuery - freshPort);
                 if (wanted < 1 || wanted > 65535) { wanted = port; }
                 if (InUse(usedPorts, port) || InUse(usedPorts, wanted))
@@ -134,8 +127,7 @@ namespace WindowsGSM.Functions
             return result;
         }
 
-        /// <summary>Values from a Java properties file such as server.properties, by the names used here</summary>
-        /// <param name="queryEnabledKey">The query port only counts when this switch stands on true</param>
+        /// <summary>Values from a Java properties file like server.properties. The query port only counts when queryEnabledKey is true.</summary>
         public static Dictionary<string, string> FromProperties(string path, string portKey, string queryPortKey, string maxPlayersKey, string queryEnabledKey = null)
         {
             var found = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);

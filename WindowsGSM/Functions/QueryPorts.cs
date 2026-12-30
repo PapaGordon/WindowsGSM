@@ -5,13 +5,10 @@ using System.Text.RegularExpressions;
 
 namespace WindowsGSM.Functions
 {
-    /// <summary>
-    /// The port a server answers the question for its players on. Most games take the query port from Edit config.
-    /// Some decide it themselves. Their game class or plugin says so in a method <c>string GetQueryPort()</c>.
-    /// </summary>
+    /// <summary>The port a server answers player queries on. Most games take the query port from Edit config. A game class or plugin that decides it itself says so in a method <c>string GetQueryPort()</c>.</summary>
     public static class QueryPorts
     {
-        /// <summary>The port the game names, or the saved query port when it names none</summary>
+        // the port the game names, else the saved query port
         public static string InUse(object gameServer, string queryPort)
         {
             try
@@ -26,10 +23,8 @@ namespace WindowsGSM.Functions
             }
         }
 
-        /// <summary>
-        /// Rust does not take a query port that is its game port. A port in the start line wins,
-        /// then the saved one, and when that is the game port, the next port.
-        /// </summary>
+        // Rust doesn't take a query port that is its game port. A port in the start line wins,
+        // then the saved one, and if that's the game port, the next port.
         public static string Rust(string port, string queryPort, string startLine)
         {
             Match match = Regex.Match(startLine ?? string.Empty, @"[+-]server\.queryport\s+""?(\d+)", RegexOptions.IgnoreCase);

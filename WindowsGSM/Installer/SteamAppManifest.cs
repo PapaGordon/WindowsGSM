@@ -6,9 +6,7 @@ using WindowsGSM.Functions;
 
 namespace WindowsGSM.Installer
 {
-    /// <summary>
-    /// Reads the result of an update from steamapps/appmanifest_*.acf. SteamCMD can exit with 0 even when the update failed.
-    /// </summary>
+    // Reads the result of an update from steamapps/appmanifest_*.acf. SteamCMD can exit with 0 even when the update failed.
     public class SteamAppManifest
     {
         private const int StateUpdateRequired = 2;

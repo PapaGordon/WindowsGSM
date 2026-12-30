@@ -32,7 +32,7 @@ namespace WindowsGSM.GameServer
 
         public async void CreateServerCFG()
         {
-            // No config file need to download
+            // no config file to download
         }
 
         // Now and then the server closes its log a second after the stop, and its program is still there a minute later

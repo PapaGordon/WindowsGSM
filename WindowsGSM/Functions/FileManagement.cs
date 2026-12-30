@@ -8,12 +8,6 @@ namespace WindowsGSM.Functions
 {
     public static class FileManagement
     {
-        /// <summary>
-        /// Extract .tar.gz file async
-        /// </summary>
-        /// <param name="sourceArchiveFileName"></param>
-        /// <param name="destinationDirectoryName"></param>
-        /// <returns></returns>
         public static async Task<bool> ExtractTarGZ(string sourceArchiveFileName, string destinationDirectoryName)
         {
             return await Task.Run(() =>
@@ -36,12 +30,6 @@ namespace WindowsGSM.Functions
             });
         }
 
-        /// <summary>
-        /// Extract .zip file async
-        /// </summary>
-        /// <param name="sourceArchiveFileName"></param>
-        /// <param name="destinationDirectoryName"></param>
-        /// <returns></returns>
         public static async Task<bool> ExtractZip(string sourceArchiveFileName, string destinationDirectoryName)
         {
             return await Task.Run(() =>
@@ -58,12 +46,6 @@ namespace WindowsGSM.Functions
             });
         }
 
-        /// <summary>
-        /// Delete file async
-        /// </summary>
-        /// <param name="sourceArchiveFileName"></param>
-        /// <param name="destinationDirectoryName"></param>
-        /// <returns></returns>
         public static async Task<bool> DeleteAsync(string path)
         {
             return await Task.Run(() =>

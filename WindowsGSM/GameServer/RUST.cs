@@ -5,16 +5,8 @@ using System.Threading.Tasks;
 
 namespace WindowsGSM.GameServer
 {
-    /// <summary>
-    /// 
-    /// Notes:
-    /// Both RedirectStandardInput or RedirectStandardOutput cannot use on WindowsGSM.
-    /// RedirectStandardOutput is possible but it will break the input, if used both, the server can run successfully but the input become useless again.
-    /// 
-    /// The solution for this is don't use neither RedirectStandardInput nor RedirectStandardOutput.
-    /// Just use the traditional method to handle the server.
-    /// 
-    /// </summary>
+    // No RedirectStandardInput and no RedirectStandardOutput for Rust.
+    // Output alone works but breaks the input. With both the server runs and the input is useless again.
     class RUST
     {
         private readonly Functions.ServerConfig _serverData;
@@ -56,7 +48,7 @@ namespace WindowsGSM.GameServer
             }
         }
 
-        // The lines of server.cfg and the start parameters, the way they are handed to the game
+        // the lines of server.cfg plus the start parameters, the way the game gets them
         private string OwnStartLine()
         {
             string configPath = Functions.ServerPath.GetServersServerFiles(_serverData.ServerID, "server.cfg");

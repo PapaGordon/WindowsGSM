@@ -10,7 +10,7 @@ using System.Threading;
 using WindowsGSM.Functions;
 using ATM10 = WindowsGSM.GameServer.Bundled.ATM10;
 
-// Prüft den Stopp mit einem Ersatz-Server: erst save-all flush, Bestätigung abwarten, dann stop.
+// Checks the stop with a stand-in server: save-all flush first, wait for the confirmation, then stop.
 static class ShutdownChecks
 {
     const string Prefix = "[28Dec2026 12:00:00.000] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: ";
@@ -63,7 +63,7 @@ static class ShutdownChecks
         return (bool)method.Invoke(null, new object[] { root, command });
     }
 
-    // Ersatz-RCON: prüft das Passwort und merkt sich den Befehl
+    // stand-in RCON: checks the password and remembers the command
     static Thread FakeRcon(TcpListener listener, string password, string[] received)
     {
         var thread = new Thread(() =>
@@ -243,7 +243,7 @@ static class ShutdownChecks
         return 0;
     }
 
-    // Ersatz-Server: liest Befehle wie die Minecraft-Konsole und schreibt in logs/latest.log
+    // stand-in server: reads commands like the Minecraft console and writes to logs/latest.log
     public static int FakeServer(string root, string mode)
     {
         string log = Path.Combine(root, "logs", "latest.log");

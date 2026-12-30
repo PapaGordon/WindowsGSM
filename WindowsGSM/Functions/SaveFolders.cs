@@ -7,14 +7,10 @@ using System.Text.RegularExpressions;
 
 namespace WindowsGSM.Functions
 {
-    /// <summary>
-    /// Some games keep their saves outside the server folder, for example in the profile of the Windows user.
-    /// A game class or a plugin names these folders in a method <c>string[] GetSaveFolders()</c>,
-    /// and the backup takes them along as long as the backup config still stands on its default.
-    /// </summary>
+    /// <summary>Saves outside the server folder, e.g. in the Windows user profile. A game class or plugin names the folders in a method <c>string[] GetSaveFolders()</c>, the backup takes them along while the backup config is still on its default.</summary>
     public static class SaveFolders
     {
-        /// <summary>The folders the game names that exist right now</summary>
+        // the folders the game names that exist right now
         public static List<string> Get(object gameServer)
         {
             var folders = new List<string>();
@@ -33,17 +29,14 @@ namespace WindowsGSM.Functions
             }
             catch (Exception)
             {
-                // A plugin that fails here must not stop the backup of the server folder
+                // a plugin that fails here must not stop the backup of the server folder
             }
 
             return folders;
         }
 
-        /// <summary>
-        /// What goes into the backup. A backup config that was changed by hand counts as it is.
-        /// </summary>
-        /// <param name="serverFolder">The folder of the server, the one that holds serverfiles</param>
-        /// <param name="added">The folders that were added, to tell the admin</param>
+        // What goes into the backup. A backup config changed by hand counts as it is.
+        // serverFolder: the one that holds serverfiles. added: the folders that were added, to tell the admin.
         public static List<string> Combine(IReadOnlyList<string> configured, string serverFolder, IEnumerable<string> gameFolders, List<string> added)
         {
             var locations = configured.ToList();
@@ -60,10 +53,8 @@ namespace WindowsGSM.Functions
             return locations;
         }
 
-        /// <summary>
-        /// Servers of the same game can share a save folder outside their own folder.
-        /// Returns the first of the folders that lies in one of the others or holds one of them, null if none does.
-        /// </summary>
+        // Servers of the same game can share a save folder outside their own.
+        // Returns the first folder that lies in one of the others or holds one of them, null if none.
         public static string FirstShared(IEnumerable<string> folders, IEnumerable<string> others)
         {
             var compare = others.ToList();

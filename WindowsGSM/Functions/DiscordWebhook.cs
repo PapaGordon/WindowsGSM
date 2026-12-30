@@ -10,14 +10,14 @@ namespace WindowsGSM.Functions
 {
     class DiscordWebhook
     {
-        // Shown in Discord when a server didn't close in time and had to be ended
+        // shown in Discord when a server didn't close in time and was ended
         public const string FORCED_STOP_STATUS = "Stop timed out, process ended";
 
         public const string GAVE_UP_STATUS = "Crashed repeatedly, not restarted";
         public const string NOT_RESPONDING_STATUS = "Not responding, process running";
         public const string RESPONDING_STATUS = "Responding again";
 
-        private static readonly HttpClient _httpClient = new HttpClient { Timeout = TimeSpan.FromSeconds(10) }; // An alert must not hold up the restart after a crash
+        private static readonly HttpClient _httpClient = new HttpClient { Timeout = TimeSpan.FromSeconds(10) }; // an alert must not hold up the restart after a crash
         private readonly string _webhookUrl;
         private readonly string _customMessage;
         private readonly bool _skipUserSetting;
@@ -119,7 +119,7 @@ namespace WindowsGSM.Functions
             }
             catch (Exception e)
             {
-                // Never the address, whoever has it can post in the channel
+                // never the address, whoever has it can post in the channel
                 WriteDebugLog("debugWebhook.log", e.GetType().Name);
                 return false;
             }

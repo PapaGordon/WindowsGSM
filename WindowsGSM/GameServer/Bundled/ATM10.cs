@@ -156,8 +156,8 @@ namespace WindowsGSM.GameServer.Bundled
             }
         }
 
-        // Shutdown: save everything first, then stop. Both together get three minutes, or the stop time limit of the server.
-        // Two thirds of that time are for saving.
+        // Shutdown: save everything, then stop. Both together get 3 minutes or the server's stop time limit,
+        // two thirds of it for saving.
         public int StopSeconds = StopTimeoutMs / 1000;
         protected const int StopTimeoutMs = 180000;
         private static readonly Regex SaveResultLine = new Regex(@"\]: (?:\[Rcon: )?(Saved the game|Unable to save the game[^\]\r\n]*)\]?\s*$", RegexOptions.Multiline | RegexOptions.Compiled);
@@ -177,15 +177,15 @@ namespace WindowsGSM.GameServer.Bundled
                     string log = root == null ? null : Path.Combine(root, "logs", "latest.log");
                     long offset = log == null ? -1 : LogLength(log);
 
-                    // Write all chunks to disk and wait for the confirmation in the log
+                    // write all chunks to disk, wait for the confirmation in the log
                     if (SendCommand(p, root, "save-all flush") && offset >= 0)
                         WaitForSaveResult(p, log, offset, limitMs / 3 * 2);
 
-                    // Without console and RCON: Java saves and closes on CTRL+C
+                    // no console and no RCON: Java saves and closes on CTRL+C
                     if (!p.HasExited && !SendCommand(p, root, "stop"))
                         ServerStop.RequestOrKill(p);
 
-                    // WindowsGSM ends the process when it is still running after the time limit.
+                    // WindowsGSM ends the process if it's still running after the time limit.
                     // It always leaves a server some seconds after this function, so this wait ends that much earlier.
                     ServerStop.WaitForExit(p, Math.Max(0, limitMs - ServerStop.MinimumAfterStopMs - (int)watch.ElapsedMilliseconds));
                 }
@@ -196,7 +196,7 @@ namespace WindowsGSM.GameServer.Bundled
             });
         }
 
-        // Some WindowsGSM builds call Stop without the server config. Then use the working directory.
+        // Up to 1.25.4.15 Stop was called without the server config. Then use the working directory.
         private string ServerRootForStop(Process p)
         {
             try
@@ -216,7 +216,7 @@ namespace WindowsGSM.GameServer.Bundled
             return null;
         }
 
-        // Console first, RCON when WindowsGSM picked up a running server without its console
+        // console first, RCON when WindowsGSM picked up a running server without its console
         protected static bool SendCommand(Process p, string root, string command)
         {
             try
@@ -234,7 +234,7 @@ namespace WindowsGSM.GameServer.Bundled
             return SendRconCommand(ServerPath.GetServersServerFiles(_serverData.ServerID), command);
         }
 
-        // Fallback for servers without console access: RCON from server.properties
+        // RCON from server.properties, for servers without console access
         protected static bool SendRconCommand(string root, string command)
         {
             return SourceRcon.SendToMinecraft(root, command);
@@ -254,7 +254,7 @@ namespace WindowsGSM.GameServer.Bundled
                 return true;
             }
 
-            // Also finds the console window that WindowsGSM has hidden
+            // also finds the console window WindowsGSM has hidden
             IntPtr window = ServerStop.FindWindow(p);
             if (window == IntPtr.Zero)
                 return false;
@@ -398,8 +398,8 @@ namespace WindowsGSM.GameServer.Bundled
             }
             catch (Exception e) { Error = "ATM10 server pack could not be read: " + e.Message; return null; }
 
-            // WindowsGSM still allows the Update action when local and remote build
-            // are identical. Do NOT unpack/reinstall the same 13+ GB modpack again.
+            // WindowsGSM still offers Update when local and remote build are the same.
+            // Don't unpack the same 13+ GB modpack again.
             if (current)
             {
                 Notice = "ATM10 " + localBuild + " is already up to date.";
@@ -449,7 +449,7 @@ namespace WindowsGSM.GameServer.Bundled
                    !string.IsNullOrWhiteSpace(FindWinArgsPath(root));
         }
 
-        /// <summary>Port and slots an imported server has in its server.properties. The start writes both into this file.</summary>
+        // port and slots an imported server has in its server.properties, the start writes both into this file
         public Dictionary<string, string> GetImportedSettings(string serverFiles)
         {
             return ImportedSettings.FromProperties(Path.Combine(serverFiles, "server.properties"), "server-port", "query.port", "max-players", "enable-query");
@@ -508,7 +508,7 @@ namespace WindowsGSM.GameServer.Bundled
 
         protected virtual string FindJava21()
         {
-            // 1) Prefer JAVA_HOME when it points to Java 21+.
+            // 1) JAVA_HOME, if it points to Java 21+
             string javaHome = Environment.GetEnvironmentVariable("JAVA_HOME");
             if (!string.IsNullOrWhiteSpace(javaHome))
             {
@@ -517,8 +517,7 @@ namespace WindowsGSM.GameServer.Bundled
                     return fromJavaHome;
             }
 
-            // 2) Search common Windows JDK locations. This also covers the
-            //    MeFriendos installation C:\Program Files\Java\jdk-21.0.12.
+            // 2) the usual Windows JDK folders
             string[] commonRoots =
             {
                 @"C:\Program Files\Java",
@@ -546,7 +545,7 @@ namespace WindowsGSM.GameServer.Bundled
                 catch { }
             }
 
-            // 3) Fall back to WindowsGSM/PATH detection.
+            // 3) WindowsGSM/PATH detection
             string javaPath = JavaHelper.FindJavaExecutableAbsolutePath();
             if (IsJava21OrNewer(javaPath))
                 return javaPath;
@@ -649,8 +648,7 @@ namespace WindowsGSM.GameServer.Bundled
         {
             string installer = FindNeoForgeInstaller(root);
 
-            // Some pack updates do not ship a new installer. If a valid NeoForge
-            // runtime already exists, there is nothing to do.
+            // Some pack updates ship no new installer. With a valid NeoForge runtime in place there's nothing to do.
             if (string.IsNullOrWhiteSpace(installer))
             {
                 if (!string.IsNullOrWhiteSpace(FindWinArgsPath(root)))
@@ -670,10 +668,8 @@ namespace WindowsGSM.GameServer.Bundled
                     WindowStyle = ProcessWindowStyle.Minimized,
                     UseShellExecute = false,
 
-                    // IMPORTANT: do not redirect these streams. Update() waits for
-                    // the process itself and then returns null to WindowsGSM.
-                    // This avoids the synchronous/asynchronous stream conflict and
-                    // the update screen getting stuck.
+                    // Not redirected. Update() waits for the process itself and returns null to WindowsGSM,
+                    // no sync/async stream conflict, no stuck update screen.
                     RedirectStandardOutput = false,
                     RedirectStandardError = false,
                     RedirectStandardInput = false,
@@ -727,15 +723,10 @@ namespace WindowsGSM.GameServer.Bundled
                 return null;
             }
 
-            // IMPORTANT: Install()/Update() return this Process to WindowsGSM.
-            // WindowsGSM v1.25.1 reads Installer.StandardOutput synchronously in
-            // Button_Install_Click. Therefore the plugin MUST NOT call
-            // BeginOutputReadLine()/BeginErrorReadLine() on this process, otherwise
-            // .NET throws: "Cannot mix synchronous and asynchronous operation on process stream.".
-            //
-            // Redirect stdout for the WindowsGSM install log. stderr is intentionally
-            // left unredirected so there is no unread redirected stream that could
-            // block a verbose Java installer.
+            // Install()/Update() hand this process to WindowsGSM, and Button_Install_Click reads the installer's
+            // StandardOutput synchronously. So no BeginOutputReadLine()/BeginErrorReadLine() here, .NET throws
+            // "Cannot mix synchronous and asynchronous operation on process stream." otherwise.
+            // stderr stays unredirected, so nothing unread can block a chatty Java installer.
             var p = new Process
             {
                 StartInfo =
@@ -816,8 +807,7 @@ namespace WindowsGSM.GameServer.Bundled
         {
             var roots = new List<string>();
 
-            // The WindowsGSM process can have its AppDomain base inside \bin,
-            // so derive the real WindowsGSM root from the known serverfiles path.
+            // WindowsGSM can have its AppDomain base inside \bin, so the real root comes from the serverfiles path.
             string serverFiles = ServerPath.GetServersServerFiles(_serverData.ServerID);
             roots.Add(serverFiles);
 
@@ -838,7 +828,7 @@ namespace WindowsGSM.GameServer.Bundled
             }
             catch { }
 
-            // Keep the previous locations as fallbacks for unusual WindowsGSM layouts.
+            // the old locations stay as fallback for odd WindowsGSM layouts
             try
             {
                 string baseDir = AppDomain.CurrentDomain.BaseDirectory;
@@ -945,8 +935,8 @@ namespace WindowsGSM.GameServer.Bundled
             public int Conflicts;
         }
 
-        // Prepare the complete update next to serverfiles on the same volume.
-        // No existing server file is changed until preparation and NeoForge succeed.
+        // The whole update is prepared next to serverfiles, on the same volume.
+        // No server file changes until preparation and NeoForge went through.
         private async Task<UpdateResult> PrepareAndCommitUpdate(string packRoot, string root,
             string packBuild, Func<string, Task<bool>> installRuntime)
         {
@@ -1523,7 +1513,7 @@ namespace WindowsGSM.GameServer.Bundled
                 "world", "world_nether", "world_the_end", "logs", "crash-reports", "backups",
                 "config", "defaultconfigs", "mods", ConfigDefaultsDirectory
             };
-            // Also protect a world whose name differs from Minecraft's default.
+            // also protects a world that isn't named like Minecraft's default
             string properties = Path.Combine(destination, "server.properties");
             if (File.Exists(properties))
             {
@@ -1625,8 +1615,8 @@ namespace WindowsGSM.GameServer.Bundled
                 ? File.ReadAllLines(path).ToList()
                 : new List<string>();
 
-            // Preserve a custom MOTD. WindowsGSM's ServerName is not the Minecraft
-            // MOTD and must not overwrite server.properties on every start/update.
+            // Keep a custom MOTD. WindowsGSM's ServerName isn't the Minecraft MOTD
+            // and must not overwrite server.properties on every start/update.
             bool hasMotd = lines.Any(line =>
                 line.StartsWith("motd=", StringComparison.OrdinalIgnoreCase));
 

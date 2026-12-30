@@ -6,7 +6,7 @@ using NCrontab;
 
 namespace WindowsGSM.Functions
 {
-    /// <summary>Turns technical values into the words shown in the main window.</summary>
+    // technical values to the words shown in the main window
     public static class DisplayText
     {
         private static readonly CultureInfo Culture = CultureInfo.GetCultureInfo("en-US");
@@ -22,7 +22,7 @@ namespace WindowsGSM.Functions
             return $"{(int)time.TotalDays} d {time.Hours} h";
         }
 
-        /// <summary>"DayZ Dedicated Server [DAYZ.cs]" becomes "DayZ".</summary>
+        // "DayZ Dedicated Server [DAYZ.cs]" -> "DayZ"
         public static string Game(string fullName)
         {
             string name = fullName ?? string.Empty;
@@ -38,7 +38,7 @@ namespace WindowsGSM.Functions
             return CrontabSchedule.TryParse(crontab)?.GetNextOccurrence(now).ToString(NextRunFormat, Culture) ?? string.Empty;
         }
 
-        /// <summary>Describes the usual restart schedules. Anything else is "Custom schedule", never a guess.</summary>
+        // Describes the usual restart schedules. Anything else is "Custom schedule", no guessing.
         public static string Schedule(string crontab)
         {
             if (string.IsNullOrWhiteSpace(crontab)) { return "No schedule set"; }

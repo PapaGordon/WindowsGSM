@@ -1,6 +1,6 @@
 # Made by PapaGordon
-# Puts the release ZIP together, writes the checksum file and the release text with the checksums in it.
-# Links in the copied pages that point at files outside the ZIP are turned into links to the tag on GitHub,
+# Builds the release ZIP, the checksum file and the release text with the checksums in it.
+# Links in the copied pages to files outside the ZIP become links to the tag on GitHub,
 # so nothing in the ZIP leads nowhere.
 #
 #   .\tools\Build-ReleaseZip.ps1 -Exe publish\WindowsGSM.exe -Version 1.25.6.0 -Out release
@@ -77,8 +77,8 @@ foreach ($page in Get-ChildItem $stage -Recurse -Filter *.md) {
 
 $zip = Join-Path $Out "WindowsGSM-$tag-win-x64.zip"
 if (Test-Path $zip) { Remove-Item $zip -Force }
-# Every file is added by hand under a name with forward slashes. Compress-Archive and ZipFile.CreateFromDirectory
-# write a backslash under Windows PowerShell 5.1, which other unpackers take for part of the file name.
+# Every file is added by hand with forward slashes in its name. Compress-Archive and ZipFile.CreateFromDirectory
+# write a backslash under Windows PowerShell 5.1, and other unpackers take that for part of the file name.
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
 $archive = [IO.Compression.ZipFile]::Open($zip, [IO.Compression.ZipArchiveMode]::Create)
 try {
@@ -101,7 +101,7 @@ Copy-Item (Join-Path $stage 'WindowsGSM.exe') (Join-Path $Out 'WindowsGSM.exe') 
 $lines = foreach ($file in 'WindowsGSM.exe', (Split-Path $zip -Leaf)) { "$((Get-FileHash (Join-Path $Out $file) -Algorithm SHA256).Hash.ToLower())  $file" }
 [IO.File]::WriteAllLines((Join-Path $Out "WindowsGSM-$tag-SHA256SUMS.txt"), $lines)
 
-# The release text, with the checksums of exactly these two files in it
+# the release text, with the checksums of exactly these two files
 $notes = Join-Path $root "releases/$tag.md"
 if (Test-Path $notes) {
     $marker = '<!-- checksums -->'

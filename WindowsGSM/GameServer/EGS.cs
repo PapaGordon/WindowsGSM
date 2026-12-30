@@ -81,7 +81,6 @@ namespace WindowsGSM.GameServer
                 EnableRaisingEvents = true
             };
 
-            // Set up Redirect Input and Output to WindowsGSM Console if EmbedConsole is on
             if (serverData.EmbedConsole)
             {
                 p.StartInfo.CreateNoWindow = true;
@@ -92,7 +91,6 @@ namespace WindowsGSM.GameServer
                 p.OutputDataReceived += serverConsole.AddOutput;
                 p.ErrorDataReceived += serverConsole.AddOutput;
 
-                // Start Process
                 try
                 {
                     p.Start();
@@ -100,7 +98,7 @@ namespace WindowsGSM.GameServer
                 catch (Exception e)
                 {
                     Error = e.Message;
-                    return null; // return null if fail to start
+                    return null;
                 }
 
                 p.BeginOutputReadLine();
@@ -108,7 +106,6 @@ namespace WindowsGSM.GameServer
                 return p;
             }
 
-            // Start Process
             try
             {
                 p.Start();
@@ -117,37 +114,8 @@ namespace WindowsGSM.GameServer
             catch (Exception e)
             {
                 Error = e.Message;
-                return null; // return null if fail to start
+                return null;
             }
-
-            /*// Search UnityCrashHandler64.exe and return its commandline and get the dedicated process
-            string crashHandler = Functions.ServerPath.GetServersServerFiles(_serverData.ServerID, "DedicatedServer", "UnityCrashHandler64.exe");
-            await Task.Delay(3000);
-            for (int i = 0; i < 5; i++)
-            {
-                string commandLine = await Functions.ProcessManagement.GetCommandLineByApproximatePath(crashHandler);
-                if (commandLine != null)
-                {
-                    try
-                    {
-                        Regex regex = new Regex(@" --attach (\d{1,})"); // Match " --attach 7144"
-                        string dedicatedProcessId = regex.Match(commandLine).Groups[1].Value; // Get first group -> "7144"
-                        Process dedicatedProcess = await Task.Run(() => Process.GetProcessById(int.Parse(dedicatedProcessId)));
-                        dedicatedProcess.StartInfo.CreateNoWindow = true; // Just set as metadata
-                        return dedicatedProcess;
-                    }
-                    catch
-                    {
-                        Error = $"Failed to find {Path.GetFileName(exePath)}";
-                        return null;
-                    }
-                }
-
-                await Task.Delay(5000);
-            }
-
-            Error = "Failed to find UnityCrashHandler64.exe";
-            */
         }
 
         public async Task Stop(Process p)

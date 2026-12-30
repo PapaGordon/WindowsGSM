@@ -13,10 +13,8 @@ namespace WindowsGSM.Functions
             "MahApps.Styles.Button.Dialogs.AccentHighlight"
         };
 
-        /// <summary>
-        /// The buttons of a question come with 5 pixels of room at the sides, so a label like "Stop and close" touches the border.
-        /// Returns the same styles with more room, for MetroDialogSettings.CustomResourceDictionary.
-        /// </summary>
+        // Question buttons only have 5 pixels of room at the sides, a label like "Stop and close" touches the border.
+        // Same styles with more room, for MetroDialogSettings.CustomResourceDictionary.
         public static ResourceDictionary WideButtons(FrameworkElement owner)
         {
             var resources = new ResourceDictionary();

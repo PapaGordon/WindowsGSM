@@ -34,11 +34,10 @@ namespace WindowsGSM.Functions
             Payload = payload;
         }
     }
-    /** 
-     * Manages the crontab sceduling and execution. As this method calls some Window Functions that access the GUI, you can not call this module from any other than the main thread (async is fine though).
-     * It will immediatly kill that thread without exception or trace
-     * To convert this into a seperatly running thread, one would need to remove all Window.Log(also check the other Window calls, they could include a log) functions and the Window.UpdateCrontabTime
-     */
+    // Crontab scheduling. Main thread only (async is fine): it calls Window functions that touch the GUI,
+    // from any other thread that thread just dies, no exception, no trace.
+    // As a thread of its own, all Window.Log calls and Window.UpdateCrontabTime would have to go
+    // (check the other Window calls too, they can log).
     public class CrontabManager
     {
         private MainWindow Window { get; }
@@ -122,12 +121,11 @@ namespace WindowsGSM.Functions
                                 crontabSchedules.AddEntry(tokens[0], CrontabType.Restart);
                                 continue;
                             case CrontabType.ServerConsoleCommand:
-                                //we want to gather everything after the xth ;, as the commands could include some themself
+                                // everything after that ; because commands can contain ; themselves
                                 payload = line.Substring(line.GetNthIndex(';', 2) + 1);
                                 crontabSchedules.AddEntry(tokens[0], type, payload);
                                 continue;
                             case CrontabType.RconCommand:
-                                //we want to gather everything after the xth ;, as the commands could include some themself
                                 payload = line.Substring(line.GetNthIndex(';', 2) + 1);
                                 crontabSchedules.AddEntry(tokens[0], type, payload);
                                 continue;
@@ -135,7 +133,6 @@ namespace WindowsGSM.Functions
                                 string execPayload = string.Empty;
                                 if (tokens.Length >= 4)
                                 {
-                                    //we want to gather everything after the xth ;, as the commands could include some themself
                                     execPayload = line.Substring(line.GetNthIndex(';', 3) + 1);
                                 }
                                 crontabSchedules.AddEntry(tokens[0], type, tokens[2], execPayload);
@@ -156,7 +153,6 @@ namespace WindowsGSM.Functions
             DateTime lastLook = DateTime.Now;
             while (!ServerStop.HasExited(Process) && runLoop)
             {
-                //If not enable return
                 if (!Window.GetServerMetadata(serverId).RestartCrontab || crontabSchedules == null)
                 {
                     lastLook = DateTime.Now;
@@ -170,9 +166,6 @@ namespace WindowsGSM.Functions
                     ReloadCrontabConfig();
                 }
 
-                //Try get next DataTime restart
-                //CrontabSchedule guiCrontab = CrontabSchedule.TryParse(Window.GetServerMetadata(serverId).CrontabFormat);
-                //DateTime? crontabTime = guiCrontab?.GetNextOccurrence(DateTime.Now);
                 List<(int index, DateTime? nextOccurrence)> nextOccurrences = new List<(int index, DateTime? nextOccurrence)>();
                 for (int i = 0; i < crontabSchedules.Count; i++)
                 {
@@ -188,16 +181,14 @@ namespace WindowsGSM.Functions
                     WarnInBackground(warning.Value);
                 }
 
-                //Delay 1 second for later compare
                 await Task.Delay(1000);
-                //execxute in a async task that runs simply in the background, as we don't want to miss any other scedules. could cause thread buildup, if something stupid is executed.
+                // each in a background task so no other schedule is missed. Threads can pile up if something stupid runs.
 
                 foreach (var next in nextOccurrences)
                 {
-                    //Return if crontab expression is invalid 
+                    // invalid crontab expression
                     if (next.nextOccurrence == null) continue;
 
-                    //If now >= crontab time
                     if (DateTime.Compare(DateTime.Now, next.nextOccurrence ?? DateTime.Now) >= 0)
                     {
                         try
@@ -213,7 +204,7 @@ namespace WindowsGSM.Functions
             }
         }
 
-        /// <summary>The next planned restart after the given time, null when the schedule has none.</summary>
+        // next planned restart after this time, null if the schedule has none
         public DateTime? NextRestart(DateTime now)
         {
             DateTime? next = null;
@@ -228,7 +219,7 @@ namespace WindowsGSM.Functions
             return next;
         }
 
-        // Not awaited, so a server that doesn't take the command can't hold up the restart
+        // not awaited, so a server that doesn't take the command can't hold up the restart
         private async void WarnInBackground(int minutes)
         {
             try
@@ -301,7 +292,7 @@ namespace WindowsGSM.Functions
             }
         }
 
-        // Not awaited, so a program that runs for long doesn't hold up the next schedule
+        // not awaited, so a long running program doesn't hold up the next schedule
         private async void RunInBackground(CrontabEntry entry)
         {
             try
@@ -314,10 +305,8 @@ namespace WindowsGSM.Functions
             }
         }
 
-        /**
-         * Runs the given Program in the background, piping the output to a file in the log-folder
-         * The User/Programm is responsible to not run continous, the task will not stop by itself besides the server is restarting
-         */
+        // Runs the program in the background, output goes to a file in the log folder.
+        // It has to end by itself. Only a server restart stops it.
         private Task ExecuteWindowsCommand(string command, string arguments = "")
         {
             return Task.Run(() =>
@@ -342,7 +331,6 @@ namespace WindowsGSM.Functions
                 while (!p.StandardOutput.EndOfStream)
                 {
                     sb.AppendLine(p.StandardOutput.ReadLine());
-                    // do something with line
                 }
                 var file = ServerPath.GetLogs($"Server_{Server.ID}_{Path.GetFileName(command.Trim(' ', '"'))}_execLog.log");
                 File.AppendAllText(file, sb.ToString());
@@ -352,9 +340,6 @@ namespace WindowsGSM.Functions
             });
         }
 
-        /**
-         * Sends the given command to the ServerConsole of the current server
-         */
         private void ExecuteServerConsoleCommand(string command)
         {
             IntPtr window = Window.GetServerMetadata(Server.ID).MainWindow;
@@ -365,17 +350,15 @@ namespace WindowsGSM.Functions
         {
             int serverId = int.Parse(Server.ID);
 
-            //Restart the server
             if (Window.GetServerMetadata(Server.ID).ServerStatus == ServerStatus.Started)
             {
-                //Begin Restart
                 _serverMetadata[int.Parse(Server.ID)].ServerStatus = ServerStatus.Restarting;
                 Window.Log(Server.ID, "Action: Restart");
                 Window.SetServerStatus(Server, "Restarting");
 
                 await Window.Server_BeginStop(Server, Process);
 
-                // An update that waited for this restart is installed with it
+                // an update that waited for this restart goes in with it
                 bool waiting = Window.GetServerMetadata(Server.ID).UpdateWaiting;
                 Window.GetServerMetadata(Server.ID).UpdateWaiting = false;
                 if (waiting || Window.GetServerMetadata(Server.ID).UpdateOnStart)

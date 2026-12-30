@@ -8,9 +8,6 @@ using System.Windows;
 
 namespace WindowsGSM
 {
-    /// <summary>
-    /// Interaction logic for App.xaml
-    /// </summary>
     public partial class App : Application
     {
         [DllImport("user32.dll")]
@@ -18,7 +15,7 @@ namespace WindowsGSM
 
         protected override void OnStartup(StartupEventArgs e)
         {
-            // Started by the task scheduler, the current folder would be system32
+            // the task scheduler starts us in system32
             Directory.SetCurrentDirectory(WindowsGSM.MainWindow.WGSM_PATH);
 
             bool forceStart = false, showCrashHint = false;
@@ -33,7 +30,7 @@ namespace WindowsGSM
 
             if (!forceStart)
             {
-                //LINQ query for windowsgsm old processes
+                // other running instances of this EXE
                 var wgsm = (from p in Process.GetProcesses()
                             where ((Predicate<Process>)(p_ =>
                             {
@@ -48,7 +45,7 @@ namespace WindowsGSM
                             }))(p)
                             select p).ToList();
 
-                //Display the opened WindowsGSM
+                // show the one that's already open
                 foreach (var process in wgsm)
                 {
                     if (process.Id != Process.GetCurrentProcess().Id)

@@ -4,12 +4,9 @@ using System.Collections.Generic;
 
 namespace WindowsGSM.Functions
 {
-    /// <summary>
-    /// The newest lines of a console. Every line has a running number, so a reader can ask for what is new
-    /// since its last visit instead of taking the whole text again.
-    /// Every line also has a kind (error, warning, network, player). The lines of each kind are kept a second time
-    /// in a list of their own, so the last errors can still be read when the console has long moved on.
-    /// </summary>
+    // The newest lines of a console. Lines are numbered, so a reader only asks for what's new since last time.
+    // Every line has a kind (error, warning, network, player) and sits a second time in a list of that kind.
+    // So the last errors are still there when the console has long moved on.
     public class ConsoleLines
     {
         public const int MaxLines = 500;
@@ -33,7 +30,7 @@ namespace WindowsGSM.Functions
             foreach (ConsoleKind kind in KeptKinds) { _only[kind] = new ConsoleLines(false); }
         }
 
-        /// <summary>How the lines are sorted into kinds. Set it when the game of the server is known.</summary>
+        // set it once the game is known
         public ConsoleRules Rules { get; set; } = ConsoleRules.General;
 
         public int Count => _lines.Count;
@@ -42,27 +39,27 @@ namespace WindowsGSM.Functions
 
         public ConsoleKind KindAt(int index) => _kinds[index];
 
-        /// <summary>True for a line that only continues the error or warning above it, like the frame of a stack trace.</summary>
+        // true for a line that only continues the error or warning above, like a stack trace frame
         public bool IsPartAt(int index) => _parts[index];
 
-        /// <summary>Goes up with every Clear.</summary>
+        // goes up with every Clear
         public int Clears { get; private set; }
 
-        /// <summary>Errors since the last Clear. An error that runs over several lines counts once.</summary>
+        // since the last Clear. An error over several lines counts once.
         public int Errors { get; private set; }
 
-        /// <summary>Warnings since the last Clear, counted like the errors.</summary>
+        // counted like the errors
         public int Warnings { get; private set; }
 
         private int _seenErrors;
 
-        /// <summary>Errors that came since somebody last looked at this console. The list shows this number next to the server.</summary>
+        // Errors since somebody last looked at this console. The number next to the server in the list.
         public int NewErrors => Math.Max(0, Errors - _seenErrors);
 
-        /// <summary>The console is on screen, so its errors are no news any more.</summary>
+        // console is on screen, its errors are no news anymore
         public void Seen() { _seenErrors = Errors; }
 
-        /// <summary>Only the lines of one kind, with numbers of their own. ConsoleKind.Other gives all lines.</summary>
+        // only the lines of one kind, numbered on their own. Other = all lines.
         public ConsoleLines Only(ConsoleKind kind)
         {
             ConsoleLines lines;
@@ -74,7 +71,7 @@ namespace WindowsGSM.Functions
             ConsoleRules rules = Rules ?? ConsoleRules.General;
             ConsoleKind kind = rules.Classify(line);
 
-            // The stack trace belongs to the error or warning above it. It has the same kind and counts no second time.
+            // The stack trace belongs to the error or warning above. Same kind, not counted again.
             bool part = (_lastKind == ConsoleKind.Error || _lastKind == ConsoleKind.Warning) && IsPart(rules, line, kind);
             if (part) { kind = _lastKind; }
             if (kind == ConsoleKind.Error && !part) { Errors++; }
@@ -86,16 +83,16 @@ namespace WindowsGSM.Functions
             if (kind != ConsoleKind.Other && _only != null) { _only[kind].Add(line, kind, part); }
         }
 
-        // True after the line that begins an error or a warning. The name of an exception may still follow it.
+        // true after the line that begins an error or warning, an exception name may still follow
         private bool _takesTrace;
 
         private bool IsPart(ConsoleRules rules, string line, ConsoleKind kind)
         {
             if (ConsoleRules.IsTraceFrame(line)) { return true; }
 
-            // The name of an exception right below an error is what went wrong there. Another one after that is a new error,
-            // some games write one exception after the other without anything in between.
-            // Below a warning only Java is sure to mean the warning, everywhere else it can be an error of its own.
+            // An exception name right below an error is what went wrong there. Another one after that is a new error,
+            // some games write one exception after the other with nothing in between.
+            // Below a warning only Java is sure to mean the warning. Elsewhere it can be its own error.
             if (ConsoleRules.IsTraceHead(line)) { return _takesTrace && (_lastKind == ConsoleKind.Error || rules.Java); }
 
             return ConsoleRules.Continues(line) && (kind == ConsoleKind.Other || kind == _lastKind || rules.Java);
@@ -130,19 +127,19 @@ namespace WindowsGSM.Functions
             if (_only != null) { foreach (ConsoleLines lines in _only.Values) { lines.Clear(); } }
         }
 
-        /// <summary>Returns the lines from the given number on and moves the number behind the last one.</summary>
+        // lines from this number on, moves the number behind the last one
         public List<string> ReadFrom(ref long number)
         {
             return ReadFrom(ref number, null);
         }
 
-        /// <summary>The same, and fills in the kind of every returned line.</summary>
+        // same, plus the kind of every line
         public List<string> ReadFrom(ref long number, List<ConsoleKind> kinds)
         {
             return ReadFrom(ref number, kinds, null);
         }
 
-        /// <summary>The same, and also tells which lines only continue the one above them.</summary>
+        // same, plus which lines only continue the one above
         public List<string> ReadFrom(ref long number, List<ConsoleKind> kinds, List<bool> parts)
         {
             int start = (int)Math.Max(0, number - _firstNumber);

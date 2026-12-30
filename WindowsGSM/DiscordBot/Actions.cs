@@ -11,14 +11,14 @@ namespace WindowsGSM.DiscordBot
 {
     public class Actions
     {
-        // Discord allows 4096 characters in the text of an embed and 2000 in a message
+        // Discord limits: 4096 characters in an embed text, 2000 in a message
         private const int MAX_DESCRIPTION_LENGTH = 4096;
         private const int SEND_LENGTH = 1800;
         private const int ANSWER_WAIT_IN_MS = 1000;
 
         private static MainWindow Window => (MainWindow)Application.Current.MainWindow;
 
-        // The server list belongs to the window, so all of this runs on its thread
+        // the server list belongs to the window, so all of this runs on its thread
         private static Task OnWindow(Func<Task> action) => Application.Current.Dispatcher.Invoke(action);
 
         public Embed GetServerList(List<string> serverIds)
@@ -26,7 +26,8 @@ namespace WindowsGSM.DiscordBot
             return CreateServerList(Application.Current.Dispatcher.Invoke(() => Window.GetServerList(serverIds)));
         }
 
-        /// <summary>One line per server. Three columns side by side slip against each other as soon as a long name wraps. Discord refuses a too long text, so a long list is shortened.</summary>
+        // One line per server. Three columns slip as soon as a long name wraps.
+        // A long list gets cut, Discord refuses text that's too long.
         public static Embed CreateServerList(List<(string, string, string)> list)
         {
             var embed = new EmbedBuilder { Color = Color.Teal };
@@ -113,7 +114,7 @@ namespace WindowsGSM.DiscordBot
             return OnWindow(async () => await Reply(interaction, await StopAll(interaction.User)));
         }
 
-        /// <summary>Stops every running server one after the other and returns the summary. Runs on the thread of the window.</summary>
+        // Stops every running server, one after the other. Runs on the window thread.
         public static async Task<string> StopAll(IUser user)
         {
             int stopped = 0, skipped = 0, failed = 0;
@@ -185,7 +186,7 @@ namespace WindowsGSM.DiscordBot
             return sent ? $"{server} Command sent. | `{shown}`" : $"{server} Command not sent. {answer} | `{shown}`";
         }
 
-        /// <summary>The answer of a server as code blocks that fit into a message</summary>
+        // the answer of a server as code blocks that fit into a message
         public static IEnumerable<string> SplitAnswer(string answer)
         {
             if (string.IsNullOrWhiteSpace(answer))
@@ -254,7 +255,7 @@ namespace WindowsGSM.DiscordBot
             await Reply(interaction, embed: (await GetMessageEmbed(system)).Build());
         }
 
-        /// <summary>Runs the action with name and status of the server, or answers that there is no such server</summary>
+        // runs the action with name and status of the server, or answers that there is none
         private static Task ForServer(SocketInteraction interaction, string serverId, Func<string, MainWindow.ServerStatus, Task> action)
         {
             return OnWindow(async () =>
@@ -280,7 +281,7 @@ namespace WindowsGSM.DiscordBot
             return Reply(interaction, message, embed.Build());
         }
 
-        /// <summary>Discord takes answers to a command for 15 minutes. An update or a backup may take longer, its result then goes to the channel.</summary>
+        // Discord takes answers to a command for 15 minutes. An update or backup can take longer, then the result goes to the channel.
         private static async Task Reply(SocketInteraction interaction, string text = null, Embed embed = null)
         {
             if (interaction.IsValidToken)

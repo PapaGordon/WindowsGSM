@@ -1,17 +1,15 @@
 // Made by PapaGordon
 namespace WindowsGSM
 {
-    /// <summary>
-    /// Name and links shown in the app. A new name only has to be entered here.
-    /// The EXE name, folders, registry path, scheduled task and plugin namespace stay "WindowsGSM",
-    /// because running servers, saved settings and plugins depend on them.
-    /// </summary>
+    // Name and links shown in the app. New name? Only here.
+    // EXE, folders, registry path, scheduled task and plugin namespace stay "WindowsGSM",
+    // running servers, saved settings and plugins depend on that.
     public static class AppInfo
     {
-        // Full name: title bar, About, file properties, Discord messages
+        // title bar, About, file properties, Discord messages
         public const string Name = "WindowsGSM Evolved";
 
-        // Short name inside sentences, for example "Start WindowsGSM on Login"
+        // inside sentences, e.g. "Start WindowsGSM on Login"
         public const string ShortName = "WindowsGSM";
 
         public const string Website = "https://mefriendos.de/windowsgsm/";
@@ -21,11 +19,11 @@ namespace WindowsGSM
         public const string Issues = Repository + "/issues";
         public const string Releases = Repository + "/releases";
 
-        // Where this program comes from
+        // the original
         public const string OriginalRepository = "https://github.com/WindowsGSM/WindowsGSM";
         public const string ParentRepository = "https://github.com/Raziel7893/WindowsGSM";
 
-        // Pictures for Discord messages are loaded by Discord, so they need a public address
+        // Discord loads the pictures itself, so they need a public address
         public const string ImageBaseUrl = "https://raw.githubusercontent.com/PapaGordon/WindowsGSM-Evolved/main/WindowsGSM/";
         public const string LogoUrl = ImageBaseUrl + "Images/WindowsGSM.png";
     }

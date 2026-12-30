@@ -1,5 +1,5 @@
 // Made by PapaGordon
-// Checks backup and restore with real files in a temporary folder, including everything that can go wrong halfway.
+// Backup and restore with real files in a temp folder, including everything that can go wrong halfway.
 using System;
 using System.IO;
 using System.IO.Compression;

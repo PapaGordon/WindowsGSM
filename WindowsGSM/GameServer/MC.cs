@@ -99,7 +99,7 @@ namespace WindowsGSM.GameServer
                 },
                 EnableRaisingEvents = true
             };
-            // WindowsGSM sets AllowsEmbedConsole immediately before Start().
+            // WindowsGSM sets AllowsEmbedConsole right before Start()
             if (AllowsEmbedConsole)
             {
                 var console = new ServerConsole(_serverData.ServerID);
@@ -157,7 +157,7 @@ namespace WindowsGSM.GameServer
 
         public Task<Process> Update(bool validate = false, string custom = null)
         {
-            // The fork passes these arguments; version selection uses minecraft-version.txt.
+            // the arguments come from WindowsGSM, the version is picked by minecraft-version.txt
             return InstallOrUpdate(false, validate);
         }
 
@@ -182,13 +182,13 @@ namespace WindowsGSM.GameServer
                 }
             }
             catch (Exception e) { Error = "Minecraft installation/update failed: " + e.Message; }
-            // Downloads finish here. WindowsGSM must not try to read an installer process.
+            // Downloads end here. WindowsGSM must not try to read an installer process.
             return null;
         }
 
         public bool IsInstallValid()
         {
-            // Keep the download error; WindowsGSM shows it after this check.
+            // keep the download error, WindowsGSM shows it after this check
             if (!string.IsNullOrWhiteSpace(Error)) return false;
             return IsImportValid(ServerPath.GetServersServerFiles(_serverData.ServerID));
         }
@@ -200,7 +200,7 @@ namespace WindowsGSM.GameServer
             catch (Exception e) { Error = "A Vanilla server.jar for Minecraft 1.18 or newer is required: " + e.Message; return false; }
         }
 
-        /// <summary>Port and slots an imported server has in its server.properties. The start writes both into this file.</summary>
+        // port and slots an imported server has in its server.properties, the start writes both into this file
         public Dictionary<string, string> GetImportedSettings(string serverFiles)
         {
             return ImportedSettings.FromProperties(Path.Combine(serverFiles, "server.properties"), "server-port", "query.port", "max-players", "enable-query");
@@ -349,7 +349,7 @@ namespace WindowsGSM.GameServer
             }
             finally
             {
-                // Only this call's download directory is removed; worlds are never copied or deleted.
+                // only this call's download folder goes, worlds are never copied or deleted
                 if (Directory.Exists(stage)) Directory.Delete(stage, true);
             }
         }

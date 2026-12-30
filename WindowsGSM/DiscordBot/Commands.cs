@@ -18,7 +18,7 @@ namespace WindowsGSM.DiscordBot
             _client = client;
             _client.MessageReceived += message =>
             {
-                // A backup takes minutes. Waiting for it here would hold up everything else Discord sends.
+                // A backup takes minutes. Waiting here would hold up everything else Discord sends.
                 _ = Task.Run(() => RunCommand(message));
                 return Task.CompletedTask;
             };
@@ -38,10 +38,10 @@ namespace WindowsGSM.DiscordBot
 
         private async Task CommandReceivedAsync(SocketMessage message)
         {
-            // The bot should never respond to itself.
+            // never answer itself
             if (message.Author.Id == _client.CurrentUser.Id) { return; }
 
-            // Return if the author is not admin
+            // admins only
             string userId = message.Author.Id.ToString();
             bool isDirectMessage = message.Channel.ChannelType == ChannelType.DM || message.Channel.ChannelType == ChannelType.Group;
             if (!Permissions.IsAdmin(userId, isDirectMessage))
@@ -54,7 +54,7 @@ namespace WindowsGSM.DiscordBot
             }
             List<string> serverIds = Permissions.GetServerIds(userId, isDirectMessage);
 
-            // Return if the message is not WindowsGSM prefix
+            // not our prefix
             var prefix = Configs.GetBotPrefix();
             var commandLen = prefix.Length + 4;
             if (message.Content.Length < commandLen) { return; }
@@ -66,7 +66,6 @@ namespace WindowsGSM.DiscordBot
 
             if (message.Content.Length >= commandLen + 1 && message.Content.Substring(0, commandLen + 1).ToLower().Trim() == $"{prefix}wgsm ".ToLower().Trim())
             {
-                // Remote Actions
                 string[] args = message.Content.Split(new[] { ' ' }, 2);
                 string[] splits = args[1].Split(' ');
 
@@ -104,7 +103,7 @@ namespace WindowsGSM.DiscordBot
                         {
                             await Action_StopAll(message);
                         }
-                        // stats shows the computer, not a server, so it needs no server ID
+                        // stats is about the computer, needs no server ID
                         else if (command != "list" && (command == "stats" || Permissions.CanControl(serverIds, splits.Length > 1 ? splits[1] : string.Empty)))
                         {
                             switch (command)
@@ -477,7 +476,7 @@ namespace WindowsGSM.DiscordBot
                 Color = Color.Teal
             };
 
-            // Command and explanation share a line. In two columns they slip apart as soon as one explanation wraps.
+            // Command and explanation on one line. In two columns they slip apart as soon as an explanation wraps.
             string prefix = Configs.GetBotPrefix();
             embed.Description = string.Join("\n", new[]
             {

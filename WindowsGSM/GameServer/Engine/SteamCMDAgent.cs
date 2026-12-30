@@ -8,7 +8,6 @@ namespace WindowsGSM.GameServer.Engine
     {
         public SteamCMDAgent(Functions.ServerConfig serverData) => this.serverData = serverData;
 
-        // Standard variables
         public Functions.ServerConfig serverData;
         public string Error { get; set; }
         public string Notice { get; set; }

@@ -14,14 +14,12 @@ using ICSharpCode.AvalonEdit.Rendering;
 
 namespace WindowsGSM.Functions
 {
-    /// <summary>
-    /// Shows console lines. New lines are appended and old ones cut off at the top, the text is never replaced as a whole.
-    /// At the bottom the view moves along with the output. After scrolling up it stays where it is.
-    /// Every line has the color of its kind, and a sign in front of it so the color is not the only hint.
-    /// </summary>
+    // Shows console lines. New ones are appended, old ones cut at the top, the text is never replaced as a whole.
+    // At the bottom the view follows the output. Scrolled up it stays put.
+    // Every line has the color of its kind and a sign in front, so color isn't the only hint.
     public class ConsoleView
     {
-        // Old lines are removed in one go, so the text is cut only now and then
+        // old lines go in batches, so the text is only cut now and then
         private const int SpareLines = 100;
 
         private readonly TextEditor _box;
@@ -60,10 +58,10 @@ namespace WindowsGSM.Functions
             _box.TextArea.LeftMargins.Add(new Signs(this));
         }
 
-        /// <summary>Only lines of this kind are shown. ConsoleKind.Other shows all.</summary>
+        // Other = show all
         public ConsoleKind Filter { get; set; } = ConsoleKind.Other;
 
-        /// <summary>Only lines with this text are shown, capitals don't matter. Empty shows all.</summary>
+        // case doesn't matter, empty = show all
         public string Search
         {
             get { return _search; }
@@ -72,13 +70,13 @@ namespace WindowsGSM.Functions
 
         public bool IsEmpty => _box.Document.TextLength == 0;
 
-        /// <summary>True while the view moves along with new output.</summary>
+        // view follows new output
         public bool Follows => _follow;
 
-        /// <summary>True while a kind or a search leaves lines out.</summary>
+        // a kind or a search hides lines
         public bool IsFiltered => Filter != ConsoleKind.Other || _search.Length > 0;
 
-        // Asked from the text itself. The scroll bar around it learns of a change only after the layout.
+        // Asked from the text itself. The scroll bar around it only learns of a change after layout.
         private bool AtBottom
         {
             get
@@ -100,7 +98,7 @@ namespace WindowsGSM.Functions
             }
         }
 
-        // On the dark console all five have a contrast of more than 7 to 1
+        // all five have more than 7:1 contrast on the dark console
         private static readonly Brush ErrorBrush = Frozen(Color.FromRgb(0xFF, 0x8F, 0x8F));
         private static readonly Brush WarningBrush = Frozen(Color.FromRgb(0xF0, 0xC0, 0x4A));
         private static readonly Brush NetworkBrush = Frozen(Color.FromRgb(0x6F, 0xB9, 0xF0));
@@ -115,7 +113,7 @@ namespace WindowsGSM.Functions
             return brush;
         }
 
-        /// <summary>Call this often. It does nothing when there is nothing new.</summary>
+        // call often, does nothing when nothing is new
         public void Show(ConsoleLines source, bool autoScroll)
         {
             if (autoScroll && !_autoScroll) { _follow = true; }
@@ -149,7 +147,7 @@ namespace WindowsGSM.Functions
             {
                 if (_search.Length > 0 && read[i].IndexOf(_search, StringComparison.OrdinalIgnoreCase) < 0) { continue; }
 
-                // One console line is one line here, or the kinds would slip out of step with the text
+                // one console line = one line here, or the kinds slip out of step with the text
                 if (_kinds.Count > 0) { text.Append('\n'); }
                 text.Append(read[i].Replace('\r', ' ').Replace('\n', ' '));
                 _kinds.Add(_newKinds[i]);
@@ -163,12 +161,12 @@ namespace WindowsGSM.Functions
             if (_follow && _autoScroll) { GoToEnd(); }
         }
 
-        // The height of a line is only known once it was in view, until then it counts as one row.
-        // So the end moves down while the last lines are measured, and one scroll is not always enough.
-        // The end is given as a number: asked to scroll past it, the text box can stop one row short.
+        // A line's height is only known once it was in view, until then it counts as one row.
+        // So the end moves down while the last lines get measured. One scroll isn't always enough.
+        // The end is given as a number: told to scroll past it, the text box can stop one row short.
         private void GoToEnd()
         {
-            // Nothing to do while the console is not on screen
+            // console isn't on screen
             TextView text = _box.TextArea.TextView;
             if (!_box.IsVisible || text.ActualHeight <= 0) { return; }
 
@@ -200,7 +198,7 @@ namespace WindowsGSM.Functions
             }
         }
 
-        // No further than one row from the end. That is where the text box stops when it is scrolled past the end.
+        // Within one row of the end. That's where the text box stops when scrolled past the end.
         private bool NearBottom
         {
             get
@@ -216,7 +214,7 @@ namespace WindowsGSM.Functions
             TextDocument document = _box.Document;
             if (lines <= 0 || document.LineCount <= lines) { return; }
 
-            // Remember how high the removed lines were, so the line in view stays where it is
+            // remember how high the removed lines were, so the line in view stays put
             bool stay = !(_follow && _autoScroll);
             double height = stay ? _box.TextArea.TextView.GetVisualTopByDocumentLine(lines + 1) : 0;
 
@@ -240,17 +238,17 @@ namespace WindowsGSM.Functions
 
         private void OnScrollChanged(object sender, ScrollChangedEventArgs e)
         {
-            // What the view does itself never changes whether it moves along
+            // what the view does itself doesn't change whether it follows
             if (_busy) { return; }
 
             bool atBottom = e.VerticalOffset + e.ViewportHeight >= e.ExtentHeight - 2;
 
-            // Lines grow when they are measured. A view that was at the end before that still belongs there.
+            // Lines grow when measured. A view that was at the end still belongs there.
             bool wasAtBottom = e.ExtentHeightChange > 0 && e.VerticalChange >= 0
                 && e.VerticalOffset + e.ViewportHeight >= e.ExtentHeight - e.ExtentHeightChange - 2;
 
-            // The offset also shrinks when the window is resized or when long lines wrap differently.
-            // Right after a turn of the wheel, a key or a pull on the scroll bar it was the user.
+            // The offset also shrinks on a window resize or when long lines wrap differently.
+            // Right after wheel, key or a pull on the scroll bar it was the user.
             bool resized = e.ViewportHeightChange != 0 || e.ViewportWidthChange != 0;
             bool byHand = unchecked(Environment.TickCount - _byHandAt) < 300;
             if (e.VerticalChange < 0 && (byHand || (!resized && e.ExtentHeightChange >= 0)))
@@ -299,7 +297,7 @@ namespace WindowsGSM.Functions
             return lineNumber >= 1 && lineNumber <= _parts.Count && _parts[lineNumber - 1];
         }
 
-        // The color of each line, and a light background behind what the search found
+        // line colors, and a light background behind search hits
         private class Colors : DocumentColorizingTransformer
         {
             private readonly ConsoleView _view;
@@ -324,8 +322,8 @@ namespace WindowsGSM.Functions
             }
         }
 
-        // A small sign in front of each line that is not ordinary: cross, triangle, diamond, dot.
-        // The frames of a stack trace get none, so there is one sign for each error that was counted.
+        // Small sign in front of every line that isn't ordinary: cross, triangle, diamond, dot.
+        // Stack trace frames get none, so one sign per counted error.
         private class Signs : AbstractMargin
         {
             private const double Size = 7;

@@ -47,7 +47,7 @@ namespace WindowsGSM.GameServer.Bundled
         public int PortIncrements = 1;
         public object QueryMethod = new A2S();
 
-        // Server Port is kept for the WindowsGSM UI; Enshrouded uses Query Port.
+        // Server Port is only kept for the WindowsGSM UI, Enshrouded uses Query Port
         public string Port = "15636";
         public string QueryPort = "15637";
         public string Defaultmap = "Dedicated";
@@ -94,7 +94,7 @@ namespace WindowsGSM.GameServer.Bundled
                 EnableRaisingEvents = true
             };
 
-            // Keep stdin on the native console so CTRL+C can reach the server.
+            // stdin stays on the native console so CTRL+C reaches the server
             if (embedConsole)
             {
                 process.StartInfo.RedirectStandardOutput = true;

@@ -4,7 +4,7 @@ using System.Windows.Media;
 
 namespace WindowsGSM.Themes
 {
-    /// <summary>The icon in front of the text of a Home.Button.</summary>
+    // the icon in front of the text of a Home.Button
     public static class ButtonIcon
     {
         public static readonly DependencyProperty DataProperty =

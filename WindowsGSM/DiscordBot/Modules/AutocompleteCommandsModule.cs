@@ -9,7 +9,7 @@ using System.Windows;
 
 namespace WindowsGSM.DiscordBot.Modules
 {
-    // Without permission the list stays empty, so this needs no precondition
+    // no permission = empty list, so no precondition here
     public class AutocompleteCommandsModule : InteractionModuleBase<SocketInteractionContext>
     {
         private const int MAX_SUGGESTIONS = 25;

@@ -27,7 +27,6 @@ namespace WindowsGSM.GameServer.Query
             _timeout = timeout * 1000;
         }
 
-        /// <summary>Get general information of specific game server.</summary>
         public async Task<Dictionary<string, string>> GetInfo()
         {
             return await Task.Run(() =>
@@ -51,7 +50,6 @@ namespace WindowsGSM.GameServer.Query
 
                     string[] splits = Encoding.UTF8.GetString(responseData).Split('\\');
 
-                    // Store response's data
                     var keys = new Dictionary<string, string>();
                     for (int i = 0; i < splits.Length; i += 2)
                     {

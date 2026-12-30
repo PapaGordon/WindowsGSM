@@ -6,7 +6,6 @@ namespace WindowsGSM.Functions
 {
     public static class UI
     {
-        // Create Yes or No Prompt V1
         public static async Task<bool> CreateYesNoPromptV1(string title, string message, string affirmativeButtonText, string negativeButtonText)
         {
             return await Application.Current?.Dispatcher.Invoke(async () =>

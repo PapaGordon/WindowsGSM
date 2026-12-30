@@ -56,10 +56,8 @@ namespace WindowsGSM.GameServer
             return File.Exists(Path.Combine(path, "DayZServer_x64.exe"));
         }
 
-        /// <summary>
-        /// Name, slots, query port and mission an imported server has in its serverDZ.cfg.
-        /// The start writes the first three into this file and picks the mission.
-        /// </summary>
+        // Name, slots, query port and mission an imported server has in its serverDZ.cfg.
+        // The start writes the first three into this file and picks the mission.
         public Dictionary<string, string> GetImportedSettings(string serverFiles)
         {
             var found = new Dictionary<string, string>();
@@ -80,7 +78,7 @@ namespace WindowsGSM.GameServer
             return found;
         }
 
-        /// <summary>The value of a setting in a DayZ configuration, without its quotes. Null when it is not there.</summary>
+        // value of a setting in a DayZ config, without its quotes, null if it's not there
         private static string ReadSetting(string text, string key, bool rootOnly)
         {
             string mask = MaskConfiguration(text);
@@ -157,7 +155,7 @@ namespace WindowsGSM.GameServer
             string profiles = ResolvePath(ServerPath.GetServersServerFiles(_serverData.ServerID),
                 GetOption(SplitArguments(_serverData.ServerParam ?? string.Empty), "profiles") ?? "profile");
 
-            // Files that were not written since the server started count as old, the others are read from their last lines on
+            // Files not written since the server started are old. The others are read from their last lines on.
             DateTime start = process.StartTime.ToUniversalTime();
             var snapshot = SnapshotRptFiles(profiles);
             bool found = false;
@@ -175,7 +173,7 @@ namespace WindowsGSM.GameServer
             return true;
         }
 
-        // Kept separate so configuration and arguments can be checked without starting DayZ.
+        // separate, so config and arguments can be checked without starting DayZ
         internal ProcessStartInfo PrepareStart()
         {
             Error = null;
@@ -538,7 +536,7 @@ namespace WindowsGSM.GameServer
                                 }
                                 stream.Position = offset;
                                 int read;
-                                // Bound each pass so shutdown and rotation checks cannot starve.
+                                // each pass has a limit, so shutdown and rotation checks get their turn
                                 int remaining = 1024 * 1024;
                                 while (remaining > 0 && (read = stream.Read(bytes, 0, Math.Min(bytes.Length, remaining))) > 0)
                                 {
@@ -608,7 +606,7 @@ namespace WindowsGSM.GameServer
             if (window != IntPtr.Zero) return window;
             lock (ServerStop.ConsoleLock)
             {
-                // Keep any console WindowsGSM already owns attached.
+                // a console WindowsGSM already has stays attached
                 if (GetConsoleWindow() != IntPtr.Zero) return IntPtr.Zero;
                 ServerStop.WaitForStarts();
                 if (!AttachConsole((uint)process.Id)) return IntPtr.Zero;

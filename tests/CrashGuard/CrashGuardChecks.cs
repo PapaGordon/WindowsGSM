@@ -2,7 +2,7 @@
 using System;
 using WindowsGSM.Functions;
 
-// Prüft, wann ein abgestürzter Server neu startet, gesichert wird oder aus bleibt
+// When a crashed server restarts, gets a backup or stays off
 static class CrashGuardChecks
 {
     static int _failed;

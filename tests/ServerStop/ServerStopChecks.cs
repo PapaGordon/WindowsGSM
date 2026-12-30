@@ -7,8 +7,8 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using WindowsGSM.Functions;
 
-// Prüft den gemeinsamen Stopp: Wartezeit, STRG+C an echte Konsolen und die Kill-Erkennung.
-// Die Konsolen-Tests laufen nur unter Windows. Der Ersatz-Server ist dieses Programm selbst.
+// The shared stop: wait time, CTRL+C to real consoles and noticing a kill.
+// The console tests only run on Windows. The stand-in server is this program itself.
 static class ServerStopChecks
 {
     [DllImport("kernel32.dll")]
@@ -152,7 +152,7 @@ static class ServerStopChecks
             return _failed;
         }
 
-        // WindowsGSM ist ein Fensterprogramm ohne eigene Konsole. Ausgabe deshalb umleiten, z. B. mit | more
+        // WindowsGSM is a window program without a console of its own, so redirect the output, e.g. with | more
         Console.Out.Flush();
         FreeConsole();
 
@@ -336,7 +336,7 @@ static class ServerStopChecks
         return file;
     }
 
-    // Eigene Konsole wie bei WindowsGSM, das selbst ein Fensterprogramm ohne Konsole ist
+    // its own console, as with WindowsGSM, which is a window program without one
     static Process StartServer(string file, int saveMs, bool embedded)
     {
         var server = Process.Start(new ProcessStartInfo(Environment.ProcessPath, "--fake-server \"" + file + "\" " + saveMs)

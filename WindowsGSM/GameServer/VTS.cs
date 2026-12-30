@@ -130,7 +130,7 @@ namespace WindowsGSM.GameServer
 
         public async Task<Process> Update()
         {
-            // Everything goes to a second folder first, so a failed download never costs the installed server.
+            // Everything goes to a second folder first, a failed download never costs the installed server.
             // Only what the download contains is replaced. Worlds stay where they are, also with another --dataPath.
             string updatePath = ServerPath.GetServers(_serverData.ServerID, "__update");
             try

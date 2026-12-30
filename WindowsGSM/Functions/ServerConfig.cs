@@ -102,7 +102,6 @@ namespace WindowsGSM.Functions
 
         public ServerConfig(string serverid)
         {
-            //Get next available ServerID
             if (string.IsNullOrEmpty(serverid))
             {
                 int free = ServerIds.FindFree(MainWindow.WGSM_PATH, MainWindow.MAX_SERVER);
@@ -113,7 +112,6 @@ namespace WindowsGSM.Functions
 
             ServerID = serverid;
 
-            //Get values from configpath
             string configpath = ServerPath.GetServersConfigs(serverid, "WindowsGSM.cfg");
             if (File.Exists(configpath))
             {
@@ -189,10 +187,10 @@ namespace WindowsGSM.Functions
             SetDefaultSwitches();
         }
 
-        /// <summary>Schedule that a new server is prefilled with: every eight hours, at 00:00, 08:00 and 16:00</summary>
+        // every 8 hours: 00:00, 08:00, 16:00
         public const string DefaultCrontabFormat = "0 */8 * * *";
 
-        /// <summary>The switches and values a new server starts with</summary>
+        // what a new server starts with
         public void SetDefaultSwitches()
         {
             EmbedConsole = false;
@@ -355,7 +353,7 @@ namespace WindowsGSM.Functions
             return FindPort(int.Parse(defaultport), int.Parse(defaultQueryPort), increment, used).ToString();
         }
 
-        /// <summary>The first port that no other server uses, neither for the game nor for its query port</summary>
+        // first port no other server uses, for the game or its query port
         internal static int FindPort(int port, int queryPort, int increment, System.Collections.Generic.ICollection<int> used)
         {
             int distance = queryPort - port, start = port;
@@ -383,7 +381,7 @@ namespace WindowsGSM.Functions
             return RconPassword;
         }
 
-        // The file can be edited by hand, so the name may stand indented, with spaces around the equals sign or with capitals
+        // The file can be edited by hand: name indented, spaces around the =, capitals
         private static string[] SplitLine(string line)
         {
             if (line.TrimStart().StartsWith("//")) { return new string[0]; }
@@ -393,7 +391,7 @@ namespace WindowsGSM.Functions
             return keyvalue;
         }
 
-        // The file can be edited by hand, so the quotes may be missing
+        // edited by hand, so the quotes can be missing
         private static string Unquote(string value)
         {
             value = value.Trim();
@@ -406,10 +404,8 @@ namespace WindowsGSM.Functions
 
             if (File.Exists(configFile))
             {
-                //Read the config lines
                 string[] lines = ReadConfig(configFile);
 
-                //Read all lines
                 foreach (string line in lines)
                 {
                     string[] keyvalue = SplitLine(line);
@@ -455,10 +451,10 @@ namespace WindowsGSM.Functions
             });
         }
 
-        /// <summary>Called with the server ID when a setting could not be saved</summary>
+        // called with the server ID when a setting couldn't be saved
         public static Action<string, string> SaveFailed;
 
-        /// <returns>false if another program doesn't let go of the file. The file is unchanged then.</returns>
+        // false if another program doesn't let go of the file, the file is unchanged then
         public static bool SetSetting(string serverId, string settingName, string data)
         {
             try
@@ -481,7 +477,6 @@ namespace WindowsGSM.Functions
             {
                 bool saved = false;
 
-                //Read the config lines
                 string[] lines = ReadConfig(configFile);
                 for (int i = 0; i < lines.Length; i++)
                 {
@@ -493,7 +488,7 @@ namespace WindowsGSM.Functions
                     }
                 }
 
-                //Write a second file first, so a full disk or a crash can't leave an empty config
+                // write a second file first, so a full disk or a crash can't leave an empty config
                 string newFile = configFile + ".new";
                 File.WriteAllLines(newFile, saved ? lines : lines.Append($"{settingName}=\"{data}\""));
                 File.Move(newFile, configFile, true);

@@ -4,9 +4,7 @@ using System.Threading.Tasks;
 
 namespace WindowsGSM.GameServer
 {
-    /// <summary>
-    /// Barotrauma's console not working on Embed console
-    /// </summary>
+    // Barotrauma's console doesn't work with Embed console
     class BT
     {
         private readonly Functions.ServerConfig _serverData;

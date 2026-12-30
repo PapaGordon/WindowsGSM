@@ -5,7 +5,7 @@ using WindowsGSM.GameServer.Query;
 
 namespace WindowsGSM.Functions
 {
-    /// <summary>One row of the server list. The list updates itself when a value changes.</summary>
+    // One row of the server list. The list updates itself when a value changes.
     public class ServerTable : INotifyPropertyChanged
     {
         private string _pid, _status, _name, _maxplayers, _uptime;
@@ -24,7 +24,7 @@ namespace WindowsGSM.Functions
         public string QueryPort { get; set; }
         public string Defaultmap { get; set; }
 
-        /// <summary>"2/40" while the server answers queries, otherwise only the limit from the config.</summary>
+        // "2/40" while the server answers queries, else only the limit from the config
         public string Maxplayers { get => _maxplayers; set { if (Set(ref _maxplayers, value)) { Changed(nameof(PlayersText)); } } }
         public List<PlayerData> PlayerList { get; set; }
         public string Uptime { get => _uptime; set => Set(ref _uptime, value); }
@@ -44,7 +44,7 @@ namespace WindowsGSM.Functions
             }
         }
 
-        /// <summary>Errors in the console that came since the console of this server was last looked at.</summary>
+        // console errors since this server's console was last looked at
         public int Errors
         {
             get => _errors;
@@ -59,7 +59,7 @@ namespace WindowsGSM.Functions
             }
         }
 
-        /// <summary>The number next to the server name. Empty without errors.</summary>
+        // the number next to the server name, empty without errors
         public string ErrorsText => ErrorCount(_errors);
 
         public string ErrorsTip => _errors <= 0 ? null
@@ -70,7 +70,7 @@ namespace WindowsGSM.Functions
             return errors <= 0 ? string.Empty : errors > 999 ? "999+" : errors.ToString(System.Globalization.CultureInfo.InvariantCulture);
         }
 
-        /// <summary>Players online, null while the server gives no answer. Then nobody knows.</summary>
+        // players online, null while the server doesn't answer
         public int? PlayersOnline
         {
             get

@@ -35,8 +35,7 @@ namespace WindowsGSM.GameServer.Query
             _timeout = timeout * 1000;
         }
 
-        /// <summary>Retrieves information about the server including, but not limited to: its name, the map currently being played, and the number of players.</summary>
-        /// <returns>Returns (key, value)</returns>
+        /// <summary>Server info as (key, value): name, current map, number of players and more.</summary>
         public async Task<Dictionary<string, string>> GetInfo()
         {
             return await Task.Run(() =>
@@ -68,10 +67,8 @@ namespace WindowsGSM.GameServer.Query
                         }
                     }
 
-                    // Store response's data
                     var keys = new Dictionary<string, string>();
 
-                    // Load response's data
                     using (var br = new BinaryReader(new MemoryStream(responseData), Encoding.UTF8))
                     {
                         byte header = br.ReadByte();
@@ -182,8 +179,7 @@ namespace WindowsGSM.GameServer.Query
             if ((edf & 0x01) != 0) { keys["GameID"] = br.ReadUInt64().ToString(); }
         }
 
-        /// <summary>Retrieves information about the players currently on the server.</summary>
-        /// <returns>Returns (id, (name, score, timeConnected))</returns>
+        /// <summary>The players on the server right now.</summary>
         public async Task<List<PlayerData>> GetPlayersData()
         {
             return await Task.Run(() =>
@@ -214,10 +210,8 @@ namespace WindowsGSM.GameServer.Query
                         while (true);
                     }
 
-                    // Store response's data
                     var keys = new List<PlayerData>();
 
-                    // Load response's data
                     using (var br = new BinaryReader(new MemoryStream(responseData), Encoding.UTF8))
                     {
                         br.ReadByte(); // Header

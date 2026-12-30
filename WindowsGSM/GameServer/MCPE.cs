@@ -159,7 +159,7 @@ namespace WindowsGSM.GameServer
             return null;
         }
 
-        // Every .phar file carries this PHP instruction in front of its content. A web page in place of the file does not.
+        // Every .phar file has this PHP instruction in front of its content. A web page in its place doesn't.
         private static readonly Func<string, string> IsPhar = Functions.Download.StartsLike("__HALT_COMPILER();", $"The download is not a {PharName} program file.");
 
         private sealed class Release
@@ -172,7 +172,7 @@ namespace WindowsGSM.GameServer
             return ReadRelease(await Functions.Download.GetText("https://github.com/pmmp/PocketMine-MP/releases/latest/download/build_info.json"));
         }
 
-        /// <summary>Every release of PocketMine-MP comes with a build_info.json that names its files and the PHP version it needs</summary>
+        // every PocketMine-MP release has a build_info.json naming its files and the PHP version it needs
         private static Release ReadRelease(string buildInfo)
         {
             var info = JObject.Parse(buildInfo);
@@ -207,7 +207,7 @@ namespace WindowsGSM.GameServer
                     ZipFile.ExtractToDirectory(zipPath, updatePath);
                     if (!File.Exists(Path.Combine(updatePath, StartPath))) { throw new IOException("The download contains no php.exe. Nothing was changed."); }
 
-                    // PHP comes as a whole folder with its own php.ini. One that was edited by hand must not be lost with it.
+                    // PHP comes as a whole folder with its own php.ini. One edited by hand must not get lost with it.
                     string iniPath = Functions.ServerPath.GetServersServerFiles(_serverData.ServerID, Path.Combine(Path.GetDirectoryName(StartPath), "php.ini"));
                     byte[] previousIni = File.Exists(iniPath) ? File.ReadAllBytes(iniPath) : null;
                     Functions.DirectoryManagement.ReplaceContent(updatePath, Functions.ServerPath.GetServersServerFiles(_serverData.ServerID));
@@ -224,7 +224,7 @@ namespace WindowsGSM.GameServer
             }
         }
 
-        /// <summary>Major and minor version of the installed PHP, like 8.2</summary>
+        // major.minor of the installed PHP, like 8.2
         private string GetPhpVersion()
         {
             try
@@ -277,7 +277,7 @@ namespace WindowsGSM.GameServer
             return build;
         }
 
-        /// <summary>The build number stands in the information that PHP keeps at the beginning of a .phar file</summary>
+        // the build number is in the info PHP keeps at the start of a .phar file
         internal static string ReadBuild(string pharPath)
         {
             var bytes = new byte[1024 * 1024];

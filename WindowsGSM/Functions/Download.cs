@@ -7,10 +7,10 @@ using System.Threading.Tasks;
 
 namespace WindowsGSM.Functions
 {
-    /// <summary>Downloads that either arrive completely or leave nothing behind</summary>
+    // downloads that arrive completely or leave nothing behind
     internal static class Download
     {
-        // Only for the time until a server answers. A big file may take as long as it needs, as long as data keeps coming.
+        // Only until a server answers. A big file can take as long as it needs while data keeps coming.
         private static readonly TimeSpan Silence = TimeSpan.FromSeconds(60);
         private static readonly HttpClient Client = CreateClient();
 
@@ -30,8 +30,8 @@ namespace WindowsGSM.Functions
             }
         }
 
-        /// <summary>The file only gets its name once it has arrived completely. An existing file stays until then.</summary>
-        /// <param name="check">Looks at the finished download and returns what is wrong with it, or null. A download that fails the check is thrown away.</param>
+        // The file only gets its name once it's complete. An existing file stays until then.
+        // check: looks at the finished download, returns what's wrong or null. Failed = thrown away.
         public static async Task ToFile(string url, string path, Func<string, string> check = null)
         {
             string part = path + ".part";
@@ -72,10 +72,8 @@ namespace WindowsGSM.Functions
             }
         }
 
-        /// <summary>
-        /// A check for <see cref="ToFile"/>: the file has to contain this text near its start.
-        /// Catches an error page or a login page that a moved address sends in place of the file.
-        /// </summary>
+        // A check for ToFile: the file has to contain this text near its start.
+        // Catches the error or login page a moved address sends instead of the file.
         public static Func<string, string> StartsLike(string marker, string wrong, int within = 1024 * 1024)
         {
             return file =>

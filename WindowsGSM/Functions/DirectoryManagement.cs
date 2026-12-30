@@ -8,26 +8,18 @@ namespace WindowsGSM.Functions
 {
     public static class DirectoryManagement
     {
-        /// <summary>
-        /// Moves everything from a prepared folder into a server folder. Files and folders with the same name are replaced,
-        /// everything else stays. If something can't be replaced, the server folder is put back as it was.
-        /// </summary>
-        /// <param name="mergeFolders">
-        /// Folders of the top level that are not replaced as a whole: only the files that the prepared folder brings are replaced in them,
-        /// what else lies there stays. For folders in which admins keep files of their own next to those of the game, like mods.
-        /// </param>
+        // Moves everything from a prepared folder into a server folder. Same name = replaced, the rest stays.
+        // If something can't be replaced the server folder is put back as it was.
+        // mergeFolders: top-level folders that aren't replaced as a whole, only the files the prepared folder brings.
+        // For folders where admins keep their own files next to the game's, like mods.
         public static void ReplaceContent(string preparedFolder, string targetFolder, params string[] mergeFolders)
         {
             ReplaceContent(preparedFolder, targetFolder, mergeFolders, null, null);
         }
 
-        /// <param name="packFolders">
-        /// Folders of the top level that hold one folder or file per pack: a pack that the prepared folder brings is replaced as a whole,
-        /// packs it does not bring stay. For folders in which admins put packs of their own next to those of the game.
-        /// </param>
-        /// <param name="keptEntries">
-        /// Files and folders of the top level that belong to the admin: nothing in them is replaced, only what is missing is added.
-        /// </param>
+        // packFolders: top-level folders with one folder or file per pack. A pack the prepared folder brings
+        // is replaced as a whole, other packs stay.
+        // keptEntries: top-level files and folders of the admin. Nothing replaced, only missing things added.
         public static void ReplaceContent(string preparedFolder, string targetFolder, string[] mergeFolders, string[] packFolders, string[] keptEntries)
         {
             string oldFolder = preparedFolder + ".old";
@@ -51,7 +43,7 @@ namespace WindowsGSM.Functions
             {
                 while (undo.Count > 0) undo.Pop()();
 
-                // Everything is back in place, so only empty folders are left here
+                // everything is back in place, only empty folders left here
                 if (!Directory.EnumerateFiles(oldFolder, "*", SearchOption.AllDirectories).Any()) Directory.Delete(oldFolder, true);
                 throw;
             }
@@ -81,12 +73,12 @@ namespace WindowsGSM.Functions
                 return;
             }
 
-            // What the admin owns stays as it is. The copy of the update is thrown away with the prepared folder.
+            // The admin's stuff stays. The update's copy goes away with the prepared folder.
             if (how == How.Keep && (File.Exists(target) || Directory.Exists(target))) { return; }
 
             if (File.Exists(target) || Directory.Exists(target))
             {
-                Directory.Move(target, old); // Moves files as well
+                Directory.Move(target, old); // moves files too
                 undo.Push(() => Directory.Move(old, target));
             }
 
@@ -94,12 +86,9 @@ namespace WindowsGSM.Functions
             undo.Push(() => Directory.Move(target, prepared));
         }
 
-        /// <summary>
-        /// For a file that an update replaces although admins edit it by hand: if the new one differs, the previous one is written
-        /// next to it with the ending .before-wgsm. If the update brought none, the previous one is put back.
-        /// </summary>
-        /// <param name="previous">What the file held before the update, null if there was none</param>
-        /// <returns>True if the previous file was set aside</returns>
+        // For a file an update replaces although admins edit it by hand: if the new one differs, the old one
+        // is written next to it as .before-wgsm. If the update brought none, the old one is put back.
+        // previous: content before the update, null if there was none. True if the old file was set aside.
         public static bool KeepPrevious(string path, byte[] previous)
         {
             if (previous == null) { return false; }
@@ -115,11 +104,9 @@ namespace WindowsGSM.Functions
             return true;
         }
 
-        /// <summary>
-        /// Deletes a folder completely or not at all. Windows refuses to rename a folder while a program uses something in it,
-        /// so the folder gets another name first. Whatever can't be deleted after that is left for <see cref="DeleteLeftovers"/>.
-        /// </summary>
-        /// <returns>What went wrong, null if everything is gone</returns>
+        // Deletes a folder completely or not at all. Windows won't rename a folder while a program uses
+        // something in it, so it's renamed first. What can't be deleted after that is left for DeleteLeftovers.
+        // Returns what went wrong, null if everything is gone.
         public static string DeleteCompletely(string folder)
         {
             try
@@ -139,7 +126,7 @@ namespace WindowsGSM.Functions
 
         private const string LeftoverMark = ".deleted-";
 
-        /// <summary>Tries again to delete what <see cref="DeleteCompletely"/> had to leave behind</summary>
+        // second try for what DeleteCompletely left behind
         public static void DeleteLeftovers(string parent)
         {
             if (!Directory.Exists(parent)) { return; }

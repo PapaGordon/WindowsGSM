@@ -9,9 +9,9 @@ namespace WindowsGSM.Functions
 {
     public static class ProcessManagement
     {
-        //If you use that in plugins, make sure to mention that the users NEED to use WGSM versions based on this fork
-        //sends a gracefull shutdown signal to the given process.
-        //this should work for most if not all servers to close cleanly with hopefully a save before (most servers implement that to be compatible with OS reboots and stuff)
+        // Plugins that use this: the original WindowsGSM has no SendStopSignal, users need Raziel7893's fork or Evolved.
+        // Sends a graceful shutdown signal. Most servers close cleanly on it, hopefully with a save
+        // (they need that for OS reboots anyway).
         public static bool SendStopSignal(Process p)
         {
             if (!ServerStop.SendCtrlC(p)) return false;
@@ -19,7 +19,7 @@ namespace WindowsGSM.Functions
             return true;
         }
 
-        //Asks the process to close and only kills it if it can't be asked. MainWindow.Server_BeginStop waits for the exit
+        // Asks the process to close, kills it only if it can't be asked. MainWindow.Server_BeginStop waits for the exit.
         public static void StopProcess(Process p)
         {
             ServerStop.RequestOrKill(p);

@@ -4,12 +4,12 @@ using System.IO;
 
 namespace WindowsGSM.Functions
 {
-    /// <summary>Where to start reading a log file that is already long</summary>
+    // where to start reading a log file that's already long
     internal static class LogTail
     {
         private const int Size = 32 * 1024;
 
-        /// <summary>The start of the first complete line in the last part of the file</summary>
+        // start of the first complete line in the last part of the file
         internal static long GetStart(Stream stream)
         {
             long start = Math.Max(0, stream.Length - Size);
@@ -25,7 +25,7 @@ namespace WindowsGSM.Functions
             return start;
         }
 
-        /// <summary>Files from an earlier start of the server don't count</summary>
+        // files from an earlier start of the server don't count
         internal static bool WasWrittenSince(string path, DateTime startUtc)
         {
             // Windows can show an old time as long as the program keeps the file open

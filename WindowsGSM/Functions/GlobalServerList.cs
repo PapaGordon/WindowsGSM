@@ -28,7 +28,6 @@ namespace WindowsGSM.Functions
                 }
                 catch
                 {
-                    //ignore
                 }
             }
 

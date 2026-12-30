@@ -11,7 +11,7 @@ const root = path.resolve(__dirname, '..');
 const docsDir = path.join(root, 'docs');
 const outDir = path.resolve(process.argv[2] || path.join(root, 'publish', 'wiki'));
 
-// Repository address comes from AppInfo.cs, so a renamed repository needs no change here
+// repository address comes from AppInfo.cs, a renamed repository needs no change here
 const appInfo = fs.readFileSync(path.join(root, 'WindowsGSM', 'AppInfo.cs'), 'utf8');
 const repoMatch = appInfo.match(/Repository\s*=\s*"([^"]+)"/);
 if (!repoMatch) throw new Error('Repository not found in AppInfo.cs');

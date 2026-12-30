@@ -10,7 +10,7 @@ using System.Windows.Threading;
 using ICSharpCode.AvalonEdit;
 using WindowsGSM.Functions;
 
-// Schreibt viel Ausgabe in die Konsole und prüft, ob die Ansicht unten bleibt oder dort, wo man hingescrollt hat
+// Writes lots of output into the console and checks that the view stays at the bottom, or where somebody scrolled to
 static class ConsoleViewChecks
 {
     static int _failed;

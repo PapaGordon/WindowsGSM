@@ -3,18 +3,15 @@ using System;
 
 namespace WindowsGSM.Functions
 {
-    /// <summary>
-    /// Decides from the query answers whether a running server hangs.
-    /// It only judges a server that has answered before in this run. A server that is still loading,
-    /// or whose query port is wrong or blocked, is never reported.
-    /// </summary>
+    // Decides from the query answers whether a running server hangs.
+    // Only for a server that has answered before in this run. Still loading, query port wrong or blocked: never reported.
     public class HangWatch
     {
         public enum Change { None, NotResponding, RespondingAgain }
 
         public static readonly TimeSpan Limit = TimeSpan.FromMinutes(5);
 
-        // After the PC slept, a long time has passed without a single question to the server
+        // after the PC slept a long time has passed without a single query
         private const int MinimumMisses = 5;
 
         private DateTime? _lastAnswer;

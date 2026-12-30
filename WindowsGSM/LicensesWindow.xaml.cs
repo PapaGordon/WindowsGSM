@@ -11,10 +11,8 @@ using System.Windows.Data;
 
 namespace WindowsGSM
 {
-    /// <summary>
-    /// Shows the licenses of the app, the built-in plugins, the libraries and the artwork.
-    /// All texts are embedded in the EXE, so they also come with a download of the EXE alone.
-    /// </summary>
+    // Shows the licenses of the app, the built-in plugins, the libraries and the artwork.
+    // All texts are embedded in the EXE, so they come along with a download of the EXE alone.
     public partial class LicensesWindow : MetroWindow
     {
         private const string PREFIX = "WindowsGSM.Licenses.";
@@ -47,7 +45,7 @@ namespace WindowsGSM
             Functions.WindowMover.AttachWindow(this);
         }
 
-        /// <summary>A new file in the licenses folder shows up here without a change in the code.</summary>
+        // a new file in the licenses folder shows up here without a code change
         public static List<LicenseEntry> GetEntries()
         {
             return Assembly.GetExecutingAssembly().GetManifestResourceNames()

@@ -62,7 +62,6 @@ namespace WindowsGSM.GameServer.Bundled
                 new[] { typeof(string) },
                 null);
 
-        // - Plugin Details
         public Plugin Plugin = new Plugin
         {
             name = "WindowsGSM.ARMA3",
@@ -73,29 +72,24 @@ namespace WindowsGSM.GameServer.Bundled
             color = "#9eff99"
         };
 
-        // - Standard Constructor and properties
         public ARMA3(ServerConfig serverData) : base(serverData) => base.serverData = _serverData = serverData;
         private readonly ServerConfig _serverData;
 
-        // - Settings properties for SteamCMD installer
         public override bool loginAnonymous => false;
         public override string AppId => "233780";
 
-        // - Game server Fixed variables
         public override string StartPath => "arma3server_x64.exe";
         public string FullName = "Arma 3 Dedicated Server";
         public bool AllowsEmbedConsole = true;
         public int PortIncrements = 100;
         public object QueryMethod = new A2S();
 
-        // - Game server default values
         public string Port = "2302";
         public string QueryPort = "2303";
         public string Defaultmap = "empty";
         public string Maxplayers = "64";
         public string Additional = "-profiles=ArmaHosts -config=server.cfg";
 
-        // - Create a default cfg for the game server after installation
         public async void CreateServerCFG() { }
 
         private static string GetStartParameterValue(string arguments, string parameterName)
@@ -204,7 +198,7 @@ namespace WindowsGSM.GameServer.Bundled
                 }
                 catch
                 {
-                    // Continue with accessible child directories.
+                    // go on with the folders that can be read
                 }
 
                 string[] childDirectories;
@@ -225,13 +219,13 @@ namespace WindowsGSM.GameServer.Bundled
                     }
                     catch
                     {
-                        // Ignore inaccessible profile subdirectories.
+                        // unreadable profile subfolder
                     }
                 }
             }
             catch
             {
-                // Return whatever was discovered so far.
+                // whatever was found so far
             }
 
             return files.ToArray();
@@ -254,13 +248,13 @@ namespace WindowsGSM.GameServer.Bundled
                     }
                     catch
                     {
-                        // Ignore files that disappear while taking the snapshot.
+                        // file gone while taking the snapshot
                     }
                 }
             }
             catch
             {
-                // The server itself must still be allowed to start if log discovery fails.
+                // the server has to start even if finding the log fails
             }
 
             return result;
@@ -308,7 +302,7 @@ namespace WindowsGSM.GameServer.Bundled
                     }
                     catch
                     {
-                        // Retry on the next polling pass.
+                        // next polling pass tries again
                     }
                 }
 
@@ -343,7 +337,7 @@ namespace WindowsGSM.GameServer.Bundled
             }
             catch
             {
-                // Console mirroring must never interfere with the game server process.
+                // mirroring the console must never get in the server's way
             }
         }
 
@@ -369,7 +363,7 @@ namespace WindowsGSM.GameServer.Bundled
                 {
                     if (process.HasExited)
                     {
-                        // One final lookup catches an RPT file written during process shutdown.
+                        // one last look catches an RPT file written during shutdown
                         rptFile = FindActiveRptFile(rptDirectory, snapshot);
                         break;
                     }
@@ -470,7 +464,7 @@ namespace WindowsGSM.GameServer.Bundled
 
                         if (exited)
                         {
-                            // Give Arma a short moment to flush the last RPT lines.
+                            // a moment for Arma to flush the last RPT lines
                             await Task.Delay(300);
                             line = reader.ReadLine();
                             if (line == null)
@@ -567,8 +561,7 @@ namespace WindowsGSM.GameServer.Bundled
                     if (process.HasExited)
                         return IntPtr.Zero;
 
-                    // Console attachment is process-wide. Never detach a console that WindowsGSM
-                    // was already attached to before this probe.
+                    // Console attachment is process-wide. Never detach a console WindowsGSM was attached to before this probe.
                     if (GetConsoleWindow() != IntPtr.Zero)
                         return IntPtr.Zero;
 
@@ -632,7 +625,7 @@ namespace WindowsGSM.GameServer.Bundled
             }
             catch
             {
-                // Continue with explicit window discovery.
+                // go on with the window search
             }
 
             IntPtr processWindow = FindTopLevelWindowForProcess(process);
@@ -658,9 +651,8 @@ namespace WindowsGSM.GameServer.Bundled
             if (hWnd == IntPtr.Zero || !IsWindow(hWnd))
                 return false;
 
-            // A PseudoConsoleWindow is not necessarily the visible terminal window. Registering or
-            // hiding a terminal host can affect unrelated sessions, so do not treat it as a native
-            // Toggle Console target.
+            // A PseudoConsoleWindow isn't necessarily the visible terminal window. Registering or hiding
+            // a terminal host can hit unrelated sessions, so it's no target for Toggle Console.
             return !string.Equals(windowClass, "PseudoConsoleWindow", StringComparison.OrdinalIgnoreCase);
         }
 
@@ -695,7 +687,7 @@ namespace WindowsGSM.GameServer.Bundled
             }
             catch
             {
-                // Upstream WindowsGSM versions may not expose ShowConsole. Handle sync still works.
+                // other WindowsGSM builds may not have ShowConsole, the handle sync still works
             }
 
             return false;
@@ -722,7 +714,7 @@ namespace WindowsGSM.GameServer.Bundled
             }
             catch
             {
-                // Diagnostics must never interfere with server startup.
+                // diagnostics only, must never get in the way of the start
             }
         }
 
@@ -738,7 +730,7 @@ namespace WindowsGSM.GameServer.Bundled
             }
             catch
             {
-                // Diagnostics must never interfere with server operation.
+                // diagnostics only
             }
         }
 
@@ -752,7 +744,7 @@ namespace WindowsGSM.GameServer.Bundled
             }
             catch
             {
-                // The in-memory handle is enough for the current WindowsGSM session.
+                // the handle in memory is enough for this session
             }
         }
 
@@ -901,7 +893,7 @@ namespace WindowsGSM.GameServer.Bundled
                     }
                     catch
                     {
-                        // WindowsGSM may be updating its metadata at the same time. Retry below.
+                        // WindowsGSM may be writing its metadata right now, retried below
                     }
                 }
 
@@ -925,7 +917,6 @@ namespace WindowsGSM.GameServer.Bundled
             }
         }
 
-        // - Start server function, return its Process to WindowsGSM
         public async Task<Process> Start()
         {
             Error = null;
@@ -1033,7 +1024,7 @@ namespace WindowsGSM.GameServer.Bundled
             string rptDirectory = GetRptDirectory(_serverData.ServerParam ?? string.Empty);
             if (string.IsNullOrWhiteSpace(rptDirectory)) return false;
 
-            // Files that were not written since the server started count as old, the others are read from their last lines on
+            // Files not written since the server started are old. The others are read from their last lines on.
             DateTime start = p.StartTime.ToUniversalTime();
             var snapshot = SnapshotRptFiles(rptDirectory);
             bool found = false;
@@ -1063,8 +1054,8 @@ namespace WindowsGSM.GameServer.Bundled
                 int attachError;
                 IntPtr consoleWindow = GetAttachedConsoleWindow(p, out windowClass, out attachError);
 
-                // Do not post WM_CLOSE to a terminal-host/pseudoconsole window. In that case the
-                // existing process-termination fallback is safer than closing somebody's terminal.
+                // No WM_CLOSE to a terminal host / pseudoconsole window. Ending the process as before
+                // is safer than closing somebody's terminal.
                 if (consoleWindow == IntPtr.Zero ||
                     string.Equals(windowClass, "PseudoConsoleWindow", StringComparison.OrdinalIgnoreCase))
                     return false;
@@ -1077,7 +1068,6 @@ namespace WindowsGSM.GameServer.Bundled
             }
         }
 
-        // - Stop server function
         public async Task Stop(Process p)
         {
             await Task.Run(() =>

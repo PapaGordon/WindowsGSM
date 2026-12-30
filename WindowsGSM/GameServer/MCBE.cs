@@ -18,9 +18,9 @@ namespace WindowsGSM.GameServer
             protected override WebRequest GetWebRequest(Uri address)
             {
                 HttpWebRequest req = (HttpWebRequest)base.GetWebRequest(address);
-                // WWW server only responds to Compression
+                // the web server only answers with compression
                 req.AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate;
-                // Also needs a Accept header.
+                // and needs an Accept header
                 req.Accept = "*/*";
                 return req;
             }
@@ -99,7 +99,6 @@ namespace WindowsGSM.GameServer
                 EnableRaisingEvents = true
             };
 
-            // Set up Redirect Input and Output to WindowsGSM Console if EmbedConsole is on
             if (_serverData.EmbedConsole)
             {
                 p.StartInfo.RedirectStandardInput = true;
@@ -112,7 +111,6 @@ namespace WindowsGSM.GameServer
                 p.ErrorDataReceived += serverConsole.AddOutput;
             }
 
-            // Start Process
             try
             {
                 p.Start();
@@ -126,7 +124,7 @@ namespace WindowsGSM.GameServer
             catch (Exception e)
             {
                 Error = e.Message;
-                return null; // return null if fail to start
+                return null;
             }
         }
 
@@ -223,7 +221,7 @@ namespace WindowsGSM.GameServer
                         string serverFilesPath = Functions.ServerPath.GetServersServerFiles(_serverData.ServerID);
                         await Task.Run(() =>
                         {
-                            // Settings, lists, worlds and packs of the admin stay, everything else comes from the download
+                            // The admin's settings, lists, worlds and packs stay, everything else comes from the download.
                             File.Delete(zipPath);
                             Functions.BedrockUpdate.Apply(tempPath, serverFilesPath);
                         });
@@ -290,7 +288,6 @@ namespace WindowsGSM.GameServer
             }
             catch
             {
-                //ignore
             }
 
             Error = $"Failed to get remote build";

@@ -176,7 +176,7 @@ function Start-Server([hashtable]$S) {
     Wait-Ready $S
 }
 
-# The log of the run before still says "ready", so it only counts once the new process has written to it
+# The log of the last run still says "ready", so it only counts once the new process has written to it
 function Wait-Ready([hashtable]$S) {
     $ready = Wait-Until {
         $process = Server-Process $S.Id
@@ -210,7 +210,7 @@ function Check-Stopped([hashtable]$S, [string]$What, $Process, [int]$From, [date
     $alive = -not (Wait-Until { -not (Get-Process -Id $Process.ProcessId -ErrorAction SilentlyContinue) } 15)
     $gone = [math]::Round($watch.Elapsed.TotalSeconds, 1)
     $saved = & $S.Saved $Since
-    # Not a shutdown in order, and said so in the log: the game offers nothing else
+    # no proper shutdown, and the log says so: the game offers nothing else
     $onlyEnded = $text -match "\[#$($S.Id)\].*has no way to shut down in order"
     Report ($done -and -not $forced -and -not $alive -and $saved) "$($S.Name), ${What}: finished=$([bool]$done) forced=$forced stillRunning=$alive (gone after ${gone}s) saved=$([bool]$saved) after ${seconds}s$(if ($onlyEnded) { ', ended without a shutdown, the game offers none' })"
     if (-not ($done -and -not $forced -and $saved)) { Write-Host $text; & $S.Tail; Game-Logs $S.Id $Since; Shot "fail-$($S.Id)-$($What -replace '\W+', '-')" }
@@ -249,7 +249,7 @@ function Windows-Errors {
         if (-not $text) { $text = ($entry.Message -replace '\s+', ' ') }
         Write-Host "  Windows, $($entry.TimeCreated.ToString('HH:mm:ss')), $($entry.ProviderName): $($text.Substring(0, [math]::Min(600, $text.Length)))"
     }
-    # A program that the virus scanner ends leaves no error behind, only an entry of the scanner
+    # a program the virus scanner ends leaves no error, only an entry of the scanner
     foreach ($entry in (Get-WinEvent -FilterHashtable @{ LogName = 'Microsoft-Windows-Windows Defender/Operational'; Id = 1116, 1117, 1121, 1123; StartTime = $from } -ErrorAction SilentlyContinue | Select-Object -First 4)) {
         $text = (($entry.Message -split "`r?`n" | Where-Object { $_ -match '^\s*(Name|Path|Action|Process Name|Detection Origin):' }) -join ' | ') -replace '\s+', ' '
         Write-Host "  Virus scanner, $($entry.TimeCreated.ToString('HH:mm:ss')), event $($entry.Id): $($text.Substring(0, [math]::Min(500, $text.Length)))"
@@ -277,7 +277,7 @@ function Stop-All {
     Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -like "$Work\*" -or ($Game -match 'Minecraft|Showcase|Tray|AutoUpdate' -and $_.Name -eq 'java.exe') } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 }
 
-# When WindowsGSM ends because of an error it writes a report. That is always a failure, also when the check itself went well.
+# WindowsGSM writes a report when it ends with an error. Always a failure, also when the check itself went well.
 $script:CrashText = ''
 function Look-For-Crash([string]$When) {
     $text = (Get-ChildItem "$Work\logs\CRASH_*.log" -ErrorAction SilentlyContinue | ForEach-Object { Read-Shared $_.FullName }) -join "`n"
@@ -322,8 +322,8 @@ function Check-PickedUp([hashtable]$S, [string]$Before) {
     }
 }
 
-# A scheduled restart a few minutes ahead: the players get the warning, then the server restarts.
-# Without own times it is the last of the usual three, one minute before.
+# A scheduled restart a few minutes ahead: players get the warning, then the server restarts.
+# Without own times it's the last of the usual three, 1 minute before.
 function Test-Warning([hashtable]$S, [string]$What, [string]$InGameLog = '', [switch]$PickedUp, [string]$Minutes = '', [string]$Text = '', [string]$Expect = 'Server restarts in 1 minute', [int]$Ahead = 3) {
     function Set-Schedule([string]$On) {
         Stop-Process -Id $script:Wgsm.Id -Force; $script:Wgsm.WaitForExit(10000) | Out-Null
@@ -343,7 +343,7 @@ function Test-Warning([hashtable]$S, [string]$What, [string]$InGameLog = '', [sw
     if ($S.Said -or $S.Log) { (& $said) -split "`n" | Where-Object { $_ -match 'restarts in|Neustart in|Message sent' -and $_ -notmatch 'password|token' } | Select-Object -Last 6 | ForEach-Object { Write-Host "  server: $($_.Trim())" } }
     $restarted = Wait-Log $S.Id 'Server: Restarted \| Scheduled restart' $from 400
     $text = (Wgsm-Log).Substring($from); Write-Host $text
-    # Each warning once, and none that the settings don't name. Of the usual three only those fit that are shorter than the time ahead.
+    # Each warning once, and none the settings don't name. Of the usual three only those shorter than the time ahead fit.
     $lines = @([regex]::Matches($text, 'Players warned: [^\r\n|]*') | ForEach-Object { $_.Value.Trim() })
     $count = $lines.Count; $twice = $count - @($lines | Select-Object -Unique).Count
     $most = if ($Minutes) { 1 } else { @(15, 5, 1 | Where-Object { $_ -lt $Ahead }).Count }
@@ -480,7 +480,7 @@ function Install-Steam([int]$Id, [int]$App) {
 }
 
 # Installs a game like a user does. Returns the ID of the new server.
-# A new server shows its console in a window of its own. Tests that read the console switch it into WindowsGSM, like an admin would.
+# A new server shows its console in its own window. Tests that read the console switch it into WindowsGSM, like an admin would.
 function Embed-Console([int]$Id, [string]$Name) {
     Select-Server $Name
     $switch = Find 'switch_embedconsole'
@@ -775,7 +775,7 @@ public static class Hand {
                 return (Find 'console').FindAll($Scope::Descendants, $type) | Where-Object { $_.Current.BoundingRectangle.Height -gt $_.Current.BoundingRectangle.Width } | Select-Object -First 1
             }
             function Place { $v = (Bar).GetCurrentPattern([System.Windows.Automation.RangeValuePattern]::Pattern).Current; return [pscustomobject]@{ At = $v.Value; End = $v.Maximum; Bottom = ($v.Maximum - $v.Value) -lt 3 } }
-            # The length of the scroll bar is an estimate until each line was in view, so the lines themselves say whether new ones came
+            # The scroll bar length is an estimate until every line was in view, so the lines themselves say whether new ones came
             function Stays([string]$What) { $before = Place; $had = @(Shown).Count; Say-Lines; $after = Place; $new = @(Shown).Count - $had; Report (-not $before.Bottom -and [math]::Abs($after.At - $before.At) -lt 1 -and $new -ge 6) "$What stops the console where it is, also when new lines come in (at $([int]$before.At) of $([int]$before.End), then $([int]$after.At) of $([int]$after.End) with $new new lines)" }
             function Moves([string]$What) { $before = Place; $had = @(Shown).Count; Say-Lines; $after = Place; $new = @(Shown).Count - $had; Report ($before.Bottom -and $after.Bottom -and $new -ge 6) "$What brings it back to the end, and it moves along again (at $([int]$after.At) of $([int]$after.End) with $new new lines)" }
             function Menu-Item([string]$Name) {
@@ -851,8 +851,8 @@ public static class Hand {
                 $counted = Wait-Until { [int](Find 'textBlock_ConsoleErrors').Current.Name -gt $before } 15
                 Start-Sleep 2
                 Report ([bool]$counted -and -not (Row-Errors $java.Name)) "An error in the console that is on screen is counted above it ($before, then $((Find 'textBlock_ConsoleErrors').Current.Name)), but is no news in the list ('$(Row-Errors $java.Name)')"
-                # Once the window is back its console is looked at again, so the number is only there for up to a second. That is quick
-                # to miss from out here, so there are a few tries. An error that came on screen never gets a number, see above.
+                # Once the window is back its console is looked at again, so the number is only there for up to a second.
+                # Easy to miss from out here, hence a few tries. An error that came on screen never gets a number, see above.
                 $script:Handle = [IntPtr]$script:Window.Current.NativeWindowHandle
                 foreach ($way in 'Minimize', 'button_Hide') {
                     $new = ''; $gone = $null; $tries = 0
@@ -1095,7 +1095,7 @@ public static class Hand {
             $file = "$source\server.properties"
             (Get-Content $file) -replace '^server-port=.*', 'server-port=25580' -replace '^query\.port=.*', 'query.port=25580' -replace '^max-players=.*', 'max-players=33' -replace '^rcon\.port=.*', 'rcon.port=25680' | Set-Content $file
             $from = (Wgsm-Log).Length
-            # Steam no longer delivers the server of Risk of Rain 2. It is not offered for a new server, a folder that exists can be imported.
+            # Steam no longer delivers the Risk of Rain 2 server. Not offered for a new server, an existing folder can be imported.
             Click-Menu 'Servers' 'Install server'; Start-Sleep 1
             Report (-not (Game-Offered 'comboBox_InstallGameServer' 'Risk of Rain 2 Dedicated Server') -and (Game-Offered 'comboBox_InstallGameServer' 'Rust Dedicated Server')) 'Risk of Rain 2 is not offered for a new server'
             Click-Menu 'Servers' 'Import server'; Start-Sleep 1
@@ -1474,7 +1474,7 @@ public static class StandIn {
         Step 'Warn players, window of the server' {
             # As most admins run it: the server keeps its own console window, and WindowsGSM types into it
             Stop-Process -Id $script:Wgsm.Id -Force; Set-Setting $Id 'embedconsole' '0'; Start-Wgsm
-            # Without the console inside WindowsGSM the server writes no console.log. What it says is on the screen of its own hidden console.
+            # Without the console inside WindowsGSM the server writes no console.log. What it says is on its own hidden console.
             $own = $s.Clone(); $own.Log = $null
             $own.Said = { $server = Server-Process $Id; if ($server) { & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\ConsoleScreen.ps1" -ProcessId $server.ProcessId -Lines 40 2>&1 | Out-String } }
             Test-Warning $own 'warning in the window of the server' 'Console: Server restarts in 1 minute'
@@ -1602,10 +1602,10 @@ public static class Mouse {
             }
 
             # Out of the maximized window, three times each way. Before, the window sits near the top of the screen (20).
-            # It counts as pulled down when it is no longer maximized and has come along with the mouse, which ends at 235:
-            # a window that only goes back to its old place stays near 20.
-            # Slowly: 2 pixels at a time. Quickly: 9 pixels at a time. In one jerk: the first step alone leaves the title bar.
-            # MahApps looks where the mouse is when the window reacts, not where it went down, so up to 1.25.5.0 a jerk
+            # Pulled down = no longer maximized and came along with the mouse, which ends at 235.
+            # A window that only goes back to its old place stays near 20.
+            # Slow: 2 pixels at a time. Quick: 9. Jerk: the first step alone leaves the title bar.
+            # MahApps looks where the mouse is when the window reacts, not where it went down. So up to 1.25.5.0 a jerk
             # leaves the window maximized, and a quick pull does whenever the window reacts a moment late.
             $pulled = [ordered]@{ slow = 0; quick = 0; jerk = 0 }; $tops = @()
             foreach ($round in 1..3) {
@@ -2040,7 +2040,7 @@ public static class Mouse {
                 if (-not $run.HasExited) { $run.Kill(); $run.WaitForExit(10000) | Out-Null }
             }
             if ($Game -match 'BlackWake') {
-                # Started by hand after an installation, the game trips over the Admin.txt it has just created, stays in its menu
+                # Started by hand after an install, the game trips over the Admin.txt it just created, stays in its menu
                 # and opens no port (run 52494337596). WindowsGSM puts Admin.txt and Mod.txt in place before the start.
                 # So the first start below has to show the players, and the files must not be there yet.
                 Write-Host "Admin.txt and Mod.txt before the first start: $(Test-Path "$files\Admin.txt"), $(Test-Path "$files\Mod.txt")"
@@ -2130,8 +2130,8 @@ public static class Mouse {
             $script:Up = $null; $script:Open = $null; Start-Server $s; Shot 'embedded'; & $s.Tail; Find-Query $Id; Stop-Server $s 'stop with the console inside WindowsGSM'
         }
         # Games whose console takes a chat command. The console inside WindowsGSM shows what the server made of it.
-        # A game only keeps a warning command in its class once this step has passed for it.
-        # These passed on 2026-12-29 and have the command in their class. The proof is what their server writes when it says the line.
+        # A game only gets a warning command in its class once this step has passed for it.
+        # These passed on 2026-12-29. The proof is what their server writes when it says the line.
         $proof = if ($Game -match 'Counter-Strike: (Global Offensive|Source)|Day of Defeat: Source|Half-Life 2: Deathmatch|Left 4 Dead 2|No More Room in Hell|Team Fortress 2|Zombie Panic') { 'Console: Server restarts in 1 minute' }
             elseif ($Game -match 'Counter-Strike: (1\.6|Condition Zero)|^Day of Defeat Dedicated|Deathmatch Classic|Opposing Force|Ricochet|Team Fortress Classic') { '(?m)^<[^>]+> Server restarts in 1 minute' }
             elseif ($Game -match 'Vintage Story') { 'Message to all in group 0: .*Server restarts in 1 minute' }

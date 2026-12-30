@@ -32,7 +32,7 @@ namespace WindowsGSM.GameServer.Bundled
 
         private readonly ServerConfig _serverData;
 
-        // Savegames and the settings of the web interface are in the documents of the Windows user. Mods are not saves.
+        // Savegames and web interface settings are in the Windows user's documents. Mods are not saves.
         public string[] GetSaveFolders()
         {
             string profile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "My Games", "FarmingSimulator2025");
@@ -59,8 +59,7 @@ namespace WindowsGSM.GameServer.Bundled
             await Task.Run(() => EnsureSteamAppIdFile());
         }
 
-        // Raziel's base Update() assumes SteamCMD returned a process.
-        // Handle a missing account or failed SteamCMD start cleanly here.
+        // a missing account or failed SteamCMD start ends as a normal WindowsGSM error
         public new async Task<Process> Update(bool validate = false, string custom = null)
         {
             var result = await WindowsGSM.Installer.SteamCMD.UpdateEx(
@@ -112,7 +111,7 @@ namespace WindowsGSM.GameServer.Bundled
                 return Task.FromResult<Process>(null);
             }
 
-            // Raziel writes the current Embed Console state here right before Start().
+            // WindowsGSM writes the current Embed console state here right before Start()
             bool embedConsole = AllowsEmbedConsole;
 
             var process = new Process

@@ -86,7 +86,7 @@ namespace WindowsGSM.Functions
             string programFilesAbsolutePath;
             if (Environment.Is64BitOperatingSystem && !Environment.Is64BitProcess)
             {
-                //since this a 32bit application a workaround has to be added here since Environment.SpecialFolder.ProgramFiles == Environment.SpecialFolder.CommonProgramFilesX86 in 32bit processes on a 64bit system
+                // 32-bit process on 64-bit Windows: SpecialFolder.ProgramFiles gives the x86 folder, hence the workaround
                 string programFilesX86AbsolutePath = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
                 programFilesAbsolutePath = programFilesX86AbsolutePath.Replace(" (x86)", "");
             }
@@ -104,7 +104,7 @@ namespace WindowsGSM.Functions
             string javaExecutableAbsolutePath = Path.Combine(javaRuntimeAbsolutePath, "java.exe");
             if (File.Exists(javaExecutableAbsolutePath))
             {
-                //put path in quotes in case there are whitespaces in the path
+                // quotes in case the path has spaces
                 return String.Concat("\"", javaExecutableAbsolutePath, "\"");
             }
 
@@ -112,7 +112,6 @@ namespace WindowsGSM.Functions
             javaExecutableAbsolutePath = Path.Combine(javaRuntimeAbsolutePath, "bin", "java.exe");
             if (File.Exists(javaExecutableAbsolutePath))
             {
-                //put path in quotes in case there are whitespaces in the path
                 return String.Concat("\"", javaExecutableAbsolutePath, "\"");
             }
 
@@ -138,7 +137,7 @@ namespace WindowsGSM.Functions
                 return string.Empty;
             }
 
-            // some java version write to stderr on default, apparently even for non error messages
+            // some java versions write to stderr by default, even when nothing is wrong
             string output = p.StandardOutput.ReadToEnd();
             if (output.Length == 0)
             {
@@ -152,7 +151,6 @@ namespace WindowsGSM.Functions
                 return string.Empty;
             }
 
-            //skip first "
             javaVersionStart += 1;
 
             int javaVersionEnd = output.IndexOf('\"', javaVersionStart);
@@ -165,7 +163,7 @@ namespace WindowsGSM.Functions
             return javaVersion;
         }
 
-        /// <summary>Compares by number, so 9 is older than 21. The parts are separated by dots, _ and +.</summary>
+        // by number, so 9 is older than 21. Parts are split at dots, _ and +.
         internal static readonly Comparer<string> VersionOrder = Comparer<string>.Create((left, right) =>
         {
             int[] a = GetVersionNumbers(left), b = GetVersionNumbers(right);
@@ -280,7 +278,7 @@ namespace WindowsGSM.Functions
                 return string.Empty;
             }
 
-            // sort by version and reverse result so that the most recent version is the first entry in the array
+            // newest version first
             javaExecutables.Sort();
             javaExecutables.Reverse();
 
@@ -306,7 +304,7 @@ namespace WindowsGSM.Functions
                 return string.Empty;
             }
 
-            //call GetProgramFilesAbsolutePath in case this is a x86 process running on an x64 os
+            // GetProgramFilesAbsolutePath in case this is an x86 process on an x64 OS
             javaDirectoryAbsolutePath = Path.Combine(GetProgramFilesAbsolutePath(), "Java");
             return FindJavaExecutableAbsolutePath(javaDirectoryAbsolutePath);
         }

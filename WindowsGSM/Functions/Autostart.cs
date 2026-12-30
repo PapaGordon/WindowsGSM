@@ -5,16 +5,15 @@ using System.Security;
 
 namespace WindowsGSM.Functions
 {
-    /// <summary>
-    /// The scheduled task behind "Start with Windows", set up through the Task Scheduler interface of Windows.
-    /// The command schtasks can't change everything: a task it creates is ended by Windows after three days.
-    /// </summary>
+    // The "Start with Windows" task. Goes through COM, not schtasks.
+    // schtasks /create from here trips Defender (Trojan:Win32/Commando.C!ml, false positive,
+    // started end of Dec 2026), and the task would die after 3 days anyway.
     internal static class Autostart
     {
-        private const string TaskName = "WindowsGSM"; // Existing installations have a task with this name
-        private const int CreateOrUpdate = 6;
-        private const int InteractiveToken = 3;
-        private const int NotFound = unchecked((int)0x80070002);
+        private const string TaskName = "WindowsGSM"; // don't rename, existing installs already have a task with this name
+        private const int CreateOrUpdate = 6; // TASK_CREATE_OR_UPDATE
+        private const int InteractiveToken = 3; // TASK_LOGON_INTERACTIVE_TOKEN
+        private const int NotFound = unchecked((int)0x80070002); // ERROR_FILE_NOT_FOUND as HRESULT
 
         public static void Set(bool enable, string program)
         {
@@ -25,7 +24,7 @@ namespace WindowsGSM.Functions
                 return;
             }
 
-            try { folder.DeleteTask(TaskName, 0); }
+            try { folder.DeleteTask(TaskName, 0); } // no task there is fine
             catch (Exception e) when (e is FileNotFoundException || e.HResult == NotFound) { }
         }
 
@@ -36,7 +35,7 @@ namespace WindowsGSM.Functions
             return service.GetFolder("\\");
         }
 
-        // PT0S: no time limit. The battery settings matter for a laptop or a server with a UPS.
+        // PT0S = no time limit. Battery settings are for laptops and servers on a UPS.
         internal static string GetDefinition(string program, string user)
         {
             return $@"<?xml version=""1.0"" encoding=""UTF-16""?>

@@ -7,16 +7,14 @@ using System.Text.RegularExpressions;
 
 namespace WindowsGSM.Functions
 {
-    /// <summary>
-    /// DayZ can return exit code -1 after a clean shutdown as well, so the code doesn't tell a shutdown from a crash.
-    /// Its log does: after a shutdown the last line of the RPT file is "--- Termination successfully completed ---",
-    /// after a crash the file ends with the crash report or in the middle of a line.
-    /// </summary>
+    // DayZ can return exit code -1 after a clean shutdown too, so the code doesn't tell shutdown from crash.
+    // The log does: after a shutdown the RPT file ends with "--- Termination successfully completed ---",
+    // after a crash with the crash report or in the middle of a line.
     public static class DayZShutdown
     {
         public const string Marker = "Termination successfully completed";
 
-        // DayZ opens its log right after its start. A log that appears later than this belongs to something else.
+        // DayZ opens its log right after the start. A log that shows up later belongs to something else.
         public static readonly TimeSpan FirstLog = TimeSpan.FromMinutes(1);
 
         private const int TailBytes = 4096;
@@ -25,13 +23,13 @@ namespace WindowsGSM.Functions
             @"(?:^|\s)(?:""-profiles=(?<a>[^""]*)""|-profiles=""(?<b>[^""]*)""|-profiles=(?<c>\S+))",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
-        /// <summary>The built-in DayZ server and plugins for it</summary>
+        // the built-in DayZ server and plugins for it
         public static bool AppliesTo(string game)
         {
             return game != null && game.IndexOf("DayZ", StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
-        /// <summary>The folder that -profiles names in the start parameters, "profile" in the server folder when there is none</summary>
+        // the folder -profiles names in the start parameters, "profile" in the server folder if there is none
         public static string ProfilesFolder(string serverFiles, string parameters)
         {
             string value = null;
@@ -42,16 +40,14 @@ namespace WindowsGSM.Functions
             }
 
             if (string.IsNullOrWhiteSpace(value)) { value = "profile"; }
-            value = Environment.ExpandEnvironmentVariables(value); // Like the start of the server does
+            value = Environment.ExpandEnvironmentVariables(value); // like the server start does
             try { return Path.IsPathRooted(value) ? value : Path.Combine(serverFiles, value); }
             catch (ArgumentException) { return Path.Combine(serverFiles, "profile"); }
         }
 
-        /// <summary>
-        /// The log of the run that started at the given time: the one RPT file that was created in the first minute after the start.
-        /// A file that was there before belongs to an earlier run. Null when there is none, or more than one: two servers that
-        /// share a profile folder can't be told apart, and then nothing is taken for granted.
-        /// </summary>
+        // The log of the run that started at this time: the one RPT file created in the first minute after the start.
+        // A file from before belongs to an earlier run. Null if there is none, or more than one:
+        // two servers sharing a profile folder can't be told apart.
         public static string RunLog(string profiles, DateTime startedAtUtc)
         {
             var created = new List<KeyValuePair<string, DateTime>>();
@@ -72,7 +68,7 @@ namespace WindowsGSM.Functions
             return PickRunLog(created, startedAtUtc);
         }
 
-        /// <summary>The choice of <see cref="RunLog"/>, from the names and creation times of the RPT files in the profile folder</summary>
+        // what RunLog picks, from names and creation times of the RPT files
         public static string PickRunLog(IEnumerable<KeyValuePair<string, DateTime>> created, DateTime startedAtUtc)
         {
             string found = null;
@@ -85,7 +81,7 @@ namespace WindowsGSM.Functions
             return found;
         }
 
-        /// <summary>True when the last line of the file says that the server finished its shutdown</summary>
+        // last line says the server finished its shutdown
         public static bool EndsWithMarker(string file)
         {
             try
@@ -118,11 +114,8 @@ namespace WindowsGSM.Functions
             return false;
         }
 
-        /// <summary>
-        /// True when the log of this run ends with a finished shutdown. Call it after the process has ended:
-        /// by then everything the server wrote is in the file. Without a known start there is no telling which log
-        /// belongs to this run, and the answer is no.
-        /// </summary>
+        // True when the log of this run ends with a finished shutdown. Call after the process has ended,
+        // then everything is in the file. No known start = no telling which log is ours, so no.
         public static bool EndedCleanly(string serverFiles, string parameters, DateTime? startedAtUtc)
         {
             if (!startedAtUtc.HasValue) { return false; }

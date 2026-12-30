@@ -5,7 +5,7 @@ using System.Threading.Tasks;
 
 namespace WindowsGSM.DiscordBot.Preconditions
 {
-    /// <summary>Only for admins who may control the server in this parameter</summary>
+    // admins who may control the server in this parameter
     public class RequireServerAccessAttribute : ParameterPreconditionAttribute
     {
         public override Task<PreconditionResult> CheckRequirementsAsync(IInteractionContext context, IParameterInfo parameterInfo, object value, IServiceProvider services)

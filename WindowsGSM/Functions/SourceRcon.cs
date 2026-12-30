@@ -7,10 +7,8 @@ using System.Text;
 
 namespace WindowsGSM.Functions
 {
-    /// <summary>
-    /// Sends one command over RCON and tells whether the server took it.
-    /// Used for running servers that WindowsGSM picked up without their console.
-    /// </summary>
+    // Sends one command over RCON and tells whether the server took it.
+    // For running servers WindowsGSM picked up without their console.
     public static class SourceRcon
     {
         public static bool Send(string address, int port, string password, string command)
@@ -19,7 +17,7 @@ namespace WindowsGSM.Functions
             return Send(address, port, password, command, out answer);
         }
 
-        /// <summary>The answer is what the server wrote back, empty when it wrote nothing or closed the connection.</summary>
+        // answer = what the server wrote back, empty if it wrote nothing or closed the connection
         public static bool Send(string address, int port, string password, string command, out string answer)
         {
             answer = string.Empty;
@@ -59,7 +57,7 @@ namespace WindowsGSM.Functions
             }
         }
 
-        /// <summary>Uses the RCON settings from server.properties.</summary>
+        // uses the RCON settings from server.properties
         public static bool SendToMinecraft(string root, string command)
         {
             if (string.IsNullOrEmpty(root))
@@ -80,7 +78,7 @@ namespace WindowsGSM.Functions
             return Send(settings.TryGetValue("server-ip", out host) && host.Length > 0 ? host : "127.0.0.1", port, password, command);
         }
 
-        /// <summary>Reads key=value lines. Empty when the file is missing or locked.</summary>
+        // key=value lines, empty if the file is missing or locked
         public static Dictionary<string, string> ReadSettings(string file)
         {
             var settings = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);

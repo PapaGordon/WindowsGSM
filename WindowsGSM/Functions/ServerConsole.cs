@@ -83,7 +83,6 @@ namespace WindowsGSM.Functions
                     }
                     catch
                     {
-                        //ignore
                     }
                 }
                 else
@@ -226,7 +225,6 @@ namespace WindowsGSM.Functions
                     }
                     catch
                     {
-                        //ignore
                     }
                 }
                 else
@@ -259,20 +257,18 @@ namespace WindowsGSM.Functions
 
         public static void SendMessageToMainWindow(IntPtr hWnd, string message)
         {
-            // Here is a minor error on PostMessage, when it sends repeated char, some char may disappear. Example: send 1111111, windows may receive 1111 or 11111
+            // PostMessage loses repeated chars: send 1111111, the window may get 1111 or 11111
             for (int i = 0; i < message.Length; i++)
             {
-                // This is the solution for the error stated above
+                // so a None key goes in between
                 if (i > 0 && message[i] == message[i - 1])
                 {
-                    // Send a None key, break the repeat bug
                     PostMessage(hWnd, WM_KEYDOWN, (IntPtr)Keys.None, (IntPtr)0);
                 }
 
                 PostMessage(hWnd, WM_CHAR, (IntPtr)message[i], (IntPtr)0);
             }
 
-            // Send enter
             PostMessage(hWnd, WM_KEYDOWN, (IntPtr)Keys.Enter, (IntPtr)(0 << 29 | 0));
         }
 

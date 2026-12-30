@@ -39,9 +39,6 @@ using Orientation = System.Windows.Controls.Orientation;
 
 namespace WindowsGSM
 {
-    /// <summary>
-    /// Interaction logic for MainWindow.xaml
-    /// </summary>
     public partial class MainWindow : MetroWindow
     {
         [DllImport("user32.dll")]
@@ -128,7 +125,7 @@ namespace WindowsGSM
             public bool ShowConsole;
             public bool AutoScroll;
 
-            //runntime member to determine if public Ip changed
+            // runtime only, to notice a changed public IP
             public string CurrentPublicIp;
 
             // For the pause between two alerts of the same kind
@@ -287,10 +284,8 @@ namespace WindowsGSM
             await CloseNow();
         }
 
-        /// <summary>
-        /// A question with buttons that say what they do. The message boxes of Windows put "Ja" and "Nein" under an English question.
-        /// </summary>
-        /// <param name="careful">Enter answers with no</param>
+        // A question with buttons that say what they do. Windows message boxes put "Ja" and "Nein" under an English question.
+        // careful: Enter answers with no
         private async Task<bool> Ask(string title, string text, string yes, string no, bool careful = false)
         {
             var settings = new MetroDialogSettings
@@ -357,7 +352,7 @@ namespace WindowsGSM
             // 0xF020 == SC_MINIMIZE, command to minimize the window.
             if (msg == 0x0112 && ((int)wParam & 0xFFF0) == 0xF020)
             {
-                // Cancel the minimize.
+                // goes to the tray instead, same as Hide
                 NotifyIcon_MouseClick(null, null);
                 handled = true;
             }
@@ -367,7 +362,6 @@ namespace WindowsGSM
 
         public MainWindow(bool showCrashHint)
         {
-            //Add SplashScreen
             var splashScreen = new SplashScreen("Images/SplashScreen.png");
             splashScreen.Show(false, true);
 
@@ -377,10 +371,8 @@ namespace WindowsGSM
             Title = $"{AppInfo.Name} {WGSM_VERSION}";
             ApplyAppName();
 
-            //Close SplashScreen
             splashScreen.Close(new TimeSpan(0, 0, 1));
 
-            // Add all themes to comboBox_Themes
             ThemeManager.Current.Themes.Select(t => Path.GetExtension(t.Name).Trim('.')).Distinct().OrderBy(x => x).ToList().ForEach(delegate (string name) { comboBox_Themes.Items.Add(name); });
 
             for (int i = 0; i <= 5; i++)
@@ -388,7 +380,6 @@ namespace WindowsGSM
                 comboBox_ProcessPriority.Items.Add(Functions.CPU.Priority.GetPriorityByInteger(i));
             }
 
-            // Set up _serverMetadata
             for (int i = 0; i <= MAX_SERVER; i++)
             {
                 _serverMetadata[i] = new ServerMetadata
@@ -431,9 +422,7 @@ namespace WindowsGSM
             comboBox_Themes.SelectedItem = comboBox_Themes.Items.Contains(color) ? color : DEFAULT_THEME;
             comboBox_Themes.SelectionChanged += ComboBox_Themes_SelectionChanged;
 
-            //double.parse can throw when the user changes locale after WindowsGsm setup
-            //Height = (key.GetValue(RegistryKeyName.Height) == null) ? Height : double.Parse(key.GetValue(RegistryKeyName.Height).ToString());
-            //Width = (key.GetValue(RegistryKeyName.Width) == null) ? Width : double.Parse(key.GetValue(RegistryKeyName.Width).ToString());
+            // double.Parse could throw here after a change of the Windows locale
             var regValue = 0.0;
             if (InvariantTryParse((key.GetValue(RegistryKeyName.Height) ?? string.Empty).ToString(), out regValue) && regValue > 0)
                 Height = regValue;
@@ -450,8 +439,6 @@ namespace WindowsGSM
             WindowTransitionsEnabled = MahAppSwitch_UIAnimation.IsOn;
             ThemeManager.Current.ChangeTheme(this, $"{(MahAppSwitch_DarkTheme.IsOn ? "Dark" : "Light")}.{comboBox_Themes.SelectedItem}");
             ApplyHomeColors(MahAppSwitch_DarkTheme.IsOn);
-            //Not required - it is set in windows settings
-            //SetStartOnBoot(MahAppSwitch_StartOnBoot.IsChecked ?? false);
             if (MahAppSwitch_DiscordBotAutoStart.IsOn)
             {
                 switch_DiscordBot.IsOn = true;
@@ -480,7 +467,6 @@ namespace WindowsGSM
                 StackPanel_SetAffinity.Children.Add(stackPanel);
             }
 
-            // Add click listener on each checkBox
             foreach (var checkBox in _checkBoxes)
             {
                 checkBox.Click += (sender, e) =>
@@ -572,8 +558,8 @@ namespace WindowsGSM
                         _serverMetadata[int.Parse(server.ID)].MainWindow = ServerCache.GetWindowsIntPtr(server.ID);
                         ServerStop.RememberWindow(p, _serverMetadata[int.Parse(server.ID)].MainWindow);
 
-                        // Windows only keeps the exit code of a process as long as somebody holds on to it.
-                        // Without this, a crash of a picked up server would look like a clean exit with code 0.
+                        // Windows only keeps the exit code of a process while somebody holds on to it.
+                        // Without this a crash of a picked up server would look like a clean exit with code 0.
                         try
                         {
                             _ = p.SafeHandle;
@@ -617,10 +603,8 @@ namespace WindowsGSM
             StartAutpIpUpdate();
         }
 
-        /// <summary>
-        /// Some games write their console into a file. For them the output goes on after WindowsGSM was restarted,
-        /// and commands reach the console window.
-        /// </summary>
+        // Some games write their console into a file. For those the output goes on after a restart of WindowsGSM,
+        // and commands reach the console window.
         private void ResumeConsole(ServerTable server, Process p)
         {
             try
@@ -642,7 +626,6 @@ namespace WindowsGSM
             comboBox_InstallGameServer.Items.Clear();
             comboBox_ImportGameServer.Items.Clear();
 
-            //Add games to ComboBox
             SortedList sortedList = new SortedList();
             List<DictionaryEntry> gameName = GameServer.Data.Icon.ResourceManager.GetResourceSet(System.Globalization.CultureInfo.CurrentUICulture, true, true).Cast<DictionaryEntry>().ToList();
             gameName.ForEach(delegate (DictionaryEntry entry) { sortedList.Add(entry.Key, $"/WindowsGSM;component/{entry.Value}"); });
@@ -664,7 +647,7 @@ namespace WindowsGSM
                     Name = sortedList.GetKey(i).ToString()
                 };
 
-                // A game whose server is no longer delivered can't be installed anew. A folder that exists can still be imported.
+                // A game whose server isn't delivered anymore can't be installed. An existing folder can still be imported.
                 if (!Functions.RetiredGames.Contains(row.Name))
                     comboBox_InstallGameServer.Items.Add(row);
                 comboBox_ImportGameServer.Items.Add(row);
@@ -827,7 +810,7 @@ namespace WindowsGSM
 
         private async void ImportPlugin_Click(object sender, RoutedEventArgs e)
         {
-            // If a server is installing or import => return
+            // an install or import is running
             if (progressbar_InstallProgress.IsIndeterminate || progressbar_ImportProgress.IsIndeterminate)
             {
                 MessageBox.Show($"{AppInfo.ShortName} is installing or importing a server. Try again when it has finished.", "Please wait", MessageBoxButton.OK, MessageBoxImage.Error);
@@ -874,7 +857,7 @@ namespace WindowsGSM
 
         private async void RefreshPlugins_Click(object sender, RoutedEventArgs e)
         {
-            // If a server is installing or import => return
+            // an install or import is running
             if (progressbar_InstallProgress.IsIndeterminate || progressbar_ImportProgress.IsIndeterminate)
             {
                 MessageBox.Show($"{AppInfo.ShortName} is installing or importing a server. Try again when it has finished.", "Please wait", MessageBoxButton.OK, MessageBoxImage.Error);
@@ -904,7 +887,6 @@ namespace WindowsGSM
             var selectedrow = (ServerTable)ServerGrid.SelectedItem;
             ServerGrid.Items.Clear();
 
-            //Add server to datagrid
             for (int i = 1; i <= MAX_SERVER; i++)
             {
                 string serverid_path = Path.Combine(WGSM_PATH, "servers", i.ToString());
@@ -1003,7 +985,6 @@ namespace WindowsGSM
                 }
                 catch
                 {
-                    // ignore
                 }
             }
 
@@ -1135,11 +1116,11 @@ namespace WindowsGSM
                 }
                 RefreshConsoleHint();
 
-                // Once a second: how the lines of each game are sorted, and the numbers in the list and above the console
+                // once a second: how each game's lines are sorted, the numbers in the list and above the console
                 if (pass % 10 != 0) { continue; }
 
-                // The list shows the errors that are news: the ones that came since the console of that server was last on screen.
-                // A window that is minimized or hidden shows no console, so nothing counts as seen then.
+                // The list shows the errors that are news: the ones since that server's console was last on screen.
+                // A minimized or hidden window shows no console, so nothing counts as seen.
                 bool looking = console.IsVisible && WindowState != WindowState.Minimized;
                 foreach (ServerTable server in ServerGrid.Items.Cast<ServerTable>())
                 {
@@ -1192,15 +1173,12 @@ namespace WindowsGSM
             var system = new SystemMetrics();
             try
             {
-                // Get CPU info and Set
                 await Task.Run(() => system.GetCPUStaticInfo());
                 dashboard_cpu_type.Content = system.CPUType;
 
-                // Get RAM info and Set
                 await Task.Run(() => system.GetRAMStaticInfo());
                 dashboard_ram_type.Content = system.RAMType;
 
-                // Get Disk info and Set
                 await Task.Run(() => system.GetDiskStaticInfo());
                 dashboard_disk_name.Content = $"({system.DiskName})";
                 dashboard_disk_type.Content = system.DiskType;
@@ -1300,7 +1278,7 @@ namespace WindowsGSM
                 .Select(s => (type: s.Key, players: s.Sum(p => p.players)))
                 .ToList();
 
-            // Ajust the maxvalue of axis Y base on PlayerCount
+            // adjust the max of the Y axis to the player count
             if (typePlayers.Count > 0)
             {
                 int maxValue = typePlayers.Select(s => s.Item2).Max() + 5;
@@ -1369,8 +1347,8 @@ namespace WindowsGSM
             menuItem_About.Header = $"About {AppInfo.Name}";
         }
 
-        // Statistics are gone from this version. Older versions and the original use the same settings
-        // and send when the value is missing, so it is set to off instead of being deleted.
+        // Statistics and crash posts to a foreign Discord channel are gone since 1.25.5.0. Older versions and the
+        // original share the registry key and send when the value is missing, so it's set to off, not deleted.
         private static void RemoveOldReporting()
         {
             using (var key = Registry.CurrentUser.OpenSubKey(@"SOFTWARE\WindowsGSM", true))
@@ -1557,7 +1535,7 @@ namespace WindowsGSM
             }
         }
 
-        // Never takes an ID under which files or backups of an earlier server are left
+        // never an ID that still has files or backups of an earlier server
         private ServerConfig GetFreeServer(bool log = true)
         {
             int id = ServerIds.FindFree(WGSM_PATH, MAX_SERVER, (skipped, use) =>
@@ -1590,7 +1568,6 @@ namespace WindowsGSM
             string installPath = ServerPath.GetServersServerFiles(newServerConfig.ServerID);
             Directory.CreateDirectory(installPath);
 
-            //Installation start
             textbox_InstallServerName.IsEnabled = false;
             comboBox_InstallGameServer.IsEnabled = false;
             progressbar_InstallProgress.IsIndeterminate = true;
@@ -1623,7 +1600,7 @@ namespace WindowsGSM
 
                 if (Installer != null)
                 {
-                    //Wait installer exit. Example: steamcmd.exe
+                    // wait for the installer to exit, e.g. steamcmd.exe
                     await Task.Run(() =>
                     {
                         Process installer = Installer;
@@ -1642,7 +1619,7 @@ namespace WindowsGSM
                                 nextLine += Environment.NewLine + "Enter your Steam Guard code below and click Send code.";
                             }
 
-                            // Right after it has updated itself, SteamCMD may also report success without having loaded a single file
+                            // right after updating itself SteamCMD can also report success without having loaded a single file
                             if (nextLine.Contains("(Missing configuration)") || nextLine.Contains("Update complete, launching")) { missingConfiguration = true; }
 
                             System.Windows.Application.Current.Dispatcher.Invoke(() =>
@@ -1656,8 +1633,8 @@ namespace WindowsGSM
                     });
                 }
 
-                // SteamCMD answers "Missing configuration", or loads nothing, when Steam has not sent it the details of the game yet,
-                // mostly on its first run right after it has updated itself. Asking again is the way out.
+                // SteamCMD answers "Missing configuration" or loads nothing when Steam hasn't sent it the game's details yet,
+                // mostly on its first run right after updating itself. Asking again helps.
                 if (!missingConfiguration || attempt >= INSTALL_ATTEMPTS || installError != null || gameServer.IsInstallValid()) { break; }
 
                 textbox_InstallLog.AppendText($"{Environment.NewLine}Steam has not sent the details of this game yet. That happens when SteamCMD has just updated itself. Trying again ({attempt + 1} of {INSTALL_ATTEMPTS}).{Environment.NewLine}{Environment.NewLine}");
@@ -1667,11 +1644,9 @@ namespace WindowsGSM
 
             if (installError == null && gameServer.IsInstallValid())
             {
-                // Create WindowsGSM.cfg
                 newServerConfig.SetData(servergame, servername, gameServer);
                 newServerConfig.CreateWindowsGSMConfig();
 
-                // Create WindowsGSM.cfg and game server config
                 try
                 {
                     gameServer = GameServer.Data.Class.Get(servergame, newServerConfig, PluginsList);
@@ -1679,7 +1654,6 @@ namespace WindowsGSM
                 }
                 catch
                 {
-                    // ignore
                 }
 
                 LoadServerTable();
@@ -1700,7 +1674,7 @@ namespace WindowsGSM
 
                 if (Installer != null && Installer.ExitCode == 0 && installError == null)
                 {
-                    // SteamCMD also reports success when Steam has no files for a game. Risk of Rain 2 is such a case since its files were taken down.
+                    // SteamCMD also reports success when Steam has no files for a game. Risk of Rain 2 since its files were taken down.
                     textblock_InstallProgress.Text = "Install failed. Steam sent no server files.";
                     textbox_InstallLog.AppendText($"{Environment.NewLine}SteamCMD reported success, but the program file of the server is not there. Steam sent no files for this game. Some servers are only offered to a Steam account that owns the game, and some are no longer offered at all.{Environment.NewLine}");
                 }
@@ -1736,7 +1710,6 @@ namespace WindowsGSM
             }
             catch
             {
-                // ignore
             }
         }
 
@@ -1813,7 +1786,6 @@ namespace WindowsGSM
 
             string importPath = ServerPath.GetServersServerFiles(newServerConfig.ServerID);
 
-            //Import start
             textbox_ImportServerName.IsEnabled = false;
             comboBox_ImportGameServer.IsEnabled = false;
             textbox_ServerDir.IsEnabled = false;
@@ -1828,11 +1800,7 @@ namespace WindowsGSM
                 {
                     Microsoft.VisualBasic.FileIO.FileSystem.CopyDirectory(sourcePath, importPath);
 
-                    // Scary error while moving the directory, some files may lost - Risky
-                    //Microsoft.VisualBasic.FileIO.FileSystem.MoveDirectory(sourcePath, importPath);
-
-                    // This doesn't work on cross drive - Not working on cross drive
-                    //Directory.Move(sourcePath, importPath);
+                    // copied, not moved: a move can lose files halfway, and Directory.Move doesn't work across drives
 
                     return null;
                 }
@@ -1856,10 +1824,9 @@ namespace WindowsGSM
                 return;
             }
 
-            // Create WindowsGSM.cfg
             newServerConfig.SetData(servergame, servername, gameServer);
 
-            // Keep what the server has set in its own files. The first start would write the values of a new server over them.
+            // Keep what the server has set in its own files. The first start would write a new server's values over them.
             var usedPorts = new HashSet<int>();
             foreach (ServerTable row in ServerGrid.Items)
             {
@@ -1933,7 +1900,7 @@ namespace WindowsGSM
             };
 
             webhookUrl = await this.ShowInputAsync("Discord webhook", "Paste the webhook URL. In Discord you find it in the channel settings under Integrations.", settings);
-            if (webhookUrl == null) { return; } //If pressed cancel
+            if (webhookUrl == null) { return; }
 
             _serverMetadata[int.Parse(server.ID)].DiscordWebhook = webhookUrl;
             ServerConfig.SetSetting(server.ID, ServerConfig.SettingName.DiscordWebhook, webhookUrl);
@@ -1953,7 +1920,7 @@ namespace WindowsGSM
             };
 
             message = await this.ShowInputAsync("Alert message", "This text is sent with every alert.\n\nTo ping someone, write their Discord user ID like this:\n<@348921660361146380>", settings);
-            if (message == null) { return; } //If pressed cancel
+            if (message == null) { return; }
 
             _serverMetadata[int.Parse(server.ID)].DiscordMessage = message;
             ServerConfig.SetSetting(server.ID, ServerConfig.SettingName.DiscordMessage, message);
@@ -2091,15 +2058,12 @@ namespace WindowsGSM
             Process p = GetServerMetadata(server.ID).Process;
             if (p == null) { return; }
 
-            //If console is useless, return
-            //if (p.StartInfo.RedirectStandardOutput) { return; }
             _serverMetadata[int.Parse(server.ID)].ShowConsole = !_serverMetadata[int.Parse(server.ID)].ShowConsole;
             ServerConfig.SetSetting(server.ID, ServerConfig.SettingName.ShowConsole, GetServerMetadata(server.ID).ShowConsole ? "1" : "0");
 
             WindowShowStyle style = _serverMetadata[int.Parse(server.ID)].ShowConsole ? WindowShowStyle.ShowNormal : WindowShowStyle.Hide;
             IntPtr hWnd = GetServerMetadata(server.ID).MainWindow;
 
-            //ShowWindow(hWnd, ShowWindow(hWnd, WindowShowStyle.Hide) ? WindowShowStyle.Hide : WindowShowStyle.ShowNormal);
             ShowWindow(hWnd, WindowShowStyle.Hide);
             Thread.Sleep(500);
             ShowWindow(hWnd, style);
@@ -2313,11 +2277,11 @@ namespace WindowsGSM
         }
 
         // Made by PapaGordon: finds the server window, then keeps it in line with Toggle Console.
-        // SRCDS shows its console again shortly after start, so hiding it once is not enough.
+        // SRCDS shows its console again shortly after the start, hiding it once isn't enough.
         private static async Task RegisterNativeWindow(Process process, string serverId, string title)
         {
-            // A server whose output WindowsGSM shows itself may still open a console, as Unreal Engine servers do with -log.
-            // That window stays hidden, but has to be known: it is where the stop goes.
+            // A server whose output WindowsGSM shows can still open a console, Unreal Engine servers do with -log.
+            // That window stays hidden but has to be known, the stop goes there.
             bool embedded = process.StartInfo.RedirectStandardOutput;
             if (process.StartInfo.CreateNoWindow && !embedded) return;
             int id = int.Parse(serverId);
@@ -2326,13 +2290,13 @@ namespace WindowsGSM
                 IntPtr window = IntPtr.Zero;
                 for (int attempt = 0; !process.HasExited; attempt++)
                 {
-                    // Stop once the server was stopped or replaced by a restart.
+                    // until the server was stopped or replaced by a restart
                     if (!_serverMetadata.TryGetValue(id, out var metadata) || metadata.Process != process) return;
-                    // Follow a handle that a game module (DayZ, Arma 3) found on its own.
+                    // follow a handle a game module (DayZ, Arma 3) found on its own
                     if (metadata.MainWindow != IntPtr.Zero && metadata.MainWindow != window && IsWindow(metadata.MainWindow)) window = metadata.MainWindow;
                     if (window == IntPtr.Zero || !IsWindow(window))
                     {
-                        // Give up searching after 15 seconds, like before.
+                        // give up after 15 seconds, like before
                         if (window == IntPtr.Zero && attempt >= 60) return;
                         process.Refresh();
                         window = metadata.MainWindow != IntPtr.Zero && IsWindow(metadata.MainWindow) ? metadata.MainWindow : process.MainWindowHandle;
@@ -2368,7 +2332,6 @@ namespace WindowsGSM
                 return null;
             }
 
-            //End All Running Process
             await EndAllRunningProcess(server.ID);
             await Task.Delay(500);
 
@@ -2383,7 +2346,7 @@ namespace WindowsGSM
 
             _serverMetadata[int.Parse(server.ID)].MainWindow = IntPtr.Zero;
             ServerCache.SaveWindowsIntPtr(server.ID, IntPtr.Zero);
-            // A game that does not offer its console inside WindowsGSM runs in its own window, whatever an older setting says
+            // A game that doesn't offer its console inside WindowsGSM runs in its own window, whatever an older setting says
             gameServer.AllowsEmbedConsole = gameServer.AllowsEmbedConsole && GetServerMetadata(server.ID).EmbedConsole;
             Process p = null;
             string startError = null;
@@ -2399,7 +2362,6 @@ namespace WindowsGSM
                 startError = e.Message;
             }
 
-            //Failed to start
             if (p == null)
             {
                 _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Stopped;
@@ -2413,13 +2375,13 @@ namespace WindowsGSM
             _serverMetadata[int.Parse(server.ID)].Process = p;
             _serverMetadata[int.Parse(server.ID)].PickedUp = false;
             _serverMetadata[int.Parse(server.ID)].ExitCodeUnknown = false;
-            // The start of the process itself: a log the server creates in its first moments is then never older than its start
+            // The start of the process itself. A log the server creates in its first moments is never older than that.
             _serverMetadata[int.Parse(server.ID)].StartedAt = GetStartTime(p) ?? DateTime.UtcNow;
             p.Exited += (sender, e) => OnGameServerExited(server, p);
 
             var task = RegisterNativeWindow(p, server.ID, server.Name);
 
-            //An error may occur on ShowWindow if not adding this
+            // already exited right after the start, ShowWindow has nothing to work on then
             if (ServerStop.HasExited(p))
             {
                 _serverMetadata[int.Parse(server.ID)].Process = null;
@@ -2433,7 +2395,6 @@ namespace WindowsGSM
                 return null;
             }
 
-            // Set Priority
             try
             {
                 Functions.CPU.Priority.SetProcessWithPriority(p, Functions.CPU.Priority.GetPriorityInteger(GetServerMetadata(server.ID).CPUPriority));
@@ -2443,7 +2404,6 @@ namespace WindowsGSM
                 Log(server.ID, $"[NOTICE] The priority could not be set. ({e.Message})");
             }
 
-            // Set Affinity
             try
             {
                 p.ProcessorAffinity = Functions.CPU.Affinity.GetAffinityIntPtr(GetServerMetadata(server.ID).CPUAffinity);
@@ -2453,7 +2413,6 @@ namespace WindowsGSM
                 Log(server.ID, $"[NOTICE] The CPU cores could not be set. ({e.Message})");
             }
 
-            // Save Cache
             ServerCache.SavePID(server.ID, p.Id);
             try
             {
@@ -2479,7 +2438,7 @@ namespace WindowsGSM
             return gameServer;
         }
 
-        /// <summary>A server that closes again while it is still "Starting" has to be noticed after it was set to "Started".</summary>
+        // A server that closes again while still "Starting" has to be noticed after it was set to "Started".
         public void NoticeEarlyExit(ServerTable server)
         {
             Process p = GetServerMetadata(server.ID).Process;
@@ -2503,11 +2462,9 @@ namespace WindowsGSM
             metadata.CrashGuard.ReportCrash(DateTime.UtcNow - metadata.StartedAt);
         }
 
-        /// <summary>
-        /// Most games get their stop command typed into their console window, and Windows only finds visible windows.
-        /// When WindowsGSM was restarted while the console was hidden, the command went nowhere and the server was ended
-        /// after its time limit. Minimized is visible enough.
-        /// </summary>
+        // Most games get their stop command typed into their console window, and Windows only finds visible windows.
+        // If WindowsGSM was restarted while the console was hidden, the command went nowhere and the server was ended
+        // after its time limit. Minimized is visible enough.
         private static void MakeWindowFindable(Process p, IntPtr window)
         {
             try
@@ -2527,7 +2484,7 @@ namespace WindowsGSM
             catch (System.ComponentModel.Win32Exception) { }
         }
 
-        /// <param name="afterHang">The server hangs. That counts like a crash, so the row of crashes goes on.</param>
+        // afterHang: the server hangs. Counts like a crash, the row of crashes goes on.
         public async Task<bool> Server_BeginStop(ServerTable server, Process p, bool afterHang = false)
         {
             int serverId = int.Parse(server.ID);
@@ -2536,7 +2493,7 @@ namespace WindowsGSM
             _serverMetadata[serverId].StoppingProcess = p;
             MakeWindowFindable(p, _serverMetadata[serverId].MainWindow);
 
-            // Pass the server's config: the game classes need it to find their log and RCON settings
+            // the game classes need the server's config to find their log and RCON settings
             var serverConfig = new ServerConfig(server.ID);
             object gameServer = GameServer.Data.Class.Get(server.Game, serverConfig, PluginsList);
             int seconds = ServerStop.GetSeconds(serverConfig.StopTimeout, gameServer);
@@ -2553,7 +2510,7 @@ namespace WindowsGSM
                 }
                 catch (Exception)
                 {
-                    stop = Task.Run(() => ServerStop.RequestOrKill(p)); //no stop function most likely, try windows graceful shutdown
+                    stop = Task.Run(() => ServerStop.RequestOrKill(p)); // most likely no stop function, try a graceful Windows shutdown
                 }
 
                 bool noticeSent = false;
@@ -2562,7 +2519,7 @@ namespace WindowsGSM
                 {
                     if (stop.IsFaulted)
                     {
-                        // Most likely a server that WindowsGSM picked up while it was running: its console can't be used
+                        // most likely a server WindowsGSM picked up while it was running, its console can't be used
                         stop = Task.Run(() => ServerStop.RequestOrKill(p));
                     }
 
@@ -2602,7 +2559,6 @@ namespace WindowsGSM
             }
             finally
             {
-                // Save Cache
                 ServerCache.SavePID(server.ID, -1);
                 ServerCache.SaveProcessName(server.ID, string.Empty);
                 ServerCache.SaveWindowsIntPtr(server.ID, (IntPtr)0);
@@ -2767,7 +2723,6 @@ namespace WindowsGSM
             Process p = GetServerMetadata(server.ID).Process;
             if (p == null) { return; }
 
-            //Begin stop
             _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Stopping;
             Log(server.ID, "Action: Stop");
             SetServerStatus(server, "Stopping");
@@ -2788,7 +2743,6 @@ namespace WindowsGSM
 
             _serverMetadata[int.Parse(server.ID)].Process = null;
 
-            //Begin Restart
             _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Restarting;
             Log(server.ID, "Action: Restart");
             SetServerStatus(server, "Restarting");
@@ -2843,7 +2797,6 @@ namespace WindowsGSM
                 return false;
             }
 
-            //Begin Update
             _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Updating;
             Log(server.ID, validate ? "Action: Check and repair files" : "Action: Update" + notes);
             SetServerStatus(server, "Updating");
@@ -3007,7 +2960,6 @@ namespace WindowsGSM
                 return false;
             }
 
-            //Begin delete
             _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Deleting;
             Log(server.ID, "Action: Delete");
             SetServerStatus(server, "Deleting");
@@ -3023,7 +2975,6 @@ namespace WindowsGSM
                 Log(server.ID, $"[ERROR] {ex.Message}");
             }
 
-            //End All Running Process
             await EndAllRunningProcess(server.ID);
             await Task.Delay(1000);
 
@@ -3041,7 +2992,6 @@ namespace WindowsGSM
 
             if (error != null) { Log(server.ID, $"[NOTICE] Some files could not be deleted yet. WindowsGSM tries again at its next start. Details: {error}"); }
 
-            //Remove firewall rule
             var firewall = new WindowsFirewall(null, serverPath);
             firewall.RemoveRuleEx();
             foreach (var rule in portRules)
@@ -3072,8 +3022,8 @@ namespace WindowsGSM
         {
             if (System.Windows.Application.Current == null) { return; }
 
-            // DayZ can return exit code -1 after a clean shutdown too. Its log tells the two apart. The file is read here,
-            // before the window is asked to do its part, so a slow disk doesn't hold up the window.
+            // DayZ can return exit code -1 after a clean shutdown too, its log tells the two apart.
+            // Read here, before the window does its part, so a slow disk doesn't hold up the window.
             bool cleanLog = false;
             try
             {
@@ -3166,7 +3116,7 @@ namespace WindowsGSM
                         }
 
                         _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Started;
-                        // After a shutdown of its own the reason is that shutdown. "Restart after a crash" would read like a crash that never happened.
+                        // After its own shutdown that's the reason. "Restart after a crash" would read like a crash that never happened.
                         Log(server.ID, closedItself ? "Server: Started | Closed on its own" : "Server: Started | Restart after a crash");
                         if (!string.IsNullOrWhiteSpace(gameServer.Notice))
                         {
@@ -3177,7 +3127,7 @@ namespace WindowsGSM
 
                         if (GetServerMetadata(serverId).DiscordAlert && GetServerMetadata(serverId).AutoRestartAlert)
                         {
-                            //Only send Webhook_Start if there wasn't a retry in the last X min
+                            // Webhook_Start only if there was no retry in the last X min
                             if (CheckWebhookThreshold(ref GetServerMetadata(serverId).LastAutoRestartAlert))
                             {
                                 var webhook = new DiscordWebhook(GetServerMetadata(serverId).DiscordWebhook, GetServerMetadata(serverId).DiscordMessage, GetServerMetadata(serverId).SkipUserSetup);
@@ -3194,7 +3144,7 @@ namespace WindowsGSM
         const int IP_UPDATE_INTERVAL_MINUTE = 2;
         private async void StartAutpIpUpdate()
         {
-            await Task.Delay(30000); //delay initial check so the servers can start
+            await Task.Delay(30000); // first check later, so the servers can start
             while (true)
             {
                 await SendCurrentPublicIPs();
@@ -3205,7 +3155,6 @@ namespace WindowsGSM
         {
             int serverId = int.Parse(server.ID);
 
-            //Save the process of game server
             Process p = GetServerMetadata(server.ID).Process;
             GetServerMetadata(server.ID).UpdateWaiting = false; // A new start looks for itself
 
@@ -3227,11 +3176,10 @@ namespace WindowsGSM
 
                 if (ServerStop.HasExited(p)) { break; }
 
-                //Get remote build
                 string remoteVersion = null;
                 try
                 {
-                    //Try to get local build again if not found just now
+                    // second try for the local build
                     if (string.IsNullOrWhiteSpace(localVersion)) { localVersion = gameServer.GetLocalBuild(); }
                     remoteVersion = await gameServer.GetRemoteBuild();
                 }
@@ -3240,7 +3188,6 @@ namespace WindowsGSM
                     Log(server.ID, $"[NOTICE] {e.Message}");
                 }
 
-                //Continue if success to get localVersion and remoteVersion
                 if (!string.IsNullOrWhiteSpace(localVersion) && !string.IsNullOrWhiteSpace(remoteVersion))
                 {
                     if (GetServerMetadata(server.ID).ServerStatus != ServerStatus.Started)
@@ -3256,11 +3203,9 @@ namespace WindowsGSM
 
                         _serverMetadata[int.Parse(server.ID)].Process = null;
 
-                        //Begin stop
                         _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Stopping;
                         SetServerStatus(server, "Stopping");
 
-                        //Stop the server
                         await Server_BeginStop(server, p);
 
                         if (!ServerStop.HasExited(p))
@@ -3271,7 +3216,6 @@ namespace WindowsGSM
                         _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Updating;
                         SetServerStatus(server, "Updating");
 
-                        //Update the server
                         string updateError;
                         try
                         {
@@ -3308,7 +3252,6 @@ namespace WindowsGSM
                             Log(server.ID, "[ERROR] " + updateError);
                         }
 
-                        //Start the server
                         _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Starting;
                         SetServerStatus(server, "Starting");
 
@@ -3338,10 +3281,8 @@ namespace WindowsGSM
             }
         }
 
-        /// <summary>
-        /// Before an update restarts a server: warns the players and waits. An empty server doesn't wait.
-        /// False when the restart must not happen any more, because the server or the switch is off by now.
-        /// </summary>
+        // Before an update restarts a server: warns the players and waits. An empty server doesn't wait.
+        // False when the restart is off, because the server or the switch is off by now.
         private async Task<bool> CountDownToRestart(ServerTable server, Process p)
         {
             var metadata = GetServerMetadata(server.ID);
@@ -3371,7 +3312,7 @@ namespace WindowsGSM
             return result == RestartCountdown.Result.Restart;
         }
 
-        /// <summary>Why Warn players can't be used for a server, as the line under the switch. Null when it can.</summary>
+        // why Warn players can't be used for a server, as the line under the switch. Null if it can.
         private static string WarnPlayersObstacle(ServerMetadata metadata, object gameServer)
         {
             // RCON differs from game to game, so only a game that brings its own way counts
@@ -3385,7 +3326,7 @@ namespace WindowsGSM
             return gameServer?.GetType().GetMethod("SendRcon", new[] { typeof(string) }) != null;
         }
 
-        /// <summary>Writes the warning into the game's chat. False when WindowsGSM has no way to do that.</summary>
+        // Writes the warning into the game's chat. False if WindowsGSM has no way to do that.
         public async Task<bool> WarnPlayers(ServerTable server, int minutes)
         {
             var config = new ServerConfig(server.ID);
@@ -3453,17 +3394,15 @@ namespace WindowsGSM
         {
             if (string.IsNullOrWhiteSpace(server.IP)) { return; }
 
-            // Check the server support Query Method
             dynamic gameServer = GameServer.Data.Class.Get(server.Game, pluginList: PluginsList);
             if (gameServer == null) { return; }
             if (gameServer.QueryMethod == null) { return; }
 
-            // Save the process of game server
             Process p = GetServerMetadata(server.ID).Process;
             var hangWatch = new HangWatch();
 
-            // Changes in Edit config only apply after a restart, so keep asking the address this start uses
-            //map "bind to all" ip to localhost
+            // Changes in Edit config only apply after a restart, so keep asking the address this start uses.
+            // "bind to all" 0.0.0.0 is asked on 127.0.0.1.
             string ip = server.IP.Contains("0.0.0.0") ? "127.0.0.1" : server.IP;
             string portString = (gameServer.QueryMethod is EOS) ? server.Port : QueryPortInUse(server);
 
@@ -3507,7 +3446,7 @@ namespace WindowsGSM
                 }
                 catch
                 {
-                    // keep existing behavior (swallow); optionally log
+                    // swallowed, as before
                 }
 
                 if (CanDetectHang(gameServer) && !ServerStop.HasExited(p) && GetServerMetadata(server.ID).ServerStatus == ServerStatus.Started)
@@ -3528,14 +3467,14 @@ namespace WindowsGSM
                 }
                 catch
                 {
-                    // keep existing behavior (swallow); optionally log
+                    // swallowed, as before
                 }
 
                 await Task.Delay(5000);
             }
         }
 
-        // EOS asks a service of Epic Games and not the server itself, so it says nothing about a hang
+        // EOS asks an Epic Games service, not the server itself, so it says nothing about a hang
         private static bool CanDetectHang(dynamic gameServer)
         {
             try
@@ -3571,7 +3510,7 @@ namespace WindowsGSM
                 return;
             }
 
-            // A restart because of a hang counts like a crash, so this can't go on forever either
+            // a restart after a hang counts like a crash, so this can't go on forever either
             ReportCrash(serverId);
             if (!metadata.CrashGuard.MayRestart)
             {
@@ -3584,7 +3523,7 @@ namespace WindowsGSM
             await SendHangAlert(server, DiscordWebhook.NOT_RESPONDING_STATUS);
             await GameServer_Restart(server, true);
 
-            // Follows the same switch as the message after a crash, so nobody has to wonder whether the server came back
+            // same switch as the message after a crash, so nobody has to wonder whether the server came back
             if (metadata.ServerStatus == ServerStatus.Started && metadata.DiscordAlert && metadata.AutoRestartAlert)
             {
                 await SendAlert(server, "Restarted | Restart when it hangs");
@@ -3610,7 +3549,7 @@ namespace WindowsGSM
         {
             await Task.Run(() =>
             {
-                //LINQ query for windowsgsm old processes
+                // processes that run from this server's folder
                 var processes = (from p in Process.GetProcesses()
                                  where ((Predicate<Process>)(p_ =>
                                  {
@@ -3625,7 +3564,6 @@ namespace WindowsGSM
                                  }))(p)
                                  select p).ToList();
 
-                // Kill all processes
                 foreach (var process in processes)
                 {
                     try
@@ -3634,7 +3572,6 @@ namespace WindowsGSM
                     }
                     catch
                     {
-                        //ignore
                     }
                 }
             });
@@ -3839,7 +3776,7 @@ namespace WindowsGSM
             textBox_wgsmlog.Clear();
         }
 
-        /// <summary>Sends a command to the console of a server. The answer is what the server wrote while waiting, or why nothing was sent.</summary>
+        // Sends a command to a server's console. The answer is what the server wrote while waiting, or why nothing was sent.
         public async Task<(bool Sent, string Answer)> SendCommandAsync(ServerTable server, string command, int waitForDataInMs = 0)
         {
             Process p = GetServerMetadata(server.ID).Process;
@@ -3866,8 +3803,8 @@ namespace WindowsGSM
             return (true, string.Empty);
         }
 
-        // RCON is only for running servers that WindowsGSM picked up without their console.
-        // The answer is what the server said over RCON, when the game's own way hands it on.
+        // RCON only for running servers WindowsGSM picked up without their console.
+        // The answer is what the server said over RCON, if the game's own way hands it on.
         private async Task<(bool Sent, string Answer)> SendToConsoleOrRcon(ServerTable server, string command, object gameServer)
         {
             var metadata = GetServerMetadata(server.ID);
@@ -3887,7 +3824,7 @@ namespace WindowsGSM
             {
                 try
                 {
-                    // Every game has its own RCON, so only the way the game itself brings is used.
+                    // Every game has its own RCON, so only the way the game brings itself is used.
                     // A game that knows what its server answers checks that itself and hands the answer on.
                     var withAnswer = game?.GetType().GetMethod("SendRcon", new[] { typeof(string), typeof(string).MakeByRefType() });
                     if (withAnswer != null)
@@ -3902,7 +3839,7 @@ namespace WindowsGSM
                 }
                 catch (Exception)
                 {
-                    // A plugin's own RCON may fail. The restart must not depend on it.
+                    // A plugin's own RCON can fail. The restart must not depend on it.
                     return (false, (string)null);
                 }
             });
@@ -4081,7 +4018,6 @@ namespace WindowsGSM
                 key?.SetValue(RegistryKeyName.ThemeColor, comboBox_Themes.SelectedItem.ToString());
             }
 
-            //Set theme
             ThemeManager.Current.ChangeTheme(this, $"{(MahAppSwitch_DarkTheme.IsOn ? "Dark" : "Light")}.{comboBox_Themes.SelectedItem}");
             ApplyHomeColors(MahAppSwitch_DarkTheme.IsOn);
         }
@@ -4210,7 +4146,7 @@ namespace WindowsGSM
             await InstallAddon("Install OxideMod", InstallAddons.IsOxideModExists, InstallAddons.OxideMod);
         }
 
-        /// <param name="exists">null if the game does not support the addon</param>
+        // exists: null if the game doesn't support the addon
         private async Task InstallAddon(string title, Func<ServerTable, bool?> exists, Func<ServerTable, Task> install)
         {
             var server = (ServerTable)ServerGrid.SelectedItem;
@@ -4340,7 +4276,7 @@ namespace WindowsGSM
             textbox_EC_ServerGSLT.Text = serverConfig.ServerGSLT;
             textbox_EC_ServerParam.Text = serverConfig.ServerParam;
 
-            // Empty means the default of the game, shown as a hint in the field
+            // empty = the game's default, shown as a hint in the field
             numericUpDown_EC_StopTimeout.Value = int.TryParse(serverConfig.StopTimeout, out var stopTimeout) && stopTimeout > 0 ? stopTimeout : (double?)null;
             TextBoxHelper.SetWatermark(numericUpDown_EC_StopTimeout, ServerStop.GetDefaultSeconds((object)gameServer).ToString());
             textbox_EC_WarnMinutes.Text = serverConfig.WarnMinutes;
@@ -4569,7 +4505,7 @@ namespace WindowsGSM
             };
 
             crontabFormat = await this.ShowInputAsync("Scheduled restart", "Enter the time as a cron expression: minute, hour, day, month, weekday.\n\nExamples: 0 */8 * * * restarts every eight hours, at 00:00, 08:00 and 16:00. 0 6 * * * restarts every day at 06:00.", settings);
-            if (crontabFormat == null) { return; } //If pressed cancel
+            if (crontabFormat == null) { return; }
 
             _serverMetadata[int.Parse(server.ID)].CrontabFormat = crontabFormat;
             ServerConfig.SetSetting(server.ID, ServerConfig.SettingName.CrontabFormat, crontabFormat);
@@ -4731,31 +4667,6 @@ namespace WindowsGSM
             }
         }
 
-        /*
-        private void Button_DiscordBotDashboardEdit_Click(object sender, RoutedEventArgs e)
-        {
-            if (button_DiscordBotDashboardEdit.Content.ToString() == "Edit")
-            {
-                button_DiscordBotDashboardEdit.Content = "Save";
-                textBox_DiscordBotDashboard.IsEnabled = true;
-                textBox_DiscordBotDashboard.Focus();
-                textBox_DiscordBotDashboard.SelectAll();
-            }
-            else
-            {
-                button_DiscordBotDashboardEdit.Content = "Edit";
-                textBox_DiscordBotDashboard.IsEnabled = false;
-                DiscordBot.Configs.SetDashboardChannel(textBox_DiscordBotDashboard.Text);
-            }
-        }
-       
-
-        private void NumericUpDown_DiscordRefreshRate_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double?> e)
-        {
-            double rate = numericUpDown_DiscordRefreshRate.Value ?? 5;
-            DiscordBot.Configs.SetDashboardRefreshRate((int)rate);
-        }
-        */
 
         private async void Button_DiscordBotAddID_Click(object sender, RoutedEventArgs e)
         {
@@ -4765,7 +4676,7 @@ namespace WindowsGSM
             };
 
             string newAdminID = (await this.ShowInputAsync("Add admin", "Enter the Discord user ID of the admin. In the next step you choose the servers.\n\nEnter 0 to give permissions to everyone who can write in the bot channel.", settings))?.Trim();
-            if (string.IsNullOrEmpty(newAdminID)) { return; } //If pressed cancel
+            if (string.IsNullOrEmpty(newAdminID)) { return; }
 
             if (!newAdminID.All(char.IsAsciiDigit))
             {
@@ -4803,7 +4714,7 @@ namespace WindowsGSM
             };
 
             string newServerIds = await this.ShowInputAsync($"Servers of admin {adminListItem.AdminId}", "Enter the IDs of the servers this admin may control, separated by commas, for example 1,2,5.\n\n0 gives access to all servers. Leave it empty for no server.", settings);
-            if (newServerIds == null) { return; } //If pressed cancel
+            if (newServerIds == null) { return; }
 
             var adminList = DiscordBot.Configs.GetBotAdminList();
             for (int i = 0; i < adminList.Count; i++)
@@ -4883,7 +4794,7 @@ namespace WindowsGSM
             return list;
         }
 
-        /// <summary>The servers with these IDs, "0" stands for all servers</summary>
+        // "0" stands for all servers
         public List<(string, string, string)> GetServerList(List<string> serverIds)
         {
             return GetServerList().Where(server => Permissions.CanControl(serverIds, server.Item1)).ToList();
@@ -4997,8 +4908,7 @@ namespace WindowsGSM
         }
         #endregion
 
-        /// <summary>Hide others Flyout and toggle the flyout</summary>
-        /// <param name="flyout"></param>
+        // hides the other flyouts and toggles this one
         private void ToggleMahappFlyout(Flyout flyout)
         {
             MahAppFlyout_DiscordAlert.IsOpen = flyout == MahAppFlyout_DiscordAlert && !MahAppFlyout_DiscordAlert.IsOpen;
@@ -5031,8 +4941,6 @@ namespace WindowsGSM
                 button_DiscordBotTokenEdit.Content = "Edit";
                 textBox_DiscordBotToken.IsEnabled = false;
                 textBox_DiscordBotToken.Text = DiscordBot.Configs.GetBotToken();
-                //textBox_DiscordBotDashboard.Text = DiscordBot.Configs.GetDashboardChannel();
-                //numericUpDown_DiscordRefreshRate.Value = DiscordBot.Configs.GetDashboardRefreshRate();
 
                 Refresh_DiscordBotAdminList(listBox_DiscordBotAdminList.SelectedIndex);
 
@@ -5056,7 +4964,7 @@ namespace WindowsGSM
 
             HamburgerMenuControl.SelectedOptionsIndex = -1;
 
-            await Task.Delay(1); // Delay 0.001 sec due to UI not sync
+            await Task.Delay(1); // 1 ms, the UI isn't in sync otherwise
             if (hMenu_Home.Visibility == Visibility.Visible)
             {
                 HamburgerMenuControl.SelectedIndex = 0;
@@ -5078,7 +4986,7 @@ namespace WindowsGSM
             hMenu_Dashboard.Visibility = Visibility.Hidden;
             hMenu_Discordbot.Visibility = Visibility.Hidden;
 
-            await Task.Delay(1); // Delay 0.001 sec due to a bug
+            await Task.Delay(1); // 1 ms, because of a bug
             HamburgerMenuControl.SelectedIndex = 0;
         }
 
@@ -5092,10 +5000,8 @@ namespace WindowsGSM
             ServerConfig.SetSetting(server.ID, ServerConfig.SettingName.AutoScroll, GetServerMetadata(server.ID).AutoScroll ? "1" : "0");
         }
 
-        /** 
-         * Updates the Crontab Gui Element for the next time it a restart scedule will trigger. It is not necesarly the one set in the gui if you set up other restart crontabs
-         * You can not call this from any onther thread than the main one. Anything accessing GUI components besides Main thread will immediatly kill that thread without exception or trace
-         */
+        // Shows the next time a restart schedule triggers. Not necessarily the one from the GUI if there are other restart crontabs.
+        // Main thread only: touching GUI components from another thread kills that thread, no exception, no trace.
         public void UpdateCrontabTime(string id, DateTime? next)
         {
             var currentRow = (ServerTable)ServerGrid.SelectedItem;

@@ -4,11 +4,9 @@ using System.IO;
 
 namespace WindowsGSM.Functions
 {
-    /// <summary>
-    /// The files a game server signs in to Steam with. Most games bring a set that fits together. A few bring none and
-    /// print "Unable to load Steam support library", and a few bring a set that no longer fits together, so that Windows
-    /// stops the start with "Entry Point Not Found". SteamCMD has a current set of the same files.
-    /// </summary>
+    // The files a game server signs in to Steam with. Most games bring a set that fits together. A few bring none
+    // and print "Unable to load Steam support library", a few bring a set that doesn't fit anymore
+    // and Windows stops the start with "Entry Point Not Found". SteamCMD has a current set of the same files.
     public static class SteamClientFiles
     {
         private static readonly string[] Names =
@@ -17,17 +15,15 @@ namespace WindowsGSM.Functions
             "steamclient64.dll", "tier0_s64.dll", "vstdlib_s64.dll"
         };
 
-        /// <summary>The folder a Source server loads these files from: its bin folder, or the server folder when it has none</summary>
+        // where a Source server loads these files from: its bin folder, or the server folder if it has none
         public static string FolderOf(string serverFolder)
         {
             string bin = Path.Combine(serverFolder, "bin");
             return Directory.Exists(bin) ? bin : serverFolder;
         }
 
-        /// <summary>
-        /// Gives the server the set of SteamCMD: files it lacks are copied, files that differ are replaced.
-        /// A replaced file stays next to the new one with the ending .before-wgsm. Returns how many files were written.
-        /// </summary>
+        // Gives the server SteamCMD's set: missing files are copied, different ones replaced.
+        // A replaced file stays next to the new one as .before-wgsm. Returns the number of files written.
         public static int Refresh(string steamCmdFolder, string serverFolder)
         {
             int written = 0;

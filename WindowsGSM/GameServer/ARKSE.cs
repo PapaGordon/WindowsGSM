@@ -33,7 +33,7 @@ namespace WindowsGSM.GameServer
 
         public async void CreateServerCFG()
         {
-            //No config file seems
+            // no config file, it seems
         }
 
         public async Task<Process> Start()

@@ -7,13 +7,6 @@ using System.Threading.Tasks;
 
 namespace WindowsGSM.GameServer
 {
-    /// <summary>
-    /// 
-    /// Note:
-    /// I personally don't play Space engineers and I have no experience on this game, even on the game server.
-    /// If anyone is the specialist or having a experience on Space Engineers server. Feel feel to edit this and pull request in Github.
-    /// 
-    /// </summary>
     class SE
     {
         private readonly Functions.ServerConfig _serverData;
@@ -58,7 +51,6 @@ namespace WindowsGSM.GameServer
                     }
                     catch
                     {
-                        //ignore
                     }
                 });
                 await Task.Run(() => File.Delete(zipPath));
@@ -86,8 +78,8 @@ namespace WindowsGSM.GameServer
                 Notice = $"{Path.GetFileName(configPath)} not found ({configPath})";
             }
 
-            // Always with its own console. CTRL+C goes there, also when WindowsGSM shows the output. With -noconsole
-            // the server had nothing that could take a stop and was ended at once.
+            // Always with its own console. CTRL+C goes there, also when WindowsGSM shows the output.
+            // With -noconsole the server had nothing that could take a stop and was ended at once.
             string param = "-console -ignorelastsession";
             param += string.IsNullOrWhiteSpace(_serverData.ServerIP) ? string.Empty : $" -ip {_serverData.ServerIP}";
             param += string.IsNullOrWhiteSpace(_serverData.ServerPort) ? string.Empty : $" -port {_serverData.ServerPort}";

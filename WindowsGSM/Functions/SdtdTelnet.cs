@@ -9,11 +9,9 @@ using System.Xml.Linq;
 
 namespace WindowsGSM.Functions
 {
-    /// <summary>
-    /// 7 Days to Die takes neither CTRL+C nor a close request for its window. The way the game itself offers
-    /// to save and shut down is the command "shutdown" on its Telnet console. This class reads where that console
-    /// listens from serverconfig.xml and sends the command, to this computer only.
-    /// </summary>
+    // 7 Days to Die takes neither CTRL+C nor a close request for its window. Its own way to save and shut down
+    // is "shutdown" on the Telnet console. This reads from serverconfig.xml where that console listens
+    // and sends the command, to this computer only.
     public static class SdtdTelnet
     {
         public sealed class Settings
@@ -23,7 +21,7 @@ namespace WindowsGSM.Functions
             public string Password = string.Empty;
         }
 
-        /// <summary>What serverconfig.xml says about the Telnet console. Null when the file can't be read.</summary>
+        // what serverconfig.xml says about the Telnet console, null if the file can't be read
         public static Settings Read(string configFile)
         {
             try
@@ -39,7 +37,7 @@ namespace WindowsGSM.Functions
                     else if (name.Equals("TelnetPassword", StringComparison.OrdinalIgnoreCase)) { settings.Password = value; }
                 }
 
-                // Without a port in the file nobody can say which server would get the command
+                // no port in the file = nobody can say which server would get the command
                 if (!portNamed) { settings.Enabled = false; }
                 return settings;
             }
@@ -49,25 +47,21 @@ namespace WindowsGSM.Functions
             }
         }
 
-        /// <summary>
-        /// Asks the server to save and shut down. False when its Telnet console is off, belongs to another program
-        /// or does not take the command. The server is then stopped the way it was before.
-        /// </summary>
+        // Asks the server to save and shut down. False when the Telnet console is off, belongs to another program
+        // or doesn't take the command. The server is stopped the old way then.
         public static bool Shutdown(int processId, string configFile)
         {
             Settings settings = Read(configFile);
             if (settings == null || !settings.Enabled) { return false; }
 
-            // Two servers with the same Telnet port: only the first one listens there. The command must not reach it.
+            // Two servers with the same Telnet port: only the first one listens. The command must not reach it.
             if (ListenerProcess(settings.Port) != processId) { return false; }
 
             return Send(settings, "shutdown", 5000);
         }
 
-        /// <summary>
-        /// Logs in when the console asks for the password and sends one command. True when the console has taken it:
-        /// it names the command, or it closes the connection because the server shuts down.
-        /// </summary>
+        // Logs in if the console asks for the password and sends one command. True when the console took it:
+        // it names the command, or closes the connection because the server shuts down.
         public static bool Send(Settings settings, string command, int stepMs)
         {
             try
@@ -82,11 +76,11 @@ namespace WindowsGSM.Functions
                         if (ReadUntil(stream, stepMs, "password") != Found) { return false; }
                         Write(stream, settings.Password);
 
-                        // A wrong password is asked for again. Three wrong ones lock the console, so there is no second try.
+                        // A wrong password is asked for again. Three wrong ones lock the console, so no second try.
                         if (ReadUntil(stream, stepMs, "successful") != Found) { return false; }
                     }
 
-                    // The greeting ends with this line. A console that greets differently gets the command all the same.
+                    // The greeting ends with this line. A console that greets differently gets the command anyway.
                     if (ReadUntil(stream, Math.Min(stepMs, 1500), "Press 'help'") == Closed) { return false; }
 
                     Write(stream, command);
@@ -110,7 +104,7 @@ namespace WindowsGSM.Functions
 
         private const int Found = 1, TimeOver = 0, Closed = -1;
 
-        // Reads until one of the texts has come, the time is over or the other side has closed
+        // reads until one of the texts came, time is over or the other side closed
         private static int ReadUntil(NetworkStream stream, int milliseconds, params string[] texts)
         {
             var seen = new StringBuilder();
@@ -146,7 +140,7 @@ namespace WindowsGSM.Functions
         private const int AF_INET = 2;
         private const int TCP_TABLE_OWNER_PID_LISTENER = 3;
 
-        /// <summary>The process that listens on this TCP port, or -1 when nobody does or Windows doesn't say</summary>
+        // the process listening on this TCP port, -1 if nobody does or Windows doesn't say
         public static int ListenerProcess(int port)
         {
             IntPtr table = IntPtr.Zero;

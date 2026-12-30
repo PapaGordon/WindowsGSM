@@ -5,7 +5,7 @@ using System.Threading.Tasks;
 
 namespace WindowsGSM.DiscordBot.Preconditions
 {
-    /// <summary>Only for users in the admin list</summary>
+    // users in the admin list only
     public class RequireAdminAttribute : PreconditionAttribute
     {
         public override Task<PreconditionResult> CheckRequirementsAsync(IInteractionContext context, ICommandInfo commandInfo, IServiceProvider services)

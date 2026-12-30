@@ -4,21 +4,11 @@ using System.Threading.Tasks;
 
 namespace WindowsGSM.GameServer
 {
-    /// <summary>
-    /// 
-    /// Note:
-    /// Mordhau Dedicated Server is very special, the console doesn't allow any input, only output.
-    /// Server owner are required to port forward three ports which is unique.
-    /// 
-    /// RedirectStandardOutput works, but there is a problem figure out by ! AssaultLine who is a server owner of Mordhau community.
-    /// when changing a map to a custom map, the redirect output is stucked in p.OutputDataReceived and the whole WindowsGSM and Mordhau freeze.
-    /// Therefore, I give up to use RedirectStandardOutput and use the traditional method to handle this server which is AllowsEmbedConsole=false.
-    /// Although this may not cool as the server output is not within WindowsGSM, but that is the only choice to keep Mordhau stable.
-    /// 
-    /// The freezing issue is cause by heavy loading of custom map and output deadlocked, I think there is no fix for this until Mordhau developer fix the between output and load.
-    /// The issue can reproduce by change AllowsEmbedConsole=true. Then start a server and join the server, type ChangeMap <custommap> command in the terminal in Mordhau, the freeze issue occur.
-    /// 
-    /// </summary>
+    // Mordhau's console takes no input, only output. Server owners have to forward three ports.
+    // No Embed console (AllowsEmbedConsole=false): with RedirectStandardOutput a change to a custom map gets stuck
+    // in p.OutputDataReceived and WindowsGSM and Mordhau both freeze. Found by ! AssaultLine, a Mordhau server owner.
+    // Looks like the heavy loading of a custom map deadlocks the output. No fix until the Mordhau devs fix it.
+    // To reproduce: AllowsEmbedConsole=true, start, join, type ChangeMap <custommap> in the Mordhau terminal.
     class MORDHAU : Engine.UnrealEngine
     {
         private readonly Functions.ServerConfig _serverData;

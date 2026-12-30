@@ -14,7 +14,7 @@ namespace WindowsGSM.GameServer
         public const string FullName = "Conan Exiles Dedicated Server";
         public string StartPath = @"ConanSandbox\Binaries\Win64\ConanSandboxServer-Win64-Shipping.exe";
         public bool AllowsEmbedConsole = true;
-        public int StopSeconds = 300; // Time to save and close before WindowsGSM ends the process. Closing alone takes close to two minutes.
+        public int StopSeconds = 300; // Time to save and close before WindowsGSM ends the process. Closing alone takes almost 2 minutes.
         public int PortIncrements = 2;
         public dynamic QueryMethod = new Query.A2S();
 

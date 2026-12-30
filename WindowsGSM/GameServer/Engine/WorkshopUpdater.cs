@@ -76,7 +76,7 @@ namespace WindowsGSM.GameServer.Engine
                 + string.Concat(items.Select(i => " +workshop_download_item " + appId + " " + i.Id + " validate")) + " +quit";
         }
 
-        // Free space that must always be left after the download and the swap.
+        // Free space that has to be left after download and swap.
         // On a full disk SteamCMD loses its saved login (config.vdf) and asks for Steam Guard again.
         internal static long Reserve = 5L * 1024 * 1024 * 1024;
         internal static Func<string, long> FreeSpace = path =>
@@ -103,7 +103,7 @@ namespace WindowsGSM.GameServer.Engine
             {
                 await Download(serverRoot, state, steamRoot, appId, items, runner);
             }
-            // Without a half-finished swap, the server starts with the installed mods instead of not at all.
+            // no half-finished swap: the server starts with the installed mods instead of not at all
             catch (Exception e) when (!File.Exists(pending) && Installed(serverRoot, items))
             {
                 notice?.Invoke("Workshop update skipped, the server uses the installed mods. " + e.Message);
@@ -122,7 +122,7 @@ namespace WindowsGSM.GameServer.Engine
             NoLinks(state); NoLinks(cache);
             NoLinks(Path.Combine(steamRoot, "wgsm-workshop.lock"));
             NoLinks(Path.Combine(state, "update.lock"));
-            // Shared across both plugins and WGSM instances using this SteamCMD directory.
+            // shared by both plugins and by WGSM instances using this SteamCMD folder
             using (var cacheLock = await Lock(Path.Combine(steamRoot, "wgsm-workshop.lock")))
             using (var serverLock = await Lock(Path.Combine(state, "update.lock")))
             {
@@ -134,7 +134,7 @@ namespace WindowsGSM.GameServer.Engine
                 {
                     string parameters = await Task.Run(() => Parameters(cache, appId, items));
                     result = await (runner == null ? Run(exe, parameters) : runner(exe, parameters));
-                    // Retry once if SteamCMD never got as far as the login (for example, another instance was still running).
+                    // one retry if SteamCMD never got to the login (e.g. another instance was still running)
                     if (result.Item1 == 0 || result.Item2.IndexOf("Logging in", StringComparison.OrdinalIgnoreCase) >= 0) break;
                     if (attempt == 0) await Task.Delay(RetryDelay);
                 }
@@ -142,7 +142,7 @@ namespace WindowsGSM.GameServer.Engine
                 var sources = new Dictionary<string, string>();
                 foreach (var item in items)
                 {
-                    // Exit code zero also occurs on failed Workshop commands. Require an item-specific receipt.
+                    // Exit code 0 also comes after failed Workshop commands. Needs the receipt for this item.
                     if (!Regex.IsMatch(result.Item2, @"Success\.\s+Downloaded item " + item.Id + @"\s+to\s+" , RegexOptions.IgnoreCase))
                         throw new InvalidOperationException("SteamCMD did not confirm Workshop item " + item.Id + ".");
                     var paths = new[] { cache, steamRoot }.Select(root => Path.Combine(root, "steamapps", "workshop", "content", appId, item.Id));
@@ -155,7 +155,7 @@ namespace WindowsGSM.GameServer.Engine
             }
         }
 
-        // Waits until another Workshop job using the same SteamCMD has finished.
+        // waits until another Workshop job on the same SteamCMD is done
         private static async Task<FileStream> Lock(string path)
         {
             var deadline = DateTime.UtcNow + LockWait;
@@ -205,7 +205,7 @@ namespace WindowsGSM.GameServer.Engine
                     await Task.Run(() => process.WaitForExit());
                     throw new TimeoutException("Workshop download timed out after 30 minutes. Server start was cancelled.");
                 }
-                // Keep Steam output in memory. Login details must not be copied into the server log.
+                // Steam output stays in memory. Login details must not end up in the server log.
                 return Tuple.Create(process.ExitCode, await stdout + "\n" + await stderr);
             }
         }

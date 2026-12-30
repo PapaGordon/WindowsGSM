@@ -100,7 +100,7 @@ namespace WindowsGSM.GameServer
         {
             await Task.Run(() =>
             {
-                // The console of Heat reads the keyboard itself. Text posted to its window never arrived there.
+                // Heat's console reads the keyboard itself. Text posted to its window never arrived.
                 if (!Functions.ServerStop.TypeIntoConsole(p, "/shutdown"))
                     Functions.ServerStop.SendToWindow(p, "/shutdown");
             });

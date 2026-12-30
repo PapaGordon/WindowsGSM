@@ -1,5 +1,5 @@
 // Made by PapaGordon
-// Checks small helpers with real files and a local query server: settings file, plugin import, game updates, processor selection, player list.
+// Small helpers with real files and a local query server: settings file, plugin import, game updates, processor selection, player list.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -572,7 +572,7 @@ static class HelperChecks
 
     static void StartWithWindows()
     {
-        // An existing installation has a task from schtasks, which Windows ends after 72 hours
+        // An existing install has a task from schtasks, which Windows ends after 3 days
         System.Diagnostics.Process.Start("schtasks", "/create /tn WindowsGSM /tr \"C:\\old.exe\" /sc onlogon /rl HIGHEST /f").WaitForExit();
         Console.WriteLine("     before: " + System.Text.RegularExpressions.Regex.Match(TaskXml(), "<ExecutionTimeLimit>.*?<").Value);
         Autostart.Set(true, @"C:\Program Files\A & B\WindowsGSM.exe");

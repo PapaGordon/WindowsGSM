@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 
 namespace WindowsGSM.Functions
 {
-    /// <summary>What a console line is about. The console shows each kind in its own color and with its own sign.</summary>
+    // what a console line is about, each kind has its own color and sign
     public enum ConsoleKind
     {
         Other,
@@ -15,21 +15,19 @@ namespace WindowsGSM.Functions
         Player
     }
 
-    /// <summary>
-    /// Sorts console lines into kinds. Every game writes its console in its own way, so the games we run ourselves
-    /// have their own rules. All other games and the plugins go by words like "error" and "warning".
-    /// The first rule that fits decides, so the order within a set matters.
-    /// </summary>
+    // Sorts console lines into kinds. Every game writes its console differently, so the games
+    // I run myself have their own rules. All others and the plugins go by words like "error" and "warning".
+    // First rule that fits wins, so the order in a set matters.
     public class ConsoleRules
     {
-        // Long lines are judged by their beginning. That is where a game says what the line is.
+        // long lines are judged by their beginning, that's where a game says what the line is
         private const int LongestLook = 400;
         private const RegexOptions Options = RegexOptions.Compiled | RegexOptions.CultureInvariant;
         private const RegexOptions AnyCase = Options | RegexOptions.IgnoreCase;
 
         private readonly KeyValuePair<ConsoleKind, Regex>[] _rules;
 
-        /// <summary>True for servers that write in Java. There a line starts with its level, so an exception below a warning belongs to that warning.</summary>
+        // Java servers. A line starts with its level there, so an exception below a warning belongs to it.
         public bool Java { get; private set; }
 
         private ConsoleRules(params KeyValuePair<ConsoleKind, Regex>[][] sets)
@@ -57,7 +55,7 @@ namespace WindowsGSM.Functions
             return ConsoleKind.Other;
         }
 
-        /// <summary>A line that only continues the one above it, like the frames of a stack trace.</summary>
+        // only continues the line above, like a stack trace frame
         public static bool Continues(string line)
         {
             return !string.IsNullOrEmpty(line) && (line[0] == '\t' || line.StartsWith("  ", StringComparison.Ordinal)) && line.Trim().Length > 0;
@@ -66,13 +64,13 @@ namespace WindowsGSM.Functions
         private static readonly Regex TraceHead = new Regex(@"^\S+(Exception|Error)(:|$)", Options);
         private static readonly Regex TraceFrame = new Regex(@"^(\s+at [\w.$<>`]+[(.]|\s*Caused by:|\s*\.\.\. \d+ more\b)", Options);
 
-        /// <summary>The name of an exception at the beginning of a line: "java.io.IOException: disk full".</summary>
+        // exception name at the start of a line: "java.io.IOException: disk full"
         public static bool IsTraceHead(string line)
         {
             return line != null && TraceHead.IsMatch(line);
         }
 
-        /// <summary>A line that is never the beginning of something: a frame of a stack trace, "Caused by:", "... 3 more".</summary>
+        // never the beginning of something: stack trace frame, "Caused by:", "... 3 more"
         public static bool IsTraceFrame(string line)
         {
             return line != null && TraceFrame.IsMatch(line);
@@ -95,8 +93,8 @@ namespace WindowsGSM.Functions
             Rule(ConsoleKind.Network, @"\b(connect\w*|disconnect\w*|reconnect\w*|timed out|timeout|listening on|socket|handshake|rcon|steam\w*|upnp)\b", AnyCase),
         };
 
-        // Java servers name the level of every line: "[12:00:00] [Server thread/WARN]: ..." or "[12:00:00 WARN]: ..."
-        // It is only looked for at the beginning. What follows can be the chat, and a player may write "/ERROR]" there.
+        // Java servers name the level in every line: "[12:00:00] [Server thread/WARN]: ..." or "[12:00:00 WARN]: ..."
+        // Only looked for at the beginning. After that comes chat, and a player can type "/ERROR]".
         private const string Level = @"^[^\[\]<>]{0,30}(\[[^\]]*\] ?)?\[[^\]]*[/ ]";
         private static readonly KeyValuePair<ConsoleKind, Regex>[] MinecraftRules =
         {
@@ -110,7 +108,7 @@ namespace WindowsGSM.Functions
             Rule(ConsoleKind.Player, @" logged in with entity id |\]: UUID of player "),
             Rule(ConsoleKind.Network, @" lost connection: |\bDisconnect(ed|ing)?\b|\b(RCON|Rcon|Query) (running|Listener|Client)|Thread (RCON|Query)"),
             Rule(ConsoleKind.Network, @"Starting Minecraft server on |\bConnection (reset|refused|timed out)\b|\b[Tt]imed out\b|authlib|\bNetty\b"),
-            // What is left has a level of INFO or DEBUG and is no news
+            // the rest is INFO or DEBUG, no news
             Rule(ConsoleKind.Other, Level + @"(INFO|DEBUG|TRACE)\]"),
         };
 
@@ -127,17 +125,17 @@ namespace WindowsGSM.Functions
         // Source and GoldSource. Lua errors of Garry's Mod come as "[ERROR] file:line: text" with numbered frames below.
         private static readonly KeyValuePair<ConsoleKind, Regex>[] SourceRules =
         {
-            // The list of addons and files at the start. An addon may be called "Error Hide" and a file "rcon.lua":
-            // those are names, no error and no network.
+            // Addon and file list at the start. An addon can be called "Error Hide", a file "rcon.lua".
+            // Just names.
             Rule(ConsoleKind.Other, @"^(\[DOWNLOADER\] |Processing addon \d+: |Adding Filesystem Addon |//)"),
-            // Players first: a name may be "Lua Error", and that player only joins
+            // players first: somebody called "Lua Error" only joins
             Rule(ConsoleKind.Player, @"^Client "".*"" (connected|spawned)|^Dropped .+ from server|^Console: "),
             Rule(ConsoleKind.Player, @"^L \d\d/\d\d/\d{4} - [\d:]+ "".*<.*>"" (connected|entered the game|disconnected|say|say_team|joined team|changed name)"),
             Rule(ConsoleKind.Error, @"^\s*\[ERROR\]|\bLua Error\b|^ERROR[:!]|\bHost_Error\b|^Error[:!]"),
             Rule(ConsoleKind.Error, @"^\s+\d+\. .+ - .+:-?\d+\s*$"),
             Rule(ConsoleKind.Error, @"\battempt to (call|index|compare|concatenate|perform)\b"),
             Rule(ConsoleKind.Warning, @"^\s*\[WARNING\]|^(WARNING|Warning)[:!]|\bWarning!"),
-            // Things the server says at every start and runs fine without: a map with no .nav file, a file in the map it won't load
+            // said at every start and the server runs fine anyway: map without .nav file, a map file it won't load
             Rule(ConsoleKind.Warning, @"^Failed to load \.nav file|\bfailed whitelist check\b|^Can't use cheat cvar "),
             Rule(ConsoleKind.Network, @"^Network: |\bSteam\b|\bVAC\b|^WS: |\bWorkshop\b|^Adding master server|master server", AnyCase),
             Rule(ConsoleKind.Network, @"\brcon from\b|\bBad Rcon\b|\btimed out\b|^Connection to |\bNetChannel\b|\bnet_\w+", AnyCase),
@@ -154,9 +152,9 @@ namespace WindowsGSM.Functions
             Rule(ConsoleKind.Other, @"^(LOG|DEBUG)\s*:"),
         };
 
-        // DayZ and Arma 3. BattlEye talks about connections, so its lines are network, also when they name a player.
-        // First what the log itself says at the beginning of a line, then chat and players, and the words last.
-        // A player who writes "help me!!!" or is called "Error" is no error of the server.
+        // DayZ and Arma 3. BattlEye lines are network, also when they name a player.
+        // First what the log says at the start of a line, then chat and players, words last.
+        // A player who writes "help me!!!" or is called "Error" is no server error.
         private const string Clock = @"^\s*([\d:.]+\s+)?";
         private static readonly KeyValuePair<ConsoleKind, Regex>[] DayZRules =
         {
@@ -186,7 +184,7 @@ namespace WindowsGSM.Functions
         private static readonly Regex SourceGames = new Regex(
             @"Garry's Mod|Counter-Strike|Team Fortress|Day of Defeat|Half-Life|Left 4 Dead|No More Room in Hell|Zombie Panic|^Insurgency Dedicated|Ricochet|Deathmatch Classic|Source SDK", Options);
 
-        /// <summary>The rules for a game, by the full name of its class.</summary>
+        // by the full class name of the game
         public static ConsoleRules For(string game)
         {
             if (string.IsNullOrEmpty(game)) { return General; }

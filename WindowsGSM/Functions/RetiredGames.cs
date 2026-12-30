@@ -3,13 +3,11 @@ using System;
 
 namespace WindowsGSM.Functions
 {
-    /// <summary>
-    /// Games whose server can no longer be downloaded. A server that exists keeps running and can be imported,
-    /// a new one is not offered, because its installation can only fail.
-    /// </summary>
+    // Games whose server can't be downloaded anymore. An existing server keeps running and can be imported,
+    // a new one isn't offered, the install can only fail.
     public static class RetiredGames
     {
-        // Risk of Rain 2: last server update in May 2022, and Steam now sends an empty package for it
+        // Risk of Rain 2: last server update May 2022, and Steam sends an empty package for it now
         private static readonly string[] Names =
         {
             "Risk of Rain 2 Dedicated Server"

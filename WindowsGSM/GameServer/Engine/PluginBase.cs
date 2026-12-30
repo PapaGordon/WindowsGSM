@@ -13,14 +13,12 @@ namespace WindowsGSM.GameServer.Engine
         private readonly ServerConfig serverData;
         public string Error, Notice;
 
-        // - Game server Fixed variables
         public string FullName = "";
         public bool AllowsEmbedConsole = false;
         public int PortIncrements = 1;
         public object QueryMethod = null;
 
 
-        // - Game server default values
         public string Port = "";
         public string QueryPort = "";
         public string Defaultmap = "";

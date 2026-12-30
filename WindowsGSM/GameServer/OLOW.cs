@@ -4,12 +4,7 @@ using System.Threading.Tasks;
 
 namespace WindowsGSM.GameServer
 {
-    /// <summary>
-    /// 
-    /// Note:
-    /// The server format is similar to MORDHAU server
-    /// 
-    /// </summary>
+    // server format is similar to MORDHAU
     class OLOW : Engine.UnrealEngine
     {
         private readonly Functions.ServerConfig _serverData;

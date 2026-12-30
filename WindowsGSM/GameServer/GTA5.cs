@@ -185,7 +185,7 @@ namespace WindowsGSM.GameServer
             internal string Url;
         }
 
-        /// <summary>The build that Cfx.re recommends, from the list its own changelog uses</summary>
+        // the build Cfx.re recommends, from the list its own changelog uses
         private static async Task<Release> GetRecommended()
         {
             var versions = JObject.Parse(await Functions.Download.GetText(VersionList));
@@ -199,7 +199,7 @@ namespace WindowsGSM.GameServer
             return new Release { Build = build, Url = url };
         }
 
-        /// <summary>Downloads and extracts to a second folder first, so a failed download never costs the installed server</summary>
+        // downloads and extracts to a second folder first, a failed download never costs the installed server
         private async Task InstallServer(Release release)
         {
             string updatePath = Functions.ServerPath.GetServers(_serverData.ServerID, "__update");
@@ -225,7 +225,7 @@ namespace WindowsGSM.GameServer
             File.WriteAllText(Functions.ServerPath.GetServersServerFiles(_serverData.ServerID, "FiveM-version.txt"), release.Build.ToString());
         }
 
-        /// <summary>Up to 1.25.5.0 the version file held the build number and a hash, like 7290-a654bcc2adfa27c4e020fc915a1a6343c3b4f921</summary>
+        // up to 1.25.5.0 the version file held the build number and a hash, like 7290-a654bcc2adfa27c4e020fc915a1a6343c3b4f921
         internal static int GetBuildNumber(string version)
         {
             return int.TryParse((version ?? string.Empty).Split('-')[0].Trim(), out int build) ? build : 0;
@@ -262,7 +262,7 @@ namespace WindowsGSM.GameServer
         {
             try
             {
-                // A newer build that was installed by hand is not replaced by the older recommended one
+                // a newer build installed by hand isn't replaced by the older recommended one
                 return Math.Max((await GetRecommended()).Build, GetBuildNumber(GetLocalBuild())).ToString();
             }
             catch (Exception e)

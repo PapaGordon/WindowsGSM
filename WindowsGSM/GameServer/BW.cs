@@ -69,12 +69,12 @@ namespace WindowsGSM.GameServer
             }
 
             // At its first start the game creates Admin.txt and Mod.txt and reads them while it still has them open.
-            // It then stays in its menu, plays the menu music and opens no port. With the files in place it starts as a server.
+            // Then it sits in its menu, plays the menu music and opens no port. With the files in place it starts as a server.
             foreach (string name in new[] { "Admin.txt", "Mod.txt" })
             {
                 string listPath = Functions.ServerPath.GetServersServerFiles(_serverData.ServerID, name);
                 try { if (!File.Exists(listPath)) { File.WriteAllText(listPath, string.Empty); } }
-                catch (IOException) { } // The game then creates them itself, as before
+                catch (IOException) { } // then the game creates them itself, as before
             }
 
             string param = "-batchmode -nographics " + _serverData.ServerParam;
@@ -99,8 +99,8 @@ namespace WindowsGSM.GameServer
 
         public async Task Stop(Process p)
         {
-            // Blackwake has no console and no command to shut down. Asking its hidden window to close makes the server
-            // crash and hang, so it is ended at once, as it always was. It keeps no world that could be lost.
+            // Blackwake has no console and no shutdown command. Asking its hidden window to close makes the server
+            // crash and hang, so it's ended at once, as always. It keeps no world that could be lost.
             await Task.Run(() => Functions.ServerStop.Kill(p));
         }
 

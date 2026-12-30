@@ -11,12 +11,10 @@ using System.Windows.Interop;
 
 namespace WindowsGSM.Functions
 {
-    /// <summary>
-    /// Moves the window when its title bar is dragged.
-    /// MahApps does that itself, but it asks WPF for the window handle through a private member ("CriticalHandle")
-    /// that .NET 10 no longer has. It then sends the drag to no window at all, and the window stays where it is.
-    /// This sends the same message to the real handle. On a .NET that still has the member, nothing is attached.
-    /// </summary>
+    // Moves the window when its title bar is dragged.
+    // MahApps does that itself, but asks WPF for the window handle through a private member ("CriticalHandle")
+    // that .NET 10 no longer has. The drag then goes to no window at all and the window stays where it is.
+    // This sends the same message to the real handle. On a .NET that still has the member nothing is attached.
     internal static class WindowMover
     {
         private const uint WM_NCLBUTTONDOWN = 0x00A1;
@@ -33,10 +31,7 @@ namespace WindowsGSM.Functions
         // A template can be applied more than once, each part is only attached once
         private static readonly ConditionalWeakTable<object, object> Attached = new ConditionalWeakTable<object, object>();
 
-        /// <summary>
-        /// Every window of the program calls this from OnApplyTemplate: the parts that MahApps lets the user drag it by,
-        /// and the headers of its panels.
-        /// </summary>
+        // Every window calls this from OnApplyTemplate: the parts MahApps lets the user drag it by, and the panel headers.
         public static void AttachWindow(MetroWindow window)
         {
             if (!Needed || window?.Template == null) { return; }
@@ -53,7 +48,7 @@ namespace WindowsGSM.Functions
             }
         }
 
-        /// <summary>The header of a panel moves the window too, except for a panel at the bottom.</summary>
+        // a panel header moves the window too, except for a panel at the bottom
         public static void AttachHeader(MetroWindow window, Flyout flyout)
         {
             if (!Needed || flyout == null) { return; }
@@ -106,7 +101,7 @@ namespace WindowsGSM.Functions
             return titleBarHeight > 0 && pressedAt <= titleBarHeight;
         }
 
-        /// <summary>X in the low word, Y in the high word. Left of or above the main screen both are negative.</summary>
+        // X in the low word, Y in the high word. Left of or above the main screen both are negative.
         public static IntPtr ScreenPoint(int x, int y)
         {
             return (IntPtr)((y << 16) | (x & 0xFFFF));

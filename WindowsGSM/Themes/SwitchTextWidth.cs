@@ -5,10 +5,8 @@ using System.Windows.Data;
 
 namespace WindowsGSM.Themes
 {
-    /// <summary>
-    /// Room for the text next to a switch. MahApps lays the text out with unlimited width,
-    /// so without this it would be cut off at the edge instead of wrapping.
-    /// </summary>
+    // Room for the text next to a switch. MahApps lays the text out with unlimited width,
+    // without this it's cut off at the edge instead of wrapping.
     public class SwitchTextWidth : IValueConverter
     {
         private const double SwitchWidth = 64;

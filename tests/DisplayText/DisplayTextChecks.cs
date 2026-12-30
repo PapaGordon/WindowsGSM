@@ -2,7 +2,7 @@
 using System;
 using WindowsGSM.Functions;
 
-// Prüft die Texte der Hauptansicht: Laufzeit, Spielname und Neustart-Zeitplan
+// The texts of the main view: uptime, game name, restart schedule
 static class DisplayTextChecks
 {
     static int _failed;
@@ -31,7 +31,7 @@ static class DisplayTextChecks
         Same(DisplayText.Schedule("0 0,8,16 * * *"), "Every day at 12:00 AM, 8:00 AM and 4:00 PM");
         Same(DisplayText.Schedule("0 5 * * 1"), "Every Monday at 5:00 AM");
 
-        // Nicht gleichmäßig oder nicht in einem Satz zu sagen: lieber nichts behaupten
+        // not even, or not sayable in one sentence: better claim nothing
         Same(DisplayText.Schedule("0 */7 * * *"), "Custom schedule");
         Same(DisplayText.Schedule("*/45 * * * *"), "Custom schedule");
         Same(DisplayText.Schedule("15 */8 * * *"), "Custom schedule");

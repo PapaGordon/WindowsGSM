@@ -33,7 +33,6 @@
       <mah:WindowCommands>
          <Button x:Name="button_Website" Content="Website" Click="Button_Website_Click"/>
          <Button x:Name="button_Discord" Content="Discord" Click="Button_Discord_Click"/>
-         <!--<Button x:Name="button_Settings" Content="Settings" Click="Button_Settings_Click"/>-->
          <Button x:Name="button_Hide" Content="Hide" Click="Button_Hide_Click"/>
       </mah:WindowCommands>
    </mah:MetroWindow.RightWindowCommands>
@@ -64,33 +63,6 @@
 
                <ScrollViewer VerticalScrollBarVisibility="Auto">
                   <StackPanel x:Name="StackPanel_PluginList">
-                     <!--
-                            <Border BorderBrush="GreenYellow" Background="SlateGray" BorderThickness="1.5" CornerRadius="5" Padding="6" Margin="10,0,10,10">
-                                <DockPanel>
-                                    <Border BorderBrush="White" BorderThickness="0" CornerRadius="5" Padding="10" Width="61" Height="61" Margin="0,0,10,0">
-                                        <Border.Background><ImageBrush Stretch="Fill" ImageSource="Images/Games/arma3.png"></ImageBrush></Border.Background>
-                                    </Border>
-
-                                    <DockPanel DockPanel.Dock="Top" Margin="0,0,3,0">
-                                        <Label Content="v1.0" DockPanel.Dock="Right" Padding="0"></Label>
-                                        <Label Content="WindowsGSM.ARMA3" DockPanel.Dock="Left" FontSize="14" FontWeight="Bold" Padding="0"></Label>
-                                    </DockPanel>
-
-                                    <TextBlock Text="WindowsGSM Plugin - Arma 3 Dedicated Server" DockPanel.Dock="Top"></TextBlock>
-
-                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom">
-                                        <Border BorderBrush="DimGray" BorderThickness="0" CornerRadius="30" Padding="10" Width="25" Height="25" Margin="0,0,5,0">
-                                            <Border.Background><ImageBrush Stretch="Fill" ImageSource="Images/Games/tf2.png"></ImageBrush></Border.Background>
-                                        </Border>
-                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                            <Label Content="BattlefieldDuck" DockPanel.Dock="Top" Padding="0" ></Label>
-                                            <Label Content="•" DockPanel.Dock="Top" Padding="0" Margin="5,0,5,0" ></Label>
-                                            <TextBlock><Hyperlink Foreground="GreenYellow">https://github.com/BattlefieldDuck</Hyperlink></TextBlock>
-                                        </StackPanel>
-                                    </StackPanel>
-                                </DockPanel>
-                            </Border>
-                            -->
 
                   </StackPanel>
                </ScrollViewer>
@@ -144,7 +116,7 @@
          </mah:Flyout>
          <mah:Flyout x:Name="MahAppFlyout_EditConfig" Header="Edit config" Position="Right" Theme="Adapt" IsModal="True">
             <Grid Margin="15,0,15,15">
-               <!-- In a small window the fields scroll, so the box for the start parameters keeps a usable height -->
+               <!-- In a small window the fields scroll, so the start parameters box keeps a usable height -->
                <ScrollViewer Margin="0,0,0,35" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
                <DockPanel MinHeight="{Binding ViewportHeight, RelativeSource={RelativeSource AncestorType=ScrollViewer}}">
                   <StackPanel DockPanel.Dock="Top">
@@ -396,19 +368,6 @@
                         <Rectangle x:Name="rectangle_DiscordBotTokenSpoiler" Fill="#FF2B2B2B" Height="20" Stroke="Black" VerticalAlignment="Top" Margin="3"/>
                      </Grid>
 
-                     <!--<DockPanel DockPanel.Dock="Top" Margin="0,10,0,0">
-                                <DockPanel DockPanel.Dock="Left">
-                                    <DockPanel DockPanel.Dock="Top">
-                                        <Label Content="Dashboard Channel ID"/>
-                                        <Button x:Name="button_DiscordBotDashboardEdit" Content="Edit" Margin="35,0,0,5" HorizontalAlignment="Right" Width="75" Height="23" Click="Button_DiscordBotDashboardEdit_Click"/>
-                                    </DockPanel>
-                                    <TextBox x:Name="textBox_DiscordBotDashboard" Height="11" DockPanel.Dock="Top" Text="" IsEnabled="False" FontFamily="Consolas"/>
-                                </DockPanel>
-                                <DockPanel DockPanel.Dock="Right" Margin="10,0,0,0">
-                                    <Label Content="Dashboard Refresh Rate (Second)" DockPanel.Dock="Top"/>
-                                    <mah:NumericUpDown x:Name="numericUpDown_DiscordRefreshRate" Minimum="10" Maximum="900" Interval="1" Height="5" Margin="0,4,0,0" ValueChanged="NumericUpDown_DiscordRefreshRate_ValueChanged"/>
-                                </DockPanel>
-                            </DockPanel>-->
 
                      <DockPanel DockPanel.Dock="Top" Margin="0,10,0,0">
                         <Label Content="Bot log"/>
@@ -918,8 +877,8 @@
                            </StackPanel>
                         </RadioButton>
                         <TextBox x:Name="textbox_ConsoleSearch" Style="{StaticResource Home.ConsoleSearch}" Margin="8,2,0,2" TextChanged="Textbox_ConsoleSearch_TextChanged" PreviewKeyDown="Textbox_ConsoleSearch_PreviewKeyDown" ToolTip="Shows only the lines with this text"/>
-                        <!-- Our own cross, in the colors of the console. It is only there while something is searched.
-                             The buttons of the home page write their content as text, so this one draws it itself. -->
+                        <!-- Our own cross in the console colors, only there while something is searched.
+                        The home page buttons write their content as text, so this one draws it itself. -->
                         <Button x:Name="button_ConsoleSearchClear" Style="{StaticResource Home.ConsoleButton}" ContentTemplate="{x:Null}" Height="24" Padding="7,0" Margin="2,2,0,2" Visibility="Collapsed" Click="Button_ConsoleSearchClear_Click" ToolTip="Clear the search" AutomationProperties.Name="Clear the search">
                            <Path Data="M1,1 L8,8 M1,8 L8,1" Stroke="#CFCFD4" StrokeThickness="1.4" Width="9" Height="9"/>
                         </Button>
