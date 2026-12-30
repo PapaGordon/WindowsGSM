@@ -29,6 +29,9 @@ namespace WindowsGSM.Functions
 
         private readonly KeyValuePair<ConsoleKind, Regex>[] _rules;
 
+        /// <summary>True for servers that write in Java. There a line starts with its level, so an exception below a warning belongs to that warning.</summary>
+        public bool Java { get; private set; }
+
         private ConsoleRules(params KeyValuePair<ConsoleKind, Regex>[][] sets)
         {
             var rules = new List<KeyValuePair<ConsoleKind, Regex>>();
@@ -60,18 +63,27 @@ namespace WindowsGSM.Functions
             return !string.IsNullOrEmpty(line) && (line[0] == '\t' || line.StartsWith("  ", StringComparison.Ordinal)) && line.Trim().Length > 0;
         }
 
-        private static readonly Regex TraceHead = new Regex(@"^(Caused by:|\S+(Exception|Error)(:|$))", Options);
+        private static readonly Regex TraceHead = new Regex(@"^\S+(Exception|Error)(:|$)", Options);
+        private static readonly Regex TraceFrame = new Regex(@"^(\s+at [\w.$<>`]+[(.]|\s*Caused by:|\s*\.\.\. \d+ more\b)", Options);
 
-        /// <summary>A line that belongs to the error or warning above it and is no new one: a frame, "Caused by:", the name of the exception.</summary>
-        public static bool IsPart(string line)
+        /// <summary>The name of an exception at the beginning of a line: "java.io.IOException: disk full".</summary>
+        public static bool IsTraceHead(string line)
         {
-            return Continues(line) || (line != null && TraceHead.IsMatch(line));
+            return line != null && TraceHead.IsMatch(line);
         }
 
-        // Stack traces of Java and .NET, and the usual words. "0 errors" and "no errors" are good news.
+        /// <summary>A line that is never the beginning of something: a frame of a stack trace, "Caused by:", "... 3 more".</summary>
+        public static bool IsTraceFrame(string line)
+        {
+            return line != null && TraceFrame.IsMatch(line);
+        }
+
+        // Stack traces of Java and .NET, and the usual words. "0 errors" and "no errors" are good news,
+        // unless the same line counts something else that went wrong.
         private static readonly KeyValuePair<ConsoleKind, Regex>[] Words =
         {
-            Rule(ConsoleKind.Other, @"\b(0|no) (errors?|warnings?)\b", AnyCase),
+            Rule(ConsoleKind.Other, @"^(?!.*\b[1-9]\d* (errors?|warnings?|failed|failures?|crashe[sd])\b).*\b(0|no) (errors?|warnings?|failed|failures?|crashes)\b", AnyCase),
+            Rule(ConsoleKind.Other, @"\b(error|crash) (handler|reporter|reporting|logging)( is| was)? (installed|enabled|disabled|initialized|started|loaded|ready|on|off)\W*$", AnyCase),
             Rule(ConsoleKind.Error, @"^\s+at [\w.$<>`]+[(.]"),
             Rule(ConsoleKind.Error, @"^Caused by:"),
             Rule(ConsoleKind.Error, @"\b(error|errors|fatal|severe|critical|exception|crash|crashed|traceback|unhandled)\b", AnyCase),
@@ -83,13 +95,15 @@ namespace WindowsGSM.Functions
             Rule(ConsoleKind.Network, @"\b(connect\w*|disconnect\w*|reconnect\w*|timed out|timeout|listening on|socket|handshake|rcon|steam\w*|upnp)\b", AnyCase),
         };
 
-        // Java servers name the level of every line: "[12:00:00] [Server thread/WARN]: ..."
+        // Java servers name the level of every line: "[12:00:00] [Server thread/WARN]: ..." or "[12:00:00 WARN]: ..."
+        // It is only looked for at the beginning. What follows can be the chat, and a player may write "/ERROR]" there.
+        private const string Level = @"^[^\[\]<>]{0,30}(\[[^\]]*\] ?)?\[[^\]]*[/ ]";
         private static readonly KeyValuePair<ConsoleKind, Regex>[] MinecraftRules =
         {
-            Rule(ConsoleKind.Error, @"[/ ](ERROR|FATAL|SEVERE)\]"),
+            Rule(ConsoleKind.Error, Level + @"(ERROR|FATAL|SEVERE)\]"),
             Rule(ConsoleKind.Error, @"^\s+at [\w.$<>]+\("),
             Rule(ConsoleKind.Error, @"^(Caused by:|\S+(Exception|Error)(:|$))"),
-            Rule(ConsoleKind.Warning, @"[/ ]WARN(ING)?\]"),
+            Rule(ConsoleKind.Warning, Level + @"WARN(ING)?\]"),
             Rule(ConsoleKind.Player, @"\]: (\[Not Secure\] )?(<[^>]+>|\[(Server|Rcon)\]) "),
             Rule(ConsoleKind.Player, @"\]: \S+ (joined|left) the game$"),
             Rule(ConsoleKind.Player, @"\]: \S+ (has made the advancement|has completed the challenge|has reached the goal) "),
@@ -97,7 +111,17 @@ namespace WindowsGSM.Functions
             Rule(ConsoleKind.Network, @" lost connection: |\bDisconnect(ed|ing)?\b|\b(RCON|Rcon|Query) (running|Listener|Client)|Thread (RCON|Query)"),
             Rule(ConsoleKind.Network, @"Starting Minecraft server on |\bConnection (reset|refused|timed out)\b|\b[Tt]imed out\b|authlib|\bNetty\b"),
             // What is left has a level of INFO or DEBUG and is no news
-            Rule(ConsoleKind.Other, @"[/ ](INFO|DEBUG|TRACE)\]"),
+            Rule(ConsoleKind.Other, Level + @"(INFO|DEBUG|TRACE)\]"),
+        };
+
+        // Bedrock is no Java server: "[2026-12-29 18:15:18:450 INFO] Server started."
+        private static readonly KeyValuePair<ConsoleKind, Regex>[] BedrockRules =
+        {
+            Rule(ConsoleKind.Error, @"^\[[\d: -]+(ERROR|FATAL)\]"),
+            Rule(ConsoleKind.Warning, @"^\[[\d: -]+WARN(ING)?\]"),
+            Rule(ConsoleKind.Player, @"^\[[\d: -]+INFO\] Player (connected|disconnected|Spawned)\b", AnyCase),
+            Rule(ConsoleKind.Network, @"^\[[\d: -]+INFO\] (IPv[46] supported|Listening on|Accepting clients on|Signed in to signaling)"),
+            Rule(ConsoleKind.Other, @"^\[[\d: -]+(INFO|DEBUG|TRACE|VERBOSE)\]"),
         };
 
         // Source and GoldSource. Lua errors of Garry's Mod come as "[ERROR] file:line: text" with numbered frames below.
@@ -106,14 +130,15 @@ namespace WindowsGSM.Functions
             // The list of addons and files at the start. An addon may be called "Error Hide" and a file "rcon.lua":
             // those are names, no error and no network.
             Rule(ConsoleKind.Other, @"^(\[DOWNLOADER\] |Processing addon \d+: |Adding Filesystem Addon |//)"),
+            // Players first: a name may be "Lua Error", and that player only joins
+            Rule(ConsoleKind.Player, @"^Client "".*"" (connected|spawned)|^Dropped .+ from server|^Console: "),
+            Rule(ConsoleKind.Player, @"^L \d\d/\d\d/\d{4} - [\d:]+ "".*<.*>"" (connected|entered the game|disconnected|say|say_team|joined team|changed name)"),
             Rule(ConsoleKind.Error, @"^\s*\[ERROR\]|\bLua Error\b|^ERROR[:!]|\bHost_Error\b|^Error[:!]"),
             Rule(ConsoleKind.Error, @"^\s+\d+\. .+ - .+:-?\d+\s*$"),
             Rule(ConsoleKind.Error, @"\battempt to (call|index|compare|concatenate|perform)\b"),
             Rule(ConsoleKind.Warning, @"^\s*\[WARNING\]|^(WARNING|Warning)[:!]|\bWarning!"),
             // Things the server says at every start and runs fine without: a map with no .nav file, a file in the map it won't load
             Rule(ConsoleKind.Warning, @"^Failed to load \.nav file|\bfailed whitelist check\b|^Can't use cheat cvar "),
-            Rule(ConsoleKind.Player, @"^Client "".*"" (connected|spawned)|^Dropped .+ from server|^Console: "),
-            Rule(ConsoleKind.Player, @"^L \d\d/\d\d/\d{4} - [\d:]+ "".*<.*>"" (connected|entered the game|disconnected|say|say_team|joined team|changed name)"),
             Rule(ConsoleKind.Network, @"^Network: |\bSteam\b|\bVAC\b|^WS: |\bWorkshop\b|^Adding master server|master server", AnyCase),
             Rule(ConsoleKind.Network, @"\brcon from\b|\bBad Rcon\b|\btimed out\b|^Connection to |\bNetChannel\b|\bnet_\w+", AnyCase),
         };
@@ -130,8 +155,16 @@ namespace WindowsGSM.Functions
         };
 
         // DayZ and Arma 3. BattlEye talks about connections, so its lines are network, also when they name a player.
+        // First what the log itself says at the beginning of a line, then chat and players, and the words last.
+        // A player who writes "help me!!!" or is called "Error" is no error of the server.
+        private const string Clock = @"^\s*([\d:.]+\s+)?";
         private static readonly KeyValuePair<ConsoleKind, Regex>[] DayZRules =
         {
+            Rule(ConsoleKind.Error, Clock + @"(!!!|[A-Z]+\s*\(E\):|(Error|ERROR)\s*:)"),
+            Rule(ConsoleKind.Warning, Clock + @"([A-Z]+\s*\(W\):|Warning Message:|(Warning|WARNING)\s*:)"),
+            Rule(ConsoleKind.Player, Clock + @"(BattlEye Server: )?(Chat\(|\((Global|Direct|Side|Group|Vehicle|Command)\) )"),
+            Rule(ConsoleKind.Network, Clock + @"BattlEye (Server|Client)\b"),
+            Rule(ConsoleKind.Player, Clock + @"Player .+ (connected|disconnected|connecting|kicked|has been kicked)\b"),
             Rule(ConsoleKind.Error, @"!!!|\bSCRIPT\s*\(E\)|\(E\):|\bNULL pointer\b|\bUnhandled exception\b|\bCrash\b"),
             Rule(ConsoleKind.Error, @"\b(Error|ERROR)\b|\bCannot \b|\bCan't \b"),
             Rule(ConsoleKind.Warning, @"\bSCRIPT\s*\(W\)|\(W\):|\b(Warning|WARNING)\b"),
@@ -144,9 +177,10 @@ namespace WindowsGSM.Functions
         };
 
         public static readonly ConsoleRules General = new ConsoleRules(Words);
-        private static readonly ConsoleRules Minecraft = new ConsoleRules(MinecraftRules, Words);
+        private static readonly ConsoleRules Minecraft = new ConsoleRules(MinecraftRules, Words) { Java = true };
+        private static readonly ConsoleRules Bedrock = new ConsoleRules(BedrockRules, Words);
         private static readonly ConsoleRules Source = new ConsoleRules(SourceRules, Words);
-        private static readonly ConsoleRules Zomboid = new ConsoleRules(ZomboidRules, Words);
+        private static readonly ConsoleRules Zomboid = new ConsoleRules(ZomboidRules, Words) { Java = true };
         private static readonly ConsoleRules DayZ = new ConsoleRules(DayZRules, Words);
 
         private static readonly Regex SourceGames = new Regex(
@@ -156,6 +190,7 @@ namespace WindowsGSM.Functions
         public static ConsoleRules For(string game)
         {
             if (string.IsNullOrEmpty(game)) { return General; }
+            if (game.Contains("Bedrock")) { return Bedrock; }
             if (game.Contains("Minecraft")) { return Minecraft; }
             if (game.Contains("Project Zomboid")) { return Zomboid; }
             if (game.Contains("DayZ") || game.Contains("Arma 3")) { return DayZ; }

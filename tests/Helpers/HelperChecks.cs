@@ -116,6 +116,7 @@ static class HelperChecks
             Run("RCON: the answer of the server comes back", RconAnswer);
             Run("Console: Minecraft lines by their level, players and connections", ConsoleMinecraft);
             Run("Console: Garry's Mod and other Source games", ConsoleSource);
+            Run("Console: the stack trace belongs to the error or warning above it", ConsoleTraces);
             Run("Console: Project Zomboid", ConsoleZomboid);
             Run("Console: DayZ", ConsoleDayZ);
             Run("Console: other games go by words", ConsoleWords);
@@ -1280,7 +1281,11 @@ static class HelperChecks
                 "[29Dec2026 18:38:00.829] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Not Secure] [Rcon] Server restarts in 1 minute",
                 "[18:32:00] [Server thread/INFO]: Steve[/127.0.0.1:50000] logged in with entity id 12 at (1.0, 64.0, 1.0)",
                 "[18:32:00] [User Authenticator #1/INFO]: UUID of player Steve is 00000000-0000-0000-0000-000000000000",
-                "[18:32:00] [Server thread/INFO]: Steve has made the advancement [Stone Age]");
+                "[18:32:00] [Server thread/INFO]: Steve has made the advancement [Stone Age]",
+                // What a player writes or is called makes no error
+                "[18:32:00] [Server thread/INFO]: <Steve> look /ERROR] here",
+                "[18:32:00] [Server thread/INFO]: [Not Secure] <Steve> [x/FATAL]: error error crash",
+                "[18:32:00] [Server thread/INFO]: Error joined the game");
             Kinds(rules, ConsoleKind.Network,
                 "[18:32:00] [Server thread/INFO]: Steve lost connection: Disconnected",
                 "[18:32:00] [Server thread/INFO]: Starting Minecraft server on *:25565",
@@ -1300,6 +1305,18 @@ static class HelperChecks
         Kinds(bedrock, ConsoleKind.Other, "[2026-12-29 18:15:18:450 INFO] Server started.");
         Kinds(bedrock, ConsoleKind.Error, "[2026-12-29 18:15:18:450 ERROR] Unable to open the level");
         Kinds(bedrock, ConsoleKind.Warning, "[2026-12-29 18:15:18:450 WARN] Pack has no manifest");
+        Kinds(bedrock, ConsoleKind.Player,
+            "[2026-12-29 18:15:18:450 INFO] Player connected: Steve, xuid: 1",
+            "[2026-12-29 18:15:18:450 INFO] Player disconnected: Steve, xuid: 1");
+        Kinds(bedrock, ConsoleKind.Network,
+            "[2026-12-29 18:15:18:450 INFO] Accepting clients on [::]:19132",
+            "[2026-12-29 18:15:18:450 INFO] Signed in to signaling service successfully");
+        Kinds(bedrock, ConsoleKind.Other,
+            "[2026-12-29 18:15:18:450 INFO] Profiler config ('bootstrap.json') load result: success=1, errorMessage=(null)",
+            "[2026-12-29 18:15:18:450 INFO] Server Telemetry is currently not enabled.");
+        if (ReferenceEquals(bedrock, ConsoleRules.For("Minecraft: Java Edition Server"))) throw new Exception("Bedrock has rules of its own");
+        Kinds(ConsoleRules.For("Minecraft: Pocket Edition Server (PocketMine-MP)"), ConsoleKind.Player, "2026-12-29 [18:15:18.450] [Server thread/INFO]: Steve joined the game");
+        Kinds(ConsoleRules.For("Minecraft: Pocket Edition Server (PocketMine-MP)"), ConsoleKind.Error, "2026-12-29 [18:15:18.450] [Server thread/CRITICAL]: Could not load the plugin, error in line 3");
     }
 
     static void ConsoleSource()
@@ -1319,18 +1336,20 @@ static class HelperChecks
                 "BSP embedded file failed whitelist check",
                 "Can't use cheat cvar nav_edit in multiplayer, unless the server has sv_cheats set to 1.");
             Kinds(rules, ConsoleKind.Player,
-                "Client \"Gordon\" connected (127.0.0.1:27005).",
-                "Dropped Gordon from server (Disconnect by user.)",
+                "Client \"Alex\" connected (127.0.0.1:27005).",
+                "Dropped Alex from server (Disconnect by user.)",
                 "Console: Server restarts in 1 minute",
-                "L 12/29/2026 - 18:00:00: \"Gordon<2><STEAM_0:1:1><>\" entered the game",
-                "L 12/29/2026 - 18:00:00: \"Gordon<2><STEAM_0:1:1><CT>\" say \"hello\"");
+                "Client \"Lua Error\" connected (127.0.0.1:27005).",
+                "L 12/29/2026 - 18:00:00: \"Alex<2><STEAM_0:1:1><CT>\" say \"error failed crash\"",
+                "L 12/29/2026 - 18:00:00: \"Alex<2><STEAM_0:1:1><>\" entered the game",
+                "L 12/29/2026 - 18:00:00: \"Alex<2><STEAM_0:1:1><CT>\" say \"hello\"");
             Kinds(rules, ConsoleKind.Network,
-                "Network: IP 10.1.0.190, mode MP, dedicated Yes, ports 27015 SV / 45565 CL",
+                "Network: IP 192.0.2.10, mode MP, dedicated Yes, ports 27015 SV / 45565 CL",
                 "Connection to Steam servers successful.",
                 "   VAC secure mode is activated.",
                 "WS: No +host_workshop_collection or it is invalid!",
                 "Mounted 0 of 0 workshop addons!",
-                "Adding master server 208.64.200.65:27015");
+                "Adding master server 198.51.100.7:27015");
             Kinds(rules, ConsoleKind.Other,
                 "Using map cycle file cfg/mapcycle.txt.",
                 "'banned_user.cfg' not present; not executing.",
@@ -1397,16 +1416,23 @@ static class HelperChecks
             Kinds(rules, ConsoleKind.Warning,
                 "18:00:00 Warning Message: No entry 'bin\\config.bin/CfgVehicles/x.scope'.",
                 "18:00:00 SCRIPT    (W): unused variable",
+                "Warning Message: Cannot open object dz\\x\\y.p3d",
                 " 0:00:12.345 Warning Message: Sound: error, cannot load the sample",
                 " 0:00:12.345 Warning Message: The picture was not found",
                 " 0:00:12.345 [CE][Hive] :: warning: the group was not found");
             Kinds(rules, ConsoleKind.Network,
                 " 0:00:12.345  NETWORK      : the player data was sent",
                 "18:00:00 BattlEye Server: Initialized (v1.220)",
-                "18:00:00 BattlEye Server: Player #0 Gordon (127.0.0.1:50000) connected");
+                "18:00:00 BattlEye Server: Player #0 Alex (127.0.0.1:50000) connected",
+                "BattlEye Server: Player #1 Error connected");
             Kinds(rules, ConsoleKind.Player,
-                "18:00:00 Player Gordon connected (id=abc).",
-                "18:00:00 Player Gordon disconnected.");
+                "18:00:00 Player Alex connected (id=abc).",
+                "18:00:00 Player Alex disconnected.",
+                // What a player writes or is called makes no error
+                "Player Error404 connected (id=xyz)",
+                "(Global) Alex: help me!!!",
+                "18:00:00 (Global) Alex: Can't find the trader",
+                "BattlEye Server: (Side) Alex: ERROR: lol");
             Kinds(rules, ConsoleKind.Other, "18:00:00 Mission read.", "18:00:00 Game started.", " 0:00:12.345  SCRIPT       : the module is loaded for every player");
         }
     }
@@ -1421,9 +1447,45 @@ static class HelperChecks
             "   at System.IO.FileStream..ctor(String path)",
             "Loading the map failed");
         Kinds(rules, ConsoleKind.Warning, "Warning: the save is from an older version", "[Warning: Unity Log] Shader is deprecated");
-        Kinds(rules, ConsoleKind.Player, "Gordon joined the game", "Player Gordon disconnected after 12 minutes");
+        Kinds(rules, ConsoleKind.Player, "Alex joined the game", "Player Alex disconnected after 12 minutes");
         Kinds(rules, ConsoleKind.Network, "Connected to Steam", "Listening on port 2456", "Connection timed out");
-        Kinds(rules, ConsoleKind.Other, "World saved", "Loaded 120 mods with 0 errors", "Finished with no warnings", "Terrorist team wins", "");
+        Kinds(rules, ConsoleKind.Other, "World saved", "Loaded 120 mods with 0 errors", "Finished with no warnings", "Terrorist team wins", "",
+            "Tasks: 12 done, 0 failed", "Error reporting is disabled", "Crash handler installed");
+        // Good news about one thing doesn't hide bad news about another
+        Kinds(rules, ConsoleKind.Error, "Build finished with 10 errors", "0 warnings, 2 errors", "Crash handler installed a second time: failed", "3 done, 1 failed, 0 errors");
+    }
+
+    static void Counts(string game, int errors, int warnings, params string[] text)
+    {
+        var lines = new ConsoleLines { Rules = ConsoleRules.For(game) };
+        foreach (string line in text) lines.Add(line);
+        if (lines.Errors != errors || lines.Warnings != warnings) throw new Exception($"expected {errors} errors and {warnings} warnings, got {lines.Errors} and {lines.Warnings} for: {string.Join(" / ", text)}");
+        // One sign for each: what counts and what has a sign is the same
+        int heads = 0;
+        ConsoleLines shown = lines.Only(ConsoleKind.Error), warned = lines.Only(ConsoleKind.Warning);
+        for (int i = 0; i < shown.Count; i++) { if (!shown.IsPartAt(i)) heads++; }
+        for (int i = 0; i < warned.Count; i++) { if (!warned.IsPartAt(i)) heads++; }
+        Equal(errors + warnings, heads);
+    }
+
+    static void ConsoleTraces()
+    {
+        const string java = "Minecraft: Java Edition Server", zomboid = "Project Zomboid Dedicated Server", other = "Valheim Dedicated Server";
+
+        // A warning with its exception is one warning and no error
+        Counts(java, 0, 1, "[18:00:00] [Server thread/WARN]: Failed to save player data", "java.io.IOException: disk full", "\tat a.Save.write(Save.java:10)", "\tat a.Save.run(Save.java:20)", "Caused by: java.io.IOException: disk", "\t... 12 more", "\tSuppressed: java.lang.Exception: closed");
+        Counts(zomboid, 0, 1, "WARN : General      f:0 st:2,308,833 something odd", "java.lang.RuntimeException: odd", "\tat zombie.X.y(X.java:1)");
+        Counts(zomboid, 1, 0, "ERROR: General      f:0 st:2,308,833> ExceptionLogger.logException> Exception thrown", "java.lang.RuntimeException: bad", "\tat zombie.X.y(X.java:1)");
+        Counts(java, 1, 0, "[18:00:00] [Server thread/INFO]: Something happened", "java.lang.RuntimeException: x", "\tat a.B.c(B.java:1)");
+        Counts(java, 1, 1, "[18:00:00] [Server thread/WARN]: One", "[18:00:01] [Server thread/ERROR]: Two", "java.lang.RuntimeException: x", "\tat a.B.c(B.java:1)");
+
+        // Exceptions one after the other, with nothing in between, are errors of their own
+        Counts(other, 2, 0, "NullReferenceException: first", "  at Game.Player.Update () [0x00000] in <abc>:0", "NullReferenceException: second", "  at Game.Player.Update () [0x00000] in <abc>:0");
+        Counts(other, 2, 0, "NullReferenceException: first", "NullReferenceException: second");
+        Counts(java, 2, 0, "java.lang.RuntimeException: x", "\tat a.B.c(B.java:1)", "java.lang.RuntimeException: y", "\tat a.B.c(B.java:1)");
+        // Outside of Java an exception below a warning can be news of its own
+        Counts(other, 1, 1, "[Warning: Unity Log] Shader is old", "NullReferenceException: news", "  at Game.Player.Update () [0x00000] in <abc>:0");
+        Counts(other, 1, 0, "[Error  : Unity Log] It broke", "System.IO.IOException: disk", "   at System.IO.FileStream..ctor(String path)");
     }
 
     static void ConsoleCounts()

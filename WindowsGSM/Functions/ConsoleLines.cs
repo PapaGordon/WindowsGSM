@@ -71,19 +71,34 @@ namespace WindowsGSM.Functions
 
         public void Add(string line)
         {
-            ConsoleKind kind = (Rules ?? ConsoleRules.General).Classify(line);
+            ConsoleRules rules = Rules ?? ConsoleRules.General;
+            ConsoleKind kind = rules.Classify(line);
 
-            // The frames of a stack trace belong to the error above them
-            bool noticed = _lastKind == ConsoleKind.Error || _lastKind == ConsoleKind.Warning;
-            if (kind == ConsoleKind.Other && noticed && ConsoleRules.Continues(line)) { kind = _lastKind; }
-
-            bool part = kind == _lastKind && ConsoleRules.IsPart(line);
+            // The stack trace belongs to the error or warning above it. It has the same kind and counts no second time.
+            bool part = (_lastKind == ConsoleKind.Error || _lastKind == ConsoleKind.Warning) && IsPart(rules, line, kind);
+            if (part) { kind = _lastKind; }
             if (kind == ConsoleKind.Error && !part) { Errors++; }
             if (kind == ConsoleKind.Warning && !part) { Warnings++; }
 
             _lastKind = kind;
+            _takesTrace = !part && !ConsoleRules.IsTraceHead(line);
             Add(line, kind, part);
             if (kind != ConsoleKind.Other && _only != null) { _only[kind].Add(line, kind, part); }
+        }
+
+        // True after the line that begins an error or a warning. The name of an exception may still follow it.
+        private bool _takesTrace;
+
+        private bool IsPart(ConsoleRules rules, string line, ConsoleKind kind)
+        {
+            if (ConsoleRules.IsTraceFrame(line)) { return true; }
+
+            // The name of an exception right below an error is what went wrong there. Another one after that is a new error,
+            // some games write one exception after the other without anything in between.
+            // Below a warning only Java is sure to mean the warning, everywhere else it can be an error of its own.
+            if (ConsoleRules.IsTraceHead(line)) { return _takesTrace && (_lastKind == ConsoleKind.Error || rules.Java); }
+
+            return ConsoleRules.Continues(line) && (kind == ConsoleKind.Other || kind == _lastKind || rules.Java);
         }
 
         private void Add(string line, ConsoleKind kind, bool part)
@@ -107,6 +122,7 @@ namespace WindowsGSM.Functions
             _kinds.Clear();
             _parts.Clear();
             _lastKind = ConsoleKind.Other;
+            _takesTrace = false;
             Errors = 0;
             Warnings = 0;
             _seenErrors = 0;
