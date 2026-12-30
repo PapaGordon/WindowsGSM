@@ -676,8 +676,14 @@ switch ($Game) {
                 Choose 'filter_ConsoleAll'; Search-Console 'rcon'; $shown = @(Shown); Shot 'show-13-console-search'
                 $wrong = @($shown | Where-Object { $_ -notmatch 'rcon' })
                 Report ($shown.Count -ge 1 -and $shown.Count -lt $all.Count -and $wrong.Count -eq 0) "Picture 13: the search shows only the lines with the text ($($shown.Count) of $($all.Count) lines)"
-                Search-Console ''
-                Report (@(Shown).Count -ge $all.Count) 'Without filter and search all lines are back'
+                # The cross next to the search: a small drawn cross, not a text, and a click on it empties the search
+                $clear = Find 'button_ConsoleSearchClear'
+                $width = $(if ($clear) { [int]$clear.Current.BoundingRectangle.Width } else { -1 })
+                $named = @(if ($clear) { $clear.FindAll($Scope::Descendants, [System.Windows.Automation.Condition]::TrueCondition) | ForEach-Object { $_.Current.Name } | Where-Object { $_ -match '^System\.' } })
+                Report ($width -ge 12 -and $width -le 40 -and $named.Count -eq 0) "While something is searched there is a small cross next to it (width $width$(if ($named) { ', shown as text: ' + $named[0] }))"
+                if ($clear) { $clear.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); Start-Sleep -Milliseconds 900 } else { Search-Console '' }
+                $text = (Find 'textbox_ConsoleSearch').GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value
+                Report ($text -eq '' -and -not (Find 'button_ConsoleSearchClear') -and @(Shown).Count -ge $all.Count) "A click on the cross empties the search, the cross goes away and all lines are back (search '$text')"
             }
             Step 'WindowsGSM is opened again' {
                 Need $java; Need $neo
