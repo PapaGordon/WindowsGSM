@@ -51,9 +51,11 @@ namespace WindowsGSM.Plugins
         // For most Steam games it's new WindowsGSM.GameServer.Query.A2S(). Necesse has no such query, so null.
         public object QueryMethod = null;
 
-        // true if the server writes its output so WindowsGSM can show it, false if it can't.
+        // true if WindowsGSM may show the console of the server inside its own window.
         // Before Start, WindowsGSM sets this to the switch "Console inside WindowsGSM".
-        public bool AllowsEmbedConsole = true;
+        // Careful with true: after a restart of WindowsGSM the input of the server is gone, then it only gets CTRL+C.
+        // So first check that your game saves on CTRL+C. Necesse just quits, that's why it's false here.
+        public bool AllowsEmbedConsole = false;
 
         // Optional and only in WindowsGSM Evolved. How many seconds the server gets to save and close.
         public int StopSeconds = 60;
@@ -103,6 +105,7 @@ namespace WindowsGSM.Plugins
             };
 
             // For the console inside WindowsGSM, hand over the output and the input of the server.
+            // Not used for Necesse, see AllowsEmbedConsole. Your game most likely wants it.
             if (AllowsEmbedConsole)
             {
                 p.StartInfo.CreateNoWindow = true;

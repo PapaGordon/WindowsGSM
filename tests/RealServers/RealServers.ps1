@@ -1762,7 +1762,10 @@ public static class StandIn {
             Set-Setting 1 'serverport' '28015'; Restart-WgsmOnly
             Open-Archive; Bring-Back 'Summer event'
             $told = Wait-Until { Find 'PART_AffirmativeButton' } 10
-            $text = Wait-Until { $script:Window.FindAll($Scope::Descendants, [System.Windows.Automation.Condition]::TrueCondition) | ForEach-Object { $_.Current.Name } | Where-Object { $_ -match 'both use port 28015' } | Select-Object -First 1 } 5
+            # The text of a dialog is part of its template, only the raw view has it
+            $raw = New-Object System.Windows.Automation.CacheRequest
+            $raw.TreeFilter = [System.Windows.Automation.Automation]::RawViewCondition; $raw.Add($UIA::NameProperty)
+            $text = Wait-Until { $in = $raw.Activate(); try { $script:Window.FindAll($Scope::Descendants, [System.Windows.Automation.Condition]::TrueCondition) | ForEach-Object { $_.Cached.Name } | Where-Object { $_ -match 'both use port 28015' } | Select-Object -First 1 } finally { $in.Dispose() } } 5
             Report ($told -and $text) "WindowsGSM says who has the port: $text"
             Shot 'archive-3-port'
             Answer $true
@@ -1783,24 +1786,22 @@ public static class StandIn {
         New-Item -ItemType Directory -Force "$Work\plugins" | Out-Null
         Copy-Item "$PSScriptRoot\..\PluginTemplate\Necesse.cs" "$Work\plugins\Necesse.cs" -Recurse
         Start-Wgsm
-        Step 'Install' { $script:Id = Install-Game 'Necesse Dedicated Server [Necesse.cs]' 'Necesse test' -Embed }
+        Step 'Install' { $script:Id = Install-Game 'Necesse Dedicated Server [Necesse.cs]' 'Necesse test' }
         if (-not $script:Id) { break }
-        $files = "$Work\servers\$Id\serverfiles"
+        $files = "$Work\servers\$Id\serverfiles"; $log = "$files\latest-server-log.txt"
         $s = @{
-            Id = $Id; Name = 'Necesse test'
-            Ready = { [bool](Newest "$files\saves" '*.zip') -and (Console-Text) -match 'Type help' }
-            Tail = { Write-Host (Console-Text); Get-ChildItem $files | Select-Object Name, LastWriteTime | Out-String | Write-Host }
+            Id = $Id; Name = 'Necesse test'; Log = $log
+            Ready = { [bool](Newest "$files\saves" '*.zip') -and (Read-Shared $log) -match 'Type help' }
+            Tail = { Write-Host (Read-Shared $log); Get-ChildItem $files | Select-Object Name, LastWriteTime | Out-String | Write-Host }
             Saved = { param($since) $f = Newest "$files\saves" '*.zip'; $f -and $f.LastWriteTime -ge $since }
         }
         Step 'Start' { Start-Server $s; Shot 'template-running'; & $s.Tail
-            Report ((Console-Text) -notmatch [char]27) 'No color codes in the console'
-            Send-Command 'say hello'; Start-Sleep 2; Write-Host ((Console-Text) -split "`n" | Select-Object -Last 4 | Out-String); Report ((Console-Text) -match '\] .*hello') 'The server answers a command'; Stop-Server $s 'stop' }
+            Send-Command 'say hello'; Report ([bool](Wait-Until { (Read-Shared $log) -match '(?m)Server: hello' } 20)) 'The server answers a command'; Stop-Server $s 'stop' }
         Step 'Restart' { Start-Server $s; Stop-Server $s 'restart' 'button_Restart'; Wait-Ready $s; Stop-Server $s 'stop after restart' }
         Step 'Picked up after a WindowsGSM restart' {
-            $s.Ready = { Row-Has 'Necesse test' 'Started' }
-            Start-Server $s; Start-Sleep 20; Restart-WgsmOnly; Check-PickedUp $s $null
+            Start-Server $s; Restart-WgsmOnly; Check-PickedUp $s $null
             Select-Server $s.Name; Shot 'template-picked-up'
-            Report (-not (Find 'textbox_servercommand').Current.IsEnabled) 'The command field is locked, the console is out of reach'
+            Send-Command 'say still here'; Report ([bool](Wait-Until { (Read-Shared $log) -match '(?m)Server: still here' } 20)) 'It still answers commands'
             Stop-Server $s 'stop when picked up'
         }
         Step 'Update' { Update-Server $s }
@@ -2246,6 +2247,11 @@ public static class Mouse {
         }
         Test-Common $s
         Step 'Warn players' { Test-Warning $s 'warning with console' 'Server\] Server restarts in 1 minute' }
+        Step 'The command field after a WindowsGSM restart' {
+            Start-Server $s; Restart-WgsmOnly; Select-Server $s.Name
+            Report (-not (Find 'textbox_servercommand').Current.IsEnabled) 'It is locked, the console is out of reach'
+            Stop-Server $s 'stop after that'
+        }
         Step 'A running server does not go into the archive' {
             Start-Server $s
             Click-Menu 'Servers' 'Archive server'; Answer $true
