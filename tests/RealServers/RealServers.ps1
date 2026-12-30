@@ -1695,6 +1695,17 @@ public static class StandIn {
             Report ([bool]$again) "A new process runs ($($again.ProcessId))"
             Write-Host (Wgsm-Log).Substring($from)
             Wait-Ready $s
+            $script:Running = (Server-Process $Id).ProcessId
+        }
+        Step 'It ends on the way back, with "Restart after a crash" off' {
+            Set-Setting $Id 'autorestart' '0'; Restart-WgsmOnly
+            $from = (Wgsm-Log).Length
+            Click-Menu 'Help' "Go back to version $version"; Answer $true
+            $gap = Next-Wgsm { Stop-Process -Id $script:Running -Force }
+            Start-Sleep 20
+            Report ($script:Window.Current.Name -match [regex]::Escape($version) -and -not (Server-Process $Id) -and (Row-Has 'PocketMine test' 'Stopped')) "It stays off, back on $($script:Window.Current.Name)"
+            Write-Host (Wgsm-Log).Substring($from)
+            Start-Server $s
             Stop-Server $s 'stop after the update'
         }
         Stop-Job $web
