@@ -41,7 +41,7 @@ namespace WindowsGSM.Functions
     {
         public enum FolderName { Configs }
         public static readonly string Root = Directory.CreateTempSubdirectory("wgsm-bot-").FullName;
-        public static string Get(FolderName folder, params string[] parts) => Path.Combine(new[] { Root }.Concat(parts).ToArray());
+        public static string Get(FolderName folder, params string[] parts) => Path.Combine(new[] { Root, "configs" }.Concat(parts).ToArray());
     }
 
     class SystemMetrics
@@ -65,6 +65,7 @@ namespace WindowsGSM
     {
         public enum ServerStatus { Started, Starting, Stopped, Stopping, Restarted, Restarting, Updated, Updating, Backuped, Backuping, Restored, Restoring, Deleting, Crashed }
         public const string WGSM_VERSION = "v1";
+        public static string WGSM_PATH => Functions.ServerPath.Root; // the bot's folder gets its limited rights here too
         public const int MAX_SERVER = 100;
         public class Grid { public List<ServerTable> Items { get; } = new List<ServerTable>(); }
 

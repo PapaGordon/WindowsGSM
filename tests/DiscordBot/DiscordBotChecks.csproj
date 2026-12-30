@@ -3,6 +3,7 @@
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
     <EnableDefaultItems>false</EnableDefaultItems>
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="DiscordBotChecks.cs" />
@@ -10,6 +11,7 @@
     <Compile Include="FakeWindow.cs" />
     <Compile Include="..\..\WindowsGSM\AppInfo.cs" />
     <Compile Include="..\..\WindowsGSM\Functions\ServerTable.cs" />
+    <Compile Include="..\..\WindowsGSM\Functions\PrivateFiles.cs" />
     <Compile Include="..\..\WindowsGSM\DiscordBot\**\*.cs" LinkBase="DiscordBot" />
   </ItemGroup>
   <ItemGroup>
