@@ -1,0 +1,64 @@
+# Plays the same steps with a released WindowsGSM.exe and with the one from this commit, and compares what they do. See tests/Behavior/README.md
+name: Behavior
+
+on:
+  workflow_dispatch:
+    inputs:
+      released:
+        description: Record this released version again, for example v1.26.0.1. Empty tests the current code.
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ inputs.released && github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: windows-2022
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [Quick, AutoUpdate]
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-dotnet@v6.0.0
+        if: ${{ !inputs.released }}
+        with:
+          dotnet-version: '10.0.x'
+      - uses: microsoft/setup-msbuild@v3
+        if: ${{ !inputs.released }}
+      - name: Build
+        if: ${{ !inputs.released }}
+        run: msbuild WindowsGSM/WindowsGSM.csproj /restore /t:Publish /p:Configuration=Release /p:RuntimeIdentifier=win-x64 /p:SelfContained=true /p:PublishSingleFile=true /p:PublishReadyToRun=false /p:PublishDir=${{ github.workspace }}\publish\ /m /nologo /v:minimal
+      - name: Download the released version
+        if: ${{ inputs.released }}
+        shell: powershell
+        env:
+          RELEASED: ${{ inputs.released }}
+        run: |
+          $ProgressPreference = 'SilentlyContinue'
+          New-Item -ItemType Directory -Force publish | Out-Null
+          Invoke-WebRequest "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:RELEASED/WindowsGSM.exe" -OutFile publish/WindowsGSM.exe -UseBasicParsing
+          (Get-FileHash publish/WindowsGSM.exe).Hash
+      - name: Screen size
+        shell: powershell
+        run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+        continue-on-error: true
+      - name: Play the steps
+        shell: powershell
+        run: ./tests/Behavior/Record.ps1 -Exe publish/WindowsGSM.exe -Part ${{ matrix.part }} -Out "$env:GITHUB_WORKSPACE\result"
+      - name: Compare
+        if: ${{ !inputs.released }}
+        shell: powershell
+        run: ./tests/Behavior/Compare.ps1 -Part ${{ matrix.part }} -Result "$env:GITHUB_WORKSPACE\result"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: behavior-${{ matrix.part }}
+          path: result
+          retention-days: 7
