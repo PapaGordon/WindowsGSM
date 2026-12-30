@@ -3,7 +3,7 @@
 ## 1.25.9.0 - unreleased
 
 - The console has colors now. Errors are red, warnings yellow, network blue, players and chat green. The rest is gray.
-- Every colored line also has a small sign in front.
+- Colored lines also have a small sign in front.
 - New filters above the console: **All**, **Errors**, **Warnings**, **Network**, **Players**. There is a search box too.
 - The server list shows a red cross with a number when a server has new errors. Click the server and it's gone.
 - The last 500 errors stay, even when the console has moved on.
