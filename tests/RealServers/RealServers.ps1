@@ -1443,7 +1443,7 @@ public static class SteamStandIn {
             $from = (Wgsm-Log).Length
             Select-Server $s.Name
             Click 'button_Restart'
-            $waits = Wait-Log 1 'Trying again in' $from 120
+            $waits = Wait-Log 1 '\[NOTICE\] The server didn''t start' $from 120
             Click 'button_Kill'
             $off = Wait-Until { Row-Has $s.Name 'Stopped' } 5
             Start-Sleep 20
@@ -1933,15 +1933,6 @@ return 4;
             $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
         }
         Start-Wgsm
-        Step 'The menu' {
-            $type = New-Object System.Windows.Automation.PropertyCondition $UIA::ControlTypeProperty, ([System.Windows.Automation.ControlType]::MenuItem)
-            $menu = $script:Window.FindAll($Scope::Descendants, $type) | Where-Object { $_.Current.Name -eq 'Servers' } | Select-Object -First 1
-            $open = $menu.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern)
-            $open.Expand(); Start-Sleep 1
-            Report ([bool](Named 'Archive server')) 'The menu Servers has Archive server'
-            Shot 'archive-0-menu'
-            $open.Collapse(); Start-Sleep 1
-        }
         Step 'Into the archive' {
             Report (-not (Archived)) 'Without archived servers there is no archive to see'
             Report ((Wgsm-Log) -match '\[#3\] Action: Start \| Auto start') 'Before that, WindowsGSM starts the server with Auto start'
@@ -1953,6 +1944,15 @@ return 4;
             Open-Archive
             Report ([bool](Named 'Bring back Prop Hunt test')) 'A click opens it'
             Shot 'archive-2-open'
+        }
+        Step 'The menu' {
+            $type = New-Object System.Windows.Automation.PropertyCondition $UIA::ControlTypeProperty, ([System.Windows.Automation.ControlType]::MenuItem)
+            $menu = $script:Window.FindAll($Scope::Descendants, $type) | Where-Object { $_.Current.Name -eq 'Servers' } | Select-Object -First 1
+            $open = $menu.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern)
+            $open.Expand(); Start-Sleep 1
+            Report ([bool](Named 'Archive server')) 'The menu Servers has Archive server'
+            Shot 'archive-0-menu'
+            $open.Collapse(); Start-Sleep 1
         }
         Step 'It rests' {
             $from = (Wgsm-Log).Length
