@@ -46,7 +46,7 @@ namespace WindowsGSM.Core
         }
 
         // afterHang: the server hangs. Counts like a crash, the row of crashes goes on.
-        public async Task<bool> BeginStop(ServerTable server, Process p, bool afterHang = false)
+        private async Task<bool> BeginStop(ServerTable server, Process p, bool afterHang = false)
         {
             ServerMetadata metadata = Metadata(server);
             if (!afterHang) { metadata.CrashGuard.Reset(); }
@@ -174,21 +174,22 @@ namespace WindowsGSM.Core
             await ServerAlerts.Send(server, Alert.StopTimedOut);
         }
 
-        public async Task Stop(ServerTable server)
+        public Task<Answer> Stop(ServerTable server, Sender by)
         {
-            ServerMetadata metadata = Metadata(server);
-            if (metadata.ServerStatus != ServerStatus.Started) { return; }
+            return Do(server, Job.Stop, by, async operation =>
+            {
+                Process p = Metadata(server).Process;
+                if (p == null) { return false; }
 
-            Process p = metadata.Process;
-            if (p == null) { return; }
+                Log(server.ID, "Action: Stop");
+                SetState(server, ServerStatus.Stopping);
 
-            Log(server.ID, "Action: Stop");
-            SetState(server, ServerStatus.Stopping);
+                await BeginStop(server, p);
 
-            await BeginStop(server, p);
-
-            Log(server.ID, "Server: Stopped");
-            SetState(server, ServerStatus.Stopped);
+                Log(server.ID, "Server: Stopped");
+                SetState(server, ServerStatus.Stopped);
+                return true;
+            });
         }
 
         public async Task StopAll()
@@ -198,7 +199,7 @@ namespace WindowsGSM.Core
             {
                 if (Metadata(server).ServerStatus == ServerStatus.Started)
                 {
-                    stopTasks.Add(Stop(server));
+                    stopTasks.Add(Stop(server, Sender.Window));
                 }
             }
 
@@ -208,48 +209,44 @@ namespace WindowsGSM.Core
             }
         }
 
-        public void Kill(ServerTable server)
+        // Also in the middle of a start, a restart or a stop
+        public Answer Kill(ServerTable server, Sender by)
         {
             ServerMetadata metadata = Metadata(server);
-            switch (metadata.ServerStatus)
+            string why = Operation.WhyNot(Job.Kill, metadata.ServerStatus, metadata.Operation);
+            if (why != null) { return Answer.No(why); }
+
+            // While the server saves and closes, the running stop or restart finishes by itself after the kill
+            Process stopping = metadata.StoppingProcess;
+            if (stopping != null)
             {
-                case ServerStatus.Restarting:
-                case ServerStatus.Restarted:
-                case ServerStatus.Started:
-                case ServerStatus.Starting:
-                case ServerStatus.Stopping:
-                    // It didn't come up and gets another try in a few seconds
-                    var nextTry = metadata.NextTry;
-                    if (nextTry != null)
-                    {
-                        Log(server.ID, "Action: Kill process");
-                        nextTry.Cancel();
-                        break;
-                    }
-
-                    // While the server saves and closes, the running stop or restart finishes by itself after the kill
-                    Process stopping = metadata.StoppingProcess;
-                    if (stopping != null)
-                    {
-                        Log(server.ID, "Action: Kill process");
-                        metadata.StoppingProcess = null;
-                        ServerStop.Kill(stopping);
-                        break;
-                    }
-
-                    Process p = metadata.Process;
-                    if (!ServerStop.HasExited(p))
-                    {
-                        Log(server.ID, "Action: Kill process");
-                        ServerStop.Kill(p);
-
-                        Log(server.ID, "Server: Killed");
-                        SetState(server, ServerStatus.Stopped);
-                        metadata.Process = null;
-                    }
-
-                    break;
+                Log(server.ID, "Action: Kill process");
+                metadata.StoppingProcess = null;
+                ServerStop.Kill(stopping);
+                return Answer.Yes;
             }
+
+            // Not up yet, or it didn't come up and gets another try in a few seconds
+            if (metadata.Operation != null)
+            {
+                if (metadata.Operation.Killed || metadata.Operation.Job == Job.Stop) { return Answer.Yes; }
+
+                Log(server.ID, "Action: Kill process");
+                metadata.Operation.Killed = true;
+                metadata.NextTry?.Cancel();
+                return Answer.Yes;
+            }
+
+            Process p = metadata.Process;
+            if (ServerStop.HasExited(p)) { return Answer.Failed; }
+
+            Log(server.ID, "Action: Kill process");
+            ServerStop.Kill(p);
+
+            Log(server.ID, "Server: Killed");
+            SetState(server, ServerStatus.Stopped);
+            metadata.Process = null;
+            return Answer.Yes;
         }
     }
 }

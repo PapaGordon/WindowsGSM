@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using WindowsGSM.Functions;
 using static WindowsGSM.MainWindow;
 
@@ -100,6 +101,39 @@ namespace WindowsGSM.Core
             }
 
             StateChanged?.Invoke(server);
+        }
+
+        // Every command that changes something goes through here. One at a time for each server, the next one is refused.
+        // In between the server never looks stopped, so the window and Discord see one operation from start to end.
+        private async Task<Answer> Do(ServerTable server, Job job, Sender by, Func<Operation, Task<bool>> work)
+        {
+            ServerMetadata metadata = Metadata(server);
+            string why = Operation.WhyNot(job, metadata.ServerStatus, metadata.Operation);
+            if (why != null) { return Answer.No(why); }
+
+            var operation = new Operation(job, by);
+            metadata.Operation = operation;
+            bool done;
+            try
+            {
+                done = await work(operation);
+            }
+            catch (Exception)
+            {
+                // Something nobody thought of. The buttons have to work again.
+                if (metadata.ServerStatus != ServerStatus.Started && metadata.ServerStatus != ServerStatus.Stopped)
+                {
+                    SetState(server, ServerStop.HasExited(metadata.Process) ? ServerStatus.Stopped : ServerStatus.Started);
+                }
+                throw;
+            }
+            finally
+            {
+                metadata.Operation = null;
+            }
+
+            NoticeEarlyExit(server);
+            return done ? Answer.Yes : Answer.Failed;
         }
 
         private static string StatusText(ServerMetadata metadata)

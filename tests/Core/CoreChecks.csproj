@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows8.0</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <WindowsGSMDirectory Condition="'$(WindowsGSMDirectory)' == ''">$(MSBuildThisFileDirectory)..\..\WindowsGSM\bin\Release\net10.0-windows8.0</WindowsGSMDirectory>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="*.cs" />
+    <ProjectReference Include="StandIn\StandIn.csproj" ReferenceOutputAssembly="false" />
+    <Reference Include="WindowsGSM"><HintPath>$(WindowsGSMDirectory)\WindowsGSM.dll</HintPath></Reference>
+    <Reference Include="NCrontab"><HintPath>$(WindowsGSMDirectory)\NCrontab.dll</HintPath></Reference>
+    <Reference Include="Newtonsoft.Json"><HintPath>$(WindowsGSMDirectory)\Newtonsoft.Json.dll</HintPath></Reference>
+    <Reference Include="System.Configuration.ConfigurationManager"><HintPath>$(WindowsGSMDirectory)\System.Configuration.ConfigurationManager.dll</HintPath></Reference>
+    <Reference Include="System.CodeDom"><HintPath>$(WindowsGSMDirectory)\System.CodeDom.dll</HintPath></Reference>
+    <Reference Include="System.Diagnostics.EventLog"><HintPath>$(WindowsGSMDirectory)\System.Diagnostics.EventLog.dll</HintPath></Reference>
+    <Reference Include="System.Security.Cryptography.ProtectedData"><HintPath>$(WindowsGSMDirectory)\System.Security.Cryptography.ProtectedData.dll</HintPath></Reference>
+  </ItemGroup>
+  <Target Name="CopyStandIn" AfterTargets="Build">
+    <ItemGroup><StandInFiles Include="$(MSBuildThisFileDirectory)StandIn\bin\$(Configuration)\net10.0\*.*" /></ItemGroup>
+    <Copy SourceFiles="@(StandInFiles)" DestinationFolder="$(OutDir)Server" SkipUnchangedFiles="true" />
+  </Target>
+</Project>

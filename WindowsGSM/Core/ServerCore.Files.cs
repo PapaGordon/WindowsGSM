@@ -59,13 +59,19 @@ namespace WindowsGSM.Core
             gameServer.Notice = null;
         }
 
-        public async Task<bool> Update(ServerTable server, string notes = "", bool validate = false)
+        public Task<Answer> Update(ServerTable server, Sender by, bool validate = false)
         {
-            if (Metadata(server).ServerStatus != ServerStatus.Stopped)
+            return Do(server, validate ? Job.Repair : Job.Update, by, async operation =>
             {
-                return false;
-            }
+                bool done = await RunUpdate(server, validate: validate);
+                SetState(server, ServerStatus.Stopped);
+                return done;
+            });
+        }
 
+        // The server stays on "Updating", what comes next is up to the caller
+        private async Task<bool> RunUpdate(ServerTable server, string notes = "", bool validate = false)
+        {
             Log(server.ID, validate ? "Action: Check and repair files" : "Action: Update" + notes);
             SetState(server, ServerStatus.Updating);
 
@@ -113,18 +119,22 @@ namespace WindowsGSM.Core
                 if (notes.Length > 0) { await SendUpdateFailedAlert(server); } // Nobody clicked, so nobody is watching
             }
 
-            SetState(server, ServerStatus.Stopped);
-
             return error == null;
         }
 
-        public async Task<bool> Backup(ServerTable server, string notes = "")
+        public Task<Answer> Backup(ServerTable server, Sender by)
         {
-            if (Metadata(server).ServerStatus != ServerStatus.Stopped)
+            return Do(server, Job.Backup, by, async operation =>
             {
-                return false;
-            }
+                bool done = await RunBackup(server);
+                SetState(server, ServerStatus.Stopped);
+                return done;
+            });
+        }
 
+        // The server stays on "Backing up", what comes next is up to the caller
+        private async Task<bool> RunBackup(ServerTable server, string notes = "")
+        {
             Log(server.ID, "Action: Backup" + notes);
             SetState(server, ServerStatus.Backuping);
 
@@ -158,17 +168,16 @@ namespace WindowsGSM.Core
             Log(server.ID, result.Success ? "Server: Backed up" : "Server: Failed to back up");
             if (!result.Success) { Log(server.ID, "[ERROR] " + result.Error); }
 
-            SetState(server, ServerStatus.Stopped);
             return result.Success;
         }
 
-        public async Task<bool> RestoreBackup(ServerTable server, string backupFile)
+        public Task<Answer> RestoreBackup(ServerTable server, Sender by, string backupFile)
         {
-            if (Metadata(server).ServerStatus != ServerStatus.Stopped)
-            {
-                return false;
-            }
+            return Do(server, Job.Restore, by, operation => RunRestore(server, backupFile));
+        }
 
+        private async Task<bool> RunRestore(ServerTable server, string backupFile)
+        {
             Log(server.ID, "Action: Restore Backup");
             SetState(server, ServerStatus.Restoring);
 
@@ -217,14 +226,14 @@ namespace WindowsGSM.Core
             return result.Success;
         }
 
-        public async Task<bool> Delete(ServerTable server)
+        public Task<Answer> Delete(ServerTable server, Sender by)
+        {
+            return Do(server, Job.Delete, by, operation => RunDelete(server));
+        }
+
+        private async Task<bool> RunDelete(ServerTable server)
         {
             ServerMetadata metadata = Metadata(server);
-            if (metadata.ServerStatus != ServerStatus.Stopped)
-            {
-                return false;
-            }
-
             Log(server.ID, "Action: Delete");
             SetState(server, ServerStatus.Deleting);
 

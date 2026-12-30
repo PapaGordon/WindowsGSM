@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using MahApps.Metro.Controls.Dialogs;
 using Microsoft.Win32;
+using WindowsGSM.Core;
 using WindowsGSM.Functions;
 
 namespace WindowsGSM
@@ -356,7 +357,7 @@ namespace WindowsGSM
             {
                 var metadata = GetServerMetadata(server.ID);
                 if (!state.Running.Contains(server.ID) || !metadata.AutoRestart || metadata.AutoStart || metadata.ServerStatus != ServerStatus.Stopped) { continue; }
-                await Core.Start(server, " | Closed during the update");
+                await Core.Start(server, Sender.AutoStart, " | Closed during the update");
             }
         }
 

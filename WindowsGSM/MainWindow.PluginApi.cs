@@ -14,6 +14,7 @@ namespace WindowsGSM
         public class ServerMetadata
         {
             public ServerStatus ServerStatus = ServerStatus.Stopped;
+            public Operation Operation; // What is being done with the server right now, null if nothing is
             public Process Process;
             public Process StoppingProcess; // Set while the server saves and closes
             public bool Crashed; // Shown in the list until the server is started again

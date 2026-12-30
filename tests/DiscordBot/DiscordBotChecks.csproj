@@ -10,6 +10,7 @@
     <Compile Include="FakeDiscord.cs" />
     <Compile Include="FakeCore.cs" />
     <Compile Include="..\..\WindowsGSM\AppInfo.cs" />
+    <Compile Include="..\..\WindowsGSM\Core\Operation.cs" />
     <Compile Include="..\..\WindowsGSM\Functions\ServerTable.cs" />
     <Compile Include="..\..\WindowsGSM\Functions\PrivateFiles.cs" />
     <Compile Include="..\..\WindowsGSM\DiscordBot\**\*.cs" LinkBase="DiscordBot" />

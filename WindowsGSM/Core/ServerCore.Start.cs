@@ -60,7 +60,7 @@ namespace WindowsGSM.Core
             catch (System.ComponentModel.Win32Exception) { }
         }
 
-        public async Task<dynamic> BeginStart(ServerTable server)
+        private async Task<dynamic> BeginStart(ServerTable server, Operation operation)
         {
             ServerMetadata metadata = Metadata(server);
             dynamic gameServer = GameServer.Data.Class.Get(server.Game, new ServerConfig(server.ID), Plugins);
@@ -68,7 +68,6 @@ namespace WindowsGSM.Core
             {
                 Log(server.ID, "Server: Failed to start");
                 Log(server.ID, "[ERROR] " + $"The plugin for {server.Game} is missing or failed to load. Check it under Plugins.");
-                SetState(server, ServerStatus.Stopped);
                 return null;
             }
 
@@ -79,7 +78,6 @@ namespace WindowsGSM.Core
             {
                 Log(server.ID, "Server: Failed to start");
                 Log(server.ID, "[ERROR] " + leftOver);
-                SetState(server, ServerStatus.Stopped);
                 return null;
             }
 
@@ -87,9 +85,10 @@ namespace WindowsGSM.Core
                 && !metadata.AutoFirewall)
             {
                 Log(server.ID, "Server: Failed to start | Automatic firewall rule could not be removed");
-                SetState(server, ServerStatus.Stopped);
                 return null;
             }
+
+            if (operation.Killed) { return null; }
 
             metadata.MainWindow = IntPtr.Zero;
             ServerCache.SaveWindowsIntPtr(server.ID, IntPtr.Zero);
@@ -113,8 +112,14 @@ namespace WindowsGSM.Core
             {
                 Log(server.ID, "Server: Failed to start");
                 Log(server.ID, "[ERROR] " + (startError ?? (string)gameServer.Error));
-                SetState(server, ServerStatus.Stopped);
 
+                return null;
+            }
+
+            // Kill, while the game was still getting ready
+            if (operation.Killed)
+            {
+                ServerStop.Kill(p);
                 return null;
             }
 
@@ -135,7 +140,6 @@ namespace WindowsGSM.Core
                 Log(server.ID, "Server: Failed to start");
                 Log(server.ID, "[ERROR] Exit Code: " + p.ExitCode.ToString());
                 if (CrashGuard.Explain(p.ExitCode) != null) { Log(server.ID, CrashGuard.Explain(p.ExitCode)); }
-                SetState(server, ServerStatus.Stopped);
 
                 return null;
             }
@@ -185,13 +189,14 @@ namespace WindowsGSM.Core
 
         // For every start that nobody clicked. A server that doesn't come up counts as crashed: with "Restart after a crash"
         // it gets more tries, and either way Discord hears about it. Null when it stays off.
-        public async Task<dynamic> BeginStartUnattended(ServerTable server)
+        private async Task<dynamic> BeginStartUnattended(ServerTable server, Operation operation)
         {
             ServerMetadata metadata = Metadata(server);
             while (!Closed)
             {
-                dynamic gameServer = await TryBeginStart(server);
+                dynamic gameServer = await TryBeginStart(server, operation);
                 if (gameServer != null) { return gameServer; }
+                if (WasKilled(server, operation)) { return null; }
 
                 metadata.CrashGuard.ReportCrash(TimeSpan.Zero);
                 if (!metadata.AutoRestart || !metadata.CrashGuard.MayRestart || Closing)
@@ -205,18 +210,17 @@ namespace WindowsGSM.Core
                 SetState(server, ServerStatus.Restarting);
                 Log(server.ID, $"[NOTICE] The server didn't start. Trying again in {START_AGAIN_SECONDS} seconds (try {metadata.CrashGuard.Crashes + 1} of {CrashGuard.MaxCrashes}).");
 
-                bool killed;
                 using (metadata.NextTry = new CancellationTokenSource())
                 {
                     try { await Task.Delay(START_AGAIN_SECONDS * 1000, metadata.NextTry.Token); }
                     catch (OperationCanceledException) { }
-                    killed = metadata.NextTry.IsCancellationRequested;
                 }
                 metadata.NextTry = null;
 
-                if (killed || !metadata.AutoRestart || Closing)
+                if (WasKilled(server, operation)) { return null; }
+                if (!metadata.AutoRestart || Closing)
                 {
-                    Log(server.ID, killed ? "Server: Killed" : "Server: Stopped");
+                    Log(server.ID, "Server: Stopped");
                     SetState(server, ServerStatus.Stopped);
                     return null;
                 }
@@ -226,25 +230,34 @@ namespace WindowsGSM.Core
         }
 
         // An error on the way, a locked WindowsGSM.cfg for example, must not leave the server on "Starting" with its buttons locked
-        private async Task<dynamic> TryBeginStart(ServerTable server)
+        private async Task<dynamic> TryBeginStart(ServerTable server, Operation operation)
         {
             try
             {
-                return await BeginStart(server);
+                return await BeginStart(server, operation);
             }
             catch (Exception e) when (ServerStop.HasExited(Metadata(server).Process))
             {
                 Log(server.ID, "Server: Failed to start");
                 Log(server.ID, "[ERROR] " + e.Message);
-                SetState(server, ServerStatus.Stopped);
                 return null;
             }
         }
 
+        // Kill, while there was no process to end
+        private bool WasKilled(ServerTable server, Operation operation)
+        {
+            if (!operation.Killed) { return false; }
+
+            Log(server.ID, "Server: Killed");
+            SetState(server, ServerStatus.Stopped);
+            return true;
+        }
+
         private const int START_AGAIN_SECONDS = 10;
 
-        // A server that closes again while still "Starting" has to be noticed after it was set to "Started".
-        public void NoticeEarlyExit(ServerTable server)
+        // While something is being done with a server nobody looks whether it ended. This looks once that is over.
+        private void NoticeEarlyExit(ServerTable server)
         {
             Process p = Metadata(server).Process;
             if (p != null && ServerStop.HasExited(p)) { OnExited(server, p); }
@@ -256,66 +269,84 @@ namespace WindowsGSM.Core
             catch { return null; }
         }
 
-        public async Task Start(ServerTable server, string notes = "")
+        // notes: with them WindowsGSM starts it by itself, without them somebody clicked and sees what happens
+        public async Task<Answer> Start(ServerTable server, Sender by, string notes = "")
         {
             ServerMetadata metadata = Metadata(server);
-            if (metadata.ServerStatus != ServerStatus.Stopped) { return; }
 
             // "Start all servers" can take minutes. This one may be in the archive by now.
-            if (Closing || Servers.All(s => s.ID != server.ID)) { return; }
+            if (Servers.All(s => s.ID != server.ID)) { return Answer.No("The server isn't in the list."); }
+            if (Closing) { return Answer.No("WindowsGSM is closing."); }
 
-            string error = string.Empty;
-            if (!string.IsNullOrWhiteSpace(server.IP) && !IsValidIPAddress(server.IP))
+            Answer answer = await Do(server, Job.Start, by, async operation =>
             {
-                error += " IP address is not valid.";
-            }
+                string error = string.Empty;
+                if (!string.IsNullOrWhiteSpace(server.IP) && !IsValidIPAddress(server.IP))
+                {
+                    error += " IP address is not valid.";
+                }
 
-            if (!string.IsNullOrWhiteSpace(server.Port) && !IsValidPort(server.Port))
-            {
-                error += " Port number is not valid.";
-            }
+                if (!string.IsNullOrWhiteSpace(server.Port) && !IsValidPort(server.Port))
+                {
+                    error += " Port number is not valid.";
+                }
 
-            if (error != string.Empty)
-            {
-                Log(server.ID, "Server: Failed to start");
-                Log(server.ID, "[ERROR]" + error);
+                if (error != string.Empty)
+                {
+                    Log(server.ID, "Server: Failed to start");
+                    Log(server.ID, "[ERROR]" + error);
 
-                return;
-            }
+                    return false;
+                }
 
-            Process p = metadata.Process;
-            if (p != null) { return; }
+                // Somebody could have edited WindowsGSM.cfg
+                ReadSettings(new ServerConfig(server.ID));
+                metadata.CrashGuard.Reset();
 
-            metadata.CrashGuard.Reset();
+                if (metadata.BackupOnStart)
+                {
+                    await RunBackup(server, " | Backup on start");
+                }
 
-            if (metadata.BackupOnStart)
-            {
-                await Backup(server, " | Backup on start");
-            }
+                if (metadata.UpdateOnStart && !operation.Killed)
+                {
+                    await RunUpdate(server, " | Update on start");
+                }
 
-            if (metadata.UpdateOnStart)
-            {
-                await Update(server, " | Update on start");
-            }
+                if (WasKilled(server, operation)) { return false; }
+                if (Closing)
+                {
+                    SetState(server, ServerStatus.Stopped);
+                    return false;
+                }
 
-            if (Closing) { return; }
+                // The output of the last run stays readable until here
+                metadata.ServerConsole.Clear();
+                Log(server.ID, "Action: Start" + notes);
+                SetState(server, ServerStatus.Starting);
 
-            // The output of the last run stays readable until here
-            metadata.ServerConsole.Clear();
-            Log(server.ID, "Action: Start" + notes);
-            SetState(server, ServerStatus.Starting);
+                dynamic gameServer;
+                if (notes.Length > 0)
+                {
+                    gameServer = await BeginStartUnattended(server, operation);
+                }
+                else
+                {
+                    gameServer = await TryBeginStart(server, operation);
+                    if (gameServer == null && !WasKilled(server, operation)) { SetState(server, ServerStatus.Stopped); }
+                }
+                if (gameServer == null) { return false; }
 
-            // With notes WindowsGSM starts it by itself, without them somebody clicked and sees what happens
-            var gameServer = notes.Length > 0 ? await BeginStartUnattended(server) : await TryBeginStart(server);
-            if (gameServer == null) { return; }
+                Log(server.ID, "Server: Started");
+                if (!string.IsNullOrWhiteSpace(gameServer.Notice))
+                {
+                    Log(server.ID, "[Notice] " + gameServer.Notice);
+                }
+                SetState(server, ServerStatus.Started, pid: ServerCache.GetPID(server.ID));
+                return true;
+            });
 
-            Log(server.ID, "Server: Started");
-            if (!string.IsNullOrWhiteSpace(gameServer.Notice))
-            {
-                Log(server.ID, "[Notice] " + gameServer.Notice);
-            }
-            SetState(server, ServerStatus.Started, pid: ServerCache.GetPID(server.ID));
-            NoticeEarlyExit(server);
+            return StillUp(server, answer);
         }
 
         public async void AutoStart()
@@ -326,7 +357,7 @@ namespace WindowsGSM.Core
 
                 if (metadata.AutoStart && metadata.ServerStatus == ServerStatus.Stopped)
                 {
-                    await Start(server, " | Auto start");
+                    await Start(server, Sender.AutoStart, " | Auto start");
 
                     if (metadata.ServerStatus == ServerStatus.Started)
                     {

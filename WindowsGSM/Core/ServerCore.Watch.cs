@@ -126,57 +126,8 @@ namespace WindowsGSM.Core
 
                         if (!await CountDownToRestart(server, p)) { continue; }
 
-                        metadata.Process = null;
-
-                        SetState(server, ServerStatus.Stopping);
-
-                        await BeginStop(server, p);
-
-                        if (!ServerStop.HasExited(p))
-                        {
-                            ServerStop.Kill(p);
-                        }
-
-                        SetState(server, ServerStatus.Updating);
-
-                        string updateError;
-                        try
-                        {
-                            updateError = await InstallUpdate(server, gameServer, false);
-                        }
-                        catch (Exception e)
-                        {
-                            // Whatever went wrong, the server has to come back up
-                            updateError = e.Message;
-                        }
-
-                        if (updateError == null)
-                        {
-                            remoteVersion = ServerUpdateVersion.InstalledOrReported(gameServer, remoteVersion);
-                            Log(server.ID, $"Server: Updated ({remoteVersion})");
-                            LogUpdateNotice(server.ID, gameServer);
-
-                            if (metadata.DiscordAlert && metadata.AutoUpdateAlert)
-                            {
-                                await ServerAlerts.Send(server, Alert.AutoUpdated);
-                                metadata.LatestAlert = metadata.ServerStatus;
-                            }
-                        }
-                        else
-                        {
-                            Log(server.ID, "Server: Failed to update");
-                            Log(server.ID, "[ERROR] " + updateError);
-                            ReportFailedUpdate(server);
-                            await SendUpdateFailedAlert(server);
-                        }
-
-                        SetState(server, ServerStatus.Starting);
-
-                        var gameServerStart = await BeginStartUnattended(server);
-                        if (gameServerStart == null) { return; }
-
-                        SetState(server, ServerStatus.Started, pid: ServerCache.GetPID(server.ID));
-                        NoticeEarlyExit(server);
+                        Answer answer = await Do(server, Job.Restart, Sender.AutoUpdate, operation => RestartForUpdate(server, p, gameServer, remoteVersion, operation));
+                        if (answer.Refused != null) { continue; } // Somebody was faster, look again next time
 
                         break;
                     }
@@ -190,6 +141,62 @@ namespace WindowsGSM.Core
                     Log(server.ID, $"[NOTICE] Failed to get remote build.");
                 }
             }
+        }
+
+        private async Task<bool> RestartForUpdate(ServerTable server, Process p, dynamic gameServer, string remoteVersion, Operation operation)
+        {
+            ServerMetadata metadata = Metadata(server);
+            metadata.Process = null;
+
+            SetState(server, ServerStatus.Stopping);
+
+            await BeginStop(server, p);
+
+            if (!ServerStop.HasExited(p))
+            {
+                ServerStop.Kill(p);
+            }
+
+            SetState(server, ServerStatus.Updating);
+
+            string updateError;
+            try
+            {
+                updateError = await InstallUpdate(server, gameServer, false);
+            }
+            catch (Exception e)
+            {
+                // Whatever went wrong, the server has to come back up
+                updateError = e.Message;
+            }
+
+            if (updateError == null)
+            {
+                remoteVersion = ServerUpdateVersion.InstalledOrReported(gameServer, remoteVersion);
+                Log(server.ID, $"Server: Updated ({remoteVersion})");
+                LogUpdateNotice(server.ID, gameServer);
+
+                if (metadata.DiscordAlert && metadata.AutoUpdateAlert)
+                {
+                    await ServerAlerts.Send(server, Alert.AutoUpdated);
+                    metadata.LatestAlert = metadata.ServerStatus;
+                }
+            }
+            else
+            {
+                Log(server.ID, "Server: Failed to update");
+                Log(server.ID, "[ERROR] " + updateError);
+                ReportFailedUpdate(server);
+                await SendUpdateFailedAlert(server);
+            }
+
+            SetState(server, ServerStatus.Starting);
+
+            var gameServerStart = await BeginStartUnattended(server, operation);
+            if (gameServerStart == null) { return false; }
+
+            SetState(server, ServerStatus.Started, pid: ServerCache.GetPID(server.ID));
+            return true;
         }
 
         // Before an update restarts a server: warns the players and waits. An empty server doesn't wait.
@@ -439,10 +446,10 @@ namespace WindowsGSM.Core
 
             Log(server.ID, $"[NOTICE] The server has not answered queries for {HangWatch.Limit.TotalMinutes} minutes. WindowsGSM is restarting it because \"Restart when it hangs\" is on.");
             await SendHangAlert(server, Alert.NotResponding);
-            await Restart(server, true);
+            Answer answer = await Restart(server, Sender.Hang);
 
             // same switch as the message after a crash, so nobody has to wonder whether the server came back
-            if (metadata.ServerStatus == ServerStatus.Started && metadata.DiscordAlert && metadata.AutoRestartAlert)
+            if (answer.Done && metadata.DiscordAlert && metadata.AutoRestartAlert)
             {
                 await ServerAlerts.Send(server, Alert.HungAndRestarted);
             }

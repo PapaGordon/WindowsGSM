@@ -153,6 +153,15 @@ static class DiscordBotChecks
         Check("Text: list only shows own servers", answer.Contains("Zombies") && !answer.Contains("Blocks"), answer);
         answer = await Text(FULL, "wgsm start 2");
         Check("Text: start answers like the slash command", answer.Contains("Server Blocks (ID: 2) is already running.") && !Did("start 2"), answer);
+        Core.Busy = new Operation(Job.Backup, Sender.Schedule);
+        answer = await Text(FULL, "wgsm restart 2");
+        Check("Text: a busy server says what it is doing and for how long", answer.Contains("Server Blocks (ID: 2) can't be restarted right now. Backup has been running for ") && !Did("restart 2"), answer);
+        Core.Busy = null;
+        Core.Result = Answer.No("Stop has been running for 3 seconds.");
+        answer = await Text(FULL, "wgsm restart 2");
+        Check("Text: so does one that got busy in between", answer.Contains("can't be restarted right now. Stop has been running for 3 seconds."), answer);
+        Core.Result = null;
+        Core.Actions.Clear();
         answer = await Text(FULL, "WGSM   restart  2");
         Check("Text: upper case and more spaces are fine", Did("restart 2") && answer.Contains("Server Blocks (ID: 2) Restarted."), answer);
         answer = await Text(FULL, "wgsm stop 2 3");

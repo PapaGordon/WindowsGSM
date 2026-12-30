@@ -335,9 +335,16 @@ namespace WindowsGSM.Plugins
                 var method = target.GetType().GetMethod(what + "ServerById") ?? target.GetType().GetMethod(what + "ById");
                 var values = new List<object> { _name };
                 values.AddRange(more);
-                values.Add("42"); values.Add("Admin");
+                Type sender = method.GetParameters()[values.Count].ParameterType;
+                if (sender == typeof(string)) { values.Add("42"); values.Add("Admin"); } // Up to 1.26
+                else { values.Add(sender.GetMethod("Discord").Invoke(null, new object[] { "42", "Admin" })); }
                 while (values.Count < method.GetParameters().Length) { values.Add(method.GetParameters()[values.Count].DefaultValue); }
                 object result = await (dynamic)method.Invoke(target, values.ToArray());
+                if (result.GetType().GetField("Refused") != null)
+                {
+                    // Before, this was about the server: it's true if it runs, no matter who started it
+                    result = (bool)((dynamic)result).Done || (what == "Start" && Status == "Started") || (what == "Stop" && Status == "Stopped");
+                }
                 Note($"Discord answer: {result}");
                 await Quiet();
             }

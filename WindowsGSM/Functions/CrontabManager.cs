@@ -275,7 +275,7 @@ namespace WindowsGSM.Functions
                     return;
                 case CrontabType.Restart:
                     runLoop = false; //the restarted server gets its own crontab instance
-                    await RestartServer();
+                    await Core.RestartOnSchedule(Server);
                     Core.ShowSchedule(Server.ID, entry.Expression?.GetNextOccurrence(DateTime.Now));
                     return;
                 case CrontabType.Exec:
@@ -361,46 +361,6 @@ namespace WindowsGSM.Functions
         {
             IntPtr window = Metadata.MainWindow;
             Functions.ServerConsole.SendToProcess(Process, command, window != IntPtr.Zero ? window : ServerStop.FindWindow(Process));
-        }
-
-        private async Task RestartServer()
-        {
-            if (Metadata.ServerStatus == ServerStatus.Started)
-            {
-                Core.Log(Server.ID, "Action: Restart");
-                Core.SetState(Server, ServerStatus.Restarting);
-
-                await Core.BeginStop(Server, Process);
-
-                // an update that waited for this restart goes in with it
-                bool waiting = Metadata.UpdateWaiting;
-                Metadata.UpdateWaiting = false;
-                if (waiting || Metadata.UpdateOnStart)
-                {
-                    // Update only runs on a stopped server
-                    Metadata.ServerStatus = ServerStatus.Stopped;
-                    bool updated = await Core.Update(Server, waiting ? " | Auto update" : " | Update on start");
-                    if (waiting && !updated) { Core.ReportFailedUpdate(Server); }
-                    Core.SetState(Server, ServerStatus.Restarting);
-                }
-
-                var gameServer = await Core.BeginStartUnattended(Server);
-                if (gameServer == null) { return; }
-
-                Core.Log(Server.ID, "Server: Restarted | Scheduled restart");
-                if (!string.IsNullOrWhiteSpace(gameServer.Notice))
-                {
-                    Core.Log(Server.ID, "[Notice] " + gameServer.Notice);
-                }
-                Core.SetState(Server, ServerStatus.Started, pid: ServerCache.GetPID(Server.ID));
-                Core.NoticeEarlyExit(Server);
-
-                if (Metadata.DiscordAlert && Metadata.RestartCrontabAlert)
-                {
-                    await ServerAlerts.Send(Server, Alert.ScheduledRestart);
-                    Metadata.LatestAlert = ServerStatus.Restarted;
-                }
-            }
         }
     }
 

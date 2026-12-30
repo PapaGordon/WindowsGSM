@@ -90,62 +90,36 @@ namespace WindowsGSM.Core
             });
         }
 
-        // For the Discord bot
-        public async Task<bool> StartServerById(string serverId, string adminID, string adminName)
+        // For the Discord bot, which only knows the ID
+        public Task<Answer> StartServerById(string serverId, Sender by) => ById(serverId, by, "START", server => Start(server, by));
+        public Task<Answer> StopServerById(string serverId, Sender by) => ById(serverId, by, "STOP", server => Stop(server, by));
+        public Task<Answer> RestartServerById(string serverId, Sender by) => ById(serverId, by, "RESTART", server => Restart(server, by));
+        public Task<Answer> BackupServerById(string serverId, Sender by) => ById(serverId, by, "BACKUP", server => Backup(server, by));
+        public Task<Answer> UpdateServerById(string serverId, Sender by) => ById(serverId, by, "UPDATE", server => Update(server, by));
+
+        private Task<Answer> ById(string serverId, Sender by, string action, Func<ServerTable, Task<Answer>> work)
         {
             var server = Find(serverId);
-            if (server == null) { return false; }
+            if (server == null) { return Task.FromResult(Answer.No("The server isn't in the list.")); }
 
-            LogBot($"Discord: Receive START action | {adminName} ({adminID})");
-            await Start(server);
-            return Metadata(server).ServerStatus == ServerStatus.Started;
+            LogBot($"Discord: Receive {action} action | {by.Name} ({by.Id})");
+            return work(server);
         }
 
-        public async Task<bool> StopServerById(string serverId, string adminID, string adminName)
-        {
-            var server = Find(serverId);
-            if (server == null) { return false; }
-
-            LogBot($"Discord: Receive STOP action | {adminName} ({adminID})");
-            await Stop(server);
-            return Metadata(server).ServerStatus == ServerStatus.Stopped;
-        }
-
-        public async Task<bool> RestartServerById(string serverId, string adminID, string adminName)
-        {
-            var server = Find(serverId);
-            if (server == null) { return false; }
-
-            LogBot($"Discord: Receive RESTART action | {adminName} ({adminID})");
-            await Restart(server);
-            return Metadata(server).ServerStatus == ServerStatus.Started;
-        }
-
-        public Task<(bool Sent, string Answer)> SendCommandById(string serverId, string command, string adminID, string adminName, int waitForDataInMs = 0)
+        public Task<(bool Sent, string Answer)> SendCommandById(string serverId, string command, Sender by, int waitForDataInMs = 0)
         {
             var server = Find(serverId);
             if (server == null) { return Task.FromResult((false, string.Empty)); }
 
-            LogBot($"Discord: Receive SEND action | {adminName} ({adminID}) | {DisplayText.Command(command)}");
+            LogBot($"Discord: Receive SEND action | {by.Name} ({by.Id}) | {DisplayText.Command(command)}");
             return SendCommand(server, command, waitForDataInMs);
         }
 
-        public async Task<bool> BackupServerById(string serverId, string adminID, string adminName)
+        // Null if the server can do this now, otherwise why not
+        public static string WhyNot(string serverId, Job job)
         {
-            var server = Find(serverId);
-            if (server == null) { return false; }
-
-            LogBot($"Discord: Receive BACKUP action | {adminName} ({adminID})");
-            return await Backup(server);
-        }
-
-        public async Task<bool> UpdateServerById(string serverId, string adminID, string adminName)
-        {
-            var server = Find(serverId);
-            if (server == null) { return false; }
-
-            LogBot($"Discord: Receive UPDATE action | {adminName} ({adminID})");
-            return await Update(server);
+            ServerMetadata metadata = Metadata(serverId);
+            return Operation.WhyNot(job, metadata.ServerStatus, metadata.Operation);
         }
     }
 }

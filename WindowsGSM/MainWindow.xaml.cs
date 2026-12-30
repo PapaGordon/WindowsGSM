@@ -1535,9 +1535,8 @@ namespace WindowsGSM
             if (GetServerMetadata(server.ID).ServerStatus != ServerStatus.Stopped) { return; }
 
             if (!await Ask("Delete server", $"Delete {server.Name}?\nIts files are deleted for good.", "Delete", "Cancel", true)) { return; }
-            if (GetServerMetadata(server.ID).ServerStatus != ServerStatus.Stopped) { return; }
 
-            await Core.Delete(server);
+            await Show(server, "delete", Core.Delete(server, Sender.Window));
         }
 
         private async void Button_DiscordEdit_Click(object sender, RoutedEventArgs e)
@@ -1646,10 +1645,14 @@ namespace WindowsGSM
             var server = (ServerTable)ServerGrid.SelectedItem;
             if (server == null) { return; }
 
-            // Reload WindowsGSM.cfg on start
-            ServerCore.ReadSettings(new ServerConfig(server.ID));
+            await Show(server, "start", Core.Start(server, Sender.Window));
+        }
 
-            await Core.Start(server);
+        // A command that wasn't possible says so in the log
+        private async Task Show(ServerTable server, string what, Task<Answer> command)
+        {
+            Answer answer = await command;
+            if (answer.Refused != null) { Log(server.ID, $"[NOTICE] Can't {what} the server right now. {answer.Refused}"); }
         }
 
         private async void Actions_Stop_Click(object sender, RoutedEventArgs e)
@@ -1657,7 +1660,7 @@ namespace WindowsGSM
             var server = (ServerTable)ServerGrid.SelectedItem;
             if (server == null) { return; }
 
-            await Core.Stop(server);
+            await Show(server, "stop", Core.Stop(server, Sender.Window));
         }
 
         private async void Actions_Restart_Click(object sender, RoutedEventArgs e)
@@ -1665,15 +1668,15 @@ namespace WindowsGSM
             var server = (ServerTable)ServerGrid.SelectedItem;
             if (server == null) { return; }
 
-            await Core.Restart(server);
+            await Show(server, "restart", Core.Restart(server, Sender.Window));
         }
 
-        private void Actions_Kill_Click(object sender, RoutedEventArgs e)
+        private async void Actions_Kill_Click(object sender, RoutedEventArgs e)
         {
             var server = (ServerTable)ServerGrid.SelectedItem;
             if (server == null) { return; }
 
-            Core.Kill(server);
+            await Show(server, "end", Task.FromResult(Core.Kill(server, Sender.Window)));
         }
 
         private void Actions_ToggleConsole_Click(object sender, RoutedEventArgs e)
@@ -1701,7 +1704,7 @@ namespace WindowsGSM
             {
                 if (GetServerMetadata(server.ID).ServerStatus == ServerStatus.Stopped)
                 {
-                    await Core.Start(server);
+                    await Core.Start(server, Sender.Window);
                 }
             }
         }
@@ -1712,7 +1715,7 @@ namespace WindowsGSM
             {
                 if (GetServerMetadata(server.ID).ServerStatus == ServerStatus.Stopped && GetServerMetadata(server.ID).AutoStart)
                 {
-                    await Core.Start(server);
+                    await Core.Start(server, Sender.Window);
                 }
             }
         }
@@ -1723,7 +1726,7 @@ namespace WindowsGSM
             {
                 if (GetServerMetadata(server.ID).ServerStatus == ServerStatus.Started)
                 {
-                    await Core.Stop(server);
+                    await Core.Stop(server, Sender.Window);
                 }
             }
         }
@@ -1734,7 +1737,7 @@ namespace WindowsGSM
             {
                 if (GetServerMetadata(server.ID).ServerStatus == ServerStatus.Started)
                 {
-                    await Core.Restart(server);
+                    await Core.Restart(server, Sender.Window);
                 }
             }
         }
@@ -1748,7 +1751,7 @@ namespace WindowsGSM
 
             if (!await Ask("Update", $"Update {server.Name} now?", "Update", "Cancel")) { return; }
 
-            await Core.Update(server);
+            await Show(server, "update", Core.Update(server, Sender.Window));
         }
 
         private async void Actions_UpdateValidate_Click(object sender, RoutedEventArgs e)
@@ -1760,7 +1763,7 @@ namespace WindowsGSM
 
             if (!await Ask("Check and repair files", $"Check all files of {server.Name} and repair them? This can take a while.", "Check and repair", "Cancel")) { return; }
 
-            await Core.Update(server, validate: true);
+            await Show(server, "check", Core.Update(server, Sender.Window, validate: true));
         }
 
         private async void Actions_Backup_Click(object sender, RoutedEventArgs e)
@@ -1772,7 +1775,7 @@ namespace WindowsGSM
 
             if (!await Ask("Backup", $"Back up {server.Name} now?", "Back up", "Cancel")) { return; }
 
-            await Core.Backup(server);
+            await Show(server, "back up", Core.Backup(server, Sender.Window));
         }
 
         private async void Actions_RestoreBackup_Click(object sender, RoutedEventArgs e)
@@ -1812,10 +1815,9 @@ namespace WindowsGSM
             {
                 string backup = listbox_RestoreBackup.SelectedItem.ToString();
                 if (!await Ask("Restore backup", $"Restore this backup?\n\n{backup}\n\nThe files and folders of {server.Name} that are in this backup are replaced with their state from the backup. Files created or changed after the backup are lost.", "Restore", "Cancel", true)) { return; }
-                if (GetServerMetadata(server.ID).ServerStatus != ServerStatus.Stopped) { return; }
 
                 MahAppFlyout_RestoreBackup.IsOpen = false;
-                await Core.RestoreBackup(server, backup);
+                await Show(server, "restore", Core.RestoreBackup(server, Sender.Window, backup));
             }
         }
 

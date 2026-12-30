@@ -12,7 +12,7 @@ namespace WindowsGSM.DiscordBot
     // Somebody wants something, with a text command or a slash command
     public class Request
     {
-        public string UserId, UserName;
+        public Sender By;
         public List<string> ServerIds; // What the user may control
         public Func<string, Embed, Task> Answer;
 
@@ -20,8 +20,7 @@ namespace WindowsGSM.DiscordBot
 
         public static Request From(SocketMessage message, List<string> serverIds) => new Request
         {
-            UserId = message.Author.Id.ToString(),
-            UserName = message.Author.Username,
+            By = Sender.Discord(message.Author.Id.ToString(), message.Author.Username),
             ServerIds = serverIds,
             Answer = (text, embed) => message.Channel.SendMessageAsync(text, embed: embed)
         };
@@ -29,8 +28,7 @@ namespace WindowsGSM.DiscordBot
         // Discord takes answers to a slash command for 15 minutes. An update or backup can take longer, then the result goes to the channel.
         public static Request From(SocketInteraction interaction) => new Request
         {
-            UserId = interaction.User.Id.ToString(),
-            UserName = interaction.User.Username,
+            By = Sender.Discord(interaction.User.Id.ToString(), interaction.User.Username),
             ServerIds = Permissions.GetServerIds(interaction.User.Id.ToString(), interaction.IsDMInteraction),
             Answer = async (text, embed) =>
             {
@@ -108,8 +106,8 @@ namespace WindowsGSM.DiscordBot
                 string message;
                 if (status == MainWindow.ServerStatus.Stopped)
                 {
-                    bool started = await Core.StartServerById(serverId, request.UserId, request.UserName);
-                    message = $"{server} {(started ? "Started" : "failed to start")}.";
+                    Answer answer = await Core.StartServerById(serverId, request.By);
+                    message = Describe(server, answer, "Started", "failed to start", "started");
                 }
                 else if (status == MainWindow.ServerStatus.Started)
                 {
@@ -117,7 +115,7 @@ namespace WindowsGSM.DiscordBot
                 }
                 else
                 {
-                    message = $"{server} can't be started right now. Status: {status}.";
+                    message = Refuse(server, "started", ServerCore.WhyNot(serverId, Job.Start));
                 }
 
                 await ReplyWithServer(request, message, Color.Green, serverId);
@@ -131,8 +129,8 @@ namespace WindowsGSM.DiscordBot
                 string message;
                 if (status == MainWindow.ServerStatus.Started)
                 {
-                    bool stopped = await Core.StopServerById(serverId, request.UserId, request.UserName);
-                    message = $"{server} {(stopped ? "Stopped" : "failed to stop")}.";
+                    Answer answer = await Core.StopServerById(serverId, request.By);
+                    message = Describe(server, answer, "Stopped", "failed to stop", "stopped");
                 }
                 else if (status == MainWindow.ServerStatus.Stopped)
                 {
@@ -140,7 +138,7 @@ namespace WindowsGSM.DiscordBot
                 }
                 else
                 {
-                    message = $"{server} can't be stopped right now. Status: {status}.";
+                    message = Refuse(server, "stopped", ServerCore.WhyNot(serverId, Job.Stop));
                 }
 
                 await ReplyWithServer(request, message, Color.Orange, serverId);
@@ -161,7 +159,7 @@ namespace WindowsGSM.DiscordBot
                     {
                         skipped++;
                     }
-                    else if (await Core.StopServerById(id, request.UserId, request.UserName))
+                    else if ((await Core.StopServerById(id, request.By)).Done)
                     {
                         stopped++;
                     }
@@ -182,12 +180,12 @@ namespace WindowsGSM.DiscordBot
                 string message;
                 if (status == MainWindow.ServerStatus.Started)
                 {
-                    bool restarted = await Core.RestartServerById(serverId, request.UserId, request.UserName);
-                    message = $"{server} {(restarted ? "Restarted" : "failed to restart")}.";
+                    Answer answer = await Core.RestartServerById(serverId, request.By);
+                    message = Describe(server, answer, "Restarted", "failed to restart", "restarted");
                 }
                 else
                 {
-                    message = $"{server} can't be restarted right now. Status: {status}.";
+                    message = Refuse(server, "restarted", ServerCore.WhyNot(serverId, Job.Restart));
                 }
 
                 await ReplyWithServer(request, message, Color.Blue, serverId);
@@ -204,7 +202,7 @@ namespace WindowsGSM.DiscordBot
                     return;
                 }
 
-                var (sent, answer) = await Core.SendCommandById(serverId, command, request.UserId, request.UserName, withAnswer ? ANSWER_WAIT_IN_MS : 0);
+                var (sent, answer) = await Core.SendCommandById(serverId, command, request.By, withAnswer ? ANSWER_WAIT_IN_MS : 0);
                 await request.Reply(DescribeSentCommand(server, command, sent, answer));
                 if (!sent || !withAnswer) { return; }
 
@@ -246,16 +244,12 @@ namespace WindowsGSM.DiscordBot
                 if (status == MainWindow.ServerStatus.Stopped)
                 {
                     await request.Reply($"{server} Backup started. This may take a while.");
-                    bool done = await Core.BackupServerById(serverId, request.UserId, request.UserName);
-                    await request.Reply($"{server} {(done ? "Backup complete" : "Backup failed")}.");
-                }
-                else if (status == MainWindow.ServerStatus.Backuping)
-                {
-                    await request.Reply($"{server} is already being backed up.");
+                    Answer answer = await Core.BackupServerById(serverId, request.By);
+                    await request.Reply(Describe(server, answer, "Backup complete", "Backup failed", "backed up"));
                 }
                 else
                 {
-                    await request.Reply($"{server} can't be backed up right now. Status: {status}.");
+                    await request.Reply(Refuse(server, "backed up", ServerCore.WhyNot(serverId, Job.Backup)));
                 }
             });
         }
@@ -267,16 +261,12 @@ namespace WindowsGSM.DiscordBot
                 if (status == MainWindow.ServerStatus.Stopped)
                 {
                     await request.Reply($"{server} Update started. This may take a while.");
-                    bool updated = await Core.UpdateServerById(serverId, request.UserId, request.UserName);
-                    await request.Reply($"{server} {(updated ? "Updated" : "failed to update")}.");
-                }
-                else if (status == MainWindow.ServerStatus.Updating)
-                {
-                    await request.Reply($"{server} is already being updated.");
+                    Answer answer = await Core.UpdateServerById(serverId, request.By);
+                    await request.Reply(Describe(server, answer, "Updated", "failed to update", "updated"));
                 }
                 else
                 {
-                    await request.Reply($"{server} can't be updated right now. Status: {status}.");
+                    await request.Reply(Refuse(server, "updated", ServerCore.WhyNot(serverId, Job.Update)));
                 }
             });
         }
@@ -349,6 +339,14 @@ namespace WindowsGSM.DiscordBot
 
                 await action($"Server {server.Name} (ID: {serverId})", ServerCore.Metadata(server).ServerStatus);
             });
+        }
+
+        private static string Refuse(string server, string what, string why) => $"{server} can't be {what} right now. {why}";
+
+        // Something else can still get in between the look at the status and the command
+        private static string Describe(string server, Answer answer, string done, string failed, string what)
+        {
+            return answer.Refused != null ? Refuse(server, what, answer.Refused) : $"{server} {(answer.Done ? done : failed)}.";
         }
 
         private static Task ReplyWithServer(Request request, string message, Color color, string serverId)

@@ -73,39 +73,42 @@ namespace WindowsGSM.Core
         public readonly List<string> Log = new List<string>();
         public (bool, string) CommandResult = (true, "");
         public TaskCompletionSource BackupGate;
+        public Operation Busy;
+        public Answer Result; // Null: everything works
 
         public void Add(string id, string name, string status) =>
             Servers.Add(new ServerTable { ID = id, Name = name, Status = status, PlayerList = new List<GameServer.Query.PlayerData>() });
 
         public void Run(Action work) => work();
         public T Run<T>(Func<T> work) => work();
+        public static string WhyNot(string id, Job job) => Operation.WhyNot(job, Metadata(id).ServerStatus, Current.Busy);
         public static string GetPublicIP() => "192.0.2.1";
         public void LogBot(string text) { lock (Log) { Log.Add(text); } }
         public ServerTable Find(string id) => Servers.FirstOrDefault(s => s.ID == id);
         public static MainWindow.ServerMetadata Metadata(ServerTable server) => Metadata(server.ID);
         public static MainWindow.ServerMetadata Metadata(string id) =>
-            new MainWindow.ServerMetadata { ServerStatus = Current.Find(id).Status == "Started" ? MainWindow.ServerStatus.Started : MainWindow.ServerStatus.Stopped };
+            new MainWindow.ServerMetadata { ServerStatus = Current.Busy != null ? MainWindow.ServerStatus.Backuping : Current.Find(id).Status == "Started" ? MainWindow.ServerStatus.Started : MainWindow.ServerStatus.Stopped };
         public int RunningCount => Servers.Count(s => s.Status == "Started");
         public int PlayerCount => 0;
 
-        private bool Do(string action, string id, string status)
+        private Answer Do(string action, string id, string status)
         {
             lock (Actions) { Actions.Add(action + " " + id); }
             if (status != null) { Find(id).Status = status; }
-            return true;
+            return Result ?? Answer.Yes;
         }
 
-        public Task<bool> StartServerById(string id, string adminId, string adminName) => Task.FromResult(Do("start", id, "Started"));
-        public Task<bool> StopServerById(string id, string adminId, string adminName) => Task.FromResult(Do("stop", id, "Stopped"));
-        public Task<bool> RestartServerById(string id, string adminId, string adminName) => Task.FromResult(Do("restart", id, null));
-        public Task<bool> UpdateServerById(string id, string adminId, string adminName) => Task.FromResult(Do("update", id, null));
-        public async Task<bool> BackupServerById(string id, string adminId, string adminName)
+        public Task<Answer> StartServerById(string id, Sender by) => Task.FromResult(Do("start", id, "Started"));
+        public Task<Answer> StopServerById(string id, Sender by) => Task.FromResult(Do("stop", id, "Stopped"));
+        public Task<Answer> RestartServerById(string id, Sender by) => Task.FromResult(Do("restart", id, null));
+        public Task<Answer> UpdateServerById(string id, Sender by) => Task.FromResult(Do("update", id, null));
+        public async Task<Answer> BackupServerById(string id, Sender by)
         {
             if (BackupGate != null) { await BackupGate.Task; }
             return Do("backup", id, null);
         }
 
-        public Task<(bool Sent, string Answer)> SendCommandById(string id, string command, string adminId, string adminName, int wait = 0)
+        public Task<(bool Sent, string Answer)> SendCommandById(string id, string command, Sender by, int wait = 0)
         {
             if (id == "9") { throw new InvalidOperationException("broken on purpose"); }
             Do("send '" + command + "' wait " + wait, id, null);
