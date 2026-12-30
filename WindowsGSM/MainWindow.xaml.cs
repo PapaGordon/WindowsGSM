@@ -3094,6 +3094,9 @@ namespace WindowsGSM
             {
                 int serverId = int.Parse(server.ID);
 
+                // Closing for an update of WindowsGSM: the next version starts it again, not both
+                if (_closed) { return; }
+
                 if (GetServerMetadata(server.ID).ServerStatus == ServerStatus.Started && ReferenceEquals(GetServerMetadata(server.ID).Process, exited))
                 {
                     // A server that shut itself down has not crashed, but is started again like one

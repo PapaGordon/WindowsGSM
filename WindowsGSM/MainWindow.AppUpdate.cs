@@ -254,6 +254,7 @@ namespace WindowsGSM
                     }
 
                     if (!watcher.HasExited) { watcher.Kill(); }
+                    await watcher.WaitForExitAsync(); // it holds on to WindowsGSM.exe.old
                     AppUpdate.DeleteState(WGSM_PATH);
                     if (!there) { throw new InvalidOperationException("The part that swaps the EXE didn't start."); }
                     return false;
