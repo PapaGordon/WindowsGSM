@@ -35,6 +35,7 @@ The tests are small console programs under `tests/`. Most of them need the Relea
 | `ATM10` | ATM10 pack updates and the save before a stop. Runs on any OS with `dotnet run --project tests/ATM10/UpdateSafety.csproj`. |
 | `ServerStop` | The shared stop: time limit, CTRL+C to real consoles and noticing a killed process. Run with `dotnet run --project tests/ServerStop/ServerStopChecks.csproj`. The console checks only run on Windows. Redirect the output to a file there. |
 | `DisplayText` | The words the main window shows for uptime, game names and restart schedules. Run with `dotnet run --project tests/DisplayText/DisplayTextChecks.csproj`. |
+| `Core` | What WindowsGSM does with its servers, without the window and with a small stand-in as the game: start, stop, restart, crash, kill, many commands at once, opening WindowsGSM again, history |
 | `CrashGuard` | When a crashed server is restarted, backed up first or left off |
 | `Backup` | Backup and restore with real files in a temporary folder, including what can go wrong halfway |
 | `Helpers` | Settings file, plugin import, game updates, processor selection and player list |
@@ -44,6 +45,8 @@ The tests are small console programs under `tests/`. Most of them need the Relea
 | `PublishSmokeCheck` | Checks the published `WindowsGSM.exe` itself |
 
 Some folders have their own README with details. Before a release, run at least the tests for every server you changed.
+
+`tests/Behavior` plays the same steps with a released version and with the current code and compares what they do. It runs on GitHub with the workflow `behavior.yml`. More in `tests/Behavior/README.md`.
 
 `tests/RealServers` is different. Its script installs, starts and stops real game servers through the WindowsGSM window and checks that they save. It is meant for a throwaway Windows machine and runs on GitHub with the workflows `real-servers.yml` and `all-games.yml`.
 

@@ -8,6 +8,12 @@ on:
         description: Record this released version again, for example v1.26.0.1. Empty tests the current code.
         required: false
         type: string
+  push:
+    branches: [main]
+    paths:
+      - 'WindowsGSM/**'
+      - 'tests/Behavior/**'
+      - '.github/workflows/behavior.yml'
 
 permissions:
   contents: read
