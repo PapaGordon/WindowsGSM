@@ -137,7 +137,9 @@ namespace WindowsGSM.Core
                 // Something nobody thought of. The buttons have to work again.
                 if (metadata.ServerStatus != ServerStatus.Started && metadata.ServerStatus != ServerStatus.Stopped)
                 {
-                    SetState(server, ServerStop.HasExited(metadata.Process) ? ServerStatus.Stopped : ServerStatus.Started);
+                    bool off = ServerStop.HasExited(metadata.Process);
+                    if (off && !Closing) { SetWanted(server, false, by, "error"); }
+                    SetState(server, off ? ServerStatus.Stopped : ServerStatus.Started);
                 }
                 throw;
             }

@@ -395,7 +395,7 @@ static class CoreChecks
         Reopen(Monday);
         string runs = Add(20, "autostart=1"), stopped = Add(21, "autostart=1"), killed = Add(22, "autostart=1", "autorestart=1"), crashed = Add(23, "autostart=1"),
             missed = Add(24, "autorestart=1"), notMissed = Add(25), lost = Add(26, "autostart=1", "autorestart=1"), restore = Add(27, "autostart=1"), update = Add(28, "autostart=1"),
-            old = Add(29, "autostart=1"), broken = Add(30, "autostart=1"), stopping = Add(31, "autostart=1", "autorestart=1"), failed = Add(32, "autostart=1", "autorestart=1"), asleep = Add(33, "autostart=1");
+            old = Add(29, "autostart=1"), broken = Add(30, "autostart=1"), stopping = Add(31, "autostart=1", "autorestart=1"), failed = Add(32, "autostart=1", "autorestart=1"), asleep = Add(33, "autostart=1"), byHand = Add(44, "autorestart=1"), byHandAuto = Add(45, "autostart=1");
         string[] all = { runs, stopped, killed, crashed, missed, notMissed, lost, restore, update, old, broken, stopping, asleep };
         await Task.WhenAll(all.Select(Start));
         Check(all.All(id => Status(id) == "Started" && Wanted(id)), "Started servers should run", string.Join(", ", all.Select(Status)));
@@ -413,6 +413,12 @@ static class CoreChecks
         Check(!Wanted(failed), "Nor one that WindowsGSM gave up on");
         Remove(failed, "crash-always");
         await Restart(runs);
+        foreach (string id in new[] { byHand, byHandAuto })
+        {
+            Put(id, "no-start");
+            Check(!(await Start(id)).Done && !Wanted(id), "Nor one that didn't come up when somebody clicked Start");
+            Remove(id, "no-start");
+        }
 
         int log = Log.Count;
         string before = File.ReadAllText(ServerPath.GetServersCache(runs, "pid"));
@@ -443,6 +449,7 @@ static class CoreChecks
             string why = id == failed ? "it crashed and wasn't restarted" : "somebody stopped it";
             Check(Status(id) is "Stopped" or "Crashed" && Processes(id) == 0 && Said(id).Contains($"Auto start leaves the server off, because {why}."), $"One that was {name} stays off and the log says so", Said(id));
         }
+        Check(Status(byHand) == "Stopped" && Said(byHand) == "" && Status(byHandAuto) == "Stopped" && Said(byHandAuto).Contains("because its last start failed"), "One that didn't come up by hand stays off", Said(byHand) + Said(byHandAuto));
         Check(Status(crashed) == "Crashed" && Status(failed) == "Crashed" && Processes(crashed) == 0, "A crash is still shown as one", Status(crashed));
         Check(Said(missed).Contains("Action: Start | Ended while WindowsGSM was closed"), "One that ended in the meantime comes back with Restart after a crash", Said(missed));
         Check(Said(asleep).Contains("Action: Start | Auto start"), "And with Auto start", Said(asleep));

@@ -335,7 +335,11 @@ namespace WindowsGSM.Core
                 else
                 {
                     gameServer = await TryBeginStart(server, operation);
-                    if (gameServer == null && !WasKilled(server, operation)) { SetState(server, ServerStatus.Stopped); }
+                    if (gameServer == null && !WasKilled(server, operation))
+                    {
+                        if (!Closing) { SetWanted(server, false, by, "didn't start"); }
+                        SetState(server, ServerStatus.Stopped);
+                    }
                 }
                 if (gameServer == null) { return false; }
 
