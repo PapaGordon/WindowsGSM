@@ -60,8 +60,10 @@ namespace WindowsGSM.Functions
                     p.Start();
 
                     //wait until the java.exe can be found in the newly installed jre folder
+                    DateTime giveUpAt = DateTime.UtcNow.AddMinutes(10);
                     while (FindJavaExecutableAbsolutePathInJavaRuntimeDirectory(JreAbsoluteInstallPath).Length == 0)
                     {
+                        if (DateTime.UtcNow > giveUpAt) { throw new TimeoutException(); }
                         await Task.Delay(100);
                     }
                 }

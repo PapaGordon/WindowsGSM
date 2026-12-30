@@ -102,18 +102,7 @@ namespace WindowsGSM.Functions
                     {
                         if (!process.HasExited && process.ProcessName == "7DaysToDieServer")
                         {
-                            SetForegroundWindow(mainWindow);
-                            var current = GetForegroundWindow();
-                            var wgsmWindow = Process.GetCurrentProcess().MainWindowHandle;
-                            if (current != wgsmWindow)
-                            {
-                                SendWaitToMainWindow("{TAB}");
-                                SendWaitToMainWindow(text);
-                                SendWaitToMainWindow("{TAB}");
-                                SendWaitToMainWindow(text);
-                                SendWaitToMainWindow("{ENTER}");
-                                SetForegroundWindow(wgsmWindow);
-                            }
+                            TypeIntoWindow(mainWindow, text);
                         }
                         else
                         {
@@ -246,18 +235,7 @@ namespace WindowsGSM.Functions
                     {
                         if (!process.HasExited && process.ProcessName == "7DaysToDieServer")
                         {
-                            SetForegroundWindow(mainWindow);
-                            var current = GetForegroundWindow();
-                            var wgsmWindow = Process.GetCurrentProcess().MainWindowHandle;
-                            if (current != wgsmWindow)
-                            {
-                                SendWaitToMainWindow("{TAB}");
-                                SendWaitToMainWindow(text);
-                                SendWaitToMainWindow("{TAB}");
-                                SendWaitToMainWindow(text);
-                                SendWaitToMainWindow("{ENTER}");
-                                SetForegroundWindow(wgsmWindow);
-                            }
+                            TypeIntoWindow(mainWindow, text);
                         }
                         else
                         {
@@ -266,6 +244,21 @@ namespace WindowsGSM.Functions
                     });
                 }
             }
+        }
+
+        // 7 Days to Die only takes real key presses. They go to whatever is in front, so only when that is the server.
+        private static void TypeIntoWindow(IntPtr window, string text)
+        {
+            SetForegroundWindow(window);
+            for (int i = 0; i < 10 && GetForegroundWindow() != window; i++) { System.Threading.Thread.Sleep(50); }
+            if (window == IntPtr.Zero || GetForegroundWindow() != window) { return; }
+
+            SendWaitToMainWindow("{TAB}");
+            SendWaitToMainWindow(text);
+            SendWaitToMainWindow("{TAB}");
+            SendWaitToMainWindow(text);
+            SendWaitToMainWindow("{ENTER}");
+            SetForegroundWindow(Process.GetCurrentProcess().MainWindowHandle);
         }
 
         public static void SendMessageToMainWindow(IntPtr hWnd, string message)

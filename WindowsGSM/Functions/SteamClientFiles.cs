@@ -34,15 +34,14 @@ namespace WindowsGSM.Functions
                     string source = Path.Combine(steamCmdFolder, name), target = Path.Combine(folder, name);
                     if (!File.Exists(source)) { continue; }
 
-                    if (File.Exists(target))
-                    {
-                        if (Same(source, target)) { continue; }
+                    if (File.Exists(target) && Same(source, target)) { continue; }
 
-                        string kept = target + ".before-wgsm";
-                        if (!File.Exists(kept)) { File.Move(target, kept); }
-                    }
-
-                    File.Copy(source, target, true);
+                    // The old file goes only once the new one is there
+                    string part = target + ".part";
+                    File.Copy(source, part, true);
+                    string kept = target + ".before-wgsm";
+                    if (File.Exists(target) && !File.Exists(kept)) { File.Copy(target, kept); }
+                    File.Move(part, target, true);
                     written++;
                 }
                 catch (IOException) { }

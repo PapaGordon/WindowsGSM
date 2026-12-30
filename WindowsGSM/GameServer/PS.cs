@@ -146,8 +146,8 @@ namespace WindowsGSM.GameServer
 
         public bool IsImportValid(string path)
         {
-            string importPath = Path.Combine(path, "PostScriptumServer.exe");
-            Error = $"The folder is missing {Path.GetFileName(importPath)}";
+            string importPath = Path.Combine(path, StartPath);
+            Error = $"The folder is missing {StartPath}";
             return File.Exists(importPath);
         }
 

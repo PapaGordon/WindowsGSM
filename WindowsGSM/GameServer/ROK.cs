@@ -103,7 +103,6 @@ namespace WindowsGSM.GameServer
             await Task.Run(() =>
             {
                 Functions.ServerStop.SendToWindow(p, "/shutdown");
-                Task.Delay(5000); //Wait 5 second for auto close
             });
         }
 

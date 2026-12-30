@@ -506,12 +506,19 @@ namespace WindowsGSM.GameServer
             bool exitDrained = false;
             bool waitingNotice = false;
             DateTime noticeAt = DateTime.UtcNow.AddSeconds(15);
+            var sinceLook = Stopwatch.StartNew();
             output("[WindowsGSM] Waiting for DayZ RPT output in " + directory);
             try
             {
                 while (true)
                 {
-                    string active = FindActiveRptFile(directory, snapshot);
+                    // DayZ writes a new file with every start and keeps the old ones, looking through all of them takes a while
+                    string active = current;
+                    if (current == null || exitDrained || sinceLook.ElapsedMilliseconds >= 3000)
+                    {
+                        active = FindActiveRptFile(directory, snapshot);
+                        sinceLook.Restart();
+                    }
                     if (active != null)
                     {
                         try

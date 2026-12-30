@@ -164,7 +164,7 @@ namespace WindowsGSM.GameServer
                     //Download zip and extract then delete zip
                     string zipPath = Functions.ServerPath.GetServersServerFiles(_serverData.ServerID, fileName);
                     await webClient.DownloadFileTaskAsync(downloadUrl, zipPath);
-                    await Task.Run(() => ZipFile.ExtractToDirectory(zipPath, Functions.ServerPath.GetServersServerFiles(_serverData.ServerID)));
+                    await Task.Run(() => ZipFile.ExtractToDirectory(zipPath, Functions.ServerPath.GetServersServerFiles(_serverData.ServerID), true));
                     await Task.Run(() => File.Delete(zipPath));
 
                     //Create MCBE-version.txt and write the version
