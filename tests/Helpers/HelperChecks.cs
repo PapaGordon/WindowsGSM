@@ -1314,7 +1314,10 @@ static class HelperChecks
                 "ERROR: Couldn't open file maps/missing.bsp");
             Kinds(rules, ConsoleKind.Warning,
                 "WARNING: Port 27015 was unavailable - bound to port 27016 instead",
-                "Warning: Unable to open sound/missing.wav for transfer");
+                "Warning: Unable to open sound/missing.wav for transfer",
+                "Failed to load .nav file: Cannot access!",
+                "BSP embedded file failed whitelist check",
+                "Can't use cheat cvar nav_edit in multiplayer, unless the server has sv_cheats set to 1.");
             Kinds(rules, ConsoleKind.Player,
                 "Client \"Gordon\" connected (127.0.0.1:27005).",
                 "Dropped Gordon from server (Disconnect by user.)",
@@ -1333,7 +1336,19 @@ static class HelperChecks
                 "'banned_user.cfg' not present; not executing.",
                 "No account token specified; logging into anonymous game server account.  (Use sv_setsteamaccount to login to a persistent account.)",
                 "Executing dedicated server config file server.cfg",
-                "\"host_workshop_collection\" = \"\"");
+                "\"host_workshop_collection\" = \"\"",
+                // Addons are listed by name at the start, and a name is no error
+                "[DOWNLOADER] [+] 1 Error Hide V2 - (don't stay in T-Pose)",
+                "Processing addon 12: Error Hide V2 - (don't stay in T-Pose) (123456789)...",
+                "Processing addon 3: Ultimate Workshop Downloader (123456789)...",
+                "Adding Filesystem Addon 'addons/voice_chat_graphs'",
+                "//  sv_bans.lua              //",
+                "//  MODULE: rcon.lua         //");
+            Kinds(rules, ConsoleKind.Error,
+                "Error! Flag \"$translucent\" is multiply defined in material \"models/example\"!");
+            Kinds(rules, ConsoleKind.Network,
+                "Attempting to connect to 127.0.0.1 database: example",
+                "VCMod: Handshake successful.");
         }
     }
 
