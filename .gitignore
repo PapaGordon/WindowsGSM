@@ -8,3 +8,5 @@ WindowsGSM.sln.DotSettings.user
 publish/
 tests/**/bin/
 tests/**/obj/
+packages/
+*.user

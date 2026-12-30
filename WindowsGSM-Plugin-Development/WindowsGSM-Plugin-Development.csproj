@@ -42,7 +42,4 @@
     <Compile Remove="Plugins\UT2004.cs" />
     <Compile Remove="Plugins\Wrapper.cs" />
   </ItemGroup>
-  <ItemGroup>
-    <Folder Include="Plugins\NewFolder\" />
-  </ItemGroup>
 </Project>

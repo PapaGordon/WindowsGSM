@@ -8,8 +8,8 @@ in the LICENSE file and under About > Licenses in the program.
 From the original WindowsGSM
 
   - Most of the game icons in Images/Games.
-  - The tool icons in Images/Tools (AMX Mod X, SourceMod, DayZSAL and
-    Oxide) and Images/SteamCMD.png.
+  - The tool icons in Images/Tools (AMX Mod X, SourceMod and
+    Oxide).
   - The default picture for plugin authors, Images/Plugins/User.png.
 
 The Git history records Battlefield Duck as the author of the commits

@@ -49,7 +49,7 @@ Some folders have their own README with details. Before a release, run at least 
 
 ## Release
 
-1. Raise the version in `WindowsGSM/Properties/AssemblyInfo.cs` (`AssemblyVersion` and `AssemblyFileVersion`) and in `WindowsGSM/WindowsGSM.csproj` (`Version` and `ApplicationVersion`).
+1. Raise the version in `WindowsGSM/Properties/AssemblyInfo.cs` (`AssemblyVersion` and `AssemblyFileVersion`) and in `WindowsGSM/WindowsGSM.csproj` (`Version`).
 2. Add the changes to `CHANGELOG.md` and write the release text in `releases/v<version>.md`. Update the pages in `docs/` that describe what you changed.
 3. Build and publish as shown above.
 4. Create the ZIP, the checksum file and the release text with the script:
