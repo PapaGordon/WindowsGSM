@@ -31,7 +31,7 @@ static class ConsoleViewChecks
             Write(server, _random.Next(1, 12));
             view.Show(server, true);
             Wait();
-            if (!AtBottom(box)) away++;
+            if (!AtBottom(box)) { away++; Note(box, view, "round " + round); }
         }
         Check(away == 0, $"moves along with {_number} lines of output (not at the bottom after {away} of 300 updates)");
         Check(box.Text.EndsWith(server[server.Count - 1]), "the last line is shown");
@@ -50,8 +50,10 @@ static class ConsoleViewChecks
         }
         Check(moved == 0, $"after scrolling up the view stays at the same line, also while old lines are removed (moved in {moved} of 25 updates)");
 
+        Note(box, view, "before going back to the end");
         box.ScrollToEnd();
         Wait();
+        Note(box, view, "after going back to the end");
         away = 0;
         for (int round = 0; round < 30; round++)
         {
@@ -248,6 +250,15 @@ static class ConsoleViewChecks
         {
             server.Add($"[{++_number}] " + new string('x', _random.Next(5, _random.Next(20) == 0 ? 900 : 120)));
         }
+    }
+
+    static int _notes;
+
+    // Where the view stands, for a check that failed
+    static void Note(TextEditor box, ConsoleView view, string when)
+    {
+        if (++_notes > 24) return;
+        Console.WriteLine($"NOTE {when}: follows {view.Follows}, offset {box.VerticalOffset:0.0}, viewport {box.ViewportHeight:0.0}, extent {box.ExtentHeight:0.0}, {box.Document.LineCount} lines, written {_number}, last stop: {view.LastStop}");
     }
 
     static bool AtBottom(TextEditor box) => box.VerticalOffset + box.ViewportHeight >= box.ExtentHeight - 2;

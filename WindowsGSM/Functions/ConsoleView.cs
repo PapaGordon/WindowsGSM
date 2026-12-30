@@ -64,6 +64,12 @@ namespace WindowsGSM.Functions
 
         public bool IsEmpty => _box.Document.TextLength == 0;
 
+        /// <summary>True while the view moves along with new output.</summary>
+        public bool Follows => _follow;
+
+        /// <summary>The scroll change that last stopped the view from moving along, for the checks.</summary>
+        public string LastStop { get; private set; } = string.Empty;
+
         /// <summary>True while a kind or a search leaves lines out.</summary>
         public bool IsFiltered => Filter != ConsoleKind.Other || _search.Length > 0;
 
@@ -173,7 +179,11 @@ namespace WindowsGSM.Functions
 
             // The offset also shrinks when the window is resized or when long lines wrap differently
             bool resized = e.ViewportHeightChange != 0 || e.ViewportWidthChange != 0;
-            if (!resized && e.VerticalChange < 0 && e.ExtentHeightChange >= 0) { _follow = false; }
+            if (!resized && e.VerticalChange < 0 && e.ExtentHeightChange >= 0)
+            {
+                if (_follow) { LastStop = $"offset {e.VerticalOffset:0.0} ({e.VerticalChange:0.0}), extent {e.ExtentHeight:0.0} ({e.ExtentHeightChange:0.0}), viewport {e.ViewportHeight:0.0}"; }
+                _follow = false;
+            }
             if (AtBottom) { _follow = true; }
 
             // Lines are measured when they come into view, so the end can move after ScrollToEnd
