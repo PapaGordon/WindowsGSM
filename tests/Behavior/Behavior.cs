@@ -319,6 +319,7 @@ namespace WindowsGSM.Plugins
                     await Task.Delay(400);
                     yes.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
                     await Until("the question to go away", () => Find<Button>(Window, b => b.Name == "PART_AffirmativeButton" && b.IsVisible) == null, 20);
+                    await Task.Delay(1000); // The gray behind it still fades. A new question in that moment, and MahApps can forget the answer to this one.
                 }
                 finally { OneQuestion.Release(); }
             }
