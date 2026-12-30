@@ -1734,7 +1734,8 @@ public static class StandIn {
 }
 '@
         $s = @{ Id = 1; Name = 'DayZ stand-in'; Ready = { [bool](Get-ChildItem "$files\config" -Filter 'DayZServer_x64_*.RPT' -ErrorAction SilentlyContinue) }.GetNewClosure() }
-        function End-Server([string]$How) { Set-Content "$files\end-$How" '' }
+        # Moved there when it's written, the stand-in deletes it right away
+        function End-Server([string]$How) { Set-Content "$files\end.new" ''; Move-Item "$files\end.new" "$files\end-$How" }
         function Since([int]$From) { return (Wgsm-Log).Substring($From) }
 
         function Say-Lines([string[]]$Lines) {
