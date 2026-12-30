@@ -1,0 +1,1051 @@
+##### Server 1
+==      by hand, nothing switched on
+>       Start
+log     Action: Start
+list    Starting
+call    Start with "number 1" while Starting
+log     Server: Started
+list    Started
+        The console was cleared
+        Files: pid running, name "StandIn", window 0, state Running. Started, crashes 0, short runs 0, update waits False, backups 0, version nothing
+>       Restart
+log     Action: Restart
+list    Restarting
+call    Stop while Restarting
+call    Start with "number 1" while Restarting
+log     Server: Restarted
+list    Started
+        The console was cleared
+        Files: pid running, name "StandIn", window 0, state Running. Started, crashes 0, short runs 0, update waits False, backups 0, version nothing
+>       Stop
+log     Action: Stop
+list    Stopping
+call    Stop while Stopping
+log     Server: Stopped
+list    Stopped
+        Files: pid -1, name "", window 0, state Stopped. Stopped, crashes 0, short runs 0, update waits False, backups 0, version nothing
+>       Update
+log     Action: Update
+list    Updating
+log     Checking: Version (1) => (1)
+call    Update while Updating
+log     Server: Updated (1)
+list    Stopped
+>       Actions > Update > Check and repair files
+log     Action: Check and repair files
+list    Updating
+call    Update, all files while Updating
+log     Server: Files checked (1)
+list    Stopped
+>       Backup
+log     Action: Backup
+list    Backing up
+log     Server: Backed up
+list    Stopped
+        Files: pid -1, name "", window 0, state Stopped. Stopped, crashes 0, short runs 0, update waits False, backups 1, version 1
+>       Start
+log     Action: Start
+list    Starting
+call    Start with "number 1" while Starting
+log     Server: Started
+list    Started
+>       Kill
+log     Action: Kill process
+log     Server: Killed
+list    Stopped
+        Files: pid gone, name "StandIn", window 0, state Stopped. Stopped, crashes 0, short runs 0, update waits False, backups 1, version 1
+
+##### Server 2
+==      by hand, backup and update on start
+>       Start
+log     Action: Backup | Backup on start
+list    Backing up
+log     Server: Backed up
+list    Stopped
+log     Action: Update | Update on start
+list    Updating
+log     Checking: Version (1) => (1)
+call    Update while Updating
+log     Server: Updated (1)
+list    Stopped
+log     Action: Start
+list    Starting
+call    Start with "number 2" while Starting
+log     Server: Started
+log     [Notice] Something to know
+list    Started
+        Files: pid running, name "StandIn", window 0, state Running. Started, crashes 0, short runs 0, update waits False, backups 1, version 1
+>       Restart
+log     Action: Restart
+list    Restarting
+call    Stop while Restarting
+log     Action: Update | Update on start
+list    Updating
+log     Checking: Version (1) => (1)
+call    Update while Updating
+log     Server: Updated (1)
+list    Stopped
+list    Restarting
+call    Start with "number 2" while Restarting
+log     Server: Restarted
+log     [Notice] Something to know
+list    Started
+        The console was cleared
+        Files: pid running, name "StandIn", window 0, state Running. Started, crashes 0, short runs 0, update waits False, backups 1, version 1
+>       Stop
+log     Action: Stop
+list    Stopping
+call    Stop while Stopping
+log     Server: Stopped
+list    Stopped
+
+##### Server 3
+==      with its own window
+>       Start
+log     Action: Start
+list    Starting
+call    Start with "number 3" while Starting
+log     Server: Started
+list    Started
+        Files: pid running, name "StandIn", window known, state Running. Started, crashes 0, short runs 0, update waits False, backups 0, version nothing
+>       Restart
+log     Action: Restart
+list    Restarting
+call    Stop while Restarting
+call    Start with "number 3" while Restarting
+log     Server: Restarted
+list    Started
+        Files: pid running, name "StandIn", window known, state Running. Started, crashes 0, short runs 0, update waits False, backups 0, version nothing
+>       Stop
+log     Action: Stop
+list    Stopping
+call    Stop while Stopping
+log     Server: Stopped
+list    Stopped
+        Files: pid -1, name "", window 0, state Stopped. Stopped, crashes 0, short runs 0, update waits False, backups 0, version nothing
+
+##### Server 4
+==      schedule, everything on
+>       Start
+log     Action: Backup | Backup on start
+list    Backing up
+log     Server: Backed up
+list    Stopped
+log     Action: Update | Update on start
+list    Updating
+log     Checking: Version (1) => (1)
+call    Update while Updating
+log     Server: Updated (1)
+list    Stopped
+log     Action: Start
+list    Starting
+call    Start with "number 4" while Starting
+log     Server: Started
+log     [Notice] Something to know
+list    Started
+log     Action: Restart
+list    Restarting
+call    Stop while Restarting
+log     Action: Update | Update on start
+list    Updating
+log     Checking: Version (1) => (1)
+call    Update while Updating
+log     Server: Updated (1)
+list    Stopped
+list    Restarting
+call    Start with "number 4" while Restarting
+log     Server: Restarted | Scheduled restart
+log     [Notice] Something to know
+list    Started
+discord WindowsGSM Evolved | Message 4 | Status: :blue_circle: Restarted | Scheduled restart | Game: Stand-in Server [Behavior.cs] | Address: 127.0.0.1:28004 | Server 4 | <version> - Discord alert
+        The console still has its old lines
+        Files: pid running, name "StandIn", window 0, state Running. Started, crashes 0, short runs 0, update waits False, backups 1, version 1
+>       Stop
+log     Action: Stop
+list    Stopping
+call    Stop while Stopping
+log     Server: Stopped
+list    Stopped
+
+##### Server 5
+==      schedule with a warning, nothing else on
+>       Start
+log     Action: Start
+list    Starting
+call    Start with "number 5" while Starting
+log     Server: Started
+list    Started
+log     Players warned: say Server restarts in 1 minute
+log     Action: Restart
+list    Restarting
+call    Stop while Restarting
+call    Start with "number 5" while Restarting
+log     Server: Restarted | Scheduled restart
+list    Started
+        The console still has its old lines
+        Files: pid running, name "StandIn", window 0, state Running. Started, crashes 0, short runs 0, update waits False, backups 0, version nothing
+>       Stop
+log     Action: Stop
+list    Stopping
+call    Stop while Stopping
+log     Server: Stopped
+list    Stopped
+
+##### Server 6
+==      crash, everything on
+>       Start
+log     Action: Backup | Backup on start
+list    Backing up
+log     Server: Backed up
+list    Stopped
+log     Action: Update | Update on start
+list    Updating
+log     Checking: Version (1) => (1)
+call    Update while Updating
+log     Server: Updated (1)
+list    Stopped
+log     Action: Start
+list    Starting
+call    Start with "number 6" while Starting
+log     Server: Started
+log     [Notice] Something to know
+list    Started
+==      ends after more than a minute
+log     Server: Crashed | Exit code 3
+list    Restarting
+discord WindowsGSM Evolved | Message 6 | Status: :red_circle: Crashed | Game: Stand-in Server [Behavior.cs] | Address: 127.0.0.1:28006 | Server 6 | <version> - Discord alert
+log     Action: Backup | Backup on start
+list    Backing up
+log     Server: Backed up
+list    Stopped
+log     Action: Update | Update on start
+list    Updating
+log     Checking: Version (1) => (1)
+call    Update while Updating
+log     Server: Updated (1)
+list    Stopped
+list    Restarting
+call    Start with "number 6" while Restarting
+log     Server: Started | Restart after a crash
+log     [Notice] Something to know
+list    Started
+discord WindowsGSM Evolved | Message 6 | Status: :blue_circle: Restarted | Restart after a crash | Game: Stand-in Server [Behavior.cs] | Address: 127.0.0.1:28006 | Server 6 | <version> - Discord alert
+        The console still has its old lines
+        Files: pid running, name "StandIn", window 0, state Running. Started, crashes 1, short runs 0, update waits False, backups 2, version 1
+==      ends again right away
+log     Server: Crashed | Exit code 3
+list    Restarting
+discord WindowsGSM Evolved | Message 6 | Status: :red_circle: Crashed | Game: Stand-in Server [Behavior.cs] | Address: 127.0.0.1:28006 | Server 6 | <version> - Discord alert
+log     [NOTICE] Backup on start skipped because the server closed again right after a restart. This keeps your older backups from being replaced.
+log     Action: Update | Update on start
+list    Updating
+log     Checking: Version (1) => (1)
+call    Update while Updating
+log     Server: Updated (1)
+list    Stopped
+list    Restarting
+call    Start with "number 6" while Restarting
+log     Server: Started | Restart after a crash
+log     [Notice] Something to know
+list    Started
+        Files: pid running, name "StandIn", window 0, state Running. Started, crashes 2, short runs 0, update waits False, backups 2, version 1
+==      ends every time
+log     Server: Crashed | Exit code 3
+log     [NOTICE] The server crashed 3 times in a row and never ran longer than 10 minutes after a restart. WindowsGSM will not restart it again. Check the game's own log, then start it by hand.
+list    Crashed
+discord WindowsGSM Evolved | Message 6 | Status: :red_circle: Crashed repeatedly, not restarted | Game: Stand-in Server [Behavior.cs] | Address: 127.0.0.1:28006 | Server 6 | <version> - Discord alert
+        Files: pid gone, name "StandIn", window 0, state Crashed. Stopped, crashes 3, short runs 0, update waits False, backups 2, version 1
+==      started by hand
+>       Start
+log     Action: Backup | Backup on start
+list    Backing up
+log     Server: Backed up
+list    Stopped
+log     Action: Update | Update on start
+list    Updating
+log     Checking: Version (1) => (1)
+call    Update while Updating
+log     Server: Updated (1)
+list    Stopped
+log     Action: Start
+list    Starting
+call    Start with "number 6" while Starting
+log     Server: Started
+log     [Notice] Something to know
+list    Started
+        Files: pid running, name "StandIn", window 0, state Running. Started, crashes 0, short runs 0, update waits False, backups 3, version 1
+>       Stop
+log     Action: Stop
+list    Stopping
+call    Stop while Stopping
+log     Server: Stopped
+list    Stopped
+
+##### Server 7
+==      crash, no restart
+>       Start
+log     Action: Start
+list    Starting
+call    Start with "number 7" while Starting
+log     Server: Started
+list    Started
+log     Server: Crashed | Exit code 3
+list    Crashed
+discord WindowsGSM Evolved | Message 7 | Status: :red_circle: Crashed | Game: Stand-in Server [Behavior.cs] | Address: 127.0.0.1:28007 | Server 7 | <version> - Discord alert
+        The console still has its old lines
+        Files: pid gone, name "StandIn", window 0, state Crashed. Stopped, crashes 1, short runs 0, update waits False, backups 0, version nothing
+>       Start
+log     Action: Start
+list    Starting
+call    Start with "number 7" while Starting
+log     Server: Started
+list    Started
+        Files: pid running, name "StandIn", window 0, state Running. Started, crashes 0, short runs 0, update waits False, backups 0, version nothing
+log     Server: Crashed | Exit code 3
+list    Crashed
+discord WindowsGSM Evolved | Message 7 | Status: :red_circle: Crashed | Game: Stand-in Server [Behavior.cs] | Address: 127.0.0.1:28007 | Server 7 | <version> - Discord alert
+        Files: pid gone, name "StandIn", window 0, state Crashed. Stopped, crashes 1, short runs 0, update waits False, backups 0, version nothing
+list    Crashed
+list    Crashed
+
+##### Server 8
+==      closes itself, everything on
+>       Start
+log     Action: Backup | Backup on start
+list    Backing up
+log     Server: Backed up
+list    Stopped
+log     Action: Update | Update on start
+list    Updating
+log     Checking: Version (1) => (1)
+call    Update while Updating
+log     Server: Updated (1)
+list    Stopped
+log     Action: Start
+list    Starting
+call    Start with "number 8" while Starting
+log     Server: Started
+list    Started
+==      ends after more than a minute
+log     Server: Closed on its own
+log     [NOTICE] The server shut itself down (exit code 0). That happens after a shutdown command in the game, a mod that restarts the server or the game's own restart schedule. WindowsGSM does not count it as a crash.
+list    Restarting
+log     Action: Backup | Backup on start
+list    Backing up
+log     Server: Backed up
+list    Stopped
+log     Action: Update | Update on start
+list    Updating
+log     Checking: Version (1) => (1)
+call    Update while Updating
+log     Server: Updated (1)
+list    Stopped
+list    Restarting
+call    Start with "number 8" while Restarting
+log     Server: Started | Closed on its own
+list    Started
+discord WindowsGSM Evolved | Message 8 | Status: :blue_circle: Restarted | Closed on its own | Game: Stand-in Server [Behavior.cs] | Address: 127.0.0.1:28008 | Server 8 | <version> - Discord alert
+        The console still has its old lines
+        Files: pid running, name "StandIn", window 0, state Running. Started, crashes 0, short runs 1, update waits False, backups 2, version 1
+==      ends again right away
+log     Server: Crashed | Exit code 0
+list    Restarting
+discord WindowsGSM Evolved | Message 8 | Status: :red_circle: Crashed | Game: Stand-in Server [Behavior.cs] | Address: 127.0.0.1:28008 | Server 8 | <version> - Discord alert
+log     Action: Backup | Backup on start
+list    Backing up
+log     Server: Backed up
+list    Stopped
+log     Action: Update | Update on start
+list    Updating
+log     Checking: Version (1) => (1)
+call    Update while Updating
+log     Server: Updated (1)
+list    Stopped
+list    Restarting
+call    Start with "number 8" while Restarting
+log     Server: Started | Restart after a crash
+list    Started
+        Files: pid running, name "StandIn", window 0, state Running. Started, crashes 1, short runs 1, update waits False, backups 3, version 1
+==      ends every time
+log     Server: Crashed | Exit code 3
+list    Restarting
+log     [NOTICE] Backup on start skipped because the server closed again right after a restart. This keeps your older backups from being replaced.
+log     Action: Update | Update on start
+list    Updating
+log     Checking: Version (1) => (1)
+call    Update while Updating
+log     Server: Updated (1)
+list    Stopped
+list    Restarting
+call    Start with "number 8" while Restarting
+log     Server: Started | Restart after a crash
+list    Started
+log     Server: Crashed | Exit code 3
+log     [NOTICE] The server crashed 3 times in a row and never ran longer than 10 minutes after a restart. WindowsGSM will not restart it again. Check the game's own log, then start it by hand.
+list    Crashed
+discord WindowsGSM Evolved | Message 8 | Status: :red_circle: Crashed repeatedly, not restarted | Game: Stand-in Server [Behavior.cs] | Address: 127.0.0.1:28008 | Server 8 | <version> - Discord alert
+        Files: pid gone, name "StandIn", window 0, state Crashed. Stopped, crashes 3, short runs 1, update waits False, backups 3, version 1
+==      started by hand
+>       Start
+log     Action: Backup | Backup on start
+list    Backing up
+log     Server: Backed up
+list    Stopped
+log     Action: Update | Update on start
+list    Updating
+log     Checking: Version (1) => (1)
+call    Update while Updating
+log     Server: Updated (1)
+list    Stopped
+log     Action: Start
+list    Starting
+call    Start with "number 8" while Starting
+log     Server: Started
+list    Started
+        Files: pid running, name "StandIn", window 0, state Running. Started, crashes 0, short runs 0, update waits False, backups 3, version 1
+>       Stop
+log     Action: Stop
+list    Stopping
+call    Stop while Stopping
+log     Server: Stopped
+list    Stopped
+
+##### Server 9
+==      closes itself, no restart
+>       Start
+log     Action: Start
+list    Starting
+call    Start with "number 9" while Starting
+log     Server: Started
+list    Started
+log     Server: Closed on its own
+log     [NOTICE] The server shut itself down (exit code 0). That happens after a shutdown command in the game, a mod that restarts the server or the game's own restart schedule. WindowsGSM does not count it as a crash.
+list    Stopped
+        Files: pid gone, name "StandIn", window 0, state Stopped. Stopped, crashes 0, short runs 1, update waits False, backups 0, version nothing
+
+##### Server 10
+==      hangs, everything on
+>       Start
+log     Action: Backup | Backup on start
+list    Backing up
+log     Server: Backed up
+list    Stopped
+log     Action: Update | Update on start
+list    Updating
+log     Checking: Version (1) => (1)
+call    Update while Updating
+log     Server: Updated (1)
+list    Stopped
+log     Action: Start
+list    Starting
+call    Start with "number 10" while Starting
+log     Server: Started
+log     [Notice] Something to know
+list    Started
+list    Not responding
+log     [NOTICE] The server has not answered queries for 5 minutes. WindowsGSM is restarting it because "Restart when it hangs" is on.
+discord WindowsGSM Evolved | Message 10 | Status: :orange_circle: Not responding, process running | Game: Stand-in Server [Behavior.cs] | Address: 127.0.0.1:28010 | Server 10 | <version> - Discord alert
+log     Action: Restart
+list    Restarting
+call    Stop while Restarting
+log     Action: Update | Update on start
+list    Updating
+log     Checking: Version (1) => (1)
+call    Update while Updating
+log     Server: Updated (1)
+list    Stopped
+list    Restarting
+call    Start with "number 10" while Restarting
+log     Server: Restarted
+log     [Notice] Something to know
+list    Started
+discord WindowsGSM Evolved | Message 10 | Status: :blue_circle: Restarted | Restart when it hangs | Game: Stand-in Server [Behavior.cs] | Address: 127.0.0.1:28010 | Server 10 | <version> - Discord alert
+        The console still has its old lines
+        Files: pid running, name "StandIn", window 0, state Running. Started, crashes 1, short runs 0, update waits False, backups 1, version 1
+>       Stop
+log     Action: Stop
+list    Stopping
+call    Stop while Stopping
+log     Server: Stopped
+list    Stopped
+
+##### Server 11
+==      hangs, no restart
+>       Start
+log     Action: Start
+list    Starting
+call    Start with "number 11" while Starting
+log     Server: Started
+list    Started
+list    Not responding
+log     [NOTICE] The server has not answered queries for 5 minutes, but its process is still running. It may be hanging.
+discord WindowsGSM Evolved | Message 11 | Status: :orange_circle: Not responding, process running | Game: Stand-in Server [Behavior.cs] | Address: 127.0.0.1:28011 | Server 11 | <version> - Discord alert
+        Files: pid running, name "StandIn", window 0, state Running. Started, crashes 0, short runs 0, update waits False, backups 0, version nothing
+log     [NOTICE] The server answers queries again.
+list    Started
+discord WindowsGSM Evolved | Message 11 | Status: :green_circle: Responding again | Game: Stand-in Server [Behavior.cs] | Address: 127.0.0.1:28011 | Server 11 | <version> - Discord alert
+        Files: pid running, name "StandIn", window 0, state Running. Started, crashes 0, short runs 0, update waits False, backups 0, version nothing
+>       Stop
+log     Action: Stop
+list    Stopping
+call    Stop while Stopping
+log     Server: Stopped
+list    Stopped
+
+##### Server 18
+==      does not start by hand
+>       Start
+log     Action: Start
+list    Starting
+call    Start with "number 18" while Starting
+log     Server: Failed to start
+log     [ERROR] No start today
+list    Stopped
+        Files: pid none, name "-", window 0, state Stopped. Stopped, crashes 0, short runs 0, update waits False, backups 0, version nothing
+
+##### Server 19
+==      does not come back, with restart after a crash
+>       Start
+log     Action: Start
+list    Starting
+call    Start with "number 19" while Starting
+log     Server: Started
+list    Started
+>       Restart
+log     Action: Restart
+list    Restarting
+call    Stop while Restarting
+call    Start with "number 19" while Restarting
+log     Server: Failed to start
+log     [ERROR] No start today
+list    Stopped
+list    Restarting
+log     [NOTICE] The server didn't start. Trying again in 10 seconds (try 2 of 3).
+call    Start with "number 19" while Restarting
+log     Server: Failed to start
+log     [ERROR] No start today
+list    Stopped
+list    Restarting
+log     [NOTICE] The server didn't start. Trying again in 10 seconds (try 3 of 3).
+call    Start with "number 19" while Restarting
+log     Server: Failed to start
+log     [ERROR] No start today
+list    Stopped
+list    Crashed
+log     [NOTICE] The server failed to start 3 times in a row. WindowsGSM won't try again. Check the game's own log, then start it by hand.
+discord WindowsGSM Evolved | Message 19 | Status: :red_circle: Failed to start, server is off | Game: Stand-in Server [Behavior.cs] | Address: 127.0.0.1:28019 | Server 19 | <version> - Discord alert
+        Files: pid -1, name "", window 0, state Crashed. Stopped, crashes 3, short runs 0, update waits False, backups 0, version nothing
+==      comes back on the second try
+>       Start
+log     Action: Start
+list    Starting
+call    Start with "number 19" while Starting
+log     Server: Started
+list    Started
+>       Restart
+log     Action: Restart
+list    Restarting
+call    Stop while Restarting
+call    Start with "number 19" while Restarting
+log     Server: Failed to start
+log     [ERROR] No start today
+list    Stopped
+list    Restarting
+log     [NOTICE] The server didn't start. Trying again in 10 seconds (try 2 of 3).
+call    Start with "number 19" while Restarting
+log     Server: Restarted
+list    Started
+        Files: pid running, name "StandIn", window 0, state Running. Started, crashes 1, short runs 0, update waits False, backups 0, version nothing
+==      killed between two tries
+>       Restart
+log     Action: Restart
+list    Restarting
+call    Stop while Restarting
+call    Start with "number 19" while Restarting
+log     Server: Failed to start
+log     [ERROR] No start today
+list    Stopped
+list    Restarting
+log     [NOTICE] The server didn't start. Trying again in 10 seconds (try 2 of 3).
+>       Kill
+log     Action: Kill process
+log     Server: Killed
+list    Stopped
+        Files: pid -1, name "", window 0, state Stopped. Stopped, crashes 1, short runs 0, update waits False, backups 0, version nothing
+
+##### Server 20
+==      does not come back, no restart after a crash
+>       Start
+log     Action: Start
+list    Starting
+call    Start with "number 20" while Starting
+log     Server: Started
+list    Started
+>       Restart
+log     Action: Restart
+list    Restarting
+call    Stop while Restarting
+call    Start with "number 20" while Restarting
+log     Server: Failed to start
+log     [ERROR] No start today
+list    Stopped
+list    Crashed
+discord WindowsGSM Evolved | Message 20 | Status: :red_circle: Failed to start, server is off | Game: Stand-in Server [Behavior.cs] | Address: 127.0.0.1:28020 | Server 20 | <version> - Discord alert
+        Files: pid -1, name "", window 0, state Crashed. Stopped, crashes 1, short runs 0, update waits False, backups 0, version nothing
+list    Crashed
+list    Crashed
+
+##### Server 22
+==      does not stop
+>       Start
+log     Action: Start
+list    Starting
+call    Start with "number 22" while Starting
+log     Server: Started
+list    Started
+>       Stop
+log     Action: Stop
+list    Stopping
+call    Stop while Stopping
+log     [NOTICE] The server did not close within 10 seconds, so WindowsGSM ended its process. Changes since the last save may be lost.
+discord WindowsGSM Evolved | Message 22 | Status: :red_circle: Stop timed out, process ended | Game: Stand-in Server [Behavior.cs] | Address: 127.0.0.1:28022 | Server 22 | <version> - Discord alert
+log     Server: Stopped
+list    Stopped
+        Files: pid -1, name "", window 0, state Stopped. Stopped, crashes 0, short runs 0, update waits False, backups 0, version nothing
+>       Start
+log     Action: Start
+list    Starting
+call    Start with "number 22" while Starting
+log     Server: Started
+list    Started
+>       Restart
+log     Action: Restart
+list    Restarting
+call    Stop while Restarting
+log     [NOTICE] The server did not close within 10 seconds, so WindowsGSM ended its process. Changes since the last save may be lost.
+discord WindowsGSM Evolved | Message 22 | Status: :red_circle: Stop timed out, process ended | Game: Stand-in Server [Behavior.cs] | Address: 127.0.0.1:28022 | Server 22 | <version> - Discord alert
+call    Start with "number 22" while Restarting
+log     Server: Restarted
+list    Started
+        Files: pid running, name "StandIn", window 0, state Running. Started, crashes 0, short runs 0, update waits False, backups 0, version nothing
+==      killed while it stops
+>       Stop
+log     Action: Stop
+list    Stopping
+call    Stop while Stopping
+>       Kill
+log     Action: Kill process
+log     Server: Stopped
+list    Stopped
+        Files: pid -1, name "", window 0, state Stopped. Stopped, crashes 0, short runs 0, update waits False, backups 0, version nothing
+==      killed while it restarts
+>       Start
+log     Action: Start
+list    Starting
+call    Start with "number 22" while Starting
+log     Server: Started
+list    Started
+>       Restart
+log     Action: Restart
+list    Restarting
+call    Stop while Restarting
+>       Kill
+log     Action: Kill process
+call    Start with "number 22" while Restarting
+log     Server: Restarted
+list    Started
+        Files: pid running, name "StandIn", window 0, state Running. Started, crashes 0, short runs 0, update waits False, backups 0, version nothing
+>       Stop
+log     Action: Stop
+list    Stopping
+call    Stop while Stopping
+log     Server: Stopped
+list    Stopped
+
+##### Server 24
+==      from Discord
+>       Discord: Start 
+log     Action: Start
+list    Starting
+call    Start with "number 24" while Starting
+log     Server: Started
+list    Started
+        Discord answer: True
+>       Discord: Start 
+        Discord answer: True
+>       Discord: SendCommand hello
+        Discord answer: (True, )
+>       Discord: Restart 
+log     Action: Restart
+list    Restarting
+call    Stop while Restarting
+call    Start with "number 24" while Restarting
+log     Server: Restarted
+list    Started
+        Discord answer: True
+        The console was cleared
+        Files: pid running, name "StandIn", window 0, state Running. Started, crashes 0, short runs 0, update waits False, backups 0, version nothing
+>       Discord: Update 
+        Discord answer: False
+>       Discord: Backup 
+        Discord answer: False
+>       Discord: Stop 
+log     Action: Stop
+list    Stopping
+call    Stop while Stopping
+log     Server: Stopped
+list    Stopped
+        Discord answer: True
+>       Discord: Stop 
+        Discord answer: True
+>       Discord: Restart 
+        Discord answer: False
+>       Discord: Update 
+log     Action: Update
+list    Updating
+log     Checking: Version (1) => (1)
+call    Update while Updating
+log     Server: Updated (1)
+list    Stopped
+        Discord answer: True
+>       Discord: Backup 
+log     Action: Backup
+list    Backing up
+log     Server: Backed up
+list    Stopped
+        Discord answer: True
+        Files: pid -1, name "", window 0, state Stopped. Stopped, crashes 0, short runs 0, update waits False, backups 1, version 1
+
+##### Server 25
+==      while it is busy
+>       Discord: Update 
+log     Action: Update
+list    Updating
+log     Checking: Version (1) => (1)
+call    Update while Updating
+>       Discord: Start 
+        Discord answer: False
+>       Discord: Backup 
+        Discord answer: False
+>       Discord: Stop 
+        Discord answer: False
+log     Server: Updated (1)
+list    Stopped
+        Discord answer: True
+
+##### Server 26
+==      the update on start fails
+>       Start
+log     Action: Update | Update on start
+list    Updating
+log     Checking: Version (1) => (1)
+call    Update while Updating
+log     Server: Failed to update
+log     [ERROR] No update today
+discord WindowsGSM Evolved | Message 26 | Status: :orange_circle: Update failed, old version kept | Game: Stand-in Server [Behavior.cs] | Address: 127.0.0.1:28026 | Server 26 | <version> - Discord alert
+list    Stopped
+log     Action: Start
+list    Starting
+call    Start with "number 26" while Starting
+log     Server: Started
+list    Started
+        Files: pid running, name "StandIn", window 0, state Running. Started, crashes 0, short runs 0, update waits False, backups 0, version nothing
+>       Restart
+log     Action: Restart
+list    Restarting
+call    Stop while Restarting
+log     Action: Update | Update on start
+list    Updating
+log     Checking: Version (1) => (1)
+call    Update while Updating
+log     Server: Failed to update
+log     [ERROR] No update today
+discord WindowsGSM Evolved | Message 26 | Status: :orange_circle: Update failed, old version kept | Game: Stand-in Server [Behavior.cs] | Address: 127.0.0.1:28026 | Server 26 | <version> - Discord alert
+list    Stopped
+list    Restarting
+call    Start with "number 26" while Restarting
+log     Server: Restarted
+list    Started
+        Files: pid running, name "StandIn", window 0, state Running. Started, crashes 0, short runs 0, update waits False, backups 0, version nothing
+>       Stop
+log     Action: Stop
+list    Stopping
+call    Stop while Stopping
+log     Server: Stopped
+list    Stopped
+
+##### Server 27
+==      backup and restore
+>       Backup
+log     Action: Backup
+list    Backing up
+log     Server: Backed up
+list    Stopped
+>       Actions > Restore backup
+>       RestoreBackup
+log     Action: Restore Backup
+list    Restoring
+log     Server: Restored
+list    Stopped
+        The world is the first one
+>       Start
+log     Action: Start
+list    Starting
+call    Start with "number 27" while Starting
+log     Server: Started
+list    Started
+>       Stop
+log     Action: Stop
+list    Stopping
+call    Stop while Stopping
+log     Server: Stopped
+list    Stopped
+
+##### Server 28
+==      deleted
+>       Start
+log     Action: Start
+list    Starting
+call    Start with "number 28" while Starting
+log     Server: Started
+list    Started
+>       Stop
+log     Action: Stop
+list    Stopping
+call    Stop while Stopping
+log     Server: Stopped
+list    Stopped
+>       Servers > Delete server
+log     Action: Delete
+list    Deleting
+log     Server: Deleted
+list    Stopped
+        The folder is gone
+
+##### Server 30
+==      runs on
+>       Start
+log     Action: Start
+list    Starting
+call    Start with "number 30" while Starting
+log     Server: Started
+list    Started
+        Files: pid running, name "StandIn", window 0, state Running. Started, crashes 0, short runs 0, update waits False, backups 0, version nothing
+list    Started
+==      opened again
+        Files: pid running, name "StandIn", window 0, state Running. Started, crashes 0, short runs 0, update waits False, backups 0, version nothing
+>       Discord: SendCommand hello
+        Discord answer: (False, This server was already running when WindowsGSM started. Commands work again once it's restarted.)
+>       Restart
+log     Action: Restart
+list    Restarting
+call    Stop while Restarting
+call    Start with "number 30" while Restarting
+log     Server: Restarted
+list    Started
+        Files: pid running, name "StandIn", window 0, state Running. Started, crashes 0, short runs 0, update waits False, backups 0, version nothing
+log     Action: Stop
+list    Stopping
+call    Stop while Stopping
+log     Server: Stopped
+list    Stopped
+        Files: pid -1, name "", window 0, state Stopped. Stopped, crashes 0, short runs 0, update waits False, backups 0, version nothing
+
+##### Server 31
+==      runs on, then crashes
+>       Start
+log     Action: Start
+list    Starting
+call    Start with "number 31" while Starting
+log     Server: Started
+list    Started
+        Files: pid running, name "StandIn", window 0, state Running. Started, crashes 0, short runs 0, update waits False, backups 0, version nothing
+list    Started
+==      opened again
+        Files: pid running, name "StandIn", window 0, state Running. Started, crashes 0, short runs 0, update waits False, backups 0, version nothing
+log     Server: Crashed | Exit code 3
+list    Restarting
+call    Start with "number 31" while Restarting
+log     Server: Started | Restart after a crash
+list    Started
+        Files: pid running, name "StandIn", window 0, state Running. Started, crashes 1, short runs 0, update waits False, backups 0, version nothing
+>       Stop
+log     Action: Stop
+list    Stopping
+call    Stop while Stopping
+log     Server: Stopped
+list    Stopped
+
+##### Server 32
+==      ends meanwhile
+>       Start
+log     Action: Start
+list    Starting
+call    Start with "number 32" while Starting
+log     Server: Started
+list    Started
+        Files: pid running, name "StandIn", window 0, state Running. Started, crashes 0, short runs 0, update waits False, backups 0, version nothing
+log     [NOTICE] The server was running when WindowsGSM was last open. It has ended since then.
+==      opened again
+        Files: pid gone, name "StandIn", window 0, state Stopped. Stopped, crashes 0, short runs 0, update waits False, backups 0, version nothing
+
+##### Server 33
+==      ends meanwhile, with restart after a crash
+>       Start
+log     Action: Start
+list    Starting
+call    Start with "number 33" while Starting
+log     Server: Started
+list    Started
+        Files: pid running, name "StandIn", window 0, state Running. Started, crashes 0, short runs 0, update waits False, backups 0, version nothing
+log     [NOTICE] The server was running when WindowsGSM was last open. It has ended since then.
+==      opened again
+        Files: pid gone, name "StandIn", window 0, state Stopped. Stopped, crashes 0, short runs 0, update waits False, backups 0, version nothing
+
+##### Server 34
+log     Action: Start | Auto start
+list    Starting
+call    Start with "number 34" while Starting
+log     Server: Started
+list    Started
+discord WindowsGSM Evolved | Message 34 | Status: :green_circle: Started | Auto start | Game: Stand-in Server [Behavior.cs] | Address: 127.0.0.1:28034 | Server 34 | <version> - Discord alert
+==      stopped by hand, with auto start
+>       Stop
+log     Action: Stop
+list    Stopping
+call    Stop while Stopping
+log     Server: Stopped
+list    Stopped
+        Files: pid -1, name "", window 0, state Stopped. Stopped, crashes 0, short runs 0, update waits False, backups 0, version nothing
+log     Action: Start | Auto start
+list    Starting
+call    Start with "number 34" while Starting
+log     Server: Started
+list    Started
+discord WindowsGSM Evolved | Message 34 | Status: :green_circle: Started | Auto start | Game: Stand-in Server [Behavior.cs] | Address: 127.0.0.1:28034 | Server 34 | <version> - Discord alert
+==      opened again
+        Files: pid running, name "StandIn", window 0, state Running. Started, crashes 0, short runs 0, update waits False, backups 0, version nothing
+>       Stop
+log     Action: Stop
+list    Stopping
+call    Stop while Stopping
+log     Server: Stopped
+list    Stopped
+log     Action: Start | Auto start
+list    Starting
+call    Start with "number 34" while Starting
+log     Server: Started
+list    Started
+discord WindowsGSM Evolved | Message 34 | Status: :green_circle: Started | Auto start | Game: Stand-in Server [Behavior.cs] | Address: 127.0.0.1:28034 | Server 34 | <version> - Discord alert
+        Files: pid running, name "StandIn", window 0, state Running. Started, crashes 0, short runs 0, update waits False, backups 0, version nothing
+
+##### Server 35
+log     Action: Backup | Backup on start
+list    Backing up
+log     Server: Backed up
+list    Stopped
+log     Action: Update | Update on start
+list    Updating
+log     Checking: Version (1) => (1)
+call    Update while Updating
+log     Server: Updated (1)
+list    Stopped
+log     Action: Start | Auto start
+list    Starting
+==      auto start, everything on
+call    Start with "number 35" while Starting
+log     Server: Started
+list    Started
+discord WindowsGSM Evolved | Message 35 | Status: :green_circle: Started | Auto start | Game: Stand-in Server [Behavior.cs] | Address: 127.0.0.1:28035 | Server 35 | <version> - Discord alert
+        Files: pid running, name "StandIn", window 0, state Running. Started, crashes 0, short runs 0, update waits False, backups 1, version 1
+list    Started
+==      opened again
+        Files: pid running, name "StandIn", window 0, state Running. Started, crashes 0, short runs 0, update waits False, backups 1, version 1
+log     Action: Stop
+list    Stopping
+call    Stop while Stopping
+log     Server: Stopped
+list    Stopped
+log     Action: Backup | Backup on start
+list    Backing up
+log     Server: Backed up
+list    Stopped
+log     Action: Update | Update on start
+list    Updating
+log     Checking: Version (1) => (1)
+call    Update while Updating
+log     Server: Updated (1)
+list    Stopped
+log     Action: Start | Auto start
+list    Starting
+call    Start with "number 35" while Starting
+log     Server: Started
+list    Started
+discord WindowsGSM Evolved | Message 35 | Status: :green_circle: Started | Auto start | Game: Stand-in Server [Behavior.cs] | Address: 127.0.0.1:28035 | Server 35 | <version> - Discord alert
+        Files: pid running, name "StandIn", window 0, state Running. Started, crashes 0, short runs 0, update waits False, backups 2, version 1
+
+##### Server 36
+==      gave up, with auto start
+log     Action: Start | Auto start
+list    Starting
+call    Start with "number 36" while Starting
+log     Server: Started
+list    Started
+discord WindowsGSM Evolved | Message 36 | Status: :green_circle: Started | Auto start | Game: Stand-in Server [Behavior.cs] | Address: 127.0.0.1:28036 | Server 36 | <version> - Discord alert
+log     Server: Crashed | Exit code 3
+list    Restarting
+discord WindowsGSM Evolved | Message 36 | Status: :red_circle: Crashed | Game: Stand-in Server [Behavior.cs] | Address: 127.0.0.1:28036 | Server 36 | <version> - Discord alert
+call    Start with "number 36" while Restarting
+log     Server: Started | Restart after a crash
+list    Started
+discord WindowsGSM Evolved | Message 36 | Status: :blue_circle: Restarted | Restart after a crash | Game: Stand-in Server [Behavior.cs] | Address: 127.0.0.1:28036 | Server 36 | <version> - Discord alert
+log     Server: Crashed | Exit code 3
+list    Restarting
+discord WindowsGSM Evolved | Message 36 | Status: :red_circle: Crashed | Game: Stand-in Server [Behavior.cs] | Address: 127.0.0.1:28036 | Server 36 | <version> - Discord alert
+call    Start with "number 36" while Restarting
+log     Server: Started | Restart after a crash
+list    Started
+log     Server: Crashed | Exit code 3
+log     [NOTICE] The server crashed 3 times in a row and never ran longer than 10 minutes after a restart. WindowsGSM will not restart it again. Check the game's own log, then start it by hand.
+list    Crashed
+discord WindowsGSM Evolved | Message 36 | Status: :red_circle: Crashed repeatedly, not restarted | Game: Stand-in Server [Behavior.cs] | Address: 127.0.0.1:28036 | Server 36 | <version> - Discord alert
+        Files: pid gone, name "StandIn", window 0, state Crashed. Stopped, crashes 3, short runs 0, update waits False, backups 0, version nothing
+list    Crashed
+log     Action: Start | Auto start
+list    Starting
+call    Start with "number 36" while Starting
+log     Server: Started
+list    Started
+discord WindowsGSM Evolved | Message 36 | Status: :green_circle: Started | Auto start | Game: Stand-in Server [Behavior.cs] | Address: 127.0.0.1:28036 | Server 36 | <version> - Discord alert
+==      opened again
+        Files: pid running, name "StandIn", window 0, state Running. Started, crashes 0, short runs 0, update waits False, backups 0, version nothing
+>       Stop
+log     Action: Stop
+list    Stopping
+call    Stop while Stopping
+log     Server: Stopped
+list    Stopped
+log     Action: Start | Auto start
+list    Starting
+call    Start with "number 36" while Starting
+log     Server: Started
+list    Started
+discord WindowsGSM Evolved | Message 36 | Status: :green_circle: Started | Auto start | Game: Stand-in Server [Behavior.cs] | Address: 127.0.0.1:28036 | Server 36 | <version> - Discord alert
+        Files: pid running, name "StandIn", window 0, state Running. Started, crashes 0, short runs 0, update waits False, backups 0, version nothing
+
+##### Server 37
+==      crashed, no restart, no auto start
+>       Start
+log     Action: Start
+list    Starting
+call    Start with "number 37" while Starting
+log     Server: Started
+list    Started
+log     Server: Crashed | Exit code 3
+list    Crashed
+        Files: pid gone, name "StandIn", window 0, state Crashed. Stopped, crashes 1, short runs 0, update waits False, backups 0, version nothing
+list    Crashed
+==      opened again
+        Files: pid gone, name "StandIn", window 0, state Crashed. Stopped, crashes 0, short runs 0, update waits False, backups 0, version nothing
+list    Crashed
+

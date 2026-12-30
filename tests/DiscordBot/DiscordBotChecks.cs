@@ -8,6 +8,7 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using WindowsGSM;
+using WindowsGSM.Core;
 using WindowsGSM.DiscordBot;
 using WindowsGSM.Functions;
 
@@ -15,7 +16,7 @@ static class DiscordBotChecks
 {
     const string FULL = "200", LIMITED = "300", STRANGER = "500";
     static readonly FakeDiscord Discord = new FakeDiscord();
-    static readonly MainWindow Window = new MainWindow();
+    static readonly ServerCore Core = ServerCore.Current;
     static int _failed, _id;
 
     static void Check(string what, bool ok, string details = "")
@@ -26,13 +27,12 @@ static class DiscordBotChecks
 
     static async Task<int> Main()
     {
-        System.Windows.Application.Current.MainWindow = Window;
         // WPF normally knows the addresses of built-in pictures
         UriParser.Register(new GenericUriParser(GenericUriParserOptions.GenericAuthority), "pack", -1);
-        Window.Add("1", "Zombies", "Stopped");
-        Window.Add("2", "Blocks", "Started");
-        Window.Add("3", "Vikings", "Started");
-        Window.Add("9", "Broken", "Started");
+        Core.Add("1", "Zombies", "Stopped");
+        Core.Add("2", "Blocks", "Started");
+        Core.Add("3", "Vikings", "Started");
+        Core.Add("9", "Broken", "Started");
 
         var bot = new Bot();
         string folder = ServerPath.Get(ServerPath.FolderName.Configs, "discordbot");
@@ -61,13 +61,13 @@ static class DiscordBotChecks
 
         await Discord.Ready();
         await Task.Delay(300);
-        Check("A new connection doesn't register or rename again", Count("/commands") == 1 && Count("PATCH users/@me") == 1, string.Join(" ; ", Requests("").Select(r => r.Method + " " + r.Endpoint).Concat(Window.Log)));
+        Check("A new connection doesn't register or rename again", Count("/commands") == 1 && Count("PATCH users/@me") == 1, string.Join(" ; ", Requests("").Select(r => r.Method + " " + r.Endpoint).Concat(Core.Log)));
 
         // Permissions
         string answer = await Slash(LIMITED, "stop", "2");
         Check("A limited admin can't stop a foreign server", answer.Contains("permission") && !Did("stop 2"), answer);
         answer = await Slash(LIMITED, "stopall");
-        Check("A limited admin can't stop all servers", answer.Contains("permission") && !Window.Actions.Any(a => a.StartsWith("stop")), answer);
+        Check("A limited admin can't stop all servers", answer.Contains("permission") && !Core.Actions.Any(a => a.StartsWith("stop")), answer);
         answer = await Slash(LIMITED, "stop", "0");
         Check("0 is no server for a limited admin", answer.Contains("permission"), answer);
         answer = await Slash(STRANGER, "list");
@@ -91,22 +91,22 @@ static class DiscordBotChecks
 
         answer = await Slash(FULL, "send", "2", "say hi");
         Check("Send reports success", Did("send 'say hi' wait 0 2") && answer.Contains("Command sent") && !answer.Contains("Fail"), answer);
-        Window.CommandResult = (true, "There are 2 players online");
+        Core.CommandResult = (true, "There are 2 players online");
         answer = await Slash(FULL, "sendr", "2", "list");
         Check("Sendr waits and shows the answer", Did("send 'list' wait 1000 2") && answer.Contains("There are 2 players online"), answer);
-        Window.CommandResult = (false, "This server console only displays logs.");
+        Core.CommandResult = (false, "This server console only displays logs.");
         answer = await Slash(FULL, "send", "2", "x");
         Check("Send reports why nothing was sent", answer.Contains("only displays logs") && !answer.Contains("Command sent"), answer);
         answer = await Slash(FULL, "send", "9", "x");
         Check("An error ends the wait for an answer", answer.Contains("failed"), answer);
 
         // A long backup
-        Window.BackupGate = new TaskCompletionSource();
+        Core.BackupGate = new TaskCompletionSource();
         string token = await StartSlash(FULL, "backup", "3");
         await Until(() => Answers(token).Contains("Backup started"));
         answer = await Slash(FULL, "check");
         Check("Other commands work during a backup", answer.Contains("full permission"), answer);
-        Window.BackupGate.SetResult();
+        Core.BackupGate.SetResult();
         await Until(() => Answers(token).Contains("Backup complete"));
         Check("Backup", Did("backup 3") && Answers(token).Contains("Backup complete"), Answers(token));
 
@@ -117,7 +117,7 @@ static class DiscordBotChecks
         Check("Suggestions only show own servers", answer.Contains("Zombies") && !answer.Contains("Blocks"), answer);
         answer = await Suggest(STRANGER, "");
         Check("No suggestions for a stranger", !answer.Contains("Zombies"), answer);
-        for (int i = 10; i < 70; i++) { Window.Add(i.ToString(), new string('n', 120), "Stopped"); }
+        for (int i = 10; i < 70; i++) { Core.Add(i.ToString(), new string('n', 120), "Stopped"); }
         answer = await Suggest(FULL, "nnn");
         using (var json = JsonDocument.Parse(answer))
         {
@@ -140,7 +140,7 @@ static class DiscordBotChecks
         Check("The entry for everyone adds nothing to an admin", answer.Contains("permission") && !Did("stop 2"), answer);
 
         // Text commands
-        Window.CommandResult = (true, "");
+        Core.CommandResult = (true, "");
         answer = await Text(FULL, "wgsm stats");
         Check("Text: stats", answer.Contains("Computer:"), answer);
         answer = await Text(FULL, "wgsm send 2");
@@ -155,14 +155,14 @@ static class DiscordBotChecks
         Check("Text: help keeps each command and its explanation in one line",
             Regex.IsMatch(answer, @"wgsm start <SERVERID>` Start a server\\n") && Regex.IsMatch(answer, @"wgsm stop <SERVERID>` Stop a server\\n")
             && Regex.IsMatch(answer, @"wgsm stats` Show CPU, memory and disk usage of the computer\\n") && !answer.Contains("\"inline\":true"), answer);
-        Window.ServerGrid.Items[1].PlayerList.AddRange(Enumerable.Range(1, 40).Select(i => new WindowsGSM.GameServer.Query.PlayerData { Id = i, Name = "p" + i }));
+        Core.Servers[1].PlayerList.AddRange(Enumerable.Range(1, 40).Select(i => new WindowsGSM.GameServer.Query.PlayerData { Id = i, Name = "p" + i }));
         answer = await Text(FULL, "wgsm players 2");
-        Check("Text: more than 25 players", answer.Contains("25 of 40"), answer + string.Join(";", Window.Log));
-        Window.BackupGate = new TaskCompletionSource();
+        Check("Text: more than 25 players", answer.Contains("25 of 40"), answer + string.Join(";", Core.Log));
+        Core.BackupGate = new TaskCompletionSource();
         await Text(FULL, "wgsm backup 3");
         answer = await Text(FULL, "wgsm check");
         Check("Text: other commands work during a backup", answer.Contains("full permission"), answer);
-        Window.BackupGate.SetResult();
+        Core.BackupGate.SetResult();
         answer = await Text(FULL, "wgsm stopall");
         Check("Text: stopall", Did("stop 2") && answer.Contains("StopAll"), answer);
 
@@ -170,11 +170,11 @@ static class DiscordBotChecks
 
         // Discord refuses the registration
         Discord.RefuseCommands = true;
-        Window.Log.Clear();
+        Core.Log.Clear();
         await bot.Start();
-        await Until(() => Window.Log.Count > 0 && Count("PATCH users/@me") > 1);
+        await Until(() => Core.Log.Count > 0 && Count("PATCH users/@me") > 1);
         Check("The avatar is set only once per start", Count("PATCH users/@me") == 2, Count("PATCH users/@me").ToString());
-        Check("A refused registration is in the log", Window.Log.Any(l => l.Contains("slash commands")), string.Join(";", Window.Log));
+        Check("A refused registration is in the log", Core.Log.Any(l => l.Contains("slash commands")), string.Join(";", Core.Log));
         answer = await Text(FULL, "wgsm check");
         Check("Text commands still work then", answer.Contains("full permission"), answer);
         await bot.Stop();
@@ -182,11 +182,11 @@ static class DiscordBotChecks
         // "Message Content Intent" is off in the Developer Portal
         Discord.RefuseCommands = false;
         Discord.RefuseMessageContent = true;
-        Window.Log.Clear();
+        Core.Log.Clear();
         int before = Count("/commands");
         await bot.Start();
         await Until(() => Count("/commands") > before);
-        Check("The log says what is missing", Window.Log.Any(l => l.Contains("Message Content Intent")), string.Join(";", Window.Log));
+        Check("The log says what is missing", Core.Log.Any(l => l.Contains("Message Content Intent")), string.Join(";", Core.Log));
         answer = await Slash(FULL, "check");
         Check("Slash commands still work then", answer.Contains("full permission"), answer);
         await bot.Stop();
@@ -194,21 +194,21 @@ static class DiscordBotChecks
 
         // No network
         Discord.Offline = true;
-        Window.Log.Clear();
+        Core.Log.Clear();
         before = Count("/commands");
         await bot.Start();
-        await Until(() => Window.Log.Count > 0);
-        Check("Without a network the log says that the bot keeps trying", Window.Log.Count == 1 && Window.Log[0].Contains("keeps trying") && gaveUp == null, string.Join(";", Window.Log));
+        await Until(() => Core.Log.Count > 0);
+        Check("Without a network the log says that the bot keeps trying", Core.Log.Count == 1 && Core.Log[0].Contains("keeps trying") && gaveUp == null, string.Join(";", Core.Log));
         Discord.Offline = false;
         await Until(() => Count("/commands") > before);
-        Check("It connects as soon as the network is there", Count("/commands") > before && Window.Log.Last().Contains("connected as"), string.Join(";", Window.Log));
+        Check("It connects as soon as the network is there", Count("/commands") > before && Core.Log.Last().Contains("connected as"), string.Join(";", Core.Log));
         await bot.Stop();
 
         // Wrong token
         Discord.RefuseToken = true;
         await bot.Start();
         await Until(() => gaveUp != null);
-        Check("A token that Discord refuses ends the bot", gaveUp != null && gaveUp.Contains("token"), string.Join(";", Window.Log));
+        Check("A token that Discord refuses ends the bot", gaveUp != null && gaveUp.Contains("token"), string.Join(";", Core.Log));
         Discord.RefuseToken = false;
         gaveUp = null;
         Configs.SetBotToken("nonsense");
@@ -224,7 +224,7 @@ static class DiscordBotChecks
         return _failed == 0 ? 0 : 1;
     }
 
-    static bool Did(string action) { lock (Window.Actions) { return Window.Actions.Contains(action); } }
+    static bool Did(string action) { lock (Core.Actions) { return Core.Actions.Contains(action); } }
 
     static (string Method, string Endpoint, string Body)[] Requests(string part)
     {

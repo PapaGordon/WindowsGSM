@@ -8,7 +8,7 @@
   <ItemGroup>
     <Compile Include="DiscordBotChecks.cs" />
     <Compile Include="FakeDiscord.cs" />
-    <Compile Include="FakeWindow.cs" />
+    <Compile Include="FakeCore.cs" />
     <Compile Include="..\..\WindowsGSM\AppInfo.cs" />
     <Compile Include="..\..\WindowsGSM\Functions\ServerTable.cs" />
     <Compile Include="..\..\WindowsGSM\Functions\PrivateFiles.cs" />

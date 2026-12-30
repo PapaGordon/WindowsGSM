@@ -54,7 +54,7 @@ namespace WindowsGSM.Functions
         // Native logs and redirected streams share the same output path.
         public void AddOutputLine(string line)
         {
-            System.Windows.Application.Current?.Dispatcher.Invoke(() =>
+            ServerCore.Current?.Run(() =>
             {
                 // A line can still be on its way when its server is no longer known
                 MainWindow.ServerMetadata known;
@@ -68,7 +68,7 @@ namespace WindowsGSM.Functions
         // players who joined before WindowsGSM was opened
         public void KnowPlayers(IEnumerable<string> names)
         {
-            System.Windows.Application.Current?.Dispatcher.Invoke(() =>
+            ServerCore.Current?.Run(() =>
             {
                 MainWindow.ServerMetadata known;
                 if (!int.TryParse(_serverId, out int id) || !MainWindow._serverMetadata.TryGetValue(id, out known)) { return; }
@@ -194,19 +194,21 @@ namespace WindowsGSM.Functions
 
         public async Task SendWebhookAsync(string text)
         {
-            await System.Windows.Application.Current.Dispatcher.Invoke(async () =>
+            ServerCore core = ServerCore.Current;
+            if (core == null) { return; }
+
+            Task sent = core.Run(async () =>
             {
-                MainWindow WindowsGSM = (MainWindow)System.Windows.Application.Current.MainWindow;
-                if (WindowsGSM.IsServerExist(_serverId))
+                ServerTable server = core.Find(_serverId);
+                if (server == null) { return; }
+
+                MainWindow.ServerMetadata metadata = ServerCore.Metadata(server);
+                if (metadata.DiscordAlert && metadata.SendJoinCodeAlert)
                 {
-                    MainWindow.ServerStatus serverStatus = WindowsGSM.GetServerStatus(_serverId);
-                    var server = WindowsGSM.GetServerTableById(_serverId);
-                    if (WindowsGSM.GetServerMetadata(_serverId).DiscordAlert && JoinCodeAlertsEnabled(WindowsGSM))
-                    {
-                        await ServerAlerts.SendText(server, $"Server {_serverId}, {server.Name}:  Join Code Found: {text}");
-                    }
+                    await ServerAlerts.SendText(server, $"Server {_serverId}, {server.Name}:  Join Code Found: {text}");
                 }
             });
+            if (sent != null) { await sent; }
         }
 
         public static async void SendToProcess(Process process, string text, IntPtr mainWindow)
@@ -322,11 +324,6 @@ namespace WindowsGSM.Functions
                 _recorderConsoleList.Clear();
                 return text;
             }
-        }
-
-        private bool JoinCodeAlertsEnabled(MainWindow WindowsGSM)
-        {
-            return (WindowsGSM.GetServerMetadata(_serverId).SendJoinCodeAlert);
         }
     }
 }

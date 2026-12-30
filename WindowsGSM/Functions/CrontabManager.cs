@@ -36,24 +36,22 @@ namespace WindowsGSM.Functions
             Payload = payload;
         }
     }
-    // Crontab scheduling. Main thread only (async is fine): it calls Window functions that touch the GUI,
-    // from any other thread that thread just dies, no exception, no trace.
-    // As a thread of its own, all Window.Log calls and Window.UpdateCrontabTime would have to go
-    // (check the other Window calls too, they can log).
+    // Crontab scheduling. Runs on the thread of the core.
     public class CrontabManager
     {
-        private MainWindow Window { get; }
+        private ServerCore Core { get; }
         private ServerTable Server { get; set; }
         private Process Process { get; set; }
+        private ServerMetadata Metadata => ServerCore.Metadata(Server);
 
         private const string ConfigFolder = "Crontab";
         private List<CrontabEntry> crontabSchedules;
         private bool runLoop = true;
         private string loadedFormat;
 
-        public CrontabManager(MainWindow window, ServerTable server, Process process)
+        public CrontabManager(ServerCore core, ServerTable server, Process process)
         {
-            Window = window;
+            Core = core;
             Server = server;
             Process = process;
 
@@ -86,7 +84,7 @@ namespace WindowsGSM.Functions
 
             crontabSchedules = new List<CrontabEntry>();
             //add gui entry
-            loadedFormat = Window.GetServerMetadata(int.Parse(Server.ID)).CrontabFormat;
+            loadedFormat = Metadata.CrontabFormat;
             crontabSchedules.AddEntry(loadedFormat, CrontabType.Restart);
 
             var files = Directory.GetFiles(configFolder, "*.csv", SearchOption.AllDirectories);
@@ -103,7 +101,7 @@ namespace WindowsGSM.Functions
                 }
                 catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
                 {
-                    Window.Log(Server.ID, $"[ERROR] The schedule {Path.GetFileName(file)} couldn't be read. {e.Message}");
+                    Core.Log(Server.ID, $"[ERROR] The schedule {Path.GetFileName(file)} couldn't be read. {e.Message}");
                     continue;
                 }
 
@@ -163,12 +161,11 @@ namespace WindowsGSM.Functions
 
         public async Task MainLoop()
         {
-            int serverId = int.Parse(Server.ID);
             runLoop = true;
             DateTime lastLook = DateTime.Now;
             while (!ServerStop.HasExited(Process) && runLoop)
             {
-                if (!Window.GetServerMetadata(serverId).RestartCrontab || crontabSchedules == null)
+                if (!Metadata.RestartCrontab || crontabSchedules == null)
                 {
                     lastLook = DateTime.Now;
                     await Task.Delay(1000);
@@ -176,7 +173,7 @@ namespace WindowsGSM.Functions
                 }
 
                 //The schedule was changed while the server is running
-                if (Window.GetServerMetadata(serverId).CrontabFormat != loadedFormat)
+                if (Metadata.CrontabFormat != loadedFormat)
                 {
                     ReloadCrontabConfig();
                 }
@@ -189,9 +186,9 @@ namespace WindowsGSM.Functions
 
                 DateTime now = DateTime.Now;
                 DateTime? restart = NextRestart(now);
-                int? warning = restart == null ? null : PlayerWarning.Due(lastLook, now, restart.Value, Window.GetServerMetadata(serverId).WarnMinutes);
+                int? warning = restart == null ? null : PlayerWarning.Due(lastLook, now, restart.Value, Metadata.WarnMinutes);
                 lastLook = now;
-                if (warning.HasValue && Window.GetServerMetadata(serverId).WarnPlayers && Window.GetServerMetadata(serverId).ServerStatus == ServerStatus.Started)
+                if (warning.HasValue && Metadata.WarnPlayers && Metadata.ServerStatus == ServerStatus.Started)
                 {
                     WarnInBackground(warning.Value);
                 }
@@ -212,7 +209,7 @@ namespace WindowsGSM.Functions
                         }
                         catch (Exception e)
                         {
-                            Window.Log(Server.ID, $"[ERROR] Scheduled task failed: {e.Message}");
+                            Core.Log(Server.ID, $"[ERROR] Scheduled task failed: {e.Message}");
                         }
                     }
                 }
@@ -239,11 +236,11 @@ namespace WindowsGSM.Functions
         {
             try
             {
-                await Window.WarnPlayers(Server, minutes);
+                await Core.WarnPlayers(Server, minutes);
             }
             catch (Exception e)
             {
-                Window.Log(Server.ID, $"[ERROR] {e.Message}");
+                Core.Log(Server.ID, $"[ERROR] {e.Message}");
             }
         }
 
@@ -255,7 +252,7 @@ namespace WindowsGSM.Functions
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
             {
-                Window.Log(Server.ID, $"[ERROR] {e.Message}");
+                Core.Log(Server.ID, $"[ERROR] {e.Message}");
             }
         }
 
@@ -279,26 +276,26 @@ namespace WindowsGSM.Functions
                 case CrontabType.Restart:
                     runLoop = false; //the restarted server gets its own crontab instance
                     await RestartServer();
-                    Window.UpdateCrontabTime(Server.ID, entry.Expression?.GetNextOccurrence(DateTime.Now));
+                    Core.ShowSchedule(Server.ID, entry.Expression?.GetNextOccurrence(DateTime.Now));
                     return;
                 case CrontabType.Exec:
-                    Window.Log(Server.ID, $"Scheduled program: {entry.Command}"); // Without its arguments, they can hold a password
+                    Core.Log(Server.ID, $"Scheduled program: {entry.Command}"); // Without its arguments, they can hold a password
                     RunInBackground(entry);
                     return;
                 case CrontabType.ServerConsoleCommand:
-                    Window.Log(Server.ID, $"Scheduled command: {DisplayText.Command(entry.Command)}");
-                    if (MainWindow.OutOfReach(Window.GetServerMetadata(Server.ID)))
+                    Core.Log(Server.ID, $"Scheduled command: {DisplayText.Command(entry.Command)}");
+                    if (ServerCore.OutOfReach(Metadata))
                     {
-                        Window.Log(Server.ID, "[ERROR] The scheduled command wasn't sent. This server was already running when WindowsGSM started. Restart the server and commands work again.");
+                        Core.Log(Server.ID, "[ERROR] The scheduled command wasn't sent. This server was already running when WindowsGSM started. Restart the server and commands work again.");
                         return;
                     }
                     ExecuteServerConsoleCommand(entry.Command);
                     return;
                 case CrontabType.RconCommand:
-                    Window.Log(Server.ID, $"Scheduled RCON command: {DisplayText.Command(entry.Command)}");
+                    Core.Log(Server.ID, $"Scheduled RCON command: {DisplayText.Command(entry.Command)}");
                     if (!int.TryParse(ServerConfig.GetSetting(Server.ID, ServerConfig.SettingName.RconPort), out int rconPort) || rconPort <= 0)
                     {
-                        Window.Log(Server.ID, "[ERROR] The scheduled RCON command was not sent, because this server has no RCON port set. Enter the RCON settings in its WindowsGSM.cfg (Browse > Server configs).");
+                        Core.Log(Server.ID, "[ERROR] The scheduled RCON command was not sent, because this server has no RCON port set. Enter the RCON settings in its WindowsGSM.cfg (Browse > Server configs).");
                         return;
                     }
 
@@ -307,7 +304,7 @@ namespace WindowsGSM.Functions
                         rconPort,
                         ServerConfig.GetSetting(Server.ID, ServerConfig.SettingName.RconPassword),
                         entry.Command);
-                    Window.Log(Server.ID, $"RCON answer: {response}");
+                    Core.Log(Server.ID, $"RCON answer: {response}");
                     return;
             }
         }
@@ -321,7 +318,7 @@ namespace WindowsGSM.Functions
             }
             catch (Exception e)
             {
-                Window.Log(Server.ID, $"[ERROR] {entry.Command}: {e.Message}");
+                Core.Log(Server.ID, $"[ERROR] {entry.Command}: {e.Message}");
             }
         }
 
@@ -362,48 +359,46 @@ namespace WindowsGSM.Functions
 
         private void ExecuteServerConsoleCommand(string command)
         {
-            IntPtr window = Window.GetServerMetadata(Server.ID).MainWindow;
+            IntPtr window = Metadata.MainWindow;
             Functions.ServerConsole.SendToProcess(Process, command, window != IntPtr.Zero ? window : ServerStop.FindWindow(Process));
         }
 
         private async Task RestartServer()
         {
-            int serverId = int.Parse(Server.ID);
-
-            if (Window.GetServerMetadata(Server.ID).ServerStatus == ServerStatus.Started)
+            if (Metadata.ServerStatus == ServerStatus.Started)
             {
-                Window.Log(Server.ID, "Action: Restart");
-                Window.SetState(Server, ServerStatus.Restarting);
+                Core.Log(Server.ID, "Action: Restart");
+                Core.SetState(Server, ServerStatus.Restarting);
 
-                await Window.Server_BeginStop(Server, Process);
+                await Core.BeginStop(Server, Process);
 
                 // an update that waited for this restart goes in with it
-                bool waiting = Window.GetServerMetadata(Server.ID).UpdateWaiting;
-                Window.GetServerMetadata(Server.ID).UpdateWaiting = false;
-                if (waiting || Window.GetServerMetadata(Server.ID).UpdateOnStart)
+                bool waiting = Metadata.UpdateWaiting;
+                Metadata.UpdateWaiting = false;
+                if (waiting || Metadata.UpdateOnStart)
                 {
-                    //GameServer_Update only runs on a stopped server
-                    _serverMetadata[int.Parse(Server.ID)].ServerStatus = ServerStatus.Stopped;
-                    bool updated = await Window.GameServer_Update(Server, waiting ? " | Auto update" : " | Update on start");
-                    if (waiting && !updated) { Window.ReportFailedUpdate(Server); }
-                    Window.SetState(Server, ServerStatus.Restarting);
+                    // Update only runs on a stopped server
+                    Metadata.ServerStatus = ServerStatus.Stopped;
+                    bool updated = await Core.Update(Server, waiting ? " | Auto update" : " | Update on start");
+                    if (waiting && !updated) { Core.ReportFailedUpdate(Server); }
+                    Core.SetState(Server, ServerStatus.Restarting);
                 }
 
-                var gameServer = await Window.Server_BeginStartUnattended(Server);
+                var gameServer = await Core.BeginStartUnattended(Server);
                 if (gameServer == null) { return; }
 
-                Window.Log(Server.ID, "Server: Restarted | Scheduled restart");
+                Core.Log(Server.ID, "Server: Restarted | Scheduled restart");
                 if (!string.IsNullOrWhiteSpace(gameServer.Notice))
                 {
-                    Window.Log(Server.ID, "[Notice] " + gameServer.Notice);
+                    Core.Log(Server.ID, "[Notice] " + gameServer.Notice);
                 }
-                Window.SetState(Server, ServerStatus.Started, pid: ServerCache.GetPID(Server.ID));
-                Window.NoticeEarlyExit(Server);
+                Core.SetState(Server, ServerStatus.Started, pid: ServerCache.GetPID(Server.ID));
+                Core.NoticeEarlyExit(Server);
 
-                if (Window.GetServerMetadata(serverId).DiscordAlert && Window.GetServerMetadata(serverId).RestartCrontabAlert)
+                if (Metadata.DiscordAlert && Metadata.RestartCrontabAlert)
                 {
                     await ServerAlerts.Send(Server, Alert.ScheduledRestart);
-                    Window.GetServerMetadata(serverId).LatestAlert = ServerStatus.Restarted;
+                    Metadata.LatestAlert = ServerStatus.Restarted;
                 }
             }
         }

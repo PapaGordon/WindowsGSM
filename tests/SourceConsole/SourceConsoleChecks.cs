@@ -217,7 +217,7 @@ internal static class SourceConsoleChecks
             MainWindow._serverMetadata[number] = metadata;
             try
             {
-                var register = (Task)typeof(MainWindow).GetMethod("RegisterNativeWindow", BindingFlags.NonPublic | BindingFlags.Static)
+                var register = (Task)typeof(WindowsGSM.Core.ServerCore).GetMethod("WatchWindow", BindingFlags.NonPublic | BindingFlags.Static)
                     .Invoke(null, new object[] { process, id, "Source fixture" });
                 Wait(() => metadata.MainWindow != IntPtr.Zero && !IsWindowVisible(metadata.MainWindow));
                 IntPtr window = metadata.MainWindow;

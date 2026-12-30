@@ -353,7 +353,7 @@ namespace WindowsGSM.Functions
         public string GetAvailablePort(string defaultport, int increment, string defaultQueryPort)
         {
             var used = new System.Collections.Generic.HashSet<int> { 27020 }; // SourceTV
-            foreach (ServerTable row in ((MainWindow)System.Windows.Application.Current.MainWindow).ServerGrid.Items)
+            foreach (ServerTable row in Core.ServerCore.Current.Servers)
             {
                 if (int.TryParse(row.Port, out int port)) { used.Add(port); }
                 if (int.TryParse(row.QueryPort, out int queryPort)) { used.Add(queryPort); }

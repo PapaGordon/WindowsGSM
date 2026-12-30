@@ -1,0 +1,263 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using WindowsGSM.Functions;
+using static WindowsGSM.MainWindow;
+
+namespace WindowsGSM.Core
+{
+    // Everything WindowsGSM does with its servers. It doesn't know the window: that one gives the commands and listens to the events.
+    // All of it runs on one thread, the one the constructor gets.
+    public partial class ServerCore
+    {
+        // For the parts that a game or a plugin creates itself, like ServerConsole
+        public static ServerCore Current { get; private set; }
+
+        public class ArchivedServer
+        {
+            public string ID, Name, Game, Since;
+        }
+
+        // In the list, by ID
+        public List<ServerTable> Servers { get; } = new List<ServerTable>();
+        public List<ArchivedServer> Archive { get; } = new List<ArchivedServer>();
+        public List<PluginMetadata> Plugins { get; set; } = new List<PluginMetadata>();
+
+        public bool Closing { get; set; } // The servers are being stopped, then WindowsGSM closes
+        public bool Closed { get; set; }
+
+        public event Action<string> Logged, BotLogged; // The finished line
+        public event Action<ServerTable> StateChanged;
+        public event Action<ServerTable> PlayersChanged;
+        public event Action ListChanged;
+        public event Action<string, DateTime?> ScheduleChanged; // The ID and the next time
+
+        private readonly Action<Action> _onThread;
+
+        // onThread: does something on the thread of the core and waits for it. When that thread is gone it does nothing.
+        public ServerCore(Action<Action> onThread)
+        {
+            _onThread = onThread;
+            Current = this;
+
+            for (int i = 0; i <= MAX_SERVER; i++)
+            {
+                _serverMetadata[i] = new ServerMetadata
+                {
+                    ServerStatus = ServerStatus.Stopped,
+                    ServerConsole = new ServerConsole(i)
+                };
+            }
+
+            ServerConfig.SaveFailed = (serverId, error) => Run(() => Log(serverId, error));
+        }
+
+        // From any thread
+        public void Run(Action work) => _onThread(work);
+
+        public T Run<T>(Func<T> work)
+        {
+            T result = default;
+            _onThread(() => result = work());
+            return result;
+        }
+
+        public static ServerMetadata Metadata(string serverId) => _serverMetadata.TryGetValue(int.Parse(serverId), out ServerMetadata metadata) ? metadata : null;
+        public static ServerMetadata Metadata(ServerTable server) => Metadata(server.ID);
+
+        // Null if it isn't in the list
+        public ServerTable Find(string serverId) => Servers.FirstOrDefault(s => s.ID == serverId);
+
+        public int RunningCount => Servers.Count(s => Metadata(s).ServerStatus == ServerStatus.Started);
+        public int PlayerCount => Servers.Sum(s => s.PlayersOnline ?? 0);
+
+        // The only place that says what a server is doing, for the program and for the list
+        // crashed: stopped, but not on purpose. notResponding: runs, but hangs.
+        public void SetState(ServerTable server, ServerStatus status, bool crashed = false, bool notResponding = false, int? pid = null)
+        {
+            ServerMetadata metadata = Metadata(server);
+            metadata.ServerStatus = status;
+            metadata.Crashed = crashed;
+            metadata.NotResponding = notResponding;
+
+            server.Status = StatusText(metadata);
+            if (pid != null) { server.PID = pid.ToString(); }
+            if (status == ServerStatus.Stopped) { server.PID = string.Empty; }
+
+            switch (status)
+            {
+                case ServerStatus.Started: if (!notResponding) { ServerCache.SaveState(server.ID, ServerCache.State.Running); } break;
+                case ServerStatus.Stopped: ServerCache.SaveState(server.ID, crashed ? ServerCache.State.Crashed : ServerCache.State.Stopped); break;
+                case ServerStatus.Stopping: ServerCache.SaveState(server.ID, ServerCache.State.Unknown); break; // How it ends is not known yet
+            }
+
+            if (server.Status != "Started" && server.Maxplayers != null && server.Maxplayers.Contains('/'))
+            {
+                var serverConfig = new ServerConfig(server.ID);
+                server.Maxplayers = serverConfig.ServerMaxPlayer;
+            }
+
+            StateChanged?.Invoke(server);
+        }
+
+        private static string StatusText(ServerMetadata metadata)
+        {
+            switch (metadata.ServerStatus)
+            {
+                case ServerStatus.Started: return metadata.NotResponding ? "Not responding" : "Started";
+                case ServerStatus.Stopped: return metadata.Crashed ? "Crashed" : "Stopped";
+                case ServerStatus.Backuping: return "Backing up";
+                default: return metadata.ServerStatus.ToString();
+            }
+        }
+
+        public void Log(string serverId, string text)
+        {
+            string title = int.TryParse(serverId, out int id) ? $"#{id}" : serverId;
+            string line = $"[{DateTime.Now.ToString("MM/dd/yyyy-HH:mm:ss")}][{title}] {text}" + Environment.NewLine;
+            AppendLog($"L{DateTime.Now.ToString("yyyyMMdd")}.log", line);
+            Logged?.Invoke(line);
+        }
+
+        public void LogBot(string text)
+        {
+            string line = $"[{DateTime.Now.ToString("MM/dd/yyyy-HH:mm:ss")}] {text}" + Environment.NewLine;
+            AppendLog($"L{DateTime.Now.ToString("yyyyMMdd")}-DiscordBot.log", line);
+            BotLogged?.Invoke(line);
+        }
+
+        // The log is only for reading later. A file that is open elsewhere must not end WindowsGSM.
+        private static void AppendLog(string name, string text)
+        {
+            Directory.CreateDirectory(ServerPath.GetLogs());
+            try { File.AppendAllText(ServerPath.GetLogs(name), text); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
+
+        // Running tasks keep the row of their server, so reloading the list must not replace it
+        private readonly Dictionary<string, ServerTable> _rows = new Dictionary<string, ServerTable>();
+
+        public void LoadServers()
+        {
+            Servers.Clear();
+            Archive.Clear();
+
+            for (int i = 1; i <= MAX_SERVER; i++)
+            {
+                string id = i.ToString();
+                if (!File.Exists(ServerPath.GetServersConfigs(id, "WindowsGSM.cfg"))) { continue; }
+
+                var serverConfig = new ServerConfig(id);
+                if (GameServer.Data.Class.Get(serverConfig.ServerGame, pluginList: Plugins) == null)
+                {
+                    LogMissing(i, $"The plugin for {serverConfig.ServerGame} is missing or failed to load. Check it under Plugins.");
+                    continue;
+                }
+
+                if (!string.IsNullOrEmpty(serverConfig.Archived))
+                {
+                    Archive.Add(new ArchivedServer { ID = id, Name = serverConfig.ServerName, Game = serverConfig.ServerGame, Since = serverConfig.Archived });
+                    continue;
+                }
+
+                try
+                {
+                    ServerMetadata metadata = Metadata(id);
+
+                    if (!_rows.TryGetValue(id, out ServerTable server) || server.Game != serverConfig.ServerGame)
+                    {
+                        server = new ServerTable { ID = id, Game = serverConfig.ServerGame };
+                        _rows[id] = server;
+                    }
+
+                    server.PID = SavedPid(id);
+                    server.Status = StatusText(metadata);
+                    server.Name = serverConfig.ServerName;
+                    server.IP = serverConfig.ServerIP;
+                    server.Port = serverConfig.ServerPort;
+                    server.QueryPort = serverConfig.ServerQueryPort;
+                    server.Defaultmap = serverConfig.ServerMap;
+                    if (metadata.ServerStatus != ServerStatus.Started || string.IsNullOrEmpty(server.Maxplayers) || !server.Maxplayers.Contains('/'))
+                    {
+                        server.Maxplayers = serverConfig.ServerMaxPlayer;
+                    }
+
+                    ReadSettings(serverConfig);
+                    Servers.Add(server);
+                    _missing.Remove(i);
+                }
+                catch (Exception e)
+                {
+                    LogMissing(i, $"Its settings couldn't be read. {e.Message}");
+                }
+            }
+
+            ListChanged?.Invoke();
+        }
+
+        // Empty when that process is gone
+        private static string SavedPid(string serverId)
+        {
+            try
+            {
+                using (Process p = Process.GetProcessById(ServerCache.GetPID(serverId))) { return p.Id.ToString(); }
+            }
+            catch (Exception) { return string.Empty; }
+        }
+
+        private readonly HashSet<int> _missing = new HashSet<int>();
+
+        // Once per server, the list is loaded often
+        private void LogMissing(int serverId, string reason)
+        {
+            if (_missing.Add(serverId)) { Log(serverId.ToString(), $"[ERROR] This server isn't in the list, so WindowsGSM isn't watching it. {reason}"); }
+        }
+
+        // Takes over what is in WindowsGSM.cfg
+        public static void ReadSettings(ServerConfig serverConfig)
+        {
+            ServerMetadata metadata = Metadata(serverConfig.ServerID);
+
+            // Basic Game Server Settings
+            metadata.AutoRestart = serverConfig.AutoRestart;
+            metadata.AutoStart = serverConfig.AutoStart;
+            metadata.AutoUpdate = serverConfig.AutoUpdate;
+            metadata.UpdateOnStart = serverConfig.UpdateOnStart;
+            metadata.BackupOnStart = serverConfig.BackupOnStart;
+            metadata.RestartOnHang = serverConfig.RestartOnHang;
+            metadata.WarnPlayers = serverConfig.WarnPlayers;
+            metadata.WarnMinutes = PlayerWarning.GetMinutes(serverConfig.WarnMinutes);
+            metadata.WarnCommand = serverConfig.WarnCommand;
+            metadata.AutoFirewall = serverConfig.AutoFirewall;
+
+            // Discord Alert Settings
+            metadata.DiscordAlert = serverConfig.DiscordAlert;
+            metadata.DiscordMessage = serverConfig.DiscordMessage;
+            metadata.DiscordWebhook = serverConfig.DiscordWebhook;
+            metadata.AutoRestartAlert = serverConfig.AutoRestartAlert;
+            metadata.AutoStartAlert = serverConfig.AutoStartAlert;
+            metadata.AutoUpdateAlert = serverConfig.AutoUpdateAlert;
+            metadata.AutoIpUpdateAlert = serverConfig.AutoIpUpdate;
+            metadata.SkipUserSetup = serverConfig.SkipUserSetup;
+            metadata.RestartCrontabAlert = serverConfig.RestartCrontabAlert;
+            metadata.CrashAlert = serverConfig.CrashAlert;
+            metadata.SendJoinCodeAlert = serverConfig.SendJoinCodeAlert;
+
+            // Restart Crontab Settings
+            metadata.RestartCrontab = serverConfig.RestartCrontab;
+            metadata.CrontabFormat = serverConfig.CrontabFormat;
+
+            // Game Server Start Priority and Affinity
+            metadata.CPUPriority = serverConfig.CPUPriority;
+            metadata.CPUAffinity = serverConfig.CPUAffinity;
+
+            metadata.EmbedConsole = serverConfig.EmbedConsole;
+            metadata.ShowConsole = serverConfig.ShowConsole;
+            metadata.AutoScroll = serverConfig.AutoScroll;
+            metadata.ConsoleDebug = serverConfig.ConsoleDebug;
+        }
+    }
+}

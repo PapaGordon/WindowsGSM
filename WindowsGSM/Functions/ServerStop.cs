@@ -7,7 +7,7 @@ using System.Threading;
 namespace WindowsGSM.Functions
 {
     // Asks a server to close and leaves it time to save.
-    // MainWindow.Server_BeginStop does the waiting and only ends the process after the time limit.
+    // ServerCore.BeginStop does the waiting and only ends the process after the time limit.
     public static class ServerStop
     {
         public const int DefaultSeconds = 60;

@@ -4,13 +4,15 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using System.Windows;
+using WindowsGSM.Core;
 using WindowsGSM.Functions;
 
 namespace WindowsGSM.DiscordBot
 {
     class Commands
     {
+        private static ServerCore Core => ServerCore.Current;
+
         private readonly DiscordSocketClient _client;
 
         public Commands(DiscordSocketClient client)
@@ -32,7 +34,7 @@ namespace WindowsGSM.DiscordBot
             }
             catch (Exception ex)
             {
-                Application.Current?.Dispatcher.Invoke(() => ((MainWindow)Application.Current.MainWindow)?.DiscordBotLog($"Discord: Command failed | {ex.Message}"));
+                Core.Run(() => Core.LogBot($"Discord: Command failed | {ex.Message}"));
             }
         }
 
@@ -136,12 +138,11 @@ namespace WindowsGSM.DiscordBot
             string[] args = command.Split(' ');
             if (args.Length >= 2 && int.TryParse(args[1], out int i))
             {
-                await Application.Current.Dispatcher.Invoke(async () =>
+                await Core.Run(async () =>
                 {
-                    MainWindow WindowsGSM = (MainWindow)Application.Current.MainWindow;
-                    if (WindowsGSM.IsServerExist(args[1]))
+                    if (Core.Find(args[1]) != null)
                     {
-                        var playerList = WindowsGSM.GetServerTableById(args[1]).PlayerList;
+                        var playerList = Core.Find(args[1]).PlayerList;
                         if (playerList.Count > EmbedBuilder.MaxFieldCount)
                         {
                             embed.WithFooter($"{EmbedBuilder.MaxFieldCount} of {playerList.Count} players shown");
@@ -166,11 +167,9 @@ namespace WindowsGSM.DiscordBot
 
         private async Task Action_List(SocketMessage message)
         {
-            await Application.Current.Dispatcher.Invoke(async () =>
+            await Core.Run(async () =>
             {
-                MainWindow WindowsGSM = (MainWindow)Application.Current.MainWindow;
-
-                var list = WindowsGSM.GetServerList();
+                var list = Actions.ListServers(new List<string> { Permissions.ALL });
 
                 await message.Channel.SendMessageAsync(embed: Actions.CreateServerList(list));
             });
@@ -181,15 +180,14 @@ namespace WindowsGSM.DiscordBot
             string[] args = command.Split(' ');
             if (args.Length == 2 && int.TryParse(args[1], out int i))
             {
-                await Application.Current.Dispatcher.Invoke(async () =>
+                await Core.Run(async () =>
                 {
-                    MainWindow WindowsGSM = (MainWindow)Application.Current.MainWindow;
-                    if (WindowsGSM.IsServerExist(args[1]))
+                    if (Core.Find(args[1]) != null)
                     {
-                        MainWindow.ServerStatus serverStatus = WindowsGSM.GetServerStatus(args[1]);
+                        MainWindow.ServerStatus serverStatus = ServerCore.Metadata(args[1]).ServerStatus;
                         if (serverStatus == MainWindow.ServerStatus.Stopped)
                         {
-                            bool started = await WindowsGSM.StartServerById(args[1], message.Author.Id.ToString(), message.Author.Username);
+                            bool started = await Core.StartServerById(args[1], message.Author.Id.ToString(), message.Author.Username);
                             await message.Channel.SendMessageAsync($"Server (ID: {args[1]}) {(started ? "Started" : "failed to start")}.");
                         }
                         else if (serverStatus == MainWindow.ServerStatus.Started)
@@ -201,7 +199,7 @@ namespace WindowsGSM.DiscordBot
                             await message.Channel.SendMessageAsync($"Server (ID: {args[1]}) can't be started right now. Status: {serverStatus.ToString()}.");
                         }
 
-                        await SendServerEmbed(message, Color.Green, args[1], WindowsGSM.GetServerStatus(args[1]).ToString(), WindowsGSM.GetServerName(args[1]));
+                        await SendServerEmbed(message, Color.Green, args[1], ServerCore.Metadata(args[1]).ServerStatus.ToString(), Core.Find(args[1])?.Name ?? string.Empty);
                     }
                     else
                     {
@@ -220,15 +218,14 @@ namespace WindowsGSM.DiscordBot
             string[] args = command.Split(' ');
             if (args.Length == 2 && int.TryParse(args[1], out int i))
             {
-                await Application.Current.Dispatcher.Invoke(async () =>
+                await Core.Run(async () =>
                 {
-                    MainWindow WindowsGSM = (MainWindow)Application.Current.MainWindow;
-                    if (WindowsGSM.IsServerExist(args[1]))
+                    if (Core.Find(args[1]) != null)
                     {
-                        MainWindow.ServerStatus serverStatus = WindowsGSM.GetServerStatus(args[1]);
+                        MainWindow.ServerStatus serverStatus = ServerCore.Metadata(args[1]).ServerStatus;
                         if (serverStatus == MainWindow.ServerStatus.Started || serverStatus == MainWindow.ServerStatus.Starting)
                         {
-                            bool started = await WindowsGSM.StopServerById(args[1], message.Author.Id.ToString(), message.Author.Username);
+                            bool started = await Core.StopServerById(args[1], message.Author.Id.ToString(), message.Author.Username);
                             await message.Channel.SendMessageAsync($"Server (ID: {args[1]}) {(started ? "Stopped" : "failed to stop")}.");
                         }
                         else if (serverStatus == MainWindow.ServerStatus.Stopped)
@@ -240,7 +237,7 @@ namespace WindowsGSM.DiscordBot
                             await message.Channel.SendMessageAsync($"Server (ID: {args[1]}) can't be stopped right now. Status: {serverStatus.ToString()}.");
                         }
 
-                        await SendServerEmbed(message, Color.Orange, args[1], WindowsGSM.GetServerStatus(args[1]).ToString(), WindowsGSM.GetServerName(args[1]));
+                        await SendServerEmbed(message, Color.Orange, args[1], ServerCore.Metadata(args[1]).ServerStatus.ToString(), Core.Find(args[1])?.Name ?? string.Empty);
                     }
                     else
                     {
@@ -256,7 +253,7 @@ namespace WindowsGSM.DiscordBot
 
         private async Task Action_StopAll(SocketMessage message)
         {
-            await Application.Current.Dispatcher.Invoke(async () =>
+            await Core.Run(async () =>
             {
                 await message.Channel.SendMessageAsync(await Actions.StopAll(message.Author));
             });
@@ -267,15 +264,14 @@ namespace WindowsGSM.DiscordBot
             string[] args = command.Split(' ');
             if (args.Length == 2 && int.TryParse(args[1], out int i))
             {
-                await Application.Current.Dispatcher.Invoke(async () =>
+                await Core.Run(async () =>
                 {
-                    MainWindow WindowsGSM = (MainWindow)Application.Current.MainWindow;
-                    if (WindowsGSM.IsServerExist(args[1]))
+                    if (Core.Find(args[1]) != null)
                     {
-                        MainWindow.ServerStatus serverStatus = WindowsGSM.GetServerStatus(args[1]);
+                        MainWindow.ServerStatus serverStatus = ServerCore.Metadata(args[1]).ServerStatus;
                         if (serverStatus == MainWindow.ServerStatus.Started || serverStatus == MainWindow.ServerStatus.Starting)
                         {
-                            bool started = await WindowsGSM.RestartServerById(args[1], message.Author.Id.ToString(), message.Author.Username);
+                            bool started = await Core.RestartServerById(args[1], message.Author.Id.ToString(), message.Author.Username);
                             await message.Channel.SendMessageAsync($"Server (ID: {args[1]}) {(started ? "Restarted" : "failed to restart")}.");
                         }
                         else
@@ -283,7 +279,7 @@ namespace WindowsGSM.DiscordBot
                             await message.Channel.SendMessageAsync($"Server (ID: {args[1]}) can't be restarted right now. Status: {serverStatus.ToString()}.");
                         }
 
-                        await SendServerEmbed(message, Color.Blue, args[1], WindowsGSM.GetServerStatus(args[1]).ToString(), WindowsGSM.GetServerName(args[1]));
+                        await SendServerEmbed(message, Color.Blue, args[1], ServerCore.Metadata(args[1]).ServerStatus.ToString(), Core.Find(args[1])?.Name ?? string.Empty);
                     }
                     else
                     {
@@ -302,16 +298,15 @@ namespace WindowsGSM.DiscordBot
             string[] args = command.Split(' ');
             if (args.Length >= 3 && int.TryParse(args[1], out int id))
             {
-                await Application.Current.Dispatcher.Invoke(async () =>
+                await Core.Run(async () =>
                 {
-                    MainWindow WindowsGSM = (MainWindow)Application.Current.MainWindow;
-                    if (WindowsGSM.IsServerExist(args[1]))
+                    if (Core.Find(args[1]) != null)
                     {
-                        MainWindow.ServerStatus serverStatus = WindowsGSM.GetServerStatus(args[1]);
+                        MainWindow.ServerStatus serverStatus = ServerCore.Metadata(args[1]).ServerStatus;
                         if (serverStatus == MainWindow.ServerStatus.Started || serverStatus == MainWindow.ServerStatus.Starting)
                         {
                             string sendCommand = command.Split(new[] { ' ' }, 3)[2].Trim();
-                            var (sent, answer) = await WindowsGSM.SendCommandById(args[1], sendCommand, message.Author.Id.ToString(), message.Author.Username, withResponse ? 1000 : 0);
+                            var (sent, answer) = await Core.SendCommandById(args[1], sendCommand, message.Author.Id.ToString(), message.Author.Username, withResponse ? 1000 : 0);
                             await message.Channel.SendMessageAsync(Actions.DescribeSentCommand($"Server (ID: {args[1]})", sendCommand, sent, answer));
                             if (sent && withResponse)
                             {
@@ -343,16 +338,15 @@ namespace WindowsGSM.DiscordBot
             string[] args = command.Split(' ');
             if (args.Length >= 2 && int.TryParse(args[1], out int i))
             {
-                await Application.Current.Dispatcher.Invoke(async () =>
+                await Core.Run(async () =>
                 {
-                    MainWindow WindowsGSM = (MainWindow)Application.Current.MainWindow;
-                    if (WindowsGSM.IsServerExist(args[1]))
+                    if (Core.Find(args[1]) != null)
                     {
-                        MainWindow.ServerStatus serverStatus = WindowsGSM.GetServerStatus(args[1]);
+                        MainWindow.ServerStatus serverStatus = ServerCore.Metadata(args[1]).ServerStatus;
                         if (serverStatus == MainWindow.ServerStatus.Stopped)
                         {
                             await message.Channel.SendMessageAsync($"Server (ID: {args[1]}) Backup started. This may take a while.");
-                            bool backuped = await WindowsGSM.BackupServerById(args[1], message.Author.Id.ToString(), message.Author.Username);
+                            bool backuped = await Core.BackupServerById(args[1], message.Author.Id.ToString(), message.Author.Username);
                             await message.Channel.SendMessageAsync($"Server (ID: {args[1]}) {(backuped ? "Backup complete" : "Backup failed")}.");
                         }
                         else if (serverStatus == MainWindow.ServerStatus.Backuping)
@@ -381,16 +375,15 @@ namespace WindowsGSM.DiscordBot
             string[] args = command.Split(' ');
             if (args.Length >= 2 && int.TryParse(args[1], out int i))
             {
-                await Application.Current.Dispatcher.Invoke(async () =>
+                await Core.Run(async () =>
                 {
-                    MainWindow WindowsGSM = (MainWindow)Application.Current.MainWindow;
-                    if (WindowsGSM.IsServerExist(args[1]))
+                    if (Core.Find(args[1]) != null)
                     {
-                        MainWindow.ServerStatus serverStatus = WindowsGSM.GetServerStatus(args[1]);
+                        MainWindow.ServerStatus serverStatus = ServerCore.Metadata(args[1]).ServerStatus;
                         if (serverStatus == MainWindow.ServerStatus.Stopped)
                         {
                             await message.Channel.SendMessageAsync($"Server (ID: {args[1]}) Update started. This may take a while.");
-                            bool updated = await WindowsGSM.UpdateServerById(args[1], message.Author.Id.ToString(), message.Author.Username);
+                            bool updated = await Core.UpdateServerById(args[1], message.Author.Id.ToString(), message.Author.Username);
                             await message.Channel.SendMessageAsync($"Server (ID: {args[1]}) {(updated ? "Updated" : "failed to update")}.");
                         }
                         else if (serverStatus == MainWindow.ServerStatus.Updating)
@@ -429,15 +422,14 @@ namespace WindowsGSM.DiscordBot
             string[] args = command.Split(' ');
             if (args.Length == 2 && int.TryParse(args[1], out int i))
             {
-                await Application.Current.Dispatcher.Invoke(async () =>
+                await Core.Run(async () =>
                 {
-                    MainWindow WindowsGSM = (MainWindow)Application.Current.MainWindow;
-                    if (WindowsGSM.IsServerExist(args[1]))
+                    if (Core.Find(args[1]) != null)
                     {
-                        MainWindow.ServerStatus serverStatus = WindowsGSM.GetServerStatus(args[1]);
+                        MainWindow.ServerStatus serverStatus = ServerCore.Metadata(args[1]).ServerStatus;
                         if (serverStatus == MainWindow.ServerStatus.Started || serverStatus == MainWindow.ServerStatus.Starting)
                         {
-                            var serverTable = WindowsGSM.GetServerTableById(args[1]);
+                            var serverTable = Core.Find(args[1]);
                             await message.Channel.SendMessageAsync(embed: (await GetServerStatsMessage(serverTable)).Build());
                         }
                         else
@@ -521,18 +513,9 @@ namespace WindowsGSM.DiscordBot
             return $"**`{activePlayersString}`**";
         }
 
-        private async Task<(int, int, int)> GetGameServerDashBoardDetails()
+        private static (int, int, int) CountServers()
         {
-            if (Application.Current != null)
-            {
-                return await Application.Current.Dispatcher.Invoke(async () =>
-                {
-                    MainWindow WindowsGSM = (MainWindow)Application.Current.MainWindow;
-                    return (WindowsGSM.GetServerCount(), WindowsGSM.GetStartedServerCount(), WindowsGSM.GetActivePlayers());
-                });
-            }
-
-            return (0, 0, 0);
+            return Core.Run(() => (Core.Servers.Count, Core.RunningCount, Core.PlayerCount));
         }
 
 
@@ -548,7 +531,7 @@ namespace WindowsGSM.DiscordBot
             embed.AddField("ID", table.ID, true);
             embed.AddField("Name", table.Name, true);
             embed.AddField("IP", table.IP, true);
-            embed.AddField("Public IP", await Task.Run(() => MainWindow.GetPublicIP()) ?? "Unknown", true);
+            embed.AddField("Public IP", await Task.Run(() => ServerCore.GetPublicIP()) ?? "Unknown", true);
             embed.AddField("Players", table.Maxplayers, true);
             embed.WithCurrentTimestamp();
 
@@ -570,7 +553,7 @@ namespace WindowsGSM.DiscordBot
             double diskUsage = await Task.Run(() => system.GetDiskUsage());
             embed.AddField("Disk: " + SystemMetrics.GetDiskRatioString(diskUsage, system.DiskTotalSize), GetProgressBar(diskUsage), true);
 
-            (int serverCount, int startedCount, int activePlayers) = await GetGameServerDashBoardDetails();
+            (int serverCount, int startedCount, int activePlayers) = CountServers();
             embed.AddField($"Servers: {serverCount}/{MainWindow.MAX_SERVER}", GetProgressBar(serverCount * 100 / MainWindow.MAX_SERVER), true);
             embed.AddField($"Online: {startedCount}/{serverCount}", GetProgressBar((serverCount == 0) ? 0 : startedCount * 100 / serverCount), true);
             embed.AddField("Players", GetActivePlayersString(activePlayers), true);

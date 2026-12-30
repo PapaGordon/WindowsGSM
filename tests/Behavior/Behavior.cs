@@ -331,12 +331,13 @@ namespace WindowsGSM.Plugins
             public async Task Discord(string what, params object[] more)
             {
                 Recorder.Note(_name, ">", $"Discord: {what} {string.Join(" ", more)}");
-                var method = Window.GetType().GetMethod(what + "ServerById") ?? Window.GetType().GetMethod(what + "ById");
+                object target = Window.GetType().GetProperty("Core")?.GetValue(Window) ?? Window; // Up to 1.26 the window did this
+                var method = target.GetType().GetMethod(what + "ServerById") ?? target.GetType().GetMethod(what + "ById");
                 var values = new List<object> { _name };
                 values.AddRange(more);
                 values.Add("42"); values.Add("Admin");
                 while (values.Count < method.GetParameters().Length) { values.Add(method.GetParameters()[values.Count].DefaultValue); }
-                object result = await (dynamic)method.Invoke(Window, values.ToArray());
+                object result = await (dynamic)method.Invoke(target, values.ToArray());
                 Note($"Discord answer: {result}");
                 await Quiet();
             }

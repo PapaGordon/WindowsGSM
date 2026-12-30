@@ -93,7 +93,7 @@ internal static class ConsoleChecks
             Wait(() => !IsWindowVisible(child.Window), "ShowConsole hides the same native window again");
             metadata.MainWindow = IntPtr.Zero;
             Wait(() => metadata.MainWindow == child.Window, "Native monitor repairs a missing cached handle");
-            Task register = (Task)typeof(MainWindow).GetMethod("RegisterNativeWindow", BindingFlags.NonPublic | BindingFlags.Static)
+            Task register = (Task)typeof(WindowsGSM.Core.ServerCore).GetMethod("WatchWindow", BindingFlags.NonPublic | BindingFlags.Static)
                 .Invoke(null, new object[] { child.Process, id.ToString(), "DayZ fixture" });
             Thread.Sleep(1000);
             Check(!register.IsCompleted && metadata.MainWindow == child.Window, "Core window registration keeps watching the plugin's hidden window handle");

@@ -1,4 +1,4 @@
-// Stand-ins for the window and Windows, so that the bot runs without the program
+// Stand-ins for the core and Windows, so that the bot runs without the program
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -11,16 +11,7 @@ namespace System.Windows
     public class Application
     {
         public static Application Current { get; } = new Application();
-        public object MainWindow { get; set; }
-        public Dispatcher Dispatcher { get; } = new Dispatcher();
         public static (Stream Stream, string Type) GetResourceStream(Uri uri) => (new MemoryStream(new byte[] { 1, 2, 3 }), "image/png");
-    }
-
-    public class Dispatcher
-    {
-        public void Invoke(Action action) => action();
-        public T Invoke<T>(Func<T> action) => action();
-        public Task InvokeAsync(Action action) { action(); return Task.CompletedTask; }
     }
 }
 
@@ -64,36 +55,43 @@ namespace WindowsGSM
     public class MainWindow
     {
         public enum ServerStatus { Started, Starting, Stopped, Stopping, Restarted, Restarting, Updated, Updating, Backuped, Backuping, Restored, Restoring, Deleting, Crashed }
+        public class ServerMetadata { public ServerStatus ServerStatus; }
         public const string WGSM_VERSION = "v1";
         public static string WGSM_PATH => Functions.ServerPath.Root; // the bot's folder gets its limited rights here too
         public const int MAX_SERVER = 100;
-        public class Grid { public List<ServerTable> Items { get; } = new List<ServerTable>(); }
+    }
+}
 
-        public readonly Grid ServerGrid = new Grid();
+namespace WindowsGSM.Core
+{
+    public class ServerCore
+    {
+        public static readonly ServerCore Current = new ServerCore();
+
+        public List<ServerTable> Servers { get; } = new List<ServerTable>();
         public readonly List<string> Actions = new List<string>();
         public readonly List<string> Log = new List<string>();
         public (bool, string) CommandResult = (true, "");
         public TaskCompletionSource BackupGate;
 
         public void Add(string id, string name, string status) =>
-            ServerGrid.Items.Add(new ServerTable { ID = id, Name = name, Status = status, PlayerList = new List<GameServer.Query.PlayerData>() });
+            Servers.Add(new ServerTable { ID = id, Name = name, Status = status, PlayerList = new List<GameServer.Query.PlayerData>() });
 
+        public void Run(Action work) => work();
+        public T Run<T>(Func<T> work) => work();
         public static string GetPublicIP() => "192.0.2.1";
-        public void DiscordBotLog(string text) { lock (Log) { Log.Add(text); } }
-        public List<(string, string, string)> GetServerList() => ServerGrid.Items.Select(s => (s.ID, s.Status, s.Name)).ToList();
-        public List<(string, string, string)> GetServerList(List<string> ids) => GetServerList().Where(s => DiscordBot.Permissions.CanControl(ids, s.Item1)).ToList();
-        public bool IsServerExist(string id) => GetServerTableById(id) != null;
-        public string GetServerName(string id) => GetServerTableById(id)?.Name ?? "";
-        public ServerTable GetServerTableById(string id) => ServerGrid.Items.FirstOrDefault(s => s.ID == id);
-        public ServerStatus GetServerStatus(string id) => GetServerTableById(id).Status == "Started" ? ServerStatus.Started : ServerStatus.Stopped;
-        public int GetServerCount() => ServerGrid.Items.Count;
-        public int GetStartedServerCount() => ServerGrid.Items.Count(s => s.Status == "Started");
-        public int GetActivePlayers() => 0;
+        public void LogBot(string text) { lock (Log) { Log.Add(text); } }
+        public ServerTable Find(string id) => Servers.FirstOrDefault(s => s.ID == id);
+        public static MainWindow.ServerMetadata Metadata(ServerTable server) => Metadata(server.ID);
+        public static MainWindow.ServerMetadata Metadata(string id) =>
+            new MainWindow.ServerMetadata { ServerStatus = Current.Find(id).Status == "Started" ? MainWindow.ServerStatus.Started : MainWindow.ServerStatus.Stopped };
+        public int RunningCount => Servers.Count(s => s.Status == "Started");
+        public int PlayerCount => 0;
 
         private bool Do(string action, string id, string status)
         {
             lock (Actions) { Actions.Add(action + " " + id); }
-            if (status != null) { GetServerTableById(id).Status = status; }
+            if (status != null) { Find(id).Status = status; }
             return true;
         }
 

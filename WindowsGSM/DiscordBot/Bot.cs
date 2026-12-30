@@ -7,6 +7,7 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
+using WindowsGSM.Core;
 
 namespace WindowsGSM.DiscordBot
 {
@@ -132,16 +133,7 @@ namespace WindowsGSM.DiscordBot
 
             await SetProfile();
 
-            int serverCount = 0;
-            if (Application.Current != null)
-            {
-                await Application.Current.Dispatcher.InvokeAsync(() =>
-                {
-                    MainWindow WindowsGSM = (MainWindow)Application.Current.MainWindow;
-                    serverCount = WindowsGSM.ServerGrid.Items.Count;
-                });
-            }
-            await _client.SetGameAsync($"{serverCount} game server{(serverCount != 1 ? "s" : string.Empty)}");
+            await ShowServerCount();
 
             _cancellationTokenSource?.Cancel();
             _cancellationTokenSource = new CancellationTokenSource();
@@ -178,24 +170,20 @@ namespace WindowsGSM.DiscordBot
 
         private static void Log(string text)
         {
-            Application.Current?.Dispatcher.Invoke(() => ((MainWindow)Application.Current.MainWindow)?.DiscordBotLog(text));
+            ServerCore.Current?.Run(() => ServerCore.Current.LogBot(text));
+        }
+
+        private async Task ShowServerCount()
+        {
+            int count = ServerCore.Current.Run(() => ServerCore.Current.Servers.Count);
+            await _client.SetGameAsync($"{count} game server{(count != 1 ? "s" : string.Empty)}");
         }
 
         private async Task StartDiscordPresenceUpdate(CancellationToken token)
         {
             while (_client != null && _client.CurrentUser != null && !token.IsCancellationRequested)
             {
-                int serverCount = 0;
-                if (Application.Current != null)
-                {
-                    await Application.Current.Dispatcher.InvokeAsync(() =>
-                    {
-                        MainWindow WindowsGSM = (MainWindow)Application.Current.MainWindow;
-                        serverCount = WindowsGSM.ServerGrid.Items.Count;
-                    });
-                }
-
-                await _client.SetGameAsync($"{serverCount} game server{(serverCount != 1 ? "s" : string.Empty)}");
+                await ShowServerCount();
 
                 try
                 {

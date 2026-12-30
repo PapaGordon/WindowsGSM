@@ -24,21 +24,22 @@ namespace WindowsGSM
 
         private readonly ObservableCollection<ArchivedServer> _archive = new ObservableCollection<ArchivedServer>();
 
-        private void AddToArchive(string serverId, ServerConfig config)
+        private void ShowArchive()
         {
-            _archive.Add(new ArchivedServer
+            _archive.Clear();
+            foreach (var server in Core.Archive)
             {
-                ID = serverId,
-                Name = config.ServerName,
-                Game = config.ServerGame,
-                Icon = GetGameIcon(config.ServerGame),
-                Since = DateTime.TryParseExact(config.Archived, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime day)
-                    ? $"Archived {day.ToString("MMM d, yyyy", CultureInfo.InvariantCulture)}" : "Archived"
-            });
-        }
+                _archive.Add(new ArchivedServer
+                {
+                    ID = server.ID,
+                    Name = server.Name,
+                    Game = server.Game,
+                    Icon = GetGameIcon(server.Game),
+                    Since = DateTime.TryParseExact(server.Since, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime day)
+                        ? $"Archived {day.ToString("MMM d, yyyy", CultureInfo.InvariantCulture)}" : "Archived"
+                });
+            }
 
-        private void RefreshArchive()
-        {
             if (list_Archive.ItemsSource == null) { list_Archive.ItemsSource = _archive; }
             panel_Archive.Visibility = _archive.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
             textBlock_ArchiveCount.Text = _archive.Count == 1 ? "1 server" : $"{_archive.Count} servers";
@@ -70,7 +71,7 @@ namespace WindowsGSM
             _serverMetadata[int.Parse(server.ID)].Crashed = false;
             ServerCache.SaveState(server.ID, ServerCache.State.Stopped);
             Log(server.ID, "Moved to the archive");
-            LoadServerTable();
+            Core.LoadServers();
             if (ServerGrid.SelectedItem == null && ServerGrid.Items.Count > 0) { ServerGrid.SelectedIndex = 0; }
         }
 
@@ -82,14 +83,14 @@ namespace WindowsGSM
             if (!string.IsNullOrEmpty(new ServerConfig(archived.ID).Archived)) { return; }
 
             Log(archived.ID, "Back from the archive");
-            LoadServerTable();
-            var server = ServerGrid.Items.Cast<ServerTable>().FirstOrDefault(s => s.ID == archived.ID);
+            Core.LoadServers();
+            var server = Core.Servers.FirstOrDefault(s => s.ID == archived.ID);
             if (server == null) { return; }
             ServerGrid.SelectedItem = server;
             ServerGrid.ScrollIntoView(server);
 
             // Somebody else can have the port by now
-            foreach (var other in ServerGrid.Items.Cast<ServerTable>().Where(s => s.ID != server.ID))
+            foreach (var other in Core.Servers.Where(s => s.ID != server.ID))
             {
                 string port = new[] { server.Port, server.QueryPort }.FirstOrDefault(p => !string.IsNullOrWhiteSpace(p) && (p == other.Port || p == other.QueryPort));
                 if (port == null) { continue; }

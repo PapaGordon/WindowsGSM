@@ -53,7 +53,7 @@ namespace WindowsGSM
         {
             FinishAppUpdate();
             await Task.Delay(TimeSpan.FromSeconds(10));
-            while (!_closed)
+            while (!Core.Closed)
             {
                 if (MahAppSwitch_AppUpdate.IsOn && _updateRunning == null)
                 {
@@ -136,7 +136,7 @@ namespace WindowsGSM
             if (!string.Equals(Environment.ProcessPath, AppUpdate.OldExe(WGSM_PATH), StringComparison.OrdinalIgnoreCase)) { return; }
 
             Log("Update", "[NOTICE] Another program is using WindowsGSM.exe, so WindowsGSM is running from WindowsGSM.exe.old for now.");
-            while (!_closed)
+            while (!Core.Closed)
             {
                 try
                 {
@@ -152,7 +152,7 @@ namespace WindowsGSM
         // get: puts the checked EXE next to this one as WindowsGSM.exe.new
         private async Task InstallAppVersion(string version, Func<CancellationToken, Task> get)
         {
-            if (_updateRunning != null || _closing) { return; }
+            if (_updateRunning != null || Core.Closing) { return; }
             _updateAnyway = false;
             _updateRunning = new CancellationTokenSource();
             CancellationToken cancel = _updateRunning.Token;
@@ -199,7 +199,7 @@ namespace WindowsGSM
         // A server that's being started, stopped, saved or updated has to be done first
         private ServerTable BusyServer()
         {
-            return ServerGrid.Items.Cast<ServerTable>().FirstOrDefault(s =>
+            return Core.Servers.FirstOrDefault(s =>
             {
                 ServerStatus status = GetServerMetadata(s.ID).ServerStatus;
                 return status != ServerStatus.Started && status != ServerStatus.Stopped;
@@ -209,12 +209,12 @@ namespace WindowsGSM
         private ServerTable SoonRestarting()
         {
             DateTime now = DateTime.Now;
-            return ServerGrid.Items.Cast<ServerTable>().FirstOrDefault(s =>
+            return Core.Servers.FirstOrDefault(s =>
             {
                 var metadata = GetServerMetadata(s.ID);
                 if (metadata.ServerStatus != ServerStatus.Started) { return false; }
                 if (metadata.CountingDown) { return true; }
-                return metadata.RestartCrontab && _crontabManagers.TryGetValue(s.ID, out CrontabManager schedule) && schedule.NextRestart(now) <= now + BeforeRestart;
+                return Core.NextRestart(s, now) <= now + BeforeRestart;
             });
         }
 
@@ -266,7 +266,7 @@ namespace WindowsGSM
                 using (Process watcher = Process.Start(start))
                 {
                     bool there = await Task.Run(() => here.WaitOne(TimeSpan.FromMinutes(1)));
-                    if (there && !_closing && BusyServer() == null && AddingServer == null)
+                    if (there && !Core.Closing && BusyServer() == null && AddingServer == null)
                     {
                         // whatever ended or started while the watcher came up
                         state.Running = RunningServers();
@@ -285,7 +285,7 @@ namespace WindowsGSM
 
         private List<string> RunningServers()
         {
-            return ServerGrid.Items.Cast<ServerTable>().Where(s => GetServerMetadata(s.ID).ServerStatus == ServerStatus.Started).Select(s => s.ID).ToList();
+            return Core.Servers.Where(s => GetServerMetadata(s.ID).ServerStatus == ServerStatus.Started).Select(s => s.ID).ToList();
         }
 
         // First thing after an update: tell the watcher that this version runs, or say why the old one is back
@@ -352,11 +352,11 @@ namespace WindowsGSM
         // A server that ended in the seconds without WindowsGSM is started again, if its switch says so
         private async void StartMissedServers(AppUpdate.State state)
         {
-            foreach (var server in ServerGrid.Items.Cast<ServerTable>().ToList())
+            foreach (var server in Core.Servers.ToList())
             {
                 var metadata = GetServerMetadata(server.ID);
                 if (!state.Running.Contains(server.ID) || !metadata.AutoRestart || metadata.AutoStart || metadata.ServerStatus != ServerStatus.Stopped) { continue; }
-                await GameServer_Start(server, " | Closed during the update");
+                await Core.Start(server, " | Closed during the update");
             }
         }
 

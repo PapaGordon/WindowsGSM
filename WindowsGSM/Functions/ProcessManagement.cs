@@ -18,7 +18,7 @@ namespace WindowsGSM.Functions
             return true;
         }
 
-        // Asks the process to close, kills it only if it can't be asked. MainWindow.Server_BeginStop waits for the exit.
+        // Asks the process to close, kills it only if it can't be asked. ServerCore.BeginStop waits for the exit.
         public static void StopProcess(Process p)
         {
             ServerStop.RequestOrKill(p);

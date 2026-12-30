@@ -5,7 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using System.Windows;
+using WindowsGSM.Core;
 
 namespace WindowsGSM.DiscordBot.Modules
 {
@@ -43,8 +43,7 @@ namespace WindowsGSM.DiscordBot.Modules
             string input = interaction.Data.Current.Value?.ToString() ?? string.Empty;
             var serverIds = Permissions.GetServerIds(Context.User.Id.ToString(), Context.Interaction.IsDMInteraction);
 
-            List<(string, string, string)> servers = Application.Current.Dispatcher.Invoke(() =>
-                ((MainWindow)Application.Current.MainWindow).GetServerList(serverIds));
+            List<(string, string, string)> servers = ServerCore.Current.Run(() => Actions.ListServers(serverIds));
 
             var results = new List<AutocompleteResult>();
             foreach (var (id, status, name) in servers)

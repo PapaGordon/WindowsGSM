@@ -15,21 +15,19 @@ using WindowsGSM.Functions;
 using WindowsGSM.Functions.CPU;
 using WindowsGSM.GameServer.Query;
 
-namespace System.Windows
-{
-    // Only what ServerConfig needs to compile
-    class Application { public static Application Current; public object MainWindow; }
-}
-
 namespace WindowsGSM
 {
     class MainWindow
     {
         public const int MAX_SERVER = 100;
         public static readonly string WGSM_PATH = Path.Combine(Path.GetTempPath(), "wgsm-helper-checks-" + Guid.NewGuid().ToString("N"));
-        public Grid ServerGrid = new Grid();
-        public class Grid { public List<object> Items = new List<object>(); }
     }
+}
+
+namespace WindowsGSM.Core
+{
+    // Only what ServerConfig needs to compile
+    class ServerCore { public static ServerCore Current; public List<ServerTable> Servers = new List<ServerTable>(); }
 }
 
 static class HelperChecks
