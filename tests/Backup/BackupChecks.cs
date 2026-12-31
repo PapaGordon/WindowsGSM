@@ -31,6 +31,7 @@ static class BackupChecks
             Run("Failed backup keeps the older ones", FailedBackupKeepsOld);
             Run("Only the newest backups stay", KeepsMaximum);
             Run("Two backups within the same second", SameSecond);
+            Run("The note about a restore is open somewhere", MarkerInUse);
             Run("Other servers' backups stay", OtherServers);
             Run("Missing folder is reported and never emptied by a restore", MissingFolder);
             Run("Nothing found means no backup", NothingFound);
@@ -512,6 +513,20 @@ static class BackupChecks
         Directory.CreateDirectory(Path.GetDirectoryName(path));
         File.WriteAllText(path, text);
         return path;
+    }
+
+    static void MarkerInUse()
+    {
+        var result = new ServerBackup.Result();
+        string folder = Path.Combine(Root, "a folder"); // Can't be deleted like a file, on any system
+        Directory.CreateDirectory(folder);
+        ServerBackup.DeleteMarker(folder, result);
+        True(result.Success && result.Notices.Count == 1 && result.Notices[0].Contains(folder), "nobody hears of it");
+
+        var scanner = new FileStream(Marker, FileMode.Create, FileAccess.ReadWrite, FileShare.None);
+        System.Threading.Tasks.Task.Delay(300).ContinueWith(_ => scanner.Dispose());
+        ServerBackup.DeleteMarker(Marker, result);
+        True(!File.Exists(Marker) && result.Notices.Count == 1, "it doesn't wait for a virus scanner");
     }
 
     static void NoLeftovers()

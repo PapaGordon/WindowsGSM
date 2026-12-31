@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
+using System.Threading;
 
 namespace WindowsGSM.Functions
 {
@@ -235,13 +236,13 @@ namespace WindowsGSM.Functions
                         undone = false;
                     }
                 }
-                if (undone) { TryDelete(marker); }
+                if (undone) { DeleteMarker(marker, result); }
 
                 result.Notices.AddRange(replaced.Where(Exists).Select(path => $"Not everything could be moved back. The files from before the restore are here: {path}"));
                 return result;
             }
 
-            TryDelete(marker);
+            DeleteMarker(marker, result);
             foreach (string old in replaced)
             {
                 try { DeleteReplaced(old); }
@@ -469,6 +470,17 @@ namespace WindowsGSM.Functions
             }
 
             Directory.Delete(path, true);
+        }
+
+        // If it stays, the next start of WindowsGSM leaves the server off
+        internal static void DeleteMarker(string marker, Result result)
+        {
+            for (int attempt = 1; attempt <= 10; attempt++)
+            {
+                try { File.Delete(marker); return; }
+                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { Thread.Sleep(100); } // A virus scanner can have it open for a moment
+            }
+            result.Notices.Add($"WindowsGSM couldn't delete its note about this restore ({marker}). Delete the file, or WindowsGSM takes the restore for interrupted the next time it opens and leaves the server off until you start it.");
         }
 
         private static void TryDelete(string file)
