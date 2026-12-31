@@ -467,6 +467,13 @@ namespace WindowsGSM.Functions
             catch (Win32Exception) { return null; }
         }
 
+        // True when WindowsGSM ended the process itself
+        public static bool WasEndedHere(Process process)
+        {
+            object unused;
+            return process != null && Ended.TryGetValue(process, out unused);
+        }
+
         // True when something ended the process instead of the server ending itself.
         // A game class whose server leaves with -1 after its own stop command (Rust does, after saving)
         // says so in the field QuitExitCode. Then only a kill by WindowsGSM counts.
@@ -474,8 +481,7 @@ namespace WindowsGSM.Functions
         {
             if (!WasKilled(process)) { return false; }
 
-            object unused;
-            if (Ended.TryGetValue(process, out unused)) { return true; }
+            if (WasEndedHere(process)) { return true; }
 
             var field = gameServer == null ? null : gameServer.GetType().GetField("QuitExitCode");
             return !(field != null && field.FieldType == typeof(int) && (int)field.GetValue(gameServer) == -1);

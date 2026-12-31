@@ -153,6 +153,13 @@ namespace WindowsGSM.Core
 
             if (ServerStop.WasForced(p, gameServer))
             {
+                // DayZ returns the exit code of a kill after a clean shutdown too, its log tells the two apart
+                if (DayZShutdown.AppliesTo(server.Game) && !ServerStop.WasEndedHere(p))
+                {
+                    DateTime? startedAt = metadata.StartedAt;
+                    if (await Task.Run(() => DayZShutdown.EndedCleanly(ServerPath.GetServersServerFiles(server.ID), serverConfig.ServerParam, startedAt))) { return true; }
+                }
+
                 if (ServerStop.EndsWithoutShutdown(gameServer))
                 {
                     Log(server.ID, STOP_ENDED_TEXT);

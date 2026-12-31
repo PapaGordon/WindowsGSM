@@ -249,6 +249,7 @@ static class ServerStopChecks
                 p.WaitForExit();
                 Check(ServerStop.WasKilled(p), "Exit code " + p.ExitCode);
                 Check(ServerStop.WasForced(p, null) && ServerStop.WasForced(p, new QuitsLikeRust()), "A kill by WindowsGSM did not count as forced");
+                Check(ServerStop.WasEndedHere(p), "WindowsGSM doesn't know that it ended this one");
             }
         });
 
@@ -261,6 +262,7 @@ static class ServerStopChecks
                 Check(ServerStop.WaitForExit(p, 15000) && p.ExitCode == -1 && File.ReadAllText(file) == "saved", "The server did not save");
                 Check(!ServerStop.WasForced(p, new QuitsLikeRust()), "Its own exit counted as forced");
                 Check(ServerStop.WasForced(p, null) && ServerStop.WasForced(p, new WithField()), "Exit code -1 of other games has to count as forced");
+                Check(!ServerStop.WasEndedHere(p), "WindowsGSM did not end this one");
             }
         });
 

@@ -1764,12 +1764,18 @@ public static class StandIn {
         string folder = AppDomain.CurrentDomain.BaseDirectory;
         profiles = Path.Combine(folder, profiles ?? "profile");
         Directory.CreateDirectory(profiles);
+        // The stop button. With the file "stop-hard" it goes down without finishing its shutdown, same exit code.
+        Console.CancelKeyPress += delegate(object sender, ConsoleCancelEventArgs e) {
+            e.Cancel = true;
+            File.WriteAllText(Path.Combine(folder, File.Exists(Path.Combine(folder, "stop-hard")) ? "end-crash" : "end-clean"), "");
+        };
         // With this file in the folder the run writes no log at all, like a server that hangs before its first line
         string silent = Path.Combine(folder, "no-log");
         string log = File.Exists(silent) ? Path.Combine(folder, "unused.txt") : Path.Combine(profiles, "DayZServer_x64_" + DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss") + ".RPT");
         if (File.Exists(silent)) { File.Delete(silent); }
         File.AppendAllText(log, " 0:00:01.000  ENGINE       : Stand-in for a DayZ server\r\n 0:00:02.000  SCRIPT       : Mission read.\r\n");
         while (true) {
+            if (File.Exists(Path.Combine(folder, "end-hang"))) { Thread.Sleep(200); continue; }
             string clean = Path.Combine(folder, "end-clean"), crash = Path.Combine(folder, "end-crash"), say = Path.Combine(folder, "say");
             if (File.Exists(say)) { File.AppendAllText(log, File.ReadAllText(say)); File.Delete(say); }
             if (File.Exists(clean)) {
@@ -1926,6 +1932,28 @@ public static class StandIn {
             Report ([bool]$done -and $text -notmatch 'Server: Crashed') 'A DayZ server that ends with exit code -1 after a finished shutdown is not called crashed'
             Report ($text -match '\[NOTICE\] The server shut itself down \(exit code -1\): its log ends with "Termination successfully completed"') 'The log says why: the exit code and the last line of the server log'
             Report (Row-Has $s.Name 'Stopped') 'The list shows Stopped'
+        }
+        # A server that is stopped by hand leaves with exit code -1 as well, the code of a killed process
+        Step 'The stop button' {
+            $forced = 'did not shut down normally|did not close within'
+            Start-Server $s; Start-Sleep 5
+            $from = (Wgsm-Log).Length; Select-Server $s.Name; Click 'button_Stop'
+            $done = Wait-Log 1 'Server: Stopped' $from 40; $text = Since $from; Write-Host $text
+            Report ([bool]$done -and $text -notmatch $forced -and -not (Server-Process 1)) 'A finished shutdown is not called forced'
+            Start-Server $s; Start-Sleep 5; Click 'button_Restart'
+            $done = Wait-Log 1 'Server: Restarted' $from 60; $text = Since $from; Write-Host $text
+            Report ([bool]$done -and $text -notmatch $forced -and (Server-Process 1)) 'The same for a restart'
+            # The log of the run before still ends with a finished shutdown
+            Start-Sleep 5; Set-Content "$files\stop-hard" ''; $from = (Wgsm-Log).Length; Click 'button_Stop'
+            $done = Wait-Log 1 'Server: Stopped' $from 40; $text = Since $from; Write-Host $text
+            Remove-Item "$files\stop-hard"
+            Report ([bool]$done -and $text -match 'did not shut down normally') 'Without a finished shutdown the log still says so'
+            Start-Server $s; Start-Sleep 5; $process = Server-Process 1
+            Set-Content "$files\end-hang" ''; $from = (Wgsm-Log).Length; Click 'button_Stop'; Start-Sleep 3
+            Stop-Process -Id $process.ProcessId -Force
+            $done = Wait-Log 1 'Server: Stopped' $from 40; $text = Since $from; Write-Host $text
+            Remove-Item "$files\end-hang", "$files\end-clean" -ErrorAction SilentlyContinue
+            Report ([bool]$done -and $text -match 'did not shut down normally') 'A server that somebody else ends during the stop is called forced'
         }
         Step 'A crash stays a crash' {
             Start-Server $s; Start-Sleep 65
