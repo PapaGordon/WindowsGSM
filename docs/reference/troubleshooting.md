@@ -29,6 +29,17 @@ WindowsGSM logs `Server: Crashed` and shows that status in the list whenever a r
 
 `[NOTICE] Backup on start skipped because the server crashed again right after a restart` is part of the same protection. A server that crashes in a row would otherwise fill your backups with copies of its broken state and push out the good ones.
 
+## The server stays off after WindowsGSM was opened
+
+Since 1.27.0.0 WindowsGSM doesn't start every server with **Auto start** when you open it again. The log says why. [Opening WindowsGSM again](../operations/start-stop.md#opening-windowsgsm-again)
+
+| What the log says | What to do |
+| --- | --- |
+| `[NOTICE] Auto start leaves the server off, because ...` | The server was off before you closed WindowsGSM, and the rest of the line says how it got there. Click **Start** if it should run. |
+| `[NOTICE] The restore of ... was interrupted` | WindowsGSM ended in the middle of a restore, so the files of the server can be a mix of old and new. Restore the backup again with **Actions > Restore backup**. If the files from before the restore still exist, the line names their folder. **Start** works too, but the server then runs with the files as they are. |
+| `[NOTICE] ... still runs from the folder of this server, but it isn't the one WindowsGSM started` | A program with the name of the server's process runs from the server's folder, but it isn't the process WindowsGSM had noted. WindowsGSM leaves it alone and doesn't start the server. If it's a leftover, click **Start**. WindowsGSM first ends every program that runs from this server's folder. To keep that program, leave the server off. |
+| `[NOTICE] Can't ... the server right now` | WindowsGSM is still doing something else with this server. The line says what and for how long. Wait for it to finish. |
+
 ## The server shows "Not responding"
 
 The server's process is running, but it hasn't answered WindowsGSM's question for players for 5 minutes, after it had answered before. The log says `[NOTICE] The server has not answered queries for 5 minutes`. This exists since 1.25.6.0.

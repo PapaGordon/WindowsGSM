@@ -11,7 +11,7 @@ WindowsGSM/
 │  ├─ 1/
 │  │  ├─ serverfiles/      the game server itself
 │  │  ├─ configs/          WindowsGSM's settings for this server
-│  │  └─ cache/            which process belongs to this server
+│  │  └─ cache/            which process belongs to this server and whether it should run
 │  └─ 2/ ...
 ├─ backups/
 │  └─ 1/                   backups of server 1
@@ -38,7 +38,7 @@ WindowsGSM/
 
 Some games add their own files here. The guide for the game mentions them.
 
-`servers/<ID>/cache` is how WindowsGSM recognizes a server that was still running when WindowsGSM was closed. Leave it alone.
+`servers/<ID>/cache` is how WindowsGSM recognizes a server that was still running when WindowsGSM was closed. Since 1.27.0.0 it also holds whether the server should be running. Leave it alone.
 
 ## Logs
 
@@ -46,13 +46,14 @@ Some games add their own files here. The guide for the game mentions them.
 | --- | --- |
 | `L<date>.log` | Everything from the **WindowsGSM log** pane, one file per day. This is the first place to look. |
 | `L<date>-DiscordBot.log` | What the Discord bot did. |
+| `history/<date>.jsonl` | Since 1.27.0.0: who did what with which server, one line each. Nothing in the window shows it yet. |
 | `CRASH_<date>.log` | Details when WindowsGSM itself crashed. Attach it when you report a bug. |
 | `ERROR_<date>.log` | Since 1.26.0.0: an error in one spot that WindowsGSM got over without closing. Attach it as well. |
 | `plugins/<name>.log` | Why a plugin couldn't be loaded. |
 | `Server_<ID>_<program>_execLog.log` | Output of programs your scheduled tasks started. |
 | `debugWebhook.log` | Discord's answer to the last alert. |
 
-WindowsGSM doesn't delete old logs. Clear out the folder from time to time.
+Since 1.27.0.0 WindowsGSM deletes the history and the logs of the Discord bot after 90 days, because they contain names. **Days to keep history** under **Settings** changes the number, from 1 to 730. It is saved in `configs/history.json`. WindowsGSM doesn't delete the other logs. Clear them out from time to time.
 
 The game servers write their own logs inside `serverfiles`. Where exactly depends on the game.
 
@@ -79,9 +80,9 @@ Since 1.26.0.1 WindowsGSM sets the Windows rights in its folder on the first sta
 
 | Part of the folder | Rights |
 | --- | --- |
-| `servers/<ID>/configs`, `backups/`, the files with the Steam login and the Discord bot's token | Only administrators, Windows itself (SYSTEM) and the account WindowsGSM runs under can read them. |
+| `servers/<ID>/configs`, `backups/`, the files with the Steam login and the Discord bot's token, and since 1.27.0.0 `logs/history/` and the logs of the Discord bot | Only administrators, Windows itself (SYSTEM) and the account WindowsGSM runs under can read them. |
 | The folder itself, `bin/`, `configs/`, `plugins/`, `servers/` and each `servers/<ID>/` | Other users of the PC can read. They can't change or add anything. |
-| What is inside the servers you already have (`serverfiles/` and the other subfolders except `configs/`), `logs/`, folders you created yourself | Unchanged. |
+| What is inside the servers you already have (`serverfiles/` and the other subfolders except `configs/`), the rest of `logs/`, folders you created yourself | Unchanged. |
 | The game files of a server you add later | Other users of the PC can read them. They can't change them. |
 
 This matters on a PC with more than one Windows account. If you are the only user, nothing changes for you.

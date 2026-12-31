@@ -77,7 +77,7 @@ The archive is a line below the list that says how many servers are in it. Open 
 | **Update** | Downloads the newest version of the game server. Only works while the server is stopped. |
 | **Backup** | Makes a backup now. Only works while the server is stopped. |
 | **Addons** | Switches installed mods on and off. Available for DayZ and for Source games such as Garry's Mod or Counter-Strike: Source. |
-| **Kill process** | Stands alone on the right. Ends the process immediately. Nothing gets saved. For servers that hang, also while they are stopping. |
+| **Kill process** | Stands alone on the right. Ends the process immediately. Nothing gets saved. For servers that hang. It also works while a server is starting, restarting or stopping. |
 
 Buttons that make no sense in the current state are grayed out. You can't start a running server or update one that hasn't stopped yet.
 
@@ -123,7 +123,7 @@ Since 1.25.9.0 the lines in the console have a color by what they are about. Col
 
 The console stays dark in the light theme too, so the colors look the same in both.
 
-Above the console you choose what to see: **All**, **Errors**, **Warnings**, **Network**, **Players** or **Debug**. **Errors** and **Warnings** show how many there were since the server started or since you clicked **Clear**. An error with a stack trace counts once, however many lines it has, and gets one cross at its first line. A warning with a stack trace counts as one warning. When nothing fits your choice, the console says so, for example "No errors so far."
+Above the console you choose what to see: **All**, **Errors**, **Warnings**, **Network**, **Players** or **Debug**. **Errors** and **Warnings** show how many there were since the server started or since you clicked **Clear**. Since 1.27.0.0 a scheduled restart and an automatic update start at zero too, like a restart by hand. When WindowsGSM restarts a server after a crash or a hang, or because it closed on its own, the old lines and numbers stay, so you can read what happened. An error with a stack trace counts once, however many lines it has, and gets one cross at its first line. A warning with a stack trace counts as one warning. When nothing fits your choice, the console says so, for example "No errors so far."
 
 Since 1.26.0.0 the numbers behind **Errors** and **Warnings** have a small cross. It sets the number back to 0. The lines themselves stay.
 

@@ -12,7 +12,7 @@ It works with more than 50 games, among them Minecraft, DayZ, Garry's Mod, Valhe
 
 ![The main window of WindowsGSM Evolved: the server list on top, the selected server's settings at the bottom left and its console at the bottom right](docs/images/main-window.png)
 
-[First steps](#first-steps) | [New in 1.26.0.0](#new-in-12600) | [What it does](#what-it-does) | [Supported servers](#supported-servers) | [Docs](#documentation) | [Where it comes from](#where-it-comes-from)
+[First steps](#first-steps) | [New in 1.27.0.0](#new-in-12700) | [What it does](#what-it-does) | [Supported servers](#supported-servers) | [Docs](#documentation) | [Where it comes from](#where-it-comes-from)
 
 ## First steps
 
@@ -41,11 +41,11 @@ Already using WindowsGSM? You can keep your folder and your servers. [Coming fro
 
 To update, you replace `WindowsGSM.exe`. Your servers can keep running while you do it. [Update WindowsGSM itself](docs/operations/start-stop.md#update-windowsgsm-itself)
 
-## New in 1.26.0.0
+## New in 1.27.0.0
 
-WindowsGSM Evolved updates itself with one click. When a new version is out, a bar above the server list tells you, and your servers keep running while it installs. This works from 1.26.0.0 on, so this version is the last one you swap by hand. [Update WindowsGSM itself](docs/operations/start-stop.md#update-windowsgsm-itself)
+A server you stopped stays off when you close WindowsGSM and open it again, also with **Auto start** on. And WindowsGSM does one thing at a time with each server: a click during a backup or an update gets an answer in the log. [Opening WindowsGSM again](docs/operations/start-stop.md#opening-windowsgsm-again)
 
-A server you don't need right now can go into the archive and come back later. And the console hides the debug lines that some games write by the dozen. [The main window](docs/getting-started/main-window.md)
+This version deletes logs of the Discord bot that are older than 90 days, the first time it opens. Copy them before you update if you need them. [Release notes](releases/v1.27.0.0.md)
 
 Earlier versions are in the [changelog](CHANGELOG.md). The longer notes for each version are in [releases](releases/).
 

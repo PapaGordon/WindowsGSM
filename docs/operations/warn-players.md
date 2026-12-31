@@ -33,6 +33,7 @@ An empty field uses the default it shows. A quotation mark in your text is sent 
 - A server that doesn't tell WindowsGSM how many players are on it gets the full wait.
 - Turning **Auto update** off during the wait cancels the update, and the log says so.
 - When a scheduled restart is due within twice the longest warning time, the update waits for it and is installed with that restart. With the usual times that is a restart in the next 30 minutes. The log notes "An update is waiting". Your players read one countdown and see one restart.
+- Since 1.27.0.0 a waiting update is installed with whatever restart comes first, also one you click yourself or one after a crash.
 
 ## Which games it works for
 

@@ -61,15 +61,15 @@ The server ID is the number in the **ID** column.
 
 ### Slash commands
 
-The bot also registers slash commands when it connects. Type `/` in Discord and pick one: `/list`, `/check`, `/stats`, `/start`, `/stop`, `/stopall`, `/restart`, `/send`, `/sendr`, `/update` and `/backup`. They do the same as the text commands and follow the same rights. An admin with single servers only sees and controls those, and `/stopall` needs access to all servers. If Discord refuses the registration, the **Bot log** says why and the text commands keep working.
+The bot also registers slash commands when it connects. Type `/` in Discord and pick one: `/list`, `/check`, `/stats`, `/start`, `/stop`, `/stopall`, `/restart`, `/send`, `/sendr`, `/update` and `/backup`. They do the same as the text commands and follow the same rights. An admin with single servers only sees and controls those, and `/stopall` needs access to all servers. If Discord refuses the registration, the **Bot log** says why and the text commands keep working. Since 1.27.0.0 both kinds give the same answers. When a server is busy, the answer says what it is doing and for how long.
 
 ## Good to know
 
 - The bot shows the number of your game servers as its status in Discord.
 - To give the bot its own picture, save it as `configs/discordbot/avatar.png` and restart the bot. A changed name also takes effect at the bot's next start.
 - The token, prefix, name and admin list are stored as text files in `configs/discordbot`. Leave that folder out when you share your WindowsGSM folder with someone.
-- What the bot did is logged in `logs/L<date>-DiscordBot.log`.
+- What the bot did is logged in `logs/L<date>-DiscordBot.log`. Since 1.27.0.0 WindowsGSM deletes these logs after 90 days. **Days to keep history** under **Settings** changes that. [Logs](../reference/folders.md#logs)
 
 ## Who can read the file
 
-Since 1.26.0.0 only administrators, Windows itself and the account WindowsGSM runs under can read the file with the bot's token. Anyone who works on the PC as an administrator can still read it.
+Since 1.26.0.0 only administrators, Windows itself and the account WindowsGSM runs under can read the file with the bot's token. Anyone who works on the PC as an administrator can still read it. Since 1.27.0.0 the same goes for the bot's logs.

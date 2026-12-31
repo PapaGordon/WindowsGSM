@@ -14,7 +14,9 @@ Then the status goes from `Starting` to `Started`. If the server doesn't come up
 
 - **Stop** asks the server to shut down the way the game intends, for example with its `quit` or `stop` command, and waits for it to save and close. If the process is still there when its time limit is up, WindowsGSM ends it and writes that into the log.
 - **Restart** stops the server and starts it again. With **Update on start** on, the update runs in between.
-- **Kill process** ends the process at once. The game can't save anything. Use it only when a server no longer reacts. It also works while a server is in the middle of stopping.
+- **Kill process** ends the process at once. The game can't save anything. Use it only when a server no longer reacts. It also works while a server is stopping and, since 1.27.0.0, while it is starting or restarting.
+
+Since 1.27.0.0 WindowsGSM does one thing at a time with each server. If you click something while a backup or an update is running, the log tells you what is running and for how long, for example `Update has been running for 4 minutes.`
 
 **Actions > More...** has the same actions for all servers: **Start all**, **Start all with Auto start**, **Stop all** and **Restart all**.
 
@@ -52,7 +54,25 @@ There are three ways to get the window out of sight, and they do different thing
 | Close the window with **X** | WindowsGSM warns you how many servers are running, and names servers that are being updated, backed up or restored. If you confirm, it stops them all, waits until they have saved and closed, and exits. A second click on **X** while it waits offers to close at once. |
 | End `WindowsGSM.exe` in Task Manager | The servers keep running without WindowsGSM. At its next start it finds them again and shows them as `Started`. |
 
-While WindowsGSM isn't running, nothing watches your servers: no automatic restarts, no updates, no scheduled tasks and no Discord alerts. A server that stops in that time stays off until WindowsGSM is back.
+While WindowsGSM isn't running, nothing watches your servers: no automatic restarts, no updates, no scheduled tasks and no Discord alerts. A server that ends in that time stays off until WindowsGSM is back.
+
+## Opening WindowsGSM again
+
+Since 1.27.0.0 WindowsGSM remembers for every server whether it should be running. When you open it again, it goes by that:
+
+| The server | What happens |
+| --- | --- |
+| Is still running | WindowsGSM picks it up and shows it as `Started`. |
+| Was off. You stopped it, it crashed or closed on its own and wasn't restarted, or its last start failed. | It stays off, also with **Auto start** on. The log then says `Auto start leaves the server off` and why. A crashed server still shows `Crashed`. |
+| Was running when you closed WindowsGSM with **X** | It starts again if **Auto start** is on. |
+| Ended while WindowsGSM wasn't running | It starts again if **Auto start** or **Restart after a crash** is on. |
+| Was in the middle of a restart | The restart is finished, also without **Auto start**, unless you had closed WindowsGSM with **X**. |
+| Was in the middle of an update | The update runs again before the next start. |
+| Was in the middle of a restore | It stays off until you restore the backup again. The log says where the files from before are. |
+
+After a restart of the PC, or when you sign in to Windows again, only **Auto start** counts. It starts every server that has it on, and all others stay off.
+
+The first time you open 1.27.0.0 after an older version, WindowsGSM has nothing to go by yet. That one time **Auto start** starts every server that has it on, as before.
 
 ## Update WindowsGSM itself
 
@@ -77,7 +97,7 @@ You can also replace the file yourself.
 3. Keep a copy of the old `WindowsGSM.exe`, then put the new one in its place. The folders `servers`, `configs`, `plugins`, `bin`, `backups` and `logs` stay as they are.
 4. Start WindowsGSM. It picks up the running servers.
 
-Pick a quiet moment for this. In the minutes without WindowsGSM, a server that stops or restarts on its own schedule isn't started again. And switch off **Auto start** for servers you stopped on purpose, or they start together with WindowsGSM.
+Pick a quiet moment for this. A server that ends in the minutes without WindowsGSM is only started again once WindowsGSM is back, and only with **Auto start** or **Restart after a crash** on. If you come from 1.26.0.1 or older, switch off **Auto start** one more time for servers you stopped on purpose, or they start together with the new version. [Opening WindowsGSM again](#opening-windowsgsm-again)
 
 Each release lists what changed and anything you should know before updating. [Changelog](../../CHANGELOG.md)
 

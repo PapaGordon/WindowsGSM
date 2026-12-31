@@ -6,7 +6,7 @@ A server that needs you at the keyboard isn't much of a server. These switches l
 
 | Switch | What it does |
 | --- | --- |
-| **Auto start** | Starts this server whenever WindowsGSM starts. |
+| **Auto start** | Starts this server when WindowsGSM starts. Since 1.27.0.0 a server that was off stays off when you only close and reopen WindowsGSM. [Opening WindowsGSM again](start-stop.md#opening-windowsgsm-again) |
 | **Restart after a crash** | Starts the server again when its process ends unexpectedly. Gives up after 3 crashes in a row. |
 | **Auto update** | Checks every 30 minutes whether the game has a new server version. If so, it stops the server, updates and starts it again. |
 | **Update on start** | Updates before every start, including restarts. |
@@ -33,6 +33,8 @@ WindowsGSM starts when a user signs in, not when Windows boots. On a machine nob
 **Restart after a crash** covers the game server. When the process disappears, WindowsGSM logs `Server: Crashed`, runs **Backup on start** and **Update on start** if they're on, and starts the server again. The log then says `Server: Started | Restart after a crash` (`Server: Started | Auto Restart` up to 1.25.5.0). Since 1.25.8.0 a server that closed on its own and is started again gets `Server: Started | Closed on its own` instead.
 
 It reacts to every exit it didn't cause itself. If your game has its own shutdown timer or you stop the server with an in-game command, **Restart after a crash** brings it back too. Use **Stop** in WindowsGSM when you want a server to stay off.
+
+Since 1.27.0.0 this also covers a server that ended while WindowsGSM itself wasn't running. It is started when you open WindowsGSM again, unless you had closed WindowsGSM with **X**. After a restart of the PC only **Auto start** brings a server back.
 
 Since 1.25.6.0, WindowsGSM stops trying when a server keeps crashing. It counts the crashes in a row. A crash belongs to the row when the server ran for less than 10 minutes since its last start. After the third one the server stays off with the status `Crashed`, and the log says:
 

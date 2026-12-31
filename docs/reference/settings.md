@@ -12,6 +12,7 @@ These settings belong to WindowsGSM Evolved itself and apply to all servers. Ope
 | **Look for updates** | Looks for a new version of WindowsGSM at the start and once a day and shows a bar above the server list when there is one. It never installs on its own. Since 1.26.0.0. [Update WindowsGSM itself](../operations/start-stop.md#update-windowsgsm-itself) |
 | **Reopen after a crash** | Starts WindowsGSM again after ten seconds if the program itself crashes. Your game servers keep running in the meantime. |
 | **Accent color** | The color of buttons and highlights. |
+| **Days to keep history** | How long the history and the logs of the Discord bot are kept, from 1 to 730 days. It is 90 until you change it. Older files are deleted when WindowsGSM starts and once a day. Since 1.27.0.0. [Logs](folders.md#logs) |
 
 For servers that should come back after a reboot, combine **Start with Windows** with **Auto start** on each server. [Automation](../operations/automation.md)
 

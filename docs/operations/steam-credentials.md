@@ -49,7 +49,7 @@ Files without encryption still work. As soon as `steamPassEncrypted` exists, Win
 
 ## What it protects and what it doesn't
 
-The encryption stops people who simply open or copy the file. It doesn't help against an administrator or a program running as your Windows user. When the saved Steam login doesn't work, WindowsGSM hands the password to SteamCMD on its command line, where other programs with enough rights can see it while SteamCMD runs. Don't share process lists or logs from that moment.
+The encryption stops people who simply open or copy the file. It doesn't help against an administrator or a program running as your Windows user. When the saved Steam login doesn't work, WindowsGSM signs in with the password. Since 1.27.0.0 it hands the password to SteamCMD in a file that only administrators, Windows itself and the account WindowsGSM runs under can read, and deletes that file once SteamCMD has signed in. Up to 1.26.0.1 the password was part of SteamCMD's command line. That still happens when WindowsGSM can't limit the file, for example on a drive without Windows rights.
 
 `config.vdf` lets anyone sign in as you without a password. Protect it like a password and never share it.
 

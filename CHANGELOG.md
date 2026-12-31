@@ -1,5 +1,33 @@
 # Changelog
 
+## 1.27.0.0 - 2026-12-31
+
+- **Read this before you update: old Discord bot logs get deleted.** The first time this version opens, every `L<date>-DiscordBot.log` older than 90 days is gone. If you need them, copy them out of `logs` first. After that **Days to keep history** in **Settings** says how long they stay, up to 730 days.
+- **A server you stopped stays off** when you close WindowsGSM and open it again, even with **Auto start** on. It used to come right back. After a restart of the PC or a new sign-in to Windows, **Auto start** starts everything like before.
+- Same for a server that crashed or closed on its own and wasn't restarted, or didn't come up at its last start. The log says why it's left off.
+- A server that ended while WindowsGSM was closed is started again if **Restart after a crash** is on. Closing WindowsGSM with the X doesn't count, that stops the servers on purpose.
+- If WindowsGSM ends in the middle of a restart, the server comes up the next time you open it. A cut off update runs again before the next start. After a cut off restore the server stays off until you restore the backup again. The log says where the old files are.
+- Auto start no longer ends a server by force just because WindowsGSM lost track of it. It's left alone and the log says so.
+- WindowsGSM does one thing at a time with a server now. Click something while a backup runs and the log answers "Backup has been running for 4 minutes." Discord too. **Kill process** still works during a start, a restart or a stop.
+- New: `logs\history` has one file per day with who did what with which server. There's no view for it yet.
+- The history has names from Discord in it, same as the bot logs. So both are deleted after 90 days, and only administrators, Windows itself and the account WindowsGSM runs under can read them. The other logs stay.
+- An auto update that waits for a restart goes in with any restart, not just the scheduled one. The log ends with "Server: Started | Auto update" now.
+- Every start reads `WindowsGSM.cfg` again. Only the Start button did that.
+- The status no longer jumps to Stopped between backup, update and start.
+- **Discord bot:** text commands and slash commands give the same answers. `list` and `stopall` go by server number now.
+- The Steam password no longer goes on SteamCMD's command line.
+- The Java installer only runs if Oracle signed it. Config templates come from a fixed version now.
+- **Fixed:** the window could freeze when a server ended in the very moment WindowsGSM looked at it. The servers kept running, but nothing watched them anymore. Rare. Older versions have this bug too.
+- **Fixed:** a server that crashed while another program had its `WindowsGSM.cfg` locked could take WindowsGSM down with it.
+- **Fixed:** two backups of one server in the same second, the second one failed. And auto update could restart a server that already had the update.
+- **Fixed:** stopping a DayZ server logged "Its process was ended by force", even after a clean shutdown. Nothing was lost, the message was just wrong. Now it only shows up when DayZ really didn't finish.
+- If a stop or restart can't even begin, the server keeps running and the log says why.
+- After a scheduled restart or an auto update, **Errors** and **Warnings** kept counting from before. Now the console starts over, like after a restart by hand. After a crash or a hang everything stays, so you can read what happened.
+- **Minecraft, NeoForge and ATM10:** an error with a list in the middle counted twice. And the mod Crash Assistant in the mod list counted as an error.
+- **DayZ:** more noise is debug now, like the trader lists of Expansion and complaints about DayZ's own models. Errors still show up.
+
+More in the [release notes](releases/v1.27.0.0.md).
+
 ## 1.26.0.1 - 2026-12-30
 
 - On its first start WindowsGSM sets the Windows rights in its folder once. That mostly matters on PCs with more than one Windows account. If you're the only one on the PC, you won't notice.
