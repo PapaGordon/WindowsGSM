@@ -82,7 +82,7 @@
                   <ComboBox x:Name="comboBox_Themes" Height="26" SelectionChanged="ComboBox_Themes_SelectionChanged"/>
                   <TextBlock Text="Days to keep history" FontSize="13" FontWeight="SemiBold" Margin="0,16,0,5"/>
                   <mah:NumericUpDown x:Name="numericUpDown_HistoryDays" AutomationProperties.Name="Days to keep history" Minimum="1" Maximum="730" Interval="1" NumericInputMode="Numbers" Height="26" ValueChanged="HistoryDays_ValueChanged"/>
-                  <TextBlock Text="Who did what with which server, and the logs of the Discord bot. Older ones are deleted. 1 to 730 days." TextWrapping="Wrap" Style="{StaticResource Home.FieldHint}" Margin="0,5,0,0"/>
+                  <TextBlock Text="Who did what with which server, and the Discord bot's logs. Anything older is deleted. 1 to 730 days." TextWrapping="Wrap" Style="{StaticResource Home.FieldHint}" Margin="0,5,0,0"/>
                </StackPanel>
             </ScrollViewer>
          </mah:Flyout>

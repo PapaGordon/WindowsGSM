@@ -464,7 +464,7 @@ namespace WindowsGSM
             if (e.NewValue == null || History.ReadDays(ServerCore.HistorySettings, out _) == (int)e.NewValue) { return; }
 
             try { History.SaveDays(ServerCore.HistorySettings, (int)e.NewValue); }
-            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { Log("System", $"[NOTICE] The setting couldn't be saved. {ex.Message}"); }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { Log("System", $"[NOTICE] \"Days to keep history\" couldn't be saved. {ex.Message}"); }
         }
 
         public void AddGamesToComboBox()
