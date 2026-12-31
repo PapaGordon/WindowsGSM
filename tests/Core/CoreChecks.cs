@@ -122,7 +122,10 @@ static class CoreChecks
         Put(id, "exit-code", "-1");
         Put(id, "finishes");
         Check(await Warnings(Stop) == 0, "DayZ: no warning after a finished shutdown");
-        Check(await Warnings(Restart) == 0 && Status(id) == "Started", "DayZ: the same for a restart");
+        DateTime? started = null;
+        int warnings = await Warnings(s => { started = Core.Run(() => ServerCore.Metadata(s).StartedAt); return Restart(s); });
+        Check(warnings == 0 && Status(id) == "Started", "DayZ: the same for a restart", $"started {started:O}, logs " +
+            string.Join(", ", Directory.GetFiles(ServerPath.GetServersServerFiles(id, "profile")).Select(f => File.GetCreationTimeUtc(f).ToString("O"))));
         Put(id, "ended-here");
         Check(await Warnings(Stop) == 1, "DayZ: ended by WindowsGSM counts as forced, no matter what the log says");
         Remove(id, "ended-here"); Remove(id, "finishes");

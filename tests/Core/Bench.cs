@@ -138,11 +138,13 @@ public class StandInDayZ : StandInGame
     public StandInDayZ(ServerConfig config) : base(config) { }
 
     private bool Has(string name) => File.Exists(In(name));
-    private string Rpt(Process p) => In(Path.Combine("profile", $"DayZServer_{p.Id}.RPT"));
+    private string Rpt(Process p) => In(Path.Combine("profile", $"DayZServer_{p.StartTime.Ticks}.RPT"));
 
     public new async Task<Process> Start()
     {
         Process p = await base.Start();
+        // Files get a slightly older time than processes, up to 16 ms. The real one takes longer until it opens its log.
+        await Task.Delay(200);
         Directory.CreateDirectory(In("profile"));
         File.WriteAllText(Rpt(p), "Mission read.\n");
         return p;
