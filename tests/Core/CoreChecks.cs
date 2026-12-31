@@ -535,7 +535,7 @@ static class CoreChecks
         // Closed with the X: all are stopped, and what should run comes back
         Core.Run(() => Core.Closing = true);
         await Core.Run(() => Core.StopAll());
-        Check(Wanted(runs) && Wanted(missed), "Closing WindowsGSM doesn't change what should run");
+        Check(Wanted(runs) && !Wanted(missed), "Closing WindowsGSM only leaves the ones with Auto start as they were");
         log = Log.Count;
         Reopen(Monday, goodbye: true);
         await Until(() => Status(runs) == "Started" && Status(asleep) == "Started", "Auto start");
@@ -569,9 +569,9 @@ static class CoreChecks
     // WindowsGSM ends while a server is only down for a moment. Without any switch it has to come up again.
     private static async Task CutOff()
     {
-        string restart = Add(35), schedule = Add(36), hang = Add(37), update = Add(38), closing = Add(39), before = Add(40, "updateonstart=1"), killed = Add(41), away = Add(42), late = Add(43);
+        string restart = Add(35), schedule = Add(36), hang = Add(37), update = Add(38), closing = Add(39, "autostart=1"), leaves = Add(69, "autorestart=1"), before = Add(40, "updateonstart=1"), killed = Add(41), away = Add(42), late = Add(43);
         string[] all = { restart, schedule, hang, update, closing, before, killed, away, late };
-        await Task.WhenAll(all.Select(Start));
+        await Task.WhenAll(all.Append(leaves).Select(Start));
         Check(all.All(id => !RunState.Read(id).ComesBack), "A server that runs isn't on its way back");
 
         // What run.json says while the server goes down
@@ -596,10 +596,11 @@ static class CoreChecks
         await Task.WhenAll(restarts);
         Check(all.All(id => Status(id) == "Started" && !RunState.Read(id).ComesBack), "Afterwards none of them does", string.Join(", ", all.Select(Status)));
 
-        Put(closing, "deaf");
+        Put(closing, "deaf"); Put(leaves, "deaf");
         Core.Run(() => Core.Closing = true);
-        Task stop = Give(closing, s => Core.Stop(s, Sender.Window));
-        await Until(() => ServerCore.Metadata(closing).StoppingProcess != null, "the stop");
+        Task stop = Task.WhenAll(Give(closing, s => Core.Stop(s, Sender.Window)), Give(leaves, s => Core.Stop(s, Sender.Window)));
+        await Until(() => ServerCore.Metadata(closing).StoppingProcess != null && ServerCore.Metadata(leaves).StoppingProcess != null, "the stop");
+        Check(!RunState.Read(leaves).ComesBack && !RunState.Read(leaves).Wanted, "Without Auto start it stays off, also when nobody waits for its end");
         Check(RunState.Read(closing).ComesBack && RunState.Read(closing).Wanted, "Closing WindowsGSM isn't a stop by somebody");
         await stop;
         Check(!RunState.Read(closing).ComesBack && RunState.Read(closing).Wanted, "But once it's off it's just closed");
