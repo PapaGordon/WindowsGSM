@@ -81,12 +81,16 @@ namespace WindowsGSM.Core
             Process p = metadata.Process;
             metadata.UpdateWaiting = false; // A new start looks for itself
 
-            dynamic gameServer = GameServer.Data.Class.Get(server.Game, new ServerConfig(server.ID), Plugins);
-
-            if (gameServer == null) { return; }
-
+            dynamic gameServer = null;
             string localVersion = null;
-            try { localVersion = gameServer.GetLocalBuild(); } catch (Exception) { } // Tried again below
+            try
+            {
+                gameServer = GameServer.Data.Class.Get(server.Game, new ServerConfig(server.ID), Plugins);
+                if (gameServer == null) { return; }
+
+                localVersion = gameServer.GetLocalBuild();
+            }
+            catch (Exception) { } // Tried again below
 
             while (!ServerStop.HasExited(p))
             {
@@ -102,7 +106,8 @@ namespace WindowsGSM.Core
                 string remoteVersion = null;
                 try
                 {
-                    // second try for the local build
+                    // second try for what didn't work at the start
+                    gameServer ??= GameServer.Data.Class.Get(server.Game, new ServerConfig(server.ID), Plugins);
                     if (string.IsNullOrWhiteSpace(localVersion)) { localVersion = gameServer.GetLocalBuild(); }
                     remoteVersion = await gameServer.GetRemoteBuild();
                 }
