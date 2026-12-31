@@ -114,7 +114,8 @@ namespace WindowsGSM.Functions
 
             _luaError = ConsoleRules.IsLuaErrorHead(line);
             _lastKind = kind;
-            _takesTrace = !part && !ConsoleRules.IsTraceHead(line);
+            // In Java an error can have a list between its first line and the exception
+            _takesTrace = !ConsoleRules.IsTraceHead(line) && (!part || (_takesTrace && rules.Java && kind == ConsoleKind.Error && !ConsoleRules.IsTraceFrame(line)));
             Add(line, kind, part);
 
             ConsoleLines only;
@@ -122,7 +123,7 @@ namespace WindowsGSM.Functions
             if (kind != ConsoleKind.Debug) { _quiet?.Add(line, kind, part); }
         }
 
-        // true after the line that begins an error or warning, an exception name may still follow
+        // true as long as the exception name of an error or warning may still follow
         private bool _takesTrace;
 
         // true after "[Alex|1|STEAM_0:1:1] Lua Error:"

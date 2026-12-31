@@ -323,9 +323,9 @@ static class CoreChecks
         foreach (var (reason, status, line, backups, updates, cleared, counts) in new[]
         {
             (RestartReason.ByHand, "Restarting", "Server: Restarted", 0, 1, true, false),
-            (RestartReason.Schedule, "Restarting", "Server: Restarted | Scheduled restart", 0, 1, false, false),
+            (RestartReason.Schedule, "Restarting", "Server: Restarted | Scheduled restart", 0, 1, true, false),
             (RestartReason.Hang, "Restarting", "Server: Restarted", 0, 1, false, true),
-            (RestartReason.AutoUpdate, "Stopping", "Server: Started | Auto update", 0, 0, false, false)
+            (RestartReason.AutoUpdate, "Stopping", "Server: Started | Auto update", 0, 0, true, false)
         })
         {
             string name = $"{reason.By.Kind}: ";

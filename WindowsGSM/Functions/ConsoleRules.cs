@@ -160,6 +160,8 @@ namespace WindowsGSM.Functions
             Rule(ConsoleKind.Debug, Level + @"(DEBUG|TRACE)\]"),
             // the rest is INFO, no news
             Rule(ConsoleKind.Other, Level + @"INFO\]"),
+            // The mod list at the start: "Crash Assistant 1.11.12 (crash_assistant)"
+            Rule(ConsoleKind.Other, @"^\t\tCrash( [A-Z]\w*)+ \d[\w.+-]* \(crash[a-z_]*\)$"),
         };
 
         // Bedrock is no Java server: "[2026-12-29 18:15:18:450 INFO] Server started."

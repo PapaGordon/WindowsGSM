@@ -152,7 +152,7 @@ log     Server: Restarted | Scheduled restart
 log     [Notice] Something to know
 list    Started
 discord WindowsGSM Evolved | Message 4 | Status: :blue_circle: Restarted | Scheduled restart | Game: Stand-in Server [Behavior.cs] | Address: 127.0.0.1:28004 | Server 4 | <version> - Discord alert
-        The console still has its old lines
+        The console was cleared
         Files: pid running, name "StandIn", window 0, state Running. Started, crashes 0, short runs 0, update waits False, backups 1, version 1
 >       Stop
 log     Action: Stop
@@ -176,7 +176,7 @@ call    Stop while Restarting
 call    Start with "number 5" while Restarting
 log     Server: Restarted | Scheduled restart
 list    Started
-        The console still has its old lines
+        The console was cleared
         Files: pid running, name "StandIn", window 0, state Running. Started, crashes 0, short runs 0, update waits False, backups 0, version nothing
 >       Stop
 log     Action: Stop

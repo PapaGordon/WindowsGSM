@@ -27,7 +27,7 @@ call    Start with "number 12" while Starting
 log     Server: Started | Auto update
 log     [Notice] Something to know
 list    Started
-        The console still has its old lines
+        The console was cleared
         Files: pid running, name "StandIn", window 0, state Running. Started, crashes 0, short runs 0, update waits False, backups 1, version 3
 >       Stop
 log     Action: Stop
@@ -57,7 +57,7 @@ list    Starting
 call    Start with "number 13" while Starting
 log     Server: Started | Auto update
 list    Started
-        The console still has its old lines
+        The console was cleared
         Files: pid running, name "StandIn", window 0, state Running. Started, crashes 0, short runs 0, update waits False, backups 0, version nothing
 >       Stop
 log     Action: Stop
@@ -92,7 +92,7 @@ call    Start with "number 14" while Restarting
 log     Server: Restarted | Scheduled restart
 list    Started
 discord WindowsGSM Evolved | Message 14 | Status: :blue_circle: Restarted | Scheduled restart | Game: Stand-in Server [Behavior.cs] | Address: 127.0.0.1:28014 | Server 14 | <version> - Discord alert
-        The console still has its old lines
+        The console was cleared
         Files: pid running, name "StandIn", window 0, state Running. Started, crashes 0, short runs 0, update waits False, backups 0, version 2
 >       Stop
 log     Action: Stop
@@ -198,7 +198,7 @@ list    Starting
 call    Start with "number 17" while Starting
 log     Server: Started | Auto update
 list    Started
-        The console still has its old lines
+        The console was cleared
         Files: pid running, name "StandIn", window 0, state Running. Started, crashes 0, short runs 0, update waits False, backups 0, version 2
 >       Stop
 log     Action: Stop

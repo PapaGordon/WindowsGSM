@@ -1648,6 +1648,10 @@ static class HelperChecks
                 "[29Dec2026 18:38:00.829] [Server thread/FATAL] [net.minecraft.server.MinecraftServer/]: Failed to start the minecraft server",
                 "java.lang.NullPointerException: Cannot invoke \"net.minecraft.world.level.Level.m_46467_()\"",
                 "\tat net.minecraft.server.MinecraftServer.tickServer(MinecraftServer.java:912)",
+                // looks like the mod list, but isn't
+                "\t\tCrash Assistant failed to load 1.11.12 (crash_assistant)",
+                "\t\tCrash in 1.11.12 (crash_assistant)",
+                "\tCrash Assistant 1.11.12 (crash_assistant)",
                 "Caused by: java.io.IOException: Stream closed");
             Kinds(rules, ConsoleKind.Warning,
                 "[18:32:00] [Server thread/WARN]: Can't keep up! Is the server overloaded? Running 2500ms or 50 ticks behind",
@@ -1677,6 +1681,8 @@ static class HelperChecks
                 "[18:32:00] [Server thread/INFO]: Preparing spawn area: 84%",
                 "[18:32:00] [Server thread/INFO]: Saved the game",
                 "[18:32:00] [Worker-Main-1/INFO]: Loaded 7 recipes, 0 errors",
+                "\t\tCrash Assistant 1.11.12 (crash_assistant)",
+                "\t\tCrash Utilities 9.0.4 (crashutilities)",
                 "");
             Kinds(rules, ConsoleKind.Debug, "[29Dec2026 18:38:00.829] [main/DEBUG] [mixin/]: 3 errors in the config", "[18:32:00] [main/TRACE]: tick");
         }
@@ -2096,6 +2102,15 @@ static class HelperChecks
         Counts(zomboid, 1, 0, "ERROR: General      f:0 st:2,308,833> ExceptionLogger.logException> Exception thrown", "java.lang.RuntimeException: bad", "\tat zombie.X.y(X.java:1)");
         Counts(java, 1, 0, "[18:00:00] [Server thread/INFO]: Something happened", "java.lang.RuntimeException: x", "\tat a.B.c(B.java:1)");
         Counts(java, 1, 1, "[18:00:00] [Server thread/WARN]: One", "[18:00:01] [Server thread/ERROR]: Two", "java.lang.RuntimeException: x", "\tat a.B.c(B.java:1)");
+
+        // NeoForge lists all listeners before it says what went wrong. One error, the next exception is a new one.
+        string[] listeners = { "[31Dec2026 00:03:41.100] [modloading-worker-0/ERROR] [net.neoforged.bus.EventBus/EVENTBUS]: Exception caught during firing event: Cannot get config value before config is loaded.", "\tIndex: 1", "\tListeners:", "\t\t0: NORMAL", "\t\t1: net.neoforged.bus.EventListenerFactory$onError/0x0000@1c13", "java.lang.IllegalStateException: Cannot get config value before config is loaded.", "\tat a.B.c(B.java:1)" };
+        Counts(java, 1, 0, listeners);
+        Counts(java, 2, 0, listeners.Concat(new[] { "java.lang.RuntimeException: y", "\tat a.B.c(B.java:1)" }).ToArray());
+        Counts(java, 2, 0, listeners.Concat(listeners).ToArray());
+        // Below a warning it stays an error, and in other games too
+        Counts(java, 1, 1, "[18:00:00] [Server thread/WARN]: One", "\t0: something", "java.lang.RuntimeException: x", "\tat a.B.c(B.java:1)");
+        Counts(other, 2, 0, "[Error  : Unity Log] It broke", "  while loading", "NullReferenceException: news", "  at Game.Player.Update () [0x00000] in <abc>:0");
 
         // Exceptions one after the other, with nothing in between, are errors of their own
         Counts(other, 2, 0, "NullReferenceException: first", "  at Game.Player.Update () [0x00000] in <abc>:0", "NullReferenceException: second", "  at Game.Player.Update () [0x00000] in <abc>:0");
