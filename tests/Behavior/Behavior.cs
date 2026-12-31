@@ -128,7 +128,37 @@ namespace WindowsGSM.Plugins
             var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
             timer.Tick += (s, e) => { lock (Lock) { TakeLog(); } };
             timer.Start();
+            WatchPauses();
             Window.Loaded += (s, e) => Director.Run();
+        }
+
+        // Two seconds without an answer end up in times.txt. All three at once is the machine, the window alone is WindowsGSM.
+        private static void WatchPauses()
+        {
+            Dispatcher window = Application.Current.Dispatcher;
+            var answered = new Dictionary<string, Func<Action, object>>
+            {
+                ["window"] = answer => window.BeginInvoke(answer),
+                ["thread pool"] = answer => Task.Run(answer),
+                ["machine"] = answer => { answer(); return null; }
+            };
+            foreach (var one in answered)
+            {
+                new Thread(() =>
+                {
+                    var done = new AutoResetEvent(false);
+                    var watch = new Stopwatch();
+                    while (true)
+                    {
+                        watch.Restart();
+                        one.Value(() => done.Set());
+                        done.WaitOne();
+                        Thread.Sleep(100);
+                        if (watch.ElapsedMilliseconds < 2000) { continue; }
+                        lock (Lock) { File.AppendAllText(Path.Combine(Folder, "times.txt"), $"{DateTime.Now:HH:mm:ss.fff} PAUSE {one.Key}: {watch.ElapsedMilliseconds} ms{Environment.NewLine}"); }
+                    }
+                }) { IsBackground = true }.Start();
+            }
         }
 
         private static void Watch()
