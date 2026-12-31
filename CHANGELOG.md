@@ -14,7 +14,7 @@
 - An auto update that waits for a restart goes in with any restart, not just the scheduled one. The log ends with "Server: Started | Auto update" now.
 - Every start reads `WindowsGSM.cfg` again. Only the Start button did that.
 - The status no longer jumps to Stopped between backup, update and start.
-- **Discord bot:** text commands and slash commands give the same answers. `list` and `stopall` go by server number now.
+- **Discord bot:** text commands and slash commands give the same answers. `list` shows the servers sorted by their number now, and `stopall` stops them in that order.
 - The Steam password no longer goes on SteamCMD's command line.
 - The Java installer only runs if Oracle signed it. Config templates come from a fixed version now.
 - **Fixed:** the window could freeze when a server ended in the very moment WindowsGSM looked at it. The servers kept running, but nothing watched them anymore. Rare. Older versions have this bug too.
