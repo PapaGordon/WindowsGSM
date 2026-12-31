@@ -1633,6 +1633,11 @@ static class HelperChecks
         }
     }
 
+    static void NotDebug(ConsoleRules rules, string line)
+    {
+        if (rules.Classify(line) == ConsoleKind.Debug) throw new Exception($"hidden as debug: {line}");
+    }
+
     static void ConsoleMinecraft()
     {
         foreach (string game in new[] { "Minecraft: Java Edition Server", "Minecraft: NeoForge", "Minecraft: All the Mods 10 (ATM10)" })
@@ -1995,6 +2000,13 @@ static class HelperChecks
                 " 0:13:08.437  SCRIPT       : ExpansionHardlineSettings<0x0000013F9E4F46A0>::GetLimitByReputation - Level: 5 | Limit: 20",
                 " 0:13:08.437    SCRIPT       : ExpansionActionOpenPersonalStorageMenu<0x0000013F9E4F46A0>::OnExecuteServer - Need to have reputation: 0",
                 " 0:13:08.437     SCRIPT       : ExpansionActionOpenTraderMenu::OnStartServer - Start",
+                " 0:13:08.437  SCRIPT       : ExpansionHardlineSettings<0x0000013F9E4F46A0>::GetLimitByReputation - Start",
+                " 0:13:08.437  SCRIPT       : ExpansionHardlineSettings<0x0000013F9E4F46A0>::GetLimitByReputation - Reputation: 120 | Reputation to unlock: 100 | Min value: 5 | Increment: 10",
+                " 0:13:08.437    SCRIPT       : ExpansionActionOpenPersonalStorageMenu<0x0000013F9E4F46A0>::OnExecuteServer - Need to be in faction: ",
+                " 0:13:08.437    SCRIPT       : ExpansionActionOpenPersonalStorageMenu<0x0000013F9E4F46A0>::OnExecuteServer - Need to complete quest with ID: 0",
+                " 0:13:08.437    SCRIPT       : ExpansionActionOpenPersonalStorageMenu<0x0000013F9E4F46A0>::OnExecuteServer - Storage ID: 3",
+                " 0:13:08.437  SCRIPT       : ExpansionPersonalStorageContainerItem<0x0000013F9E4F46A0>::SetFromItem - Item: ExpansionDeltapointOptic",
+                " 0:13:08.437  SCRIPT       : ExpansionGarageModule<0x0000013F9E4F46A0>::LoadGarageData - Add data from file:$mission:storage_1\\expansion\\garage\\example.json",
                 " 0:13:08.440  SCRIPT       : Ammo_762x54 36206 161",
                 " 0:13:08.440    SCRIPT       : AKM 23998 191");
             Kinds(rules, ConsoleKind.Error,
@@ -2012,6 +2024,16 @@ static class HelperChecks
                 " 0:13:08.440  SCRIPT       : Ammo_762x54 36206 161 is too much",
                 " 0:13:08.440  SCRIPT       : Ammo_762x54 36206",
                 " 0:13:08.440  SCRIPT       : The trader has 5 7");
+            // Nobody has seen these yet, but they would matter
+            foreach (string text in new[] { "File does not exist", "Unable to load", "Invalid zone", "FAILURE", "corrupt data, using defaults", "No trader found", "Errors: 3", "Item: NULL", "Need to be in faction: UnknownFaction", "Storage ID: -1", "Level: 5 | Limit: none", "Start failed", "Add data from file: nothing there" })
+            {
+                NotDebug(rules, " 0:13:08.437  SCRIPT       : ExpansionHardlineSettings<0x0000013F9E4F46A0>::Load - " + text);
+                NotDebug(rules, " 0:13:08.437  SCRIPT       : ExpansionHardlineSettings::Load - " + text);
+            }
+            foreach (string name in new[] { "Errors", "LoadFailed", "SpawnErrors", "Corrupted", "MISSING", "nullItems", "CrashCount", "NotFound", "Warnings" })
+            {
+                NotDebug(rules, $" 0:13:08.440  SCRIPT       : {name} 12 3");
+            }
             // The same places when something did go wrong
             Kinds(rules, ConsoleKind.Error,
                 " 8:00:15.123 ENGINE    (F): Crashed",

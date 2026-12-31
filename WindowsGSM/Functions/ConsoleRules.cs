@@ -229,8 +229,8 @@ namespace WindowsGSM.Functions
         // a line that says something went wrong is never debug, no matter where it comes from
         private const string Fine = @"(?!.*\b([Ff]ail(ed|ure|s)?|[Ee]rror|[Ff]atal|[Ee]xception|[Cc]rash(ed)?|unable|invalid)\b)";
 
-        // The same for lines of scripts. Mods have many ways to say it.
-        private const string Harmless = Fine + @"(?!.*(\b([Cc]annot|[Cc]an't|[Cc]ould ?n[o']t|[Mm]issing|[Ww]rong|[Dd]enied|[Ww]arn(ing)?|WARN(ING)?|ERROR|FAILED|NULL)\b|\bnot (found|valid|loaded)\b))";
+        // A name that could be the word of an error, "LoadFailed" for example. Better one line too many than an error nobody sees.
+        private const string Harmless = @"(?i:(?!\w*(error|fail|missing|invalid|corrupt|null|warn|exception|crash|fatal|unable|cannot|denied|reject|wrong|broken|unknown|lost|abort|timeout|problem|not)))";
 
         private static readonly KeyValuePair<ConsoleKind, Regex>[] DayZRules =
         {
@@ -263,9 +263,11 @@ namespace WindowsGSM.Functions
             Rule(ConsoleKind.Debug, Clock + Fine + @"(ANIMATION|AI|AUDIO|DEFAULT|ENGINE|ENTITY|INVENTORY|LOGINQUEUE|PHYSICS|PLAYER|PROFILING|RESOURCES|WORLD)\s*:"),
             Rule(ConsoleKind.Debug, Clock + @"NETWORK\s*: (Simulate networked player|Network (post )?simulation)"),
             Rule(ConsoleKind.Debug, Clock + Fine + @"(SCRIPT\s*:\s+\[EXPANSION DEBUG\]|Convex |CHAR_DEBUG\b|Updating base class |Localization not present: )"),
-            // Expansion says when it goes into a function and what it finds there. A trader menu lists everything he sells: name and two numbers.
-            Rule(ConsoleKind.Debug, Clock + Harmless + @"SCRIPT\s*:\s+Expansion\w+(<0x[0-9A-Fa-f]+>::\w+ - |::\w+ - Start\s*$)"),
-            Rule(ConsoleKind.Debug, Clock + Harmless + @"SCRIPT\s*:\s+[A-Za-z]\w* \d+ \d+\s*$"),
+            // Expansion says when it goes into a function and what it finds there. Only the lines I have seen, everything else it says there stays.
+            Rule(ConsoleKind.Debug, Clock + @"SCRIPT\s*:\s+Expansion\w+(<0x[0-9A-Fa-f]+>)?::\w+ - (Start|End|Level: \d+ \| Limit: \d+|Reputation: \d+ \| Reputation to unlock: \d+ \| Min value: \d+ \| Increment: \d+"
+                + @"|Need to (have reputation: \d+|complete quest with ID: \d+|be in faction:( " + Harmless + @"\w+)?)|Storage ID: \d+|Item: " + Harmless + @"\w+|Add data from file:\S+\.json)\s*$"),
+            // A trader menu lists everything he sells: name and two numbers
+            Rule(ConsoleKind.Debug, Clock + @"SCRIPT\s*:\s+" + Harmless + @"[A-Za-z]\w* \d+ \d+\s*$"),
             Rule(ConsoleKind.Debug, @" - unknown animation source \S+\s*$"),
             // what follows below CHAR_DEBUG, and below a loaded character
             Rule(ConsoleKind.Debug, @"^\s*[\d:.]+ {5,}(player .*\(dpnid = |Identity: playerID|Person\s*: playerID)|^ {4}(uid|dpnid|playerID|charID) "),
