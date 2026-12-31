@@ -183,13 +183,24 @@ namespace WindowsGSM.Functions
         public static string GetInterruptedRestore(string marker)
         {
             string[] lines;
-            try { lines = File.ReadAllLines(marker); }
-            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { return null; }
-            if (lines.Length == 0) return null;
+            try { lines = ReadMarker(marker); }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { lines = new[] { "a backup" }; } // It's there, so it was interrupted
+            if (lines == null || lines.Length == 0) return null;
 
             var old = lines.Skip(1).Select(line => line.Split('|')).Where(parts => parts.Length == 2 && Exists(parts[1])).ToList();
             string text = $"The restore of {lines[0]} was interrupted, so the files of this server can be a mix of old and new. The server isn't started. Restore the backup again.";
             return old.Count == 0 ? text : $"{text} The files from before the restore are still here: {string.Join(", ", old.Select(parts => $"{parts[1]} (was {parts[0]})"))}";
+        }
+
+        // Null if there is none
+        private static string[] ReadMarker(string marker)
+        {
+            for (int attempt = 1; ; attempt++)
+            {
+                try { return File.ReadAllLines(marker); }
+                catch (Exception e) when (e is FileNotFoundException || e is DirectoryNotFoundException) { return null; }
+                catch (Exception e) when ((e is IOException || e is UnauthorizedAccessException) && attempt < 10) { Thread.Sleep(100); }
+            }
         }
 
         // Puts everything from the backup back. If anything fails the current files stay.
@@ -200,8 +211,11 @@ namespace WindowsGSM.Functions
             var result = new Result();
             var undo = new Stack<Action>();
             var replaced = new Replaced { Marker = marker };
+            string[] before = null; // From a restore that was interrupted. If this one fails, the server is still half of each.
+            bool noted = false;
             try
             {
+                before = ReadMarker(marker);
                 using (ZipArchive zip = ZipFile.OpenRead(backupFile))
                 {
                     List<Item> items = ReadItems(zip, serverFolder, result);
@@ -215,7 +229,8 @@ namespace WindowsGSM.Functions
                         }
                     }
 
-                    File.WriteAllLines(marker, new[] { Path.GetFileName(backupFile) });
+                    noted = true;
+                    File.WriteAllLines(marker, new[] { Path.GetFileName(backupFile) }.Concat((before ?? new string[0]).Skip(1)));
                     foreach (Item item in items) RestoreItem(item, undo, replaced);
 
                     // folders the game keeps elsewhere, so the admin knows what else changed
@@ -236,7 +251,15 @@ namespace WindowsGSM.Functions
                         undone = false;
                     }
                 }
-                if (undone) { DeleteMarker(marker, result); }
+                if (undone && noted)
+                {
+                    if (before == null) { DeleteMarker(marker, result); }
+                    else
+                    {
+                        try { File.WriteAllLines(marker, before); }
+                        catch (Exception markerError) when (markerError is IOException || markerError is UnauthorizedAccessException) { } // Then it names both, that's right too
+                    }
+                }
 
                 result.Notices.AddRange(replaced.Where(Exists).Select(path => $"Not everything could be moved back. The files from before the restore are here: {path}"));
                 return result;
@@ -478,6 +501,7 @@ namespace WindowsGSM.Functions
             for (int attempt = 1; attempt <= 10; attempt++)
             {
                 try { File.Delete(marker); return; }
+                catch (DirectoryNotFoundException) { return; }
                 catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { Thread.Sleep(100); } // A virus scanner can have it open for a moment
             }
             result.Notices.Add($"WindowsGSM couldn't delete its note about this restore ({marker}). Delete the file, or WindowsGSM takes the restore for interrupted the next time it opens and leaves the server off until you start it.");

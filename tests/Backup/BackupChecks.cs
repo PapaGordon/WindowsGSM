@@ -32,6 +32,7 @@ static class BackupChecks
             Run("Only the newest backups stay", KeepsMaximum);
             Run("Two backups within the same second", SameSecond);
             Run("The note about a restore is open somewhere", MarkerInUse);
+            Run("A second restore that fails doesn't hide the interrupted one", SecondRestoreFails);
             Run("Other servers' backups stay", OtherServers);
             Run("Missing folder is reported and never emptied by a restore", MissingFolder);
             Run("Nothing found means no backup", NothingFound);
@@ -527,6 +528,55 @@ static class BackupChecks
         System.Threading.Tasks.Task.Delay(300).ContinueWith(_ => scanner.Dispose());
         ServerBackup.DeleteMarker(Marker, result);
         True(!File.Exists(Marker) && result.Notices.Count == 1, "it doesn't wait for a virus scanner");
+
+        // Nobody knows if a restore was cut off, so better leave the server off
+        File.WriteAllLines(Marker, new[] { "first.zip" });
+        using (new FileStream(Marker, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) True(ServerBackup.GetInterruptedRestore(Marker) != null, "a locked note counts as none");
+        File.Delete(Marker);
+
+        // Linux deletes open files
+        if (!OperatingSystem.IsWindows()) return;
+        string a = Write("serverfiles/a.txt", "a"), zip = Backup(Files), broken = Broken();
+        foreach (string backup in new[] { zip, broken })
+        {
+            File.WriteAllText(Marker, "");
+            using (new FileStream(Marker, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+            {
+                result = ServerBackup.Restore(backup, Server, Marker);
+                Equal(backup == zip, result.Success);
+                True(backup == broken || result.Notices.Count(n => n.Contains(Marker)) == 1, "a restore keeps quiet about it");
+            }
+            File.Delete(Marker);
+        }
+    }
+
+    // Fails halfway, one of its paths is outside of the folder
+    static string Broken()
+    {
+        string file = Path.Combine(Root, "broken.zip");
+        using (var zip = System.IO.Compression.ZipFile.Open(file, System.IO.Compression.ZipArchiveMode.Create))
+        {
+            foreach (string name in new[] { "good.txt", "../outside.txt" })
+                using (var text = new StreamWriter(zip.CreateEntry(name).Open())) text.Write("x");
+        }
+        return file;
+    }
+
+    static void SecondRestoreFails()
+    {
+        string a = Write("serverfiles/a.txt", "half"), old = Path.Combine(Root, "old-files"), empty = Path.Combine(Root, "empty.zip"), broken = Broken();
+        Directory.CreateDirectory(old);
+        using (System.IO.Compression.ZipFile.Open(empty, System.IO.Compression.ZipArchiveMode.Create)) { }
+        string[] first = { "first.zip", $"{Files}|{old}" };
+        foreach (string zip in new[] { empty, broken })
+        {
+            File.WriteAllLines(Marker, first);
+            True(!ServerBackup.Restore(zip, Server, Marker).Success, "the restore should have failed");
+            Equal("half", File.ReadAllText(a));
+            True(File.ReadAllLines(Marker).SequenceEqual(first), "after " + Path.GetFileName(zip) + " nobody knows about the first one");
+        }
+        File.Delete(Marker);
+        NoLeftovers();
     }
 
     static void NoLeftovers()
