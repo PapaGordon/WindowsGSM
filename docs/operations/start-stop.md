@@ -58,7 +58,14 @@ While WindowsGSM isn't running, nothing watches your servers: no automatic resta
 
 ## Opening WindowsGSM again
 
-Since 1.27.0.0 WindowsGSM remembers for every server whether it should be running. When you open it again, it goes by that:
+Since 1.27.0.0 WindowsGSM remembers for every server whether it should be running. For a server with **Auto start** on, that means:
+
+- **You close WindowsGSM and open it again:** What was running comes back. What you stopped stays off.
+- **Windows restarts, or you sign in again:** Every server with **Auto start** on starts, even one you had stopped before. If it should stay off, switch off its **Auto start**.
+
+Scheduled restarts work as before.
+
+Here is every case after closing and reopening WindowsGSM:
 
 | The server | What happens |
 | --- | --- |
@@ -70,7 +77,7 @@ Since 1.27.0.0 WindowsGSM remembers for every server whether it should be runnin
 | Was in the middle of an update | The update runs again before the next start. |
 | Was in the middle of a restore | It stays off until you restore the backup again. The log says where the files from before are. |
 
-After a restart of the PC, or when you sign in to Windows again, only **Auto start** counts. It starts every server that has it on, and all others stay off.
+After Windows restarts or you sign in again, only **Auto start** counts. Servers without it stay off, even if they were running before.
 
 The first time you open 1.27.0.0 after an older version, WindowsGSM has nothing to go by yet. That one time **Auto start** starts every server that has it on, as before.
 

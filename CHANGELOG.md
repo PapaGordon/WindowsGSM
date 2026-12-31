@@ -3,7 +3,7 @@
 ## 1.27.0.0 - 2026-12-31
 
 - **Read this before you update: old Discord bot logs get deleted.** The first time this version opens, every `L<date>-DiscordBot.log` older than 90 days is gone. If you need them, copy them out of `logs` first. After that **Days to keep history** in **Settings** says how long they stay, up to 730 days.
-- **A server you stopped stays off** when you close WindowsGSM and open it again, even with **Auto start** on. It used to come right back. After a restart of the PC or a new sign-in to Windows, **Auto start** starts everything like before.
+- **A server you stopped stays off** when you close WindowsGSM and open it again, even with **Auto start** on. It used to come right back. After Windows restarts or you sign in again, every server with **Auto start** on starts, even one you stopped.
 - Same for a server that crashed or closed on its own and wasn't restarted, or didn't come up at its last start. The log says why it's left off.
 - A server that ended while WindowsGSM was closed is started again if **Restart after a crash** is on. Closing WindowsGSM with the X doesn't count, that stops the servers on purpose.
 - If WindowsGSM ends in the middle of a restart, the server comes up the next time you open it. A cut off update runs again before the next start. After a cut off restore the server stays off until you restore the backup again. The log says where the old files are.

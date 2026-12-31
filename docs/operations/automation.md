@@ -6,7 +6,7 @@ A server that needs you at the keyboard isn't much of a server. These switches l
 
 | Switch | What it does |
 | --- | --- |
-| **Auto start** | Starts this server when WindowsGSM starts. Since 1.27.0.0 a server that was off stays off when you only close and reopen WindowsGSM. [Opening WindowsGSM again](start-stop.md#opening-windowsgsm-again) |
+| **Auto start** | Starts this server together with WindowsGSM. Since 1.27.0.0 a server you stopped stays off when you only close WindowsGSM and open it again. After a restart of Windows it starts too. [Opening WindowsGSM again](start-stop.md#opening-windowsgsm-again) |
 | **Restart after a crash** | Starts the server again when its process ends unexpectedly. Gives up after 3 crashes in a row. |
 | **Auto update** | Checks every 30 minutes whether the game has a new server version. If so, it stops the server, updates and starts it again. |
 | **Update on start** | Updates before every start, including restarts. |
