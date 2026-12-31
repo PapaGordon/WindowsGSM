@@ -58,9 +58,9 @@ While WindowsGSM isn't running, nothing watches your servers: no automatic resta
 
 ## Opening WindowsGSM again
 
-Since 1.27.0.0 WindowsGSM remembers for every server whether it should be running. For a server with **Auto start** on, that means:
+Since 1.27.0.0 WindowsGSM remembers for every server whether it should be running:
 
-- **You close WindowsGSM and open it again:** What was running comes back. What you stopped stays off.
+- **You close WindowsGSM and open it again:** What was running comes back if **Auto start** is on. What you stopped stays off.
 - **Windows restarts, or you sign in again:** Every server with **Auto start** on starts, even one you had stopped before. If it should stay off, switch off its **Auto start**.
 
 Scheduled restarts work as before.
