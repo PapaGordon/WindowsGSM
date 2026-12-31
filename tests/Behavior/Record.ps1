@@ -102,5 +102,6 @@ $record = foreach ($file in Get-ChildItem $notes -Filter '*.txt' | Where-Object 
 }
 [IO.File]::WriteAllLines("$Out\$Part.txt", [string[]]@($record))
 Write-Host "$(@($record).Count) lines"
+Get-Content "$Out\times.txt" -ErrorAction SilentlyContinue | Where-Object { $_ -like '* PAUSE *' } | Write-Host
 if (Get-ChildItem "$Work\logs\CRASH_*", "$Work\logs\ERROR_*" -ErrorAction SilentlyContinue) { Write-Host '::error::WindowsGSM wrote an error report.'; exit 1 }
 exit 0
