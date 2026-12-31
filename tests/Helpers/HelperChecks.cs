@@ -2108,6 +2108,9 @@ static class HelperChecks
         Counts(java, 1, 0, listeners);
         Counts(java, 2, 0, listeners.Concat(new[] { "java.lang.RuntimeException: y", "\tat a.B.c(B.java:1)" }).ToArray());
         Counts(java, 2, 0, listeners.Concat(listeners).ToArray());
+        // The first line can name the exception itself. Then the next one below the frames is a new error.
+        foreach (string frame in new[] { "\tat TRANSFORMER/minecraft@1.21.1/net.minecraft.server.X.tick(X.java:3)", "\tat LAYER PLUGIN/a@1/a.B.c(B.java:1)", "\tat MC-BOOTSTRAP/a@1/a.B.c(B.java:1)", "\tat a.B.c(B.java:1)" })
+            Counts(java, 2, 0, "[18:00:00] [Server thread/ERROR]: java.lang.IllegalStateException: x", frame, "java.lang.RuntimeException: y", frame);
         // Below a warning it stays an error, and in other games too
         Counts(java, 1, 1, "[18:00:00] [Server thread/WARN]: One", "\t0: something", "java.lang.RuntimeException: x", "\tat a.B.c(B.java:1)");
         Counts(other, 2, 0, "[Error  : Unity Log] It broke", "  while loading", "NullReferenceException: news", "  at Game.Player.Update () [0x00000] in <abc>:0");

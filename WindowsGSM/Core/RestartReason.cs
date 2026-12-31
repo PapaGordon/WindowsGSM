@@ -23,7 +23,7 @@ namespace WindowsGSM.Core
         public string Why { get; private set; } // For the history, where By doesn't say it
         public bool HasEnded { get; private set; } // Nothing to stop. Only then Backup on start makes one, with every schedule it would take too long.
         public bool CountsAsCrash { get; private set; } // The row of crashes goes on
-        public bool ClearsConsole { get; private set; } // With the errors counted so far. After a crash or a hang all of it stays, somebody wants to know what happened.
+        public bool ClearsConsole { get; private set; } // With the errors counted so far. After a crash, a hang or a server that closed itself all of it stays, somebody wants to know what happened.
         public bool WarnsPlayers { get; private set; } // And waits, if there are any. The schedule warns by itself, it knows the time before.
         public bool IsUpdate { get; private set; } // Installs what it has found
         public Func<ServerMetadata, bool> Tells { get; private set; } = m => false; // The switch for the alert

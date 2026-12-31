@@ -114,8 +114,9 @@ namespace WindowsGSM.Functions
 
             _luaError = ConsoleRules.IsLuaErrorHead(line);
             _lastKind = kind;
-            // In Java an error can have a list between its first line and the exception
-            _takesTrace = !ConsoleRules.IsTraceHead(line) && (!part || (_takesTrace && rules.Java && kind == ConsoleKind.Error && !ConsoleRules.IsTraceFrame(line)));
+            // In Java an error can have a list between its first line and the exception. NeoForge writes frames like "at TRANSFORMER/minecraft@1.21.1/net...".
+            bool frame = ConsoleRules.IsTraceFrame(line) || (part && line.TrimStart().StartsWith("at ", StringComparison.Ordinal));
+            _takesTrace = !ConsoleRules.IsTraceHead(line) && (!part || (_takesTrace && rules.Java && kind == ConsoleKind.Error && !frame));
             Add(line, kind, part);
 
             ConsoleLines only;
