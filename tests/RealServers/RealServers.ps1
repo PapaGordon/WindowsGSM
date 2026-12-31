@@ -1612,10 +1612,12 @@ public static class SteamStandIn {
             Report ($gone -and (Off $side) -and (Since $script:From) -notmatch '\[#2\] Action: Start') 'Once it has saved it stays off'
             Remove-Item "$($side.Files)\slow"; Set-Setting 2 'autostart' '0'
         }
-        # Without any switch, so only the cut off restart can bring it back
-        foreach ($case in @{ What = 'a restart'; Status = 'Restarting' }, @{ What = 'its own closing'; Status = 'Stopping' }) {
+        # Without Restart after a crash, so only the cut off restart can bring it back.
+        # Whoever closes WindowsGSM wants the servers off, then only Auto start does.
+        foreach ($case in @{ What = 'a restart'; Status = 'Restarting'; Auto = '0'; Back = $true }, @{ What = 'its own closing'; Status = 'Stopping'; Auto = '0'; Back = $false },
+            @{ What = 'its own closing, with Auto start'; Status = 'Stopping'; Auto = '1'; Back = $true }) {
             Step "Ended in the middle of $($case.What)" {
-                Set-Setting 2 'autorestart' '0'; Restart-WgsmOnly
+                Set-Setting 2 'autorestart' '0'; Set-Setting 2 'autostart' $case.Auto; Restart-WgsmOnly
                 foreach ($ended in $false, $true) {
                     if (-not (Server-Process 2)) { Start-Server $side }
                     Set-Content "$($side.Files)\slow" ''
@@ -1627,12 +1629,19 @@ public static class SteamStandIn {
                     if ($ended) { Wait-Until { -not (Get-Process -Id $process.ProcessId -ErrorAction SilentlyContinue) } 60 | Out-Null }
                     Remove-Item "$($side.Files)\slow"
                     Reopen
-                    if (-not $ended) { Report ($busy -and $script:Text -match '\[#2\] \[NOTICE\] The server was going down for a restart') 'It is taken over, and the log says what comes next' }
+                    $says = if ($case.Back) { 'The server was going down for a restart' } else { 'The server was being stopped when WindowsGSM ended' }
+                    if (-not $ended) { Report ($busy -and $script:Text -match "\[#2\] \[NOTICE\] $says") 'It is taken over, and the log says what comes next' }
+                    if (-not $case.Back) {
+                        $gone = Wait-Until { -not (Get-Process -Id $process.ProcessId -ErrorAction SilentlyContinue) } 60
+                        Start-Sleep 15; Write-Host (Since $script:From)
+                        Report ($busy -and $gone -and (Off $side) -and -not (Run-Of 2).wanted -and (Since $script:From) -notmatch '\[#2\] Action: Start|\[#2\] Server: Crashed') "It stays off$(if ($ended) { ', also if it was down before WindowsGSM was back' })"
+                        continue
+                    }
                     $back = Wait-Until { (Server-Process 2) -and (Server-Process 2).ProcessId -ne $process.ProcessId -and (Row-Has $side.Name 'Started') } 90
                     Write-Host (Since $script:From)
                     Report ($busy -and $back -and -not (Run-Of 2).comesBack -and (Since $script:From) -notmatch 'Crashed') "It comes up again$(if ($ended) { ', also if it was down before WindowsGSM was back' })"
                 }
-                Set-Setting 2 'autorestart' '1'; Restart-WgsmOnly
+                Set-Setting 2 'autorestart' '1'; Set-Setting 2 'autostart' '0'; Restart-WgsmOnly
             }
         }
         Step 'Ended in the middle of a backup' {
