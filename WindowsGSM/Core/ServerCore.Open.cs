@@ -117,6 +117,7 @@ namespace WindowsGSM.Core
                 int pid = run == null ? ServerCache.GetPID(server.ID) : run.Pid ?? -1;
                 Process p = FindProcess(server.ID, pid, run);
                 string restore = ServerBackup.GetInterruptedRestore(RestoreMarker(server.ID));
+                bool closed = run?.Closed == true;
                 var (what, why) = new StartupDecision
                 {
                     Runs = p != null,
@@ -126,7 +127,7 @@ namespace WindowsGSM.Core
                     SameSession = _session != null && run?.Session == _session,
                     Wanted = run?.Wanted == true,
                     ComesBack = run?.ComesBack == true,
-                    Closed = run?.Closed == true,
+                    Closed = closed,
                     AutoStart = metadata.AutoStart,
                     AutoRestart = metadata.AutoRestart
                 }.Decide();
@@ -141,6 +142,8 @@ namespace WindowsGSM.Core
 
                 // Also the first time that run.json is written
                 SetState(server, ServerStatus.Stopped, crashed: lastState == ServerCache.State.Crashed);
+                // It was closed on purpose, whatever else keeps it off right now
+                if (run?.Wanted == true && closed && !metadata.AutoStart) { SetWanted(server, false, Sender.AutoStart, "no auto start"); }
                 if (pid != -1 && lastState == ServerCache.State.Running)
                 {
                     // Nobody saw how it ended: a crash, a shutdown by the game itself or a restart of the computer

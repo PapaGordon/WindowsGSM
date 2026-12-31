@@ -654,8 +654,8 @@ static class CoreChecks
     private static async Task ClosedOnPurpose()
     {
         Reopen(Monday);
-        string gone = Add(69, "autorestart=1"), ends = Add(70, "autorestart=1"), survives = Add(71, "autorestart=1"), switched = Add(72), quick = Add(73);
-        await Task.WhenAll(new[] { gone, ends, survives, switched, quick }.Select(Start));
+        string gone = Add(69, "autorestart=1"), ends = Add(70, "autorestart=1"), survives = Add(71, "autorestart=1"), switched = Add(72), quick = Add(73), other = Add(76, "autorestart=1");
+        await Task.WhenAll(new[] { gone, ends, survives, switched, quick, other }.Select(Start));
 
         // One is stopped, one is in the middle of a restart
         Put(gone, "deaf"); Put(quick, "deaf");
@@ -690,6 +690,9 @@ static class CoreChecks
                 (run.Wanted, run.ComesBack, run.Reason) = (stopped.Wanted, stopped.ComesBack, stopped.Reason);
                 run.Save(id);
             }
+            RunState somebody = RunState.Read(other);
+            somebody.Started = somebody.Started.Value.AddMinutes(-3); // The PID went to somebody else
+            somebody.Save(other);
             File.AppendAllText(ServerPath.GetServersConfigs(switched, "WindowsGSM.cfg"), "autostart=\"1\"" + Environment.NewLine);
         }, pickUp: work => { Core.EndExtraMs = 0; work(); });
         Put(ends, "crash");
@@ -701,6 +704,7 @@ static class CoreChecks
             Check(Status(id) == "Stopped" && Processes(id) == 0 && !Wanted(id) && Said(id) == "", $"One that was {name} stays off", Where(id) + Said(id));
         }
         Check(Said(ends).Contains("was being stopped") && !Said(ends).Contains("Crashed") && Processes(ends) == 0 && !Wanted(ends), "One that still ran stays off once it's down", Where(ends) + Said(ends));
+        Check(Said(other).Contains("still runs from the folder") && !Wanted(other), "Even if something else runs in its folder", Where(other) + Said(other));
         Check(Said(switched).Contains("Action: Start | Auto start"), "Auto start switched on in the meantime counts", Said(switched));
         await Until(() => !RunState.Read(survives).ComesBack, "the time for the stop", 40);
         Put(survives, "crash");
