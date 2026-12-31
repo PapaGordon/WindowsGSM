@@ -190,6 +190,7 @@ static class Bench
         string files = ServerPath.GetServersServerFiles(id.ToString());
         Directory.CreateDirectory(files);
         Directory.CreateDirectory(Path.GetDirectoryName(ServerPath.GetServersConfigs(id.ToString(), "WindowsGSM.cfg")));
+        Directory.CreateDirectory(ServerPath.GetServersConfigs(id.ToString(), "Crontab")); // WindowsGSM makes one that only administrators can open
         foreach (string file in Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Server"))) { File.Copy(file, Path.Combine(files, Path.GetFileName(file)), true); }
 
         var values = new Dictionary<string, string>

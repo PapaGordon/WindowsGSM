@@ -118,7 +118,9 @@ static class CoreChecks
             var watch = Stopwatch.StartNew();
             Answer again = await Start(id);
             if (start.IsCompleted) { break; }
-            if (again.Refused == null || !again.Refused.StartsWith("Start has been running for") || watch.ElapsedMilliseconds > 2000) { Check(false, "A second start is refused at once", $"{again.Done} {again.Refused} after {watch.ElapsedMilliseconds} ms"); }
+            // It can be up already, and the answer to the first start is still on its way
+            bool up = again.Refused == "The server is already running." && Status(id) == "Started";
+            if (again.Refused == null || !(up || again.Refused.StartsWith("Start has been running for")) || watch.ElapsedMilliseconds > 2000) { Check(false, "A second start is refused at once", $"{again.Done} {again.Refused} after {watch.ElapsedMilliseconds} ms"); }
             Answer backup = await Backup(id);
             if (backup.Refused == null) { Check(false, "No backup during a start"); }
             await Task.Delay(20);
@@ -148,7 +150,8 @@ static class CoreChecks
         await Task.WhenAll(Enumerable.Range(1, 12).Select(seed => Task.Run(async () =>
         {
             var random = new Random(seed);
-            while (time.Elapsed.TotalSeconds < 40)
+            // A busy PC gets less done in the same time
+            while (time.Elapsed.TotalSeconds < 40 || (Volatile.Read(ref done) <= 5 && time.Elapsed.TotalMinutes < 5))
             {
                 Interlocked.Increment(ref given);
                 Answer answer = await commands[random.Next(commands.Length)](id).WaitAsync(TimeSpan.FromSeconds(60));
@@ -704,7 +707,6 @@ static class CoreChecks
     private static async Task LockedRestart()
     {
         string id = Add(61, "autorestart=1", "restartcrontab=1", "crontabformat=* * * * *");
-        Directory.CreateDirectory(ServerPath.GetServersConfigs(id, "Crontab"));
         await Start(id);
         using (Lock(id)) { await Until(() => Count(Log, id, "WindowsGSM.cfg") > 0, "a planned restart that can't begin", 70); }
         await Until(() => Idle(id), "its end");
