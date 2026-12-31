@@ -31,7 +31,7 @@ static class CoreChecks
             var checks = new Dictionary<string, Func<Task>>
             {
                 ["Life"] = Life, ["Busy"] = Busy, ["Many"] = Many, ["KillEarly"] = KillEarly, ["KillBetween"] = KillBetween,
-                ["EndsAlone"] = EndsAlone, ["CrashInBetween"] = CrashInBetween, ["GivesUp"] = GivesUp, ["Trouble"] = Trouble, ["Reasons"] = Reasons, ["Waiting"] = Waiting, ["Remembered"] = Remembered, ["CrashRightAfter"] = CrashRightAfter, ["CrashBeforeItIsOver"] = CrashBeforeItIsOver
+                ["EndsAlone"] = EndsAlone, ["CrashInBetween"] = CrashInBetween, ["GivesUp"] = GivesUp, ["Trouble"] = Trouble, ["Reasons"] = Reasons, ["Waiting"] = Waiting, ["Remembered"] = Remembered, ["CrashRightAfter"] = CrashRightAfter, ["CrashBeforeItIsOver"] = CrashBeforeItIsOver, ["DayZStop"] = DayZStop
             };
             // Reading the list again trips over a locked WindowsGSM.cfg, so these don't run next to the ones above
             var locked = new Dictionary<string, Func<Task>> { ["LockedStop"] = LockedStop, ["LockedRestart"] = LockedRestart, ["LockedCrash"] = LockedCrash };
@@ -103,6 +103,32 @@ static class CoreChecks
         Check((await Kill(id)).Done && Status(id) == "Stopped", "Kill");
         await Until(() => Processes(id) == 0, "the end of the process");
         Check(Idle(id), "Nothing is left open");
+    }
+
+    // DayZ leaves with -1 after a clean shutdown, and so does a process that gets killed
+    private static async Task DayZStop()
+    {
+        if (!OperatingSystem.IsWindows()) { return; } // no exit code -1 there
+
+        string id = Add(77, "servergame=" + StandInDayZ.FullName);
+        async Task<int> Warnings(Func<string, Task<Answer>> command)
+        {
+            int before = Count(Log, id, "did not shut down normally");
+            if (Status(id) != "Started") { await Start(id); }
+            await command(id);
+            return Count(Log, id, "did not shut down normally") - before;
+        }
+
+        Put(id, "exit-code", "-1");
+        Put(id, "finishes");
+        Check(await Warnings(Stop) == 0, "DayZ: no warning after a finished shutdown");
+        Check(await Warnings(Restart) == 0 && Status(id) == "Started", "DayZ: the same for a restart");
+        Put(id, "ended-here");
+        Check(await Warnings(Stop) == 1, "DayZ: ended by WindowsGSM counts as forced, no matter what the log says");
+        Remove(id, "ended-here"); Remove(id, "finishes");
+        Check(await Warnings(Stop) == 1, "DayZ: -1 without a finished shutdown is still a warning");
+        Put(id, "ended-elsewhere");
+        Check(await Warnings(Stop) == 1, "DayZ: killed by somebody else too");
     }
 
     private static async Task Busy()

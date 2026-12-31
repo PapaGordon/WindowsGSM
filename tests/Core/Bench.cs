@@ -78,7 +78,7 @@ public class StandInGame
     public object QueryMethod = null;
     public int StopSeconds = 10;
 
-    private string In(string name) => ServerPath.GetServersServerFiles(_config.ServerID, name);
+    protected string In(string name) => ServerPath.GetServersServerFiles(_config.ServerID, name);
     private void Note(string text) => Calls.Enqueue($"{_config.ServerID} {text}");
 
     public string GetLocalBuild() => File.Exists(In("version")) ? File.ReadAllText(In("version")) : "1";
@@ -131,6 +131,32 @@ public class StandInGame
     }
 }
 
+// Has a log like DayZ and can end with the exit code of a kill
+public class StandInDayZ : StandInGame
+{
+    public new const string FullName = "Stand-in DayZ [Test.cs]";
+    public StandInDayZ(ServerConfig config) : base(config) { }
+
+    private bool Has(string name) => File.Exists(In(name));
+    private string Rpt(Process p) => In(Path.Combine("profile", $"DayZServer_{p.Id}.RPT"));
+
+    public new async Task<Process> Start()
+    {
+        Process p = await base.Start();
+        Directory.CreateDirectory(In("profile"));
+        File.WriteAllText(Rpt(p), "Mission read.\n");
+        return p;
+    }
+
+    public new Task Stop(Process p)
+    {
+        if (Has("finishes")) { File.AppendAllText(Rpt(p), "--- " + DayZShutdown.Marker + " ---\n"); }
+        if (Has("ended-here")) { return Task.Run(() => ServerStop.Kill(p)); }
+        if (Has("ended-elsewhere")) { return Task.Run(() => p.Kill()); }
+        return base.Stop(p);
+    }
+}
+
 static class Bench
 {
     public static CoreThread Thread;
@@ -177,7 +203,7 @@ static class Bench
         Thread.Do(() =>
         {
             Core = new ServerCore(Thread.Do, session);
-            Core.Plugins = new List<PluginMetadata> { new PluginMetadata { IsLoaded = true, FullName = StandInGame.FullName, FileName = "Test.cs", Type = typeof(StandInGame) } };
+            Core.Plugins = new List<PluginMetadata> { new PluginMetadata { IsLoaded = true, FullName = StandInGame.FullName, FileName = "Test.cs", Type = typeof(StandInGame) }, new PluginMetadata { IsLoaded = true, FullName = StandInDayZ.FullName, FileName = "Test.cs", Type = typeof(StandInDayZ) } };
             Core.Logged += line => { Look(); Log.Enqueue(line.Trim()); };
             Core.StateChanged += server => { Look(); States.Enqueue($"{server.ID} {server.Status}"); };
         });

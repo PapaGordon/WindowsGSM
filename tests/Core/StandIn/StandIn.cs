@@ -39,7 +39,7 @@ static class StandIn
                 if (File.Exists(In("crash"))) { File.Delete(In("crash")); return 3; }
                 if (File.Exists(In("crash-always"))) { return 3; }
             }
-            return 0;
+            return File.Exists(In("exit-code")) ? int.Parse(File.ReadAllText(In("exit-code"))) : 0;
         }
     }
 }
