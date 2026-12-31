@@ -181,10 +181,14 @@ namespace WindowsGSM.Core
                 Process p = Metadata(server).Process;
                 if (p == null) { return false; }
 
-                // Closing WindowsGSM stops them all, but the next time the ones with Auto start should run again
+                // Closing WindowsGSM stops them all. Which ones run again is decided the next time, see StartupDecision.
                 if (!Closing) { SetWanted(server, false, by, "stop"); }
-                else if (Metadata(server).AutoStart) { Metadata(server).Run.ComesBack = Metadata(server).Run.Wanted; }
-                else { SetWanted(server, false, by, "no auto start"); }
+                else
+                {
+                    RunState run = Metadata(server).Run;
+                    run.ComesBack = run.Wanted;
+                    run.Closed = true;
+                }
                 Log(server.ID, "Action: Stop");
                 SetState(server, ServerStatus.Stopping);
 

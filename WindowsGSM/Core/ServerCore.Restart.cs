@@ -212,12 +212,14 @@ namespace WindowsGSM.Core
             ServerMetadata metadata = Metadata(server);
             metadata.Ending = false;
             Log(server.ID, "Server: Stopped");
-            if (metadata.Run.ComesBack && !Closing)
+            bool startsAgain = metadata.Run.StartsAgain(metadata.AutoStart);
+            if (startsAgain && !Closing)
             {
                 await Restart(server, RestartReason.CutOff.By, RestartReason.CutOff);
                 return;
             }
 
+            if (metadata.Run.Wanted && !startsAgain) { SetWanted(server, false, Sender.Window, "no auto start"); }
             metadata.Process = null;
             metadata.Run.ComesBack = false;
             SaveProcess(server, null);

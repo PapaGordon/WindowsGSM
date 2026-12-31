@@ -39,7 +39,7 @@ namespace WindowsGSM.Core
             run.By = by.Kind;
             run.Reason = reason;
             run.At = DateTime.UtcNow;
-            if (!wanted) { run.ComesBack = false; }
+            if (wanted) { run.Closed = false; } else { run.ComesBack = false; }
             SaveRun(server);
         }
 
@@ -78,10 +78,11 @@ namespace WindowsGSM.Core
         // Outside the server folder, a restore replaces that one
         private static string RestoreMarker(string serverId) => ServerPath.Get(ServerPath.FolderName.Configs, $"restore-{serverId}.txt");
 
-        private static void ForgetInterruptedRestore(string serverId)
+        private void ForgetInterruptedRestore(string serverId)
         {
-            try { File.Delete(RestoreMarker(serverId)); }
-            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }
+            var result = new ServerBackup.Result();
+            ServerBackup.DeleteMarker(RestoreMarker(serverId), result);
+            result.Notices.ForEach(notice => Log(serverId, "[NOTICE] " + notice));
         }
 
         // Into the archive, or back it would still say "Crashed"
@@ -134,7 +135,7 @@ namespace WindowsGSM.Core
                 if (run != null || restore != null) { _decided.Add(server.ID); }
                 metadata.Run.UpdateAgain |= metadata.Run.Operation == RunState.Updating;
                 metadata.Run.Operation = null;
-                metadata.Run.Closed = false;
+                if (p == null || !metadata.Run.ComesBack) { metadata.Run.Closed = false; } // Otherwise it still counts until the process is gone
 
                 if (p != null) { TakeOver(server, p); continue; }
 
@@ -238,7 +239,7 @@ namespace WindowsGSM.Core
             metadata.StartedAt = GetStartTime(p);
             SaveProcess(server, p);
             SetState(server, ServerStatus.Started);
-            if (!metadata.Run.Wanted)
+            if (!metadata.Run.Wanted || (metadata.Run.ComesBack && !metadata.Run.StartsAgain(metadata.AutoStart)))
             {
                 Log(server.ID, "[NOTICE] The server was being stopped when WindowsGSM ended, but it still runs. If it doesn't close in a moment, stop it again.");
                 WaitForEnd(server, p);
@@ -275,6 +276,8 @@ namespace WindowsGSM.Core
             StartQuery(server);
         }
 
+        public int EndExtraMs = ServerStop.HangingStopMs; // The checks can't wait that long
+
         // Only for as long as a stop can take. If it still runs then, it never got the stop command, and its end is one like any other.
         private async void WaitForEnd(ServerTable server, Process p)
         {
@@ -288,11 +291,12 @@ namespace WindowsGSM.Core
                 seconds = ServerStop.GetSeconds(config.StopTimeout, GameServer.Data.Class.Get(server.Game, config, Plugins));
             }
             catch (Exception) { } // A broken plugin, then the longest time
-            await Task.Delay(seconds * 1000 + ServerStop.HangingStopMs);
+            await Task.Delay(seconds * 1000 + EndExtraMs);
 
             if (Closed || !metadata.Ending || !ReferenceEquals(metadata.Process, p)) { return; }
             metadata.Ending = false;
             metadata.Run.ComesBack = false;
+            metadata.Run.Closed = false;
             SaveRun(server);
         }
 

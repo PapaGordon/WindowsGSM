@@ -31,9 +31,9 @@ namespace WindowsGSM.Core
             if (AutoStart) { return Wanted ? (What.Start, Why.WasRunning) : (What.StayOff, Why.WasOff); }
 
             // Without Auto start only what Restart after a crash would have done if WindowsGSM had been there.
-            // Closing WindowsGSM stops the servers, then nobody misses them.
-            // One that was only down for a restart is different, that restart is finished now.
-            return Wanted && (ComesBack || (AutoRestart && !Closed)) ? (What.Start, Why.WasRunning) : (What.StayOff, Why.NoAutoStart);
+            // Closing WindowsGSM stops the servers, then nobody misses them. Not even one that was only down for a restart.
+            // If WindowsGSM just ended, that restart is finished now.
+            return Wanted && !Closed && (ComesBack || AutoRestart) ? (What.Start, Why.WasRunning) : (What.StayOff, Why.NoAutoStart);
         }
     }
 }

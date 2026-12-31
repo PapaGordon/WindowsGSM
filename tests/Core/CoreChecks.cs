@@ -48,7 +48,7 @@ static class CoreChecks
             }
 
             // They open WindowsGSM again, so nothing else can run next to them
-            foreach (var (name, check) in new (string, Func<Task>)[] { ("Reopened", Reopened), ("SignedInAgain", SignedInAgain), ("CutOff", CutOff), ("LookingWhileItEnds", LookingWhileItEnds), ("NoPidFile", NoPidFile), ("SwitchedOffInLine", SwitchedOffInLine), ("UpdatedWhileAsking", UpdatedWhileAsking) })
+            foreach (var (name, check) in new (string, Func<Task>)[] { ("Reopened", Reopened), ("SignedInAgain", SignedInAgain), ("CutOff", CutOff), ("ClosedOnPurpose", ClosedOnPurpose), ("LockedWhileOpening", LockedWhileOpening), ("LookingWhileItEnds", LookingWhileItEnds), ("NoPidFile", NoPidFile), ("SwitchedOffInLine", SwitchedOffInLine), ("UpdatedWhileAsking", UpdatedWhileAsking) })
             {
                 try { await check(); }
                 catch (Exception e) { Check(false, name, e.ToString()); }
@@ -433,7 +433,8 @@ static class CoreChecks
                     Row("only opened again, Auto start" + more, Lies(true, true, true), wanted ? start : off, wanted ? StartupDecision.Why.WasRunning : StartupDecision.Why.WasOff);
                     var cutOff = Lies(true, true, false);
                     cutOff.ComesBack = true;
-                    Row("only opened again, no Auto start, cut off in a restart" + more, cutOff, wanted ? start : off, wanted ? StartupDecision.Why.WasRunning : StartupDecision.Why.NoAutoStart);
+                    bool goesOn = wanted && !closed;
+                    Row("only opened again, no Auto start, cut off in a restart" + more, cutOff, goesOn ? start : off, goesOn ? StartupDecision.Why.WasRunning : StartupDecision.Why.NoAutoStart);
                     bool missed = wanted && again && !closed;
                     Row("only opened again, no Auto start" + more, Lies(true, true, false), missed ? start : off, missed ? StartupDecision.Why.WasRunning : StartupDecision.Why.NoAutoStart);
                 }
@@ -535,7 +536,7 @@ static class CoreChecks
         // Closed with the X: all are stopped, and what should run comes back
         Core.Run(() => Core.Closing = true);
         await Core.Run(() => Core.StopAll());
-        Check(Wanted(runs) && !Wanted(missed), "Closing WindowsGSM only leaves the ones with Auto start as they were");
+        Check(Wanted(runs) && Wanted(missed), "Closing WindowsGSM doesn't change what should run");
         log = Log.Count;
         Reopen(Monday, goodbye: true);
         await Until(() => Status(runs) == "Started" && Status(asleep) == "Started", "Auto start");
@@ -569,9 +570,9 @@ static class CoreChecks
     // WindowsGSM ends while a server is only down for a moment. Without any switch it has to come up again.
     private static async Task CutOff()
     {
-        string restart = Add(35), schedule = Add(36), hang = Add(37), update = Add(38), closing = Add(39, "autostart=1"), leaves = Add(69, "autorestart=1"), before = Add(40, "updateonstart=1"), killed = Add(41), away = Add(42), late = Add(43);
+        string restart = Add(35), schedule = Add(36), hang = Add(37), update = Add(38), closing = Add(39, "autostart=1"), before = Add(40, "updateonstart=1"), killed = Add(41), away = Add(42), late = Add(43);
         string[] all = { restart, schedule, hang, update, closing, before, killed, away, late };
-        await Task.WhenAll(all.Append(leaves).Select(Start));
+        await Task.WhenAll(all.Select(Start));
         Check(all.All(id => !RunState.Read(id).ComesBack), "A server that runs isn't on its way back");
 
         // What run.json says while the server goes down
@@ -596,12 +597,11 @@ static class CoreChecks
         await Task.WhenAll(restarts);
         Check(all.All(id => Status(id) == "Started" && !RunState.Read(id).ComesBack), "Afterwards none of them does", string.Join(", ", all.Select(Status)));
 
-        Put(closing, "deaf"); Put(leaves, "deaf");
+        Put(closing, "deaf");
         Core.Run(() => Core.Closing = true);
-        Task stop = Task.WhenAll(Give(closing, s => Core.Stop(s, Sender.Window)), Give(leaves, s => Core.Stop(s, Sender.Window)));
-        await Until(() => ServerCore.Metadata(closing).StoppingProcess != null && ServerCore.Metadata(leaves).StoppingProcess != null, "the stop");
-        Check(!RunState.Read(leaves).ComesBack && !RunState.Read(leaves).Wanted, "Without Auto start it stays off, also when nobody waits for its end");
-        Check(RunState.Read(closing).ComesBack && RunState.Read(closing).Wanted, "Closing WindowsGSM isn't a stop by somebody");
+        Task stop = Give(closing, s => Core.Stop(s, Sender.Window));
+        await Until(() => ServerCore.Metadata(closing).StoppingProcess != null, "the stop");
+        Check(RunState.Read(closing) is RunState { ComesBack: true, Wanted: true, Closed: true }, "Closing WindowsGSM isn't a stop by somebody");
         await stop;
         Check(!RunState.Read(closing).ComesBack && RunState.Read(closing).Wanted, "But once it's off it's just closed");
         Core.Run(() => Core.Closing = false);
@@ -648,6 +648,94 @@ static class CoreChecks
         });
         await Task.Delay(1000);
         Check(Status(away) == "Stopped" && !Wanted(away), "After a restart of the PC only Auto start counts");
+    }
+
+    // Closed with the X, and nobody waited until the servers were off. Without Auto start they stay off, like after waiting.
+    private static async Task ClosedOnPurpose()
+    {
+        Reopen(Monday);
+        string gone = Add(69, "autorestart=1"), ends = Add(70, "autorestart=1"), survives = Add(71, "autorestart=1"), switched = Add(72), quick = Add(73);
+        await Task.WhenAll(new[] { gone, ends, survives, switched, quick }.Select(Start));
+
+        // One is stopped, one is in the middle of a restart
+        Put(gone, "deaf"); Put(quick, "deaf");
+        Task restart = Restart(quick);
+        await Until(() => ServerCore.Metadata(quick).StoppingProcess != null, "the restart");
+        Core.Run(() => Core.Closing = true);
+        Task stop = Task.WhenAll(Give(gone, s => Core.Stop(s, Sender.Window)), Give(switched, s => Core.Stop(s, Sender.Window)));
+        await Until(() => ServerCore.Metadata(gone).StoppingProcess != null, "the stop");
+        Check(RunState.Read(gone).Closed, "While it closes run.json already says why the server goes down");
+        Core.Run(() => Core.SayGoodbye());
+        string restarting = File.ReadAllText(RunFile(quick)), stopping = File.ReadAllText(RunFile(gone));
+        await Task.WhenAll(stop, restart);
+        await Stop(quick); // The restart still brought it up
+
+        int log = Log.Count;
+        Reopen(Monday, goodbye: true, between: () =>
+        {
+            // The old one ran on until here. This is what it would have left behind.
+            void Leave(string id, string text)
+            {
+                File.WriteAllText(RunFile(id), text);
+                RunState run = RunState.Read(id);
+                run.Pid = null;
+                run.Save(id);
+            }
+            Leave(quick, restarting);
+            Leave(gone, stopping);
+            RunState stopped = RunState.Read(gone);
+            foreach (string id in new[] { ends, survives })
+            {
+                RunState run = RunState.Read(id);
+                (run.Wanted, run.ComesBack, run.Reason) = (stopped.Wanted, stopped.ComesBack, stopped.Reason);
+                run.Save(id);
+            }
+            File.AppendAllText(ServerPath.GetServersConfigs(switched, "WindowsGSM.cfg"), "autostart=\"1\"" + Environment.NewLine);
+        }, pickUp: work => { Core.EndExtraMs = 0; work(); });
+        Put(ends, "crash");
+        await Until(() => Status(ends) == "Stopped" && Status(switched) == "Started" && Idle(switched), "the ones that end and start");
+        await Task.Delay(1500); // Long enough for one that shouldn't start
+        string Said(string id) => string.Join(" / ", Log.Skip(log).Where(l => l.Contains($"[#{id}]")));
+        foreach (var (id, name) in new[] { (gone, "being stopped"), (quick, "restarting") })
+        {
+            Check(Status(id) == "Stopped" && Processes(id) == 0 && !Wanted(id) && Said(id) == "", $"One that was {name} stays off", Where(id) + Said(id));
+        }
+        Check(Said(ends).Contains("was being stopped") && !Said(ends).Contains("Crashed") && Processes(ends) == 0 && !Wanted(ends), "One that still ran stays off once it's down", Where(ends) + Said(ends));
+        Check(Said(switched).Contains("Action: Start | Auto start"), "Auto start switched on in the meantime counts", Said(switched));
+        await Until(() => !RunState.Read(survives).ComesBack, "the time for the stop", 40);
+        Put(survives, "crash");
+        await Until(() => Count(Log.Skip(log), survives, "Restart after a crash") == 1 && Idle(survives), "the restart after the crash");
+        Check(Processes(survives) == 1 && Said(survives).Contains("was being stopped"), "One that never got the stop is watched like before", Where(survives) + Said(survives));
+    }
+
+    // Something else has a file open in the moment WindowsGSM needs it
+    private static async Task LockedWhileOpening()
+    {
+        Reopen(Monday);
+        string update = Add(74, "autoupdate=1"), half = Add(75, "autostart=1");
+        await Start(update);
+        await Start(half);
+        string marker = ServerPath.Get("configs", $"restore-{half}.txt");
+        int log = Log.Count;
+        Reopen(Monday, between: () =>
+        {
+            EndProcess(half);
+            File.WriteAllLines(marker, new[] { "WGSM-Backup-Server-75-20270104080000.zip" });
+        }, pickUp: work =>
+        {
+            Core.UpdateIntervalMs = 1500;
+            using (Lock(update))
+            using (new FileStream(marker, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) { work(); }
+        });
+        Put(update, "newest", "2");
+        await Until(() => Count(Log.Skip(log), update, "Server: Updated (2)") == 1 && Status(update) == "Started" && Idle(update), "the update", 40);
+        Check(Processes(update) == 1, "Auto update still looks if WindowsGSM.cfg was locked at first");
+        Check(Status(half) == "Stopped" && Processes(half) == 0 && Count(Log.Skip(log), half, "was interrupted") == 1, "Half a restore isn't started, even if nobody can read the note about it", Where(half));
+
+        File.Delete(marker);
+        Directory.CreateDirectory(marker); // Can't be deleted like a file
+        Check((await Start(half)).Done && Count(Log.Skip(log), half, "couldn't delete its note") == 1, "The log says so if the note stays");
+        Directory.Delete(marker);
     }
 
     // .NET holds a lock on the process while it tells that it has ended. Whoever waits for the core in there and the core itself could block each other.

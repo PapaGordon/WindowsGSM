@@ -154,7 +154,8 @@ static class Bench
 
     // As if WindowsGSM was closed and opened again. The servers run on.
     // goodbye: with its X. session: the time somebody signed in to Windows.
-    public static void Reopen(string session, bool goodbye = false, Action between = null)
+    // pickUp: gets the step that takes over the servers, to do something around it
+    public static void Reopen(string session, bool goodbye = false, Action between = null, Action<Action> pickUp = null)
     {
         Thread.Do(() =>
         {
@@ -166,7 +167,7 @@ static class Bench
         Thread.Do(() =>
         {
             Core.LoadServers();
-            Core.PickUpServers();
+            if (pickUp == null) { Core.PickUpServers(); } else { pickUp(Core.PickUpServers); }
             Core.AutoStart();
         });
     }
