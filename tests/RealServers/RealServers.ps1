@@ -162,7 +162,8 @@ function Row-Has([string]$Name, [string]$Text) {
     return $false
 }
 
-function Wgsm-Log { return Read-Shared ("$Work\logs\L{0:yyyyMMdd}.log" -f (Get-Date)) }
+# There's a new file every day, and a test can run past midnight
+function Wgsm-Log { return -join @(Get-ChildItem "$Work\logs" -Filter 'L*.log' -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^L\d{8}\.log$' } | Sort-Object Name | ForEach-Object { Read-Shared $_.FullName }) }
 
 function Wait-Log([int]$Id, [string]$Text, [int]$From, [int]$Seconds) {
     return Wait-Until { (Wgsm-Log).Substring($From) -match "\[#$Id\] $Text" } $Seconds
@@ -1720,7 +1721,7 @@ public static class SteamStandIn {
         }
         Step 'The history' {
             $file = "$Work\logs\history\$(Get-Date -Format 'yyyy-MM-dd').jsonl"
-            $lines = @((Read-Shared $file) -split "`n" | Where-Object { $_ } | ForEach-Object { $_ | ConvertFrom-Json })
+            $lines = @((-join @(Get-ChildItem "$Work\logs\history" -Filter '*.jsonl' | Sort-Object Name | ForEach-Object { Read-Shared $_.FullName })) -split "`n" | Where-Object { $_ } | ForEach-Object { $_ | ConvertFrom-Json })
             Write-Host "$($lines.Count) lines"; $lines | Select-Object -Last 6 | ForEach-Object { Write-Host "  $($_ | ConvertTo-Json -Compress)" }
             foreach ($what in 'start', 'stop', 'update', 'backup', 'restore') { Report (@($lines | Where-Object { $_.what -eq $what -and $_.by -eq 'window' -and $_.result -eq 'done' }).Count -gt 0) "It has a line for: $what" }
             Report (@($lines | Where-Object { $_.what -eq 'start' -and $_.by -eq 'auto start' }).Count -gt 0) 'And for what Auto start did'
